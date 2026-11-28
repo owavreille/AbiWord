@@ -834,9 +834,8 @@ fi
 
 if test "$TOOLKIT" = "win"; then
 	AC_DEFINE([TOOLKIT_WIN], [1], [Build win32 user interface])
-	AC_DEFINE([_WIN32_IE], [0x0A00], [Target Windows 10 common controls])
-	AC_DEFINE([_WIN32_WINNT], [0x0A00], [Target Windows 10 or higher])
-	AC_DEFINE([WINVER], [0x0A00], [Target Windows 10 or higher])
+	dnl Version macros are forced in AH_BOTTOM. A plain AC_DEFINE warns
+	dnl because MinGW headers already set the same values.
 	case ${host} in
 	  *-w64-mingw*)
 		AC_DEFINE([UNICODE], [1], [Build a full unicode AbiWord])
@@ -879,6 +878,23 @@ elif test "$TOOLKIT" = "cocoa" ; then
 fi
 AC_SUBST([PLUGIN_CFLAGS])
 AC_SUBST([PLUGIN_LIBS])
+
+AH_BOTTOM([
+#ifdef TOOLKIT_WIN
+# ifdef _WIN32_IE
+#  undef _WIN32_IE
+# endif
+# define _WIN32_IE 0x0A00
+# ifdef _WIN32_WINNT
+#  undef _WIN32_WINNT
+# endif
+# define _WIN32_WINNT 0x0A00
+# ifdef WINVER
+#  undef WINVER
+# endif
+# define WINVER 0x0A00
+#endif
+])
 
 if test "$abi_cv_disable_exports" = "yes"; then
 	AC_DEFINE([DISABLE_EXPORTS], [1], [Define to prevent symbols from being exported dynamically])

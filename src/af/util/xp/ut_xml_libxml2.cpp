@@ -120,7 +120,15 @@ static void _errorSAXFunc(void *xmlp,
       if (szStart > szMsg && szStart[-1] == '\'' && szStart < szNotDef)
       {
           std::string entName(szStart, static_cast<size_t>(szNotDef - szStart));
+          /* libxml2 still exposes htmlEntityLookup, and marks it deprecated. */
+#if defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#endif
           const htmlEntityDesc * ent = htmlEntityLookup(reinterpret_cast<const xmlChar *>(entName.c_str()));
+#if defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
           if (ent != nullptr && ent->value != 0)
           {
               char utf8[8];

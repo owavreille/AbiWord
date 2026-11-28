@@ -512,10 +512,10 @@ UT_Error IE_Exp_HTML::_writeDocument()
                     const gchar * base = UT_basename(fname.c_str());
                     UT_uint32 iNameLen = strlen(base);
 
-                    const gchar * dot = strrchr(base, '.');
-                    if (dot)
+                    const gchar * extDot = strrchr(base, '.');
+                    if (extDot)
                     {
-                        iNameLen = dot - base;
+                        iNameLen = extDot - base;
                     }
 
                     switch (c)
