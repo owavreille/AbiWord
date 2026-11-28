@@ -48,6 +48,9 @@ GR_VectorImage::~GR_VectorImage()
 
 bool GR_VectorImage::convertToBuffer(UT_ConstByteBufPtr & pBB) const
 {
+  if (!m_pBB_Image)
+    return false;
+
   UT_ByteBufPtr bb(new UT_ByteBuf);
 
   bool bCopied = bb->append(m_pBB_Image->getPointer(0), m_pBB_Image->getLength());
@@ -74,6 +77,9 @@ bool GR_VectorImage::convertFromBuffer(const UT_ConstByteBufPtr & pBB,
                                        const std::string& /*mimetype*/,
                                        UT_sint32 iDisplayWidth, UT_sint32 iDisplayHeight)
 {
+  if (!pBB)
+    return false;
+
   setDisplaySize ( iDisplayWidth, iDisplayHeight );
 
   m_pBB_Image.reset();

@@ -354,6 +354,7 @@ void ie_Table::setDoc(PD_Document * pDoc)
 	m_pDoc = pDoc;
 	m_sdhLastCell = nullptr;
 	_clearLastTables();
+	m_sLastTable.push(nullptr);
 }
 
 /*!
@@ -398,6 +399,7 @@ bool ie_Table::isCellJustOpenned(void) const
 {
 	UT_return_val_if_fail(!m_sLastTable.empty(), false);
 	ie_PartTable * pPT = m_sLastTable.top();
+	UT_return_val_if_fail(pPT != nullptr, false);
 	return pPT->isCellJustOpenned();
 }
 
@@ -405,6 +407,7 @@ void ie_Table::setCellJustOpenned(bool b)
 {
 	UT_return_if_fail(!m_sLastTable.empty());
 	ie_PartTable * pPT = m_sLastTable.top();
+	UT_return_if_fail(pPT != nullptr);
 	pPT->setCellJustOpenned(b);
 }
 
@@ -429,6 +432,7 @@ void ie_Table::closeCell(void)
 {
 	UT_return_if_fail(!m_sLastTable.empty());
 	ie_PartTable * pPT = m_sLastTable.top();
+	UT_return_if_fail(pPT != nullptr);
 	pPT->setCellApi(0);
 }
 
@@ -438,7 +442,7 @@ void ie_Table::closeCell(void)
  */
 void ie_Table::closeTable(void)
 {
-	UT_return_if_fail(!m_sLastTable.empty());
+	UT_return_if_fail(m_sLastTable.size() > 1);
 	ie_PartTable * pPT = m_sLastTable.top();
 	m_sLastTable.pop();
 	delete pPT;
@@ -453,6 +457,7 @@ UT_sint32 ie_Table::getPrevNumRightMostVMerged(void) const
 {
 	UT_return_val_if_fail(!m_sLastTable.empty(), 0);
 	ie_PartTable * pPT = m_sLastTable.top();
+	UT_return_val_if_fail(pPT != nullptr, 0);
 	xxx_UT_DEBUGMSG(("PrevRight %d curRight %d \n",pPT->getPrevRight(),pPT->getRight()));
 	UT_sint32 num = pPT->getNumCols() - pPT->getPrevRight();
 	return num;
@@ -478,6 +483,7 @@ void ie_Table::incCurRow(void)
 {
 	UT_return_if_fail(!m_sLastTable.empty());
 	ie_PartTable * pPT = m_sLastTable.top();
+	UT_return_if_fail(pPT != nullptr);
 	pPT->incCurRow();
 }
 
@@ -1073,7 +1079,7 @@ UT_sint32 ie_imp_table::NewRow(void)
 			{
 				UT_sint32 prevX = m_vecCellX.getNthItem(j);
 				UT_DEBUGMSG(("Prev cell %d cellx %d \n",j,prevX));
-				bool bLast = ((j-1) == szCurRow);
+				bool bLast = (i == szCurRow - 1);
 				bMatch =  doCellXMatch(prevX,curX,bLast);
 			}
 			if(bMatch)
@@ -1268,22 +1274,19 @@ void ie_imp_table::writeAllCellPropsInDoc(void)
 			pf_Frag_Strux* cellSDH = pCell->getCellStrux();
 			UT_return_if_fail(cellSDH != nullptr);
 			pf_Frag_Strux* nextSDH = nullptr;
-			m_pDoc->getNextMutStrux(cellSDH,&nextSDH);
-			bool bStop = (cellSDH == nextSDH);
+			bool bHasNext = m_pDoc->getNextMutStrux(cellSDH,&nextSDH);
+			bool bStop = !bHasNext || (cellSDH == nextSDH);
 			m_pDoc->deleteStruxNoUpdate(cellSDH);
-			while(!bStop && (nextSDH != nullptr) && (m_pDoc->getStruxType(nextSDH) != PTX_SectionCell))
+			while(!bStop && (nextSDH != nullptr))
 			{
-				if(	cellSDH == nextSDH)
-				{
+				const PTStruxType st = m_pDoc->getStruxType(nextSDH);
+				if (st == PTX_SectionCell || st == PTX_EndTable)
 					break;
-				}
 				cellSDH = nextSDH;
-				m_pDoc->getNextMutStrux(cellSDH,&nextSDH);
+				bHasNext = m_pDoc->getNextMutStrux(cellSDH,&nextSDH);
 				m_pDoc->deleteStruxNoUpdate(cellSDH);
-				if(	cellSDH == nextSDH)
-				{
+				if (st == PTX_EndCell || !bHasNext || (cellSDH == nextSDH))
 					break;
-				}
 			}
 		}
 		if(pCell->isMergedLeft() && (pCell->getCellStrux() != nullptr))
@@ -1292,13 +1295,19 @@ void ie_imp_table::writeAllCellPropsInDoc(void)
 			pf_Frag_Strux* cellSDH = pCell->getCellStrux();
 			UT_return_if_fail(cellSDH != nullptr);
 			pf_Frag_Strux* nextSDH = nullptr;
-			m_pDoc->getNextMutStrux(cellSDH,&nextSDH);
+			bool bHasNext = m_pDoc->getNextMutStrux(cellSDH,&nextSDH);
+			bool bStop = !bHasNext || (cellSDH == nextSDH);
 			m_pDoc->deleteStruxNoUpdate(cellSDH);
-			while((nextSDH != nullptr) && (m_pDoc->getStruxType(nextSDH) != PTX_SectionCell))
+			while(!bStop && (nextSDH != nullptr))
 			{
+				const PTStruxType st = m_pDoc->getStruxType(nextSDH);
+				if (st == PTX_SectionCell || st == PTX_EndTable)
+					break;
 				cellSDH = nextSDH;
-				m_pDoc->getNextMutStrux(cellSDH,&nextSDH);
+				bHasNext = m_pDoc->getNextMutStrux(cellSDH,&nextSDH);
 				m_pDoc->deleteStruxNoUpdate(cellSDH);
+				if (st == PTX_EndCell || !bHasNext || (cellSDH == nextSDH))
+					break;
 			}
 		}
 #if DEBUG
@@ -1525,6 +1534,7 @@ void ie_imp_table::buildTableStructure(void)
 //
 // This cell is Horizontally merged. Advance the left pointer to the position after this cell. Increment iRight
 //
+			iRight = getColNumber(pCell);
 			//UT_DEBUGMSG(("SEVIOR: This cell is meregd Left!!!!!!!!! cellx %d \n",cellx));
 			bSkipThis = true;
 		}
@@ -1889,15 +1899,18 @@ void ie_imp_table_control::OpenTable(void)
 
 UT_sint32 ie_imp_table_control::OpenCell(void)
 {
+	UT_return_val_if_fail(!m_sLastTable.empty(), 0);
 	ie_imp_table * pT = m_sLastTable.top();
+	UT_return_val_if_fail(pT != nullptr, 0);
 	return pT->OpenCell();
 }
 
 void ie_imp_table_control::CloseTable(void)
 {
+	UT_return_if_fail(m_sLastTable.size() > 1);
 	ie_imp_table * pT = m_sLastTable.top();
 	m_sLastTable.pop();
-	if(pT->wasTableUsed())
+	if(pT && pT->wasTableUsed())
 	{
 //		pT->removeExtraneousCells();
 		pT->buildTableStructure();
@@ -1910,19 +1923,24 @@ void ie_imp_table_control::CloseTable(void)
 
 void ie_imp_table_control::CloseCell(void)
 {
+	UT_return_if_fail(!m_sLastTable.empty());
 	ie_imp_table * pT = m_sLastTable.top();
+	UT_return_if_fail(pT != nullptr);
 	pT->CloseCell();
 }
 
 ie_imp_table *  ie_imp_table_control::getTable(void) const
 {
+	UT_return_val_if_fail(!m_sLastTable.empty(), nullptr);
 	ie_imp_table * pT = m_sLastTable.top();
 	return pT;
 }
 
 bool ie_imp_table_control::NewRow(void)
 {
-	UT_sint32 val = getTable()->NewRow();
+	ie_imp_table * pT = getTable();
+	UT_return_val_if_fail(pT != nullptr, false);
+	UT_sint32 val = pT->NewRow();
 	if(val == 0)
 	{
 		return true;
@@ -2026,7 +2044,7 @@ void CellHelper::setProp(const char * szProp, const std::string & sVal)
 
 IE_Imp_TableHelper::IE_Imp_TableHelper (PD_Document * pDocument, pf_Frag_Strux * pfsInsertionPoint, const char * style) :
 	m_pDocument(pDocument),
-	m_style_table(style),
+	m_style_table(style ? style : ""),
 	m_style_tzone(""),
 	m_style(""),
 	m_pfsInsertionPoint(pfsInsertionPoint),
@@ -2382,7 +2400,7 @@ bool IE_Imp_TableHelper::tdEnd(void) const
 	m_current = pCell;
     m_current->m_rowspan = rowspan;
 	m_current->m_colspan = colspan;
-	m_current->m_style = style;
+	m_current->m_style = style ? style : "";
 	m_current->m_left = m_col_next;
 	m_current->m_right = m_col_next+colspan;
 	m_current->m_top = m_row_next;
@@ -2656,7 +2674,7 @@ bool IE_Imp_TableHelperStack::push (const char * style)
 			m_count = 0;
 			m_max = 16;
 		}
-	else if (m_count == m_max)
+	else if (m_count + 1 >= m_max)
 		{
 			IE_Imp_TableHelper ** more = nullptr;
 			more = reinterpret_cast<IE_Imp_TableHelper **>(g_try_realloc (m_stack, (m_max + 16) * sizeof (IE_Imp_TableHelper *)));

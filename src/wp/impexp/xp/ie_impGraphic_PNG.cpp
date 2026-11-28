@@ -49,13 +49,13 @@ const IE_MimeConfidence * IE_ImpGraphicPNG_Sniffer::getMimeConfidence ()
 
 UT_Confidence_t IE_ImpGraphicPNG_Sniffer::recognizeContents(const char * szBuf, UT_uint32 iNumbytes)
 {
-   	char str1[10] = "\211PNG";
-   	char str2[10] = "<89>PNG";
+	static const unsigned char kPngSig[8] = { 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A };
 
-	if (!szBuf || iNumbytes<6) return UT_CONFIDENCE_ZILCH;
-   
-   	if ( !(strncmp(szBuf, str1, 4)) || !(strncmp(szBuf, str2, 6)) )
-	  return UT_CONFIDENCE_PERFECT;
+	if (!szBuf || iNumbytes < sizeof(kPngSig))
+		return UT_CONFIDENCE_ZILCH;
+
+	if (memcmp(szBuf, kPngSig, sizeof(kPngSig)) == 0)
+		return UT_CONFIDENCE_PERFECT;
 	return UT_CONFIDENCE_ZILCH;
 }
 

@@ -115,7 +115,7 @@ UT_sint32 GR_Image::GetOffsetFromLeft(GR_Graphics * pG, UT_sint32 pad, UT_sint32
   {
     pPoint = m_vecOutLine.getNthItem(i);
     UT_nonnull_or_continue(pPoint);
-    if((pPoint->m_iY >= diTop) && (pPoint->m_iY <= (yTop + diHeight)))
+    if((pPoint->m_iY >= diTop) && (pPoint->m_iY <= (diTop + diHeight)))
     {
       d = ddPad - static_cast<double>(pPoint->m_iX);
     }
@@ -140,7 +140,7 @@ UT_sint32 GR_Image::GetOffsetFromLeft(GR_Graphics * pG, UT_sint32 pad, UT_sint32
       }
       else
       {
-	d = -static_cast<double>(pPoint->m_iX) - sqrt(root); 
+	d = -static_cast<double>(pPoint->m_iX) + sqrt(root);
       }
     }
     if(d > maxDist)

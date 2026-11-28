@@ -165,6 +165,13 @@ class ABI_EXPORT GR_Win32USPRenderInfo : public GR_RenderInfo
 			delete [] m_pClust;    delete [] m_pGoffsets;
 			delete [] m_pAdvances; delete [] m_pJustify;
 
+			if (s_pOwnerDraw == this)
+				s_pOwnerDraw = nullptr;
+			if (s_pOwnerCP == this)
+				s_pOwnerCP = nullptr;
+			if (s_pOwnerChar == this)
+				s_pOwnerChar = nullptr;
+
 			s_iInstanceCount--;
 			if(!s_iInstanceCount)
 			{
@@ -1034,10 +1041,21 @@ bool GR_Win32USPGraphics::shape(GR_ShapingInfo & si, GR_RenderInfo *& ri)
 	UT_uint32 nUtf16 = 0;
 	UT_uint32 cap = bDeleteChars ? (UT_uint32)si.m_iLength * 2 : GRWIN32USP_CHARBUFF_SIZE;
 	Utf16Index utf16Map;
+	bool previousWasSpace = si.m_previousWasSpace;
 	for(i = 0; i < (UT_uint32)si.m_iLength; ++i, ++si.m_Text)
 	{
 		UT_return_val_if_fail(si.m_Text.getStatus() == UTIter_OK, false);
 		UT_UCS4Char ch = si.m_Text.getChar();
+		if (si.m_TextTransform == GR_ShapingInfo::LOWERCASE)
+			ch = g_unichar_tolower(ch);
+		else if (si.m_TextTransform == GR_ShapingInfo::UPPERCASE)
+			ch = g_unichar_toupper(ch);
+		else if (si.m_TextTransform == GR_ShapingInfo::CAPITALIZE)
+		{
+			if (previousWasSpace)
+				ch = g_unichar_toupper(ch);
+		}
+		previousWasSpace = g_unichar_isspace(ch);
 		UT_uint32 units = s_needsSurrogate(ch) ? 2u : 1u;
 		if (nUtf16 + units > cap)
 		{
@@ -1405,6 +1423,7 @@ void GR_Win32USPGraphics::prepareToRenderChars(GR_RenderInfo & ri)
 	GR_Win32USPRenderInfo & RI = (GR_Win32USPRenderInfo &)ri;
 	UT_uint32 iZoom = getZoomPercentage();
 	GR_Win32USPFont * pFont = (GR_Win32USPFont*)RI.m_pFont;
+	UT_return_if_fail(pFont);
 
 #if 0 //def DEBUG
 	UT_uint32 iPoints = (UT_uint32)pFont->getPointSize();
@@ -1424,6 +1443,11 @@ void GR_Win32USPGraphics::prepareToRenderChars(GR_RenderInfo & ri)
 		measureRenderedCharWidths(ri);
 	}
 	
+	if(RI.m_iIndicesCount > 0)
+	{
+		UT_return_if_fail(RI.m_pAdvances && RI.m_pGoffsets);
+	}
+
 	if(RI.s_iAdvancesSize < RI.m_iIndicesCount)
 	{
 		UT_return_if_fail(RI.allocStaticBuffers(RI.m_iIndicesCount));
@@ -1717,17 +1741,12 @@ void GR_Win32USPGraphics::measureRenderedCharWidths(GR_RenderInfo & ri)
 			TEXTMETRICW tm;
 			memset(&tm, 0, sizeof(tm));
 
-			GetTextMetricsW(getPrintDC(), &tm);
-
-#if 0 //def DEBUG
-			HDC printHDC = UT_GetDefaultPrinterDC();
-			TEXTMETRIC tm2 = { 0 };
-			GetTextMetrics(printHDC, &tm2);
-			DeleteDC(printHDC);
-#endif
-			pFont->setHeight(MulDiv(tm.tmHeight, getResolution(), m_nPrintLogPixelsY));
-			pFont->setAscent(MulDiv(tm.tmAscent, getResolution(), m_nPrintLogPixelsY));
-			pFont->setDescent(MulDiv(tm.tmDescent, getResolution(), m_nPrintLogPixelsY));
+			if (GetTextMetricsW(getPrintDC(), &tm) && m_nPrintLogPixelsY > 0)
+			{
+				pFont->setHeight(MulDiv(tm.tmHeight, getResolution(), m_nPrintLogPixelsY));
+				pFont->setAscent(MulDiv(tm.tmAscent, getResolution(), m_nPrintLogPixelsY));
+				pFont->setDescent(MulDiv(tm.tmDescent, getResolution(), m_nPrintLogPixelsY));
+			}
 		}
 	}
 
@@ -1868,9 +1887,9 @@ void GR_Win32USPGraphics::measureRenderedCharWidths(GR_RenderInfo & ri)
 	double dPrevDeviceWidth = 0;
 	double dAdjustment = 0;
 	
-	if(getPrintDC())
+	if(getPrintDC() && m_nPrintLogPixelsY > 0)
 	{
-		double fXYRatio = m_fXYRatio * m_fXYRatioPrint;
+		double fXYRatio = m_fXYRatioPrint;
 
 		for(UT_uint32 i = 0; i < RI.m_iIndicesCount; ++i)
 		{
@@ -1886,7 +1905,7 @@ void GR_Win32USPGraphics::measureRenderedCharWidths(GR_RenderInfo & ri)
 			}
 			RI.m_pAdvances[i]   = (UT_sint32)(dDeviceWidth - dPrevDeviceWidth + 0.5);
 			RI.m_pGoffsets[i].du = (UT_sint32)((double)RI.m_pGoffsets[i].du*(double)getResolution()
-											/((double)m_nPrintLogPixelsY*fXYRatio) + 2*dAdjustment + 0.5);
+											/((double)m_nPrintLogPixelsY*fXYRatio) + dAdjustment + 0.5);
 			RI.m_pGoffsets[i].dv = (UT_sint32)((double)RI.m_pGoffsets[i].dv*(double)getResolution()
 											/((double)m_nPrintLogPixelsY) + 0.5);
 
@@ -2116,8 +2135,12 @@ bool GR_Win32USPGraphics::_needsSpecialBreaking(GR_Win32USPRenderInfo &ri)
 	UT_return_val_if_fail(s_ppScriptProperties && ri.m_pItem, false);
 	if(ri.m_bShapingFailed)
 		return false;
-	
-	return (s_ppScriptProperties[ri.m_pItem->getType()]->fNeedsWordBreaking != 0);
+
+	const UT_uint32 eScript = ri.m_pItem->getType();
+	if (s_iMaxScript <= 0 || eScript >= (UT_uint32)s_iMaxScript || !s_ppScriptProperties[eScript])
+		return false;
+
+	return (s_ppScriptProperties[eScript]->fNeedsWordBreaking != 0);
 }
 
 UT_uint32 GR_Win32USPGraphics::adjustCaretPosition(GR_RenderInfo & ri, bool bForward)
@@ -2130,13 +2153,18 @@ UT_uint32 GR_Win32USPGraphics::adjustCaretPosition(GR_RenderInfo & ri, bool bFor
 	if(!_needsSpecialCaretPositioning(RI))
 		return ri.m_iOffset;
 
-	if(!_scriptBreak(RI))
+	if(!_scriptBreak(RI) || !RI.s_pLogAttr)
 		return ri.m_iOffset;
+
+	if(ri.m_iLength <= 0)
+		return 0;
 
 	UT_sint32 iPos = (UT_sint32)ri.m_iOffset;
 	
 	if(bForward)
 	{
+		if(iPos < 0)
+			iPos = 0;
 		while(iPos < ri.m_iLength && !RI.s_pLogAttr[iPos].fCharStop)
 			iPos++;
 
@@ -2145,6 +2173,8 @@ UT_uint32 GR_Win32USPGraphics::adjustCaretPosition(GR_RenderInfo & ri, bool bFor
 	}
 	else
 	{
+		if(iPos >= ri.m_iLength)
+			iPos = ri.m_iLength - 1;
 		while(iPos >= 0 && !RI.s_pLogAttr[iPos].fCharStop)
 			iPos--;
 
@@ -2248,7 +2278,11 @@ bool GR_Win32USPGraphics::_needsSpecialCaretPositioning(GR_Win32USPRenderInfo &r
 	if(ri.m_bShapingFailed)
 		return false;
 
-	return (s_ppScriptProperties[ri.m_pItem->getType()]->fNeedsCaretInfo != 0);
+	const UT_uint32 eScript = ri.m_pItem->getType();
+	if (s_iMaxScript <= 0 || eScript >= (UT_uint32)s_iMaxScript || !s_ppScriptProperties[eScript])
+		return false;
+
+	return (s_ppScriptProperties[eScript]->fNeedsCaretInfo != 0);
 }
 
 
@@ -2397,7 +2431,10 @@ UT_sint32 GR_Win32USPGraphics::countJustificationPoints(const GR_RenderInfo & ri
 	}
 	
 	// only use intercharacter justification if the script requires it
-	if(iCountInterChar && s_ppScriptProperties[ri.m_pItem->getType()]->fNeedsCharacterJustify)
+	const UT_uint32 eScript = ri.m_pItem->getType();
+	if(iCountInterChar && s_ppScriptProperties && s_iMaxScript > 0
+	   && eScript < (UT_uint32)s_iMaxScript && s_ppScriptProperties[eScript]
+	   && s_ppScriptProperties[eScript]->fNeedsCharacterJustify)
 	{
 		RI.m_eJustification = SCRIPT_JUSTIFY_CHARACTER;
 		return iCountInterChar;
@@ -2411,8 +2448,9 @@ void GR_Win32USPGraphics::justify(GR_RenderInfo & ri)
 {
 	UT_return_if_fail(ri.getType() == GRRI_WIN32_UNISCRIBE && ri.m_pItem);
 	GR_Win32USPRenderInfo & RI = (GR_Win32USPRenderInfo &)ri;
+	UT_return_if_fail(RI.m_pVisAttr);
 
-	if(!RI.m_iJustificationPoints || !RI.m_iJustificationAmount)
+	if(RI.m_iJustificationPoints <= 0 || RI.m_iJustificationAmount <= 0)
 		return;
 	
 	if(!RI.m_pJustify)
@@ -2428,16 +2466,19 @@ void GR_Win32USPGraphics::justify(GR_RenderInfo & ri)
 	UT_return_if_fail(RI.m_pJustify);
 	memset(RI.m_pJustify, 0, RI.m_iIndicesSize * sizeof(int));
 	
-	UT_uint32 iExtraSpace = RI.m_iJustificationAmount;
-	UT_uint32 iPoints     = RI.m_iJustificationPoints;
+	UT_uint32 iExtraSpace = (UT_uint32)RI.m_iJustificationAmount;
+	UT_uint32 iPoints     = (UT_uint32)RI.m_iJustificationPoints;
 	GR_Win32USPItem * pItem = (GR_Win32USPItem *) ri.m_pItem;
 	
 	for(UT_uint32 i = 0; i < RI.m_iIndicesCount; ++i)
 	{
 		UT_uint32 k = pItem->m_si.a.fRTL ? RI.m_iIndicesCount - i - 1: i;
-		if(RI.m_pVisAttr[k].uJustification == RI.m_eJustification ||
-		   (RI.m_eJustification == SCRIPT_JUSTIFY_ARABIC_KASHIDA &&
-			RI.m_pVisAttr[k].uJustification >= SCRIPT_JUSTIFY_ARABIC_KASHIDA))
+		const UT_uint32 uJust = RI.m_pVisAttr[k].uJustification;
+		const bool bArabicKashidaMatch = (RI.m_eJustification == SCRIPT_JUSTIFY_ARABIC_KASHIDA) &&
+			(uJust == SCRIPT_JUSTIFY_BLANK ||
+			 uJust == SCRIPT_JUSTIFY_ARABIC_NORMAL ||
+			 uJust >= SCRIPT_JUSTIFY_ARABIC_KASHIDA);
+		if(uJust == RI.m_eJustification || bArabicKashidaMatch)
 		{
 			UT_uint32 iSpace = iExtraSpace/iPoints;
 			iExtraSpace -= iSpace;
@@ -2458,7 +2499,7 @@ UT_uint32 GR_Win32USPGraphics::XYToPosition(const GR_RenderInfo & ri, UT_sint32 
 	UT_return_val_if_fail(ri.getType() == GRRI_WIN32_UNISCRIBE, 0);
 	GR_Win32USPRenderInfo & RI = (GR_Win32USPRenderInfo &) ri;
 	GR_Win32USPItem * pItem = (GR_Win32USPItem *)RI.m_pItem;
-	UT_return_val_if_fail(pItem, 0);
+	UT_return_val_if_fail(pItem && RI.m_pAdvances && RI.m_pClust && RI.m_pVisAttr, 0);
 
 	// x = tdu(x); -- no conversion here, since we keep m_pAdvances in
 	// layout units
@@ -2508,7 +2549,7 @@ void GR_Win32USPGraphics::positionToXY(const GR_RenderInfo & ri,
 	GR_Win32USPItem * pItem = (GR_Win32USPItem *)RI.m_pItem;
 	//UT_uint32 iZoom = getZoomPercentage();
 	
-	if(!pItem)
+	if(!pItem || !RI.m_pAdvances || !RI.m_pClust || !RI.m_pVisAttr)
 		return;
 
 	bool bTrailing = true;

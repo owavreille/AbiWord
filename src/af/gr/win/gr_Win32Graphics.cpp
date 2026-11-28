@@ -26,6 +26,7 @@
 
 #include <windows.h>
 #include <winspool.h>
+#include <climits>
 #include <cstdlib>
 #include <cstring>
 #include <cwchar>
@@ -231,6 +232,20 @@ void GR_Win32Graphics::setPrintDC(HDC dc)
 		if(m_printHDC && m_printHDC != m_defPrintHDC)
 			DeleteDC(m_printHDC);
 		m_printHDC = dc;
+		if(m_printHDC)
+		{
+			m_nPrintLogPixelsY = GetDeviceCaps(m_printHDC, LOGPIXELSY);
+			int nLogPixelsX = GetDeviceCaps(m_printHDC, LOGPIXELSX);
+			if(m_nPrintLogPixelsY > 0)
+				m_fXYRatioPrint = (double)nLogPixelsX / (double)m_nPrintLogPixelsY;
+			else
+				m_fXYRatioPrint = 1.0;
+		}
+		else
+		{
+			m_nPrintLogPixelsY = 0;
+			m_fXYRatioPrint = 1.0;
+		}
 	}
 }
 
@@ -1651,7 +1666,7 @@ bool GR_Win32Graphics::endPrint(void)
 void GR_Win32Graphics::scroll(UT_sint32 dx, UT_sint32 dy)
 {
 	UT_sint32 oldDY = tdu(getPrevYOffset());
-	UT_sint32 oldDX = (UT_sint32)((double)tdu(getPrevXOffset()) * m_fXYRatio);
+	UT_sint32 oldDX = tdu(getPrevXOffset());
 	UT_sint32 newY = getPrevYOffset() + dy;
 	UT_sint32 newX = getPrevXOffset() + dx;
 	UT_sint32 ddx = -(UT_sint32)((double)(tdu(newX) - oldDX) * m_fXYRatio);
@@ -1855,10 +1870,10 @@ GR_Image* GR_Win32Graphics::createNewImage(const char* pszName, const UT_ConstBy
 	iDisplayHeight = _tduR(iDisplayHeight);
 	
 	GR_Image* pImg = nullptr;
-	if (iType == GR_Image::GRT_Raster)
-		pImg = new GR_Win32Image(pszName);
-	else
+	if (iType == GR_Image::GRT_Vector)
 		pImg = new GR_VectorImage(pszName);
+	else
+		pImg = new GR_Win32Image(pszName);
 
 	if (!pImg->convertFromBuffer(pBB, mimetype, iDisplayWidth, iDisplayHeight))
 	{
@@ -2050,10 +2065,14 @@ void GR_Win32Graphics::drawImage(GR_Image* pImg, UT_sint32 xDest, UT_sint32 yDes
 
 	BITMAPINFO* pDIB = pWin32Img->getDIB();
 
-	if (pDIB == nullptr)
+	if (pDIB == nullptr || pDIB->bmiHeader.biWidth <= 0 ||
+		pDIB->bmiHeader.biHeight == 0 || pDIB->bmiHeader.biHeight == INT_MIN)
 		return;
 		
-	UT_uint32 iSizeOfColorData = pDIB->bmiHeader.biClrUsed * sizeof(RGBQUAD);
+	const UT_uint32 nColors = pDIB->bmiHeader.biClrUsed
+		? pDIB->bmiHeader.biClrUsed
+		: (pDIB->bmiHeader.biBitCount <= 8 ? (1u << pDIB->bmiHeader.biBitCount) : 0);
+	UT_uint32 iSizeOfColorData = nColors * sizeof(RGBQUAD);
 	UT_Byte* pBits = ((unsigned char*) pDIB) + pDIB->bmiHeader.biSize + iSizeOfColorData;
 
 	if (pWin32Img->hasAlpha() && pDIB->bmiHeader.biBitCount == 32
@@ -2085,11 +2104,12 @@ void GR_Win32Graphics::drawImage(GR_Image* pImg, UT_sint32 xDest, UT_sint32 yDes
 		const int previousMode = SetStretchBltMode(m_hdc, HALFTONE);
 		POINT previousOrg;
 		SetBrushOrgEx(m_hdc, 0, 0, &previousOrg);
+		const int srcH = pDIB->bmiHeader.biHeight < 0 ? -pDIB->bmiHeader.biHeight : pDIB->bmiHeader.biHeight;
 		iRes = StretchDIBits(m_hdc,
 							 xDest, yDest,
 							 pImg->getDisplayWidth(), pImg->getDisplayHeight(),
 							 0, 0,
-							 pDIB->bmiHeader.biWidth, pDIB->bmiHeader.biHeight,
+							 pDIB->bmiHeader.biWidth, srcH,
 							 pBits, pDIB, DIB_RGB_COLORS, SRCCOPY);
 		SetBrushOrgEx(m_hdc, previousOrg.x, previousOrg.y, nullptr);
 		SetStretchBltMode(m_hdc, previousMode);
@@ -2713,9 +2733,13 @@ void GR_Win32Font::_updateFontYMetrics(HDC hdc, HDC printHDC)
 	{
 		// A failed GetTextMetrics leaves TEXTMETRIC untouched. Caching that
 		// as the printer face makes every later line use a zero height.
+		HGDIOBJ hOldFont = m_layoutFont ? SelectObject(printHDC, m_layoutFont) : nullptr;
 		TEXTMETRICW tm;
 		memset(&tm, 0, sizeof(tm));
-		if (!GetTextMetricsW(printHDC, &tm))
+		const BOOL ok = GetTextMetricsW(printHDC, &tm);
+		if (hOldFont && hOldFont != HGDI_ERROR)
+			SelectObject(printHDC, hOldFont);
+		if (!ok)
 			return;
 		m_tm = tm;
 
@@ -2733,7 +2757,7 @@ void GR_Win32Font::_updateFontYMetrics(HDC hdc, HDC printHDC)
 		int nLogPixelsY      = GR_Graphics::getResolution();
 		int nPrintLogPixelsY = GetDeviceCaps(printHDC, LOGPIXELSY);
 
-		if(nLogPixelsY != nPrintLogPixelsY)
+		if(nPrintLogPixelsY > 0 && nLogPixelsY != nPrintLogPixelsY)
 		{
 			m_tm.tmAscent  = MulDiv(m_tm.tmAscent, nLogPixelsY, nPrintLogPixelsY);
 			m_tm.tmDescent = MulDiv(m_tm.tmDescent, nLogPixelsY, nPrintLogPixelsY);
@@ -3612,7 +3636,7 @@ GR_Graphics * GR_Win32Graphics::getPrinterGraphics(const wchar_t * pPrinterName,
 
 	// we will use '-' as a shortcut for default printer (the --print command has to have
 	// a parameter)
-	wchar_t * pPN = wcscmp(L"-", pPrinterName) == 0 ? nullptr : (wchar_t *) pPrinterName;
+	wchar_t * pPN = (!pPrinterName || wcscmp(L"-", pPrinterName) == 0) ? nullptr : (wchar_t *) pPrinterName;
 	const wchar_t * pDriver = UT_IsWinNT() ? L"WINSPOOL" : nullptr;
 	
 	if(!pPN)
@@ -4034,6 +4058,13 @@ void GR_Win32Graphics::_DeviceContext_SwitchToScreen()
 {
 	UT_Win32TraceF("screen-enter hdc=%p buf=%p", (void*)m_hdc, (void*)m_bufferHdc);
 	UT_Win32TraceHeap("screen-enter");
+	if (!m_bufferHdc || m_hdc != m_bufferHdc)
+	{
+		m_omitPresent = false;
+		if (!m_bufferPersist && m_bufferHdc)
+			_releasePersistentBuffer();
+		return;
+	}
 	_DeviceContext_RestorePrevHDCFromStack();
 	UT_Win32TraceF("screen-restored hdc=%p", (void*)m_hdc);
 	UT_Win32TraceHeap("screen-restored");
@@ -4084,7 +4115,8 @@ void GR_Win32Graphics::_DeviceContext_SwitchToScreen()
 			blt = BitBlt(m_hdc, 0, 0, width, height, m_bufferHdc, 0, 0, SRCCOPY);
 		UT_Win32TraceF("screen-blt %d", blt ? 1 : 0);
 		UT_Win32TraceHeap("screen-blt");
-		m_bufferCoherent = true;
+		if (blt)
+			m_bufferCoherent = true;
 	}
 
 	m_omitPresent = false;

@@ -121,7 +121,26 @@ void XAP_DialogFactory::unregisterDialog(XAP_Dialog_Id id)
 			m_vecDialogs.deleteNthItem(i);
 			m_vecDialogIds.deleteNthItem(i);
 			delete pDialog;
-			return;
+			break;
+		}
+	}
+
+	UT_sint32 tblIdx = 0;
+	if (_findDialogInTable(id, &tblIdx))
+	{
+		const _dlg_table * pDlg = m_vec_dlg_table.getNthItem(tblIdx);
+		UT_sint32 dynIdx = m_vecDynamicTable.findItem(const_cast<_dlg_table *>(pDlg));
+		if (dynIdx >= 0)
+		{
+			m_vec_dlg_table.deleteNthItem(tblIdx);
+			m_vecDynamicTable.deleteNthItem(dynIdx);
+			for (UT_sint32 j = 0; j < m_vecDialogIds.getItemCount(); j++)
+			{
+				const UT_sint32 stored = m_vecDialogIds.getNthItem(j);
+				if (stored > tblIdx + 1)
+					m_vecDialogIds.setNthItem(j, stored - 1, nullptr);
+			}
+			delete pDlg;
 		}
 	}
 }
@@ -196,7 +215,8 @@ CreateItSimple:
 		if (dlg->m_tabbed) {
 			XAP_NotebookDialog * d = dynamic_cast<XAP_NotebookDialog *>(pDialog);
 			UT_ASSERT(d);
-			addPages(d, id);
+			if (d)
+				addPages(d, id);
 		}
 		return pDialog;
 	}
@@ -211,15 +231,16 @@ CreateItPersistent:
 			pDialog = (XAP_Dialog *)((dlg->m_pfnStaticConstructor)(this,id));
 			m_vecDialogIds.addItem(index+1);
 			m_vecDialogs.addItem(pDialog);
+			if (dlg->m_tabbed) {
+				XAP_NotebookDialog * d = dynamic_cast<XAP_NotebookDialog *>(pDialog);
+				UT_ASSERT(d);
+				if (d)
+					addPages(d, id);
+			}
 		}
 		else							// already present, reuse this object
 		{
 			pDialog = (XAP_Dialog *)m_vecDialogs.getNthItem(indexVec);
-		}
-		if (dlg->m_tabbed) {
-			XAP_NotebookDialog * d = dynamic_cast<XAP_NotebookDialog *>(pDialog);
-			UT_ASSERT(d);
-			addPages(d, id);
 		}
 
 		// let the dialog object know that we are reusing it.
@@ -243,11 +264,16 @@ void XAP_DialogFactory::releaseDialog(XAP_Dialog * pDialog)
 	// the caller is done with the dialog.  if it is non-persistent, we
 	// can just delete it.  otherwise, we should just store it for later
 	// reuse.
+	UT_return_if_fail(pDialog != nullptr);
 
 	XAP_Dialog_Id id = pDialog->getDialogId();
 	
 	UT_sint32 index = 0;
-	_findDialogInTable(id,&index);
+	if (!_findDialogInTable(id, &index))
+	{
+		UT_ASSERT_HARMLESS(UT_SHOULD_NOT_HAPPEN);
+		return;
+	}
 
 	auto dialog = m_vec_dlg_table.getNthItem(index);
 	UT_nonnull_or_return(dialog, );

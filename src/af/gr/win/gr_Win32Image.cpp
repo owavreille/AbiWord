@@ -31,6 +31,7 @@
 #define NOIME
 #define NOMCX
 #include <windows.h>
+#include <climits>
 
 #include "gr_Win32Graphics.h"
 #include "gr_Win32Image.h"
@@ -276,6 +277,14 @@ bool GR_Win32Image::convertToBuffer(UT_ConstByteBufPtr& ppBB) const
 	// We want libpng to write to our ByteBuf, not stdio
 	png_set_write_fn(png_ptr, (void *)pBB.get(), _png_write, _png_flush);
 
+	if (m_pDIB->bmiHeader.biWidth <= 0 ||
+		m_pDIB->bmiHeader.biHeight == 0 ||
+		m_pDIB->bmiHeader.biHeight == INT_MIN)
+	{
+		png_destroy_write_struct(&png_ptr, &info_ptr);
+		return false;
+	}
+
 	UT_uint32 iWidth = m_pDIB->bmiHeader.biWidth;
 	UT_uint32 iHeight;
 
@@ -383,10 +392,18 @@ bool GR_Win32Image::convertToBuffer(UT_ConstByteBufPtr& ppBB) const
 				}
 
 				UT_ASSERT(pixel < nColors);
-
-				pData[(iRow*iWidth + iCol)*3 + 0] = pColors[pixel].rgbRed;
-				pData[(iRow*iWidth + iCol)*3 + 1] = pColors[pixel].rgbGreen;
-				pData[(iRow*iWidth + iCol)*3 + 2] = pColors[pixel].rgbBlue;
+				if (pixel < nColors)
+				{
+					pData[(iRow*iWidth + iCol)*3 + 0] = pColors[pixel].rgbRed;
+					pData[(iRow*iWidth + iCol)*3 + 1] = pColors[pixel].rgbGreen;
+					pData[(iRow*iWidth + iCol)*3 + 2] = pColors[pixel].rgbBlue;
+				}
+				else
+				{
+					pData[(iRow*iWidth + iCol)*3 + 0] = 0;
+					pData[(iRow*iWidth + iCol)*3 + 1] = 0;
+					pData[(iRow*iWidth + iCol)*3 + 2] = 0;
+				}
 			}
 		}
 
@@ -417,10 +434,18 @@ bool GR_Win32Image::convertToBuffer(UT_ConstByteBufPtr& ppBB) const
 				UT_Byte pixel = pRow[iCol];
 
 				UT_ASSERT(pixel < nColors);
-
-				pData[(iRow*iWidth + iCol)*3 + 0] = pColors[pixel].rgbRed;
-				pData[(iRow*iWidth + iCol)*3 + 1] = pColors[pixel].rgbGreen;
-				pData[(iRow*iWidth + iCol)*3 + 2] = pColors[pixel].rgbBlue;
+				if (pixel < nColors)
+				{
+					pData[(iRow*iWidth + iCol)*3 + 0] = pColors[pixel].rgbRed;
+					pData[(iRow*iWidth + iCol)*3 + 1] = pColors[pixel].rgbGreen;
+					pData[(iRow*iWidth + iCol)*3 + 2] = pColors[pixel].rgbBlue;
+				}
+				else
+				{
+					pData[(iRow*iWidth + iCol)*3 + 0] = 0;
+					pData[(iRow*iWidth + iCol)*3 + 1] = 0;
+					pData[(iRow*iWidth + iCol)*3 + 2] = 0;
+				}
 			}
 		}
 

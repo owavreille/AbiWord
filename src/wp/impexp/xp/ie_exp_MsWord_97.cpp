@@ -85,6 +85,8 @@ struct Run
 	std::u16string text;
 	std::string grpprl;
 	int picture = -1;
+	int note_index = -1;
+	bool special = false;
 };
 
 struct Picture
@@ -182,10 +184,12 @@ static void append_sprm(std::string & grpprl, unsigned opcode, unsigned operand,
 }
 
 // sprmCFSpec marks an auto footnote (U+0002) or annotation (U+0005) reference.
-static void append_special(Paragraph & paragraph, char16_t ch)
+static void append_special(Paragraph & paragraph, char16_t ch, int note_index = -1)
 {
 	Run run;
 	run.text.push_back(ch);
+	run.note_index = note_index;
+	run.special = true;
 	append_sprm(run.grpprl, 0x0855, 1, 1);
 	paragraph.runs.push_back(run);
 }
@@ -277,7 +281,7 @@ static const gchar * block_property(PD_Document * doc, const PP_AttrProp * ap, c
 		if (ap->getAttribute("style", styleName) && styleName && *styleName)
 		{
 			PD_Style * style = nullptr;
-			if (doc->getStyle(styleName, &style) && style && style->getProperty(name, value) && value && *value)
+			if (doc->getStyle(styleName, &style) && style && style->getPropertyExpand(name, value) && value && *value)
 				return value;
 		}
 	}
@@ -709,7 +713,9 @@ static BodyExport collect_paragraphs(PD_Document * doc, std::vector<Picture> & p
 					current = Paragraph();
 					in_paragraph = true;
 				}
-				append_special(current, note_kind == 3 ? static_cast<char16_t>(0x0005) : static_cast<char16_t>(0x0002));
+				append_special(current,
+					note_kind == 3 ? static_cast<char16_t>(0x0005) : static_cast<char16_t>(0x0002),
+					static_cast<int>(out.notes.size()));
 				NoteStory story;
 				story.kind = note_kind;
 				out.notes.push_back(story);
@@ -784,7 +790,20 @@ static BodyExport collect_paragraphs(PD_Document * doc, std::vector<Picture> & p
 			if (kind == PTX_Section)
 			{
 				if (section_count > 0)
+				{
+					if (!out.paragraphs.empty())
+					{
+						if (out.paragraphs.back().end_mark == 0x000D)
+							out.paragraphs.back().end_mark = 0x000C;
+						else if (out.paragraphs.back().end_mark == 0x0007)
+						{
+							Paragraph sep;
+							sep.end_mark = 0x000C;
+							out.paragraphs.push_back(sep);
+						}
+					}
 					out.section_at.push_back(static_cast<unsigned>(out.paragraphs.size()));
+				}
 				++section_count;
 				skip_depth = 0;
 				accept = (frame_depth == 0);
@@ -834,7 +853,7 @@ static BodyExport collect_paragraphs(PD_Document * doc, std::vector<Picture> & p
 		run.grpprl = character_grpprl(doc, fonts, props, current.block_ap);
 		for (UT_uint32 i = 0; chars && i < text->getLength(); ++i)
 			append_code_unit(run.text, chars[i]);
-		if (!current.runs.empty() && current.runs.back().picture < 0 && current.runs.back().grpprl == run.grpprl)
+		if (!current.runs.empty() && current.runs.back().picture < 0 && !current.runs.back().special && current.runs.back().grpprl == run.grpprl)
 			current.runs.back().text += run.text;
 		else
 			current.runs.push_back(run);
@@ -1630,7 +1649,9 @@ static bool feed_table(OpenTable & table, PD_Document * doc, FontCatalog & fonts
 					table.paragraph = Paragraph();
 					table.in_paragraph = true;
 				}
-				append_special(table.paragraph, note_kind == 3 ? static_cast<char16_t>(0x0005) : static_cast<char16_t>(0x0002));
+				append_special(table.paragraph,
+					note_kind == 3 ? static_cast<char16_t>(0x0005) : static_cast<char16_t>(0x0002),
+					static_cast<int>(notes->size()));
 				NoteStory story;
 				story.kind = note_kind;
 				notes->push_back(story);
@@ -1671,8 +1692,8 @@ static bool feed_table(OpenTable & table, PD_Document * doc, FontCatalog & fonts
 				table.paragraph = Paragraph();
 				table.in_paragraph = true;
 			}
-			append_image(doc, table.paragraph, ap, pics);
-			table.frame_depth = 1;
+			if (append_image(doc, table.paragraph, ap, pics))
+				table.frame_depth = 1;
 			return true;
 		}
 		if (kind == PTX_EndCell)
@@ -1975,6 +1996,16 @@ static void append_paragraphs(const std::vector<Paragraph> & paragraphs,
 			}
 			for (size_t c = 0; c < source[r].text.size(); ++c)
 				units.push_back(static_cast<uint16_t>(source[r].text[c]));
+		}
+		if (!source.empty() && (source.back().picture >= 0 || source.back().special))
+		{
+			const unsigned fc = FC_MIN + static_cast<unsigned>(units.size() * 2);
+			if (runs.empty() || !runs.back().grpprl.empty())
+			{
+				ChRun run;
+				run.fc = fc;
+				runs.push_back(run);
+			}
 		}
 		units.push_back(paragraphs[p].end_mark);
 		bounds.push_back(FC_MIN + static_cast<unsigned>(units.size() * 2));
@@ -2830,25 +2861,20 @@ GsfOutput * IE_Exp_MsWord_97::_openFile(const char * /*szFilename*/)
 
 static void assign_note_cps(const std::vector<Paragraph> & paragraphs, std::vector<NoteStory> & notes)
 {
-	size_t next = 0;
 	unsigned cp = 0;
-	for (size_t p = 0; p < paragraphs.size() && next < notes.size(); ++p)
+	for (size_t p = 0; p < paragraphs.size(); ++p)
 	{
 		unsigned at = 0;
-		for (size_t r = 0; r < paragraphs[p].runs.size() && next < notes.size(); ++r)
+		for (size_t r = 0; r < paragraphs[p].runs.size(); ++r)
 		{
-			const std::u16string & text = paragraphs[p].runs[r].text;
-			for (size_t i = 0; i < text.size() && next < notes.size(); ++i)
+			const Run & run = paragraphs[p].runs[r];
+			if (run.note_index >= 0 && static_cast<size_t>(run.note_index) < notes.size())
 			{
-				const char16_t want = notes[next].kind == 3 ? static_cast<char16_t>(0x0005) : static_cast<char16_t>(0x0002);
-				if (text[i] == want)
-				{
-					notes[next].cp = cp + at + static_cast<unsigned>(i);
-					notes[next].placed = true;
-					++next;
-				}
+				NoteStory & note = notes[static_cast<size_t>(run.note_index)];
+				note.cp = cp + at;
+				note.placed = true;
 			}
-			at += static_cast<unsigned>(text.size());
+			at += static_cast<unsigned>(run.text.size());
 		}
 		cp += at + 1;
 	}
@@ -2868,6 +2894,7 @@ static void prepend_special(std::vector<Paragraph> & story, char16_t ch)
 		story.push_back(Paragraph());
 	Run run;
 	run.text.push_back(ch);
+	run.special = true;
 	append_sprm(run.grpprl, 0x0855, 1, 1);
 	story[0].runs.insert(story[0].runs.begin(), run);
 }
@@ -2877,20 +2904,39 @@ static WrittenNotes write_notes(const std::vector<NoteStory> & notes, int kind, 
 	std::vector<uint16_t> & units, std::vector<ChRun> & runs,
 	std::vector<unsigned> & bounds, std::vector<std::string> & pap_grpprls)
 {
-	WrittenNotes out;
-	const unsigned base = static_cast<unsigned>(units.size());
+	std::vector<size_t> order;
 	for (size_t i = 0; i < notes.size(); ++i)
 	{
-		if (notes[i].kind != kind || !notes[i].placed || notes[i].cp >= ccp_text)
+		if (notes[i].kind == kind && notes[i].placed && notes[i].cp < ccp_text)
+			order.push_back(i);
+	}
+	for (size_t a = 1; a < order.size(); ++a)
+	{
+		const size_t key = order[a];
+		size_t b = a;
+		while (b > 0 && notes[order[b - 1]].cp > notes[key].cp)
+		{
+			order[b] = order[b - 1];
+			--b;
+		}
+		order[b] = key;
+	}
+
+	WrittenNotes out;
+	const unsigned base = static_cast<unsigned>(units.size());
+	for (size_t k = 0; k < order.size(); ++k)
+	{
+		const NoteStory & note = notes[order[k]];
+		if (!out.ref_cp.empty() && note.cp <= out.ref_cp.back())
 			continue;
-		if (!out.ref_cp.empty() && notes[i].cp <= out.ref_cp.back())
-			continue;
-		out.ref_cp.push_back(notes[i].cp);
+		out.ref_cp.push_back(note.cp);
 		out.txt_cp.push_back(static_cast<unsigned>(units.size()) - base);
-		std::vector<Paragraph> story = notes[i].text;
+		std::vector<Paragraph> story = note.text;
 		if (leading_ref)
 			prepend_special(story, static_cast<char16_t>(0x0002));
 		else if (story.empty())
+			story.push_back(Paragraph());
+		if (!story.empty() && story.back().end_mark == 0x0007)
 			story.push_back(Paragraph());
 		append_paragraphs(story, units, runs, bounds, pap_grpprls);
 		++out.count;
@@ -3088,7 +3134,7 @@ UT_Error IE_Exp_MsWord_97::_writeDocument(void)
 		size_t next = 0;
 		for (size_t p = 0; p < paragraphs.size() && next < body.section_at.size(); ++p)
 		{
-			if (p == body.section_at[next])
+			while (next < body.section_at.size() && p == body.section_at[next])
 			{
 				if (cp > section_cp.back() && cp < ccp_text)
 					section_cp.push_back(cp);
