@@ -881,18 +881,26 @@ AC_SUBST([PLUGIN_LIBS])
 
 AH_BOTTOM([
 #ifdef TOOLKIT_WIN
-# ifdef _WIN32_IE
-#  undef _WIN32_IE
-# endif
-# define _WIN32_IE 0x0A00
-# ifdef _WIN32_WINNT
+/* MinGW already sets these to 0xa00. Defining them again with a
+   different spelling warns, so only raise a target older than Windows 10. */
+# ifndef _WIN32_WINNT
+#  define _WIN32_WINNT 0x0A00
+# elif _WIN32_WINNT < 0x0A00
 #  undef _WIN32_WINNT
+#  define _WIN32_WINNT 0x0A00
 # endif
-# define _WIN32_WINNT 0x0A00
-# ifdef WINVER
+# ifndef _WIN32_IE
+#  define _WIN32_IE 0x0A00
+# elif _WIN32_IE < 0x0A00
+#  undef _WIN32_IE
+#  define _WIN32_IE 0x0A00
+# endif
+# ifndef WINVER
+#  define WINVER 0x0A00
+# elif WINVER < 0x0A00
 #  undef WINVER
+#  define WINVER 0x0A00
 # endif
-# define WINVER 0x0A00
 #endif
 ])
 
