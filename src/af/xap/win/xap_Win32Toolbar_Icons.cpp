@@ -215,23 +215,10 @@ static bool xap_FitIcon32(BYTE *& pixels, XAP_Win32BitmapInfo & info, LONG dstW,
 				continue;
 			}
 
-			const int x0 = x * srcW / drawW;
-			int x1 = (x + 1) * srcW / drawW;
-			const int y0 = y * srcH / drawH;
-			int y1 = (y + 1) * srcH / drawH;
-			if (x1 <= x0)
-				x1 = x0 + 1;
-			if (y1 <= y0)
-				y1 = y0 + 1;
-			if (x1 > srcW)
-				x1 = srcW;
-			if (y1 > srcH)
-				y1 = srcH;
-
 			if (!shrink)
 			{
-				int sx = x0;
-				int sy = y0;
+				int sx = x * srcW / drawW;
+				int sy = y * srcH / drawH;
 				if (sx >= srcW)
 					sx = srcW - 1;
 				if (sy >= srcH)
@@ -246,35 +233,79 @@ static bool xap_FitIcon32(BYTE *& pixels, XAP_Win32BitmapInfo & info, LONG dstW,
 				continue;
 			}
 
-			unsigned sumB = 0;
-			unsigned sumG = 0;
-			unsigned sumR = 0;
-			unsigned cover = 0;
-			unsigned area = 0;
-			for (int sy = y0; sy < y1; ++sy)
+			// Exact fractional area-average supersampling respecting real 8-bit alpha.
+			const double fx0 = static_cast<double>(x) * static_cast<double>(srcW) / static_cast<double>(drawW);
+			const double fx1 = static_cast<double>(x + 1) * static_cast<double>(srcW) / static_cast<double>(drawW);
+			const double fy0 = static_cast<double>(y) * static_cast<double>(srcH) / static_cast<double>(drawH);
+			const double fy1 = static_cast<double>(y + 1) * static_cast<double>(srcH) / static_cast<double>(drawH);
+
+			int ix0 = static_cast<int>(fx0);
+			int ix1 = static_cast<int>(fx1);
+			if (static_cast<double>(ix1) < fx1)
+				++ix1;
+			if (ix1 <= ix0)
+				ix1 = ix0 + 1;
+			if (ix1 > srcW)
+				ix1 = srcW;
+
+			int iy0 = static_cast<int>(fy0);
+			int iy1 = static_cast<int>(fy1);
+			if (static_cast<double>(iy1) < fy1)
+				++iy1;
+			if (iy1 <= iy0)
+				iy1 = iy0 + 1;
+			if (iy1 > srcH)
+				iy1 = srcH;
+
+			double sumB = 0.0;
+			double sumG = 0.0;
+			double sumR = 0.0;
+			double sumA = 0.0;
+			double totalArea = 0.0;
+			for (int sy = iy0; sy < iy1; ++sy)
 			{
-				int sourceY = topDown ? srcH - 1 - sy : sy;
-				for (int sx = x0; sx < x1; ++sx)
+				const double wy = (static_cast<double>(sy + 1) < fy1 ? static_cast<double>(sy + 1) : fy1)
+					- (static_cast<double>(sy) > fy0 ? static_cast<double>(sy) : fy0);
+				if (wy <= 0.0)
+					continue;
+				const int sourceY = topDown ? srcH - 1 - sy : sy;
+				for (int sx = ix0; sx < ix1; ++sx)
 				{
+					const double wx = (static_cast<double>(sx + 1) < fx1 ? static_cast<double>(sx + 1) : fx1)
+						- (static_cast<double>(sx) > fx0 ? static_cast<double>(sx) : fx0);
+					if (wx <= 0.0)
+						continue;
+					const double w = wx * wy;
+					totalArea += w;
 					const BYTE * in = pixels + static_cast<DWORD>(sourceY) * srcStride + static_cast<DWORD>(sx) * 4;
-					++area;
 					if (xap_IsKeyPixel(in))
 						continue;
-					sumB += in[0];
-					sumG += in[1];
-					sumR += in[2];
-					++cover;
+					const double a = (in[3] == 0) ? 255.0 : static_cast<double>(in[3]);
+					const double wa = w * (a / 255.0);
+					sumB += static_cast<double>(in[0]) * wa;
+					sumG += static_cast<double>(in[1]) * wa;
+					sumR += static_cast<double>(in[2]) * wa;
+					sumA += w * a;
 				}
 			}
-			if (cover == 0 || area == 0)
+			if (totalArea <= 0.0 || sumA <= 0.0)
 				continue;
-			unsigned alpha = cover * 255 / area;
-			if (alpha == 0)
+			int outA = static_cast<int>(sumA / totalArea + 0.5);
+			if (outA <= 0)
 				continue;
-			out[0] = static_cast<BYTE>(sumB / cover);
-			out[1] = static_cast<BYTE>(sumG / cover);
-			out[2] = static_cast<BYTE>(sumR / cover);
-			out[3] = static_cast<BYTE>(alpha);
+			if (outA > 255)
+				outA = 255;
+			const double invA = 255.0 / sumA;
+			int outB = static_cast<int>(sumB * invA + 0.5);
+			int outG = static_cast<int>(sumG * invA + 0.5);
+			int outR = static_cast<int>(sumR * invA + 0.5);
+			if (outB < 0) outB = 0; else if (outB > 255) outB = 255;
+			if (outG < 0) outG = 0; else if (outG > 255) outG = 255;
+			if (outR < 0) outR = 0; else if (outR > 255) outR = 255;
+			out[0] = static_cast<BYTE>(outB);
+			out[1] = static_cast<BYTE>(outG);
+			out[2] = static_cast<BYTE>(outR);
+			out[3] = static_cast<BYTE>(outA);
 			if (xap_IsKeyPixel(out))
 				out[2] = 0xEF;
 		}

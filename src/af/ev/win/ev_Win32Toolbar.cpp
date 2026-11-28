@@ -327,11 +327,11 @@ static int toolbarIconDpi(HWND hwnd)
 
 static int toolbarIconPx(HWND hwnd)
 {
-	int iconPx = (24 * toolbarIconDpi(hwnd) + 48) / 96;
-	if (iconPx < 24)
-		iconPx = 24;
-	if (iconPx > 64)
-		iconPx = 64;
+	int iconPx = (20 * toolbarIconDpi(hwnd) + 48) / 96;
+	if (iconPx < 20)
+		iconPx = 20;
+	if (iconPx > 48)
+		iconPx = 48;
 	return iconPx;
 }
 
