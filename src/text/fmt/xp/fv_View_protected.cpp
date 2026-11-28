@@ -667,6 +667,8 @@ bool FV_View::_MergeCells( PT_DocPosition posDestination,PT_DocPosition posSourc
 // just needs to point inside the table. 
 //
 	_deleteCellAt(posSource,sTop,sLeft);
+	posEndDestCell = m_pDoc->getStruxPosition(endDestStrux);
+	posDestination = m_pDoc->getStruxPosition(destinationSDH)+1;
 	if(posEndCell > posSource)
 	{
 //
@@ -675,6 +677,7 @@ bool FV_View::_MergeCells( PT_DocPosition posDestination,PT_DocPosition posSourc
 		PD_DocumentRange dr_dest(m_pDoc,posEndDestCell,posEndDestCell);
 		UT_DEBUGMSG(("SEVIOR: Pasting from clipboard merging cells \n"));
 		m_pApp->pasteFromClipboard(&dr_dest,true,true);
+		posDestination = m_pDoc->getStruxPosition(destinationSDH)+1;
 	}
 //
 // Expand the destination cell into the source cell
@@ -820,11 +823,12 @@ bool FV_View::_deleteCellAt(PT_DocPosition posTable, UT_sint32 row, UT_sint32 co
 bool FV_View::_changeCellTo(PT_DocPosition posTable, UT_sint32 rowold, UT_sint32 colold,
 						  UT_sint32 left, UT_sint32 right, UT_sint32 top, UT_sint32 bot)
 {
-	PT_DocPosition posCell = findCellPosAt(posTable,rowold,colold) + 1;
+	PT_DocPosition posCell = findCellPosAt(posTable,rowold,colold);
 	if(posCell == 0)
 	{
 		return false;
 	}
+	posCell += 1;
 	const PP_PropertyVector props = {
 		"left-attach", UT_std_string_sprintf("%d", left),
 		"right-attach", UT_std_string_sprintf("%d", right),
@@ -1578,10 +1582,12 @@ fp_Line * FV_View::_getNextLineInDoc(fp_Container * pCon) const
 	if(pCon->getContainerType() == FP_CONTAINER_CELL)
 	{
 		pCon = static_cast<fp_CellContainer *>(pCon)->getFirstContainer();
+		if(!pCon)
+			return nullptr;
 		if(pCon->getContainerType() == FP_CONTAINER_TABLE)
 		{
 			pCon = static_cast<fp_TableContainer *>(pCon)->getFirstContainer();
-			return _getNextLineInDoc(pCon);
+			return pCon ? _getNextLineInDoc(pCon) : nullptr;
 		}
 		return static_cast<fp_Line *>(pCon);
 	}
@@ -1614,9 +1620,16 @@ fp_Line * FV_View::_getNextLineInDoc(fp_Container * pCon) const
 	while(pNext && pNext->getContainerType() !=FP_CONTAINER_LINE)
 	{
 		pCL = static_cast<fl_ContainerLayout *>(pNext->getSectionLayout());
+		if(!pCL)
+		{
+			pNext = nullptr;
+			break;
+		}
 		pNextB = pCL->getNextBlockInDocument();
 		if(pNextB)
 			pNext = pNextB->getFirstContainer();
+		else
+			pNext = nullptr;
 	}
 	if(!pNext)
 	{
@@ -5763,7 +5776,7 @@ UT_Error FV_View::_deleteBookmark(const char* szName, bool bSignal, PT_DocPositi
 
 		if (posEnd && *posEnd > pos1)
 			(*posEnd)--;
-		if (posEnd && *posEnd > pos1)
+		if (posEnd && *posEnd > pos2)
 			(*posEnd)--;
 
 		UT_uint32 iRealDeleteCount;

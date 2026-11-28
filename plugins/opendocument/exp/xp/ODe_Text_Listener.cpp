@@ -1432,38 +1432,41 @@ void ODe_Text_Listener::_openODListItem(const PP_AttrProp* pAP) {
 
 
     if (level > m_currentListLevel) {
-        // Open a new sub-list
-
-
-        output.clear();
-        _printSpacesOffset(output);
-        
-        if(m_currentListLevel == 0) {
-            // It's a "root" list.
+        // Open nested sub-lists until we reach the desired level.
+        while (m_currentListLevel < level) {
+            output.clear();
+            _printSpacesOffset(output);
             
-            UT_ASSERT(m_pCurrentListStyle == nullptr);
+            if (m_currentListLevel == 0) {
+                // It's a "root" list.
+                UT_ASSERT(m_pCurrentListStyle == nullptr);
+                m_pCurrentListStyle = m_rAutomatiStyles.addListStyle();
+                
+                output += "<text:list text:style-name=\"";
+                output += ODe_Style_Style::convertStyleToNCName(m_pCurrentListStyle->getName()).escapeXML();
+                output += "\">\n";
+            } else {
+                // It's a sub (nested) list, it will inherit the style of its
+                // parent (root).
+                output += "<text:list>\n";
+            }
             
-            m_pCurrentListStyle = m_rAutomatiStyles.addListStyle();
+            ODe_writeUTF8String(m_pTextOutput, output);
+            m_spacesOffset++;
+            m_currentListLevel++;
             
-            output += "<text:list text:style-name=\"";
-            output += ODe_Style_Style::convertStyleToNCName(m_pCurrentListStyle->getName()).escapeXML();
-            output += "\">\n";
-            
-        } else {
-            // It's a sub (nested) list, it will inherit the style of its
-            // parent (root).
-            output += "<text:list>\n";
+            if (m_currentListLevel < level) {
+                // Intermediate level wrapper required by ODF before the next nested <text:list>.
+                output.clear();
+                _printSpacesOffset(output);
+                output += "<text:list-item>\n";
+                ODe_writeUTF8String(m_pTextOutput, output);
+                m_spacesOffset++;
+            } else {
+                // Update our list style with info regarding this level.
+                m_pCurrentListStyle->setLevelStyle(level, *pAP);
+            }
         }
-        
-        ODe_writeUTF8String(m_pTextOutput, output);
-        
-        m_spacesOffset++;
-        
-        // It's possibly a new list level style.
-        // Update our list style with info regarding this level.
-        m_pCurrentListStyle->setLevelStyle(level, *pAP);
-        
-        m_currentListLevel++;
         
     } else if (level < m_currentListLevel) {
         // Close lists until reach the desired list level.
@@ -1682,13 +1685,19 @@ void ODe_Text_Listener::_openParagraphDelayed(){
         }
         
         
-        if (m_delayedColumnBreak && !m_bAfter) {
-            pStyle->setBreakBefore("column");
-               m_delayedColumnBreak = false;
+        if (m_delayedColumnBreak) {
+            if (m_bAfter)
+                pStyle->setBreakAfter("column");
+            else
+                pStyle->setBreakBefore("column");
+            m_delayedColumnBreak = false;
         }
         
-        if (m_delayedPageBreak && !m_bAfter) {
-            pStyle->setBreakBefore("page");
+        if (m_delayedPageBreak) {
+            if (m_bAfter)
+                pStyle->setBreakAfter("page");
+            else
+                pStyle->setBreakBefore("page");
             m_delayedPageBreak = false;
         }
         

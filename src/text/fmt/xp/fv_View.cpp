@@ -2046,7 +2046,8 @@ void FV_View::toggleCase (ToggleCase c)
 			// findBlockAtPosition() returned to us is actually the block _before_ the one
 			// we are interested in
 			pBL = pBL->getNextBlockInDocument();
-			UT_return_if_fail( pBL );
+			if (!pBL)
+				break;
 			buffer.truncate(0);
 			pBL->getBlockBuf(&buffer);
 
@@ -2059,21 +2060,20 @@ void FV_View::toggleCase (ToggleCase c)
 		{
 			// workout the current case
 			UT_UCS4Char * pT = reinterpret_cast<UT_UCS4Char*>(buffer.getPointer(offset));
-			xxx_UT_DEBUGMSG(("pT 0x%x, pT + 1 0x%x\n", *pT, *(pT+1)));
 
-			if(pT && UT_UCS4_islower(*pT) && buffer.getLength() > 1 && UT_UCS4_islower (*(pT+1)))
+			if(pT && UT_UCS4_islower(*pT) && (offset + 1 < buffer.getLength()) && UT_UCS4_islower (*(pT+1)))
 			{
 				// lowercase, make first capital
 				xxx_UT_DEBUGMSG(("case 1\n"));
 				c = CASE_FIRST_CAPITAL;
 			}
-			else if(pT && !UT_UCS4_islower (*pT) && buffer.getLength() > 1 && UT_UCS4_islower (*(pT+1)))
+			else if(pT && !UT_UCS4_islower (*pT) && (offset + 1 < buffer.getLength()) && UT_UCS4_islower (*(pT+1)))
 			{
 				// first capital, make upper
 				xxx_UT_DEBUGMSG(("case 2\n"));
 				c = CASE_UPPER;
 			}
-			else if(pT && buffer.getLength() == 1 && UT_UCS4_islower (*pT))
+			else if(pT && (offset + 1 == buffer.getLength()) && UT_UCS4_islower (*pT))
 			{
 				// single lowercase letter
 				xxx_UT_DEBUGMSG(("case 3\n"));
@@ -2090,11 +2090,13 @@ void FV_View::toggleCase (ToggleCase c)
 		}
 		if(pBL == nullptr)
 		{
-			return;
+			break;
 		}
 		if(pBL->getContainerType() != FL_CONTAINER_BLOCK)
 		{
 			pBL = static_cast<fl_ContainerLayout *>(pBL)->getNextBlockInDocument();
+			if(!pBL)
+				break;
 		}
 
 		const PP_AttrProp * pSpanAPAfter = nullptr;
@@ -8948,6 +8950,7 @@ bool FV_View::setCellFormat(const PP_PropertyVector & properties, FormatTable ap
 	{
 		// Allow table updates
 		m_pDoc->setDontImmediatelyLayout(false);
+		m_pDoc->enableListUpdates();
 
 		// Signal PieceTable Changes have finished
 		_restorePieceTableState();
@@ -8959,6 +8962,13 @@ bool FV_View::setCellFormat(const PP_PropertyVector & properties, FormatTable ap
 
 	// Need this to trigger a table update!
 	_changeCellParams(posTable, tableSDH);
+	auto cleanupCellFormat = [&]() {
+		_restoreCellParams(posTable, tableSDH);
+		m_pDoc->setDontImmediatelyLayout(false);
+		m_pDoc->enableListUpdates();
+		_restorePieceTableState();
+		clearCursorWait();
+	};
 	
 	// The Format Selection case needs some special attention
 	if (applyTo == FORMAT_TABLE_SELECTION)
@@ -8976,6 +8986,7 @@ bool FV_View::setCellFormat(const PP_PropertyVector & properties, FormatTable ap
 			UT_ASSERT(endTableStrux);
 			if (endTableStrux == nullptr)
 			{
+				cleanupCellFormat();
 				return false;
 			}
 			PT_DocPosition posEndTable = m_pDoc->getStruxPosition(endTableStrux);
@@ -9077,11 +9088,7 @@ bool FV_View::setCellFormat(const PP_PropertyVector & properties, FormatTable ap
 		fp_CellContainer * cell = getCellAtPos(posStart);
 		if (!cell)
 		{
-			// Allow table updates
-			m_pDoc->setDontImmediatelyLayout(false);
-	
-			// Signal PieceTable Changes have finished
-			_restorePieceTableState();
+			cleanupCellFormat();
 			return false;		
 		}
 		UT_DEBUGMSG(("MARCM: Current cell is at (%d,%d)\n", cell->getTopAttach(), cell->getLeftAttach()));
@@ -9092,11 +9099,7 @@ bool FV_View::setCellFormat(const PP_PropertyVector & properties, FormatTable ap
 		bRet = m_pDoc->getRowsColsFromTableStrux(tableSDH, isShowRevisions(), getRevisionLevel(), &numRows, &numCols);
 		if(!bRet)
 		{
-			// Allow table updates
-			m_pDoc->setDontImmediatelyLayout(false);
-	
-			// Signal PieceTable Changes have finished
-			_restorePieceTableState();
+			cleanupCellFormat();
 			return false;
 		}	
 		UT_DEBUGMSG(("MARCM: Current table size is (%dx%d)\n", numRows, numCols));		
@@ -13576,13 +13579,21 @@ bool FV_View::insertFootnote(bool bFootnote)
 	{
 		attrs[3] = "Footnote Reference";
 		if (_insertField("footnote_ref", attrs) == false)
+		{
+			m_pDoc->endUserAtomicGlob();
+			_restorePieceTableState();
 			return false;
+		}
 	}
 	else
 	{
 		attrs[3] = "Endnote Reference";
 		if (_insertField("endnote_ref", attrs) == false)
+		{
+			m_pDoc->endUserAtomicGlob();
+			_restorePieceTableState();
 			return false;
+		}
 	}
 	attrs.resize(2);
 	fl_BlockLayout * pBL;
@@ -13637,6 +13648,7 @@ bool FV_View::insertFootnote(bool bFootnote)
 	if (pAP_in) {
 		PP_AttrProp * pAP_after = pAP_in->createExactly(pAP_in->getAttributes(),pAP_in->getProperties());
 		bRet = m_pDoc->insertFmtMark(PTC_AddFmt,FanchEnd+2,pAP_after);
+		delete pAP_after;
 		UT_ASSERT(bRet);
 	}
 

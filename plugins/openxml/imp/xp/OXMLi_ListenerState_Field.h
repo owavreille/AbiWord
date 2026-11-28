@@ -39,6 +39,8 @@ public:
 	virtual void startElement (OXMLi_StartElementRequest * rqst) override;
 	virtual void endElement (OXMLi_EndElementRequest * rqst) override;
 	virtual void charData (OXMLi_CharDataRequest * rqst) override;
+private:
+	std::stack<bool> m_fldSimplePushed;
 };
 
 #endif //_OXMLI_LISTENERSTATE_FIELD_H_

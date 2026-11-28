@@ -50,6 +50,11 @@ void OXMLi_ListenerState_Field::startElement (OXMLi_StartElementRequest * rqst)
 			std::string type(instr);
 			OXML_SharedElement elem(new OXML_Element_Field("", type, ""));
 			rqst->stck->push(elem);
+			m_fldSimplePushed.push(true);
+		}
+		else
+		{
+			m_fldSimplePushed.push(false);
 		}
 		rqst->handled = true;
 	}
@@ -59,6 +64,17 @@ void OXMLi_ListenerState_Field::endElement (OXMLi_EndElementRequest * rqst)
 {
 	if (nameMatches(rqst->pName, NS_W_KEY, "fldSimple"))
 	{
+		bool pushed = false;
+		if (!m_fldSimplePushed.empty())
+		{
+			pushed = m_fldSimplePushed.top();
+			m_fldSimplePushed.pop();
+		}
+		if (!pushed)
+		{
+			rqst->handled = true;
+			return;
+		}
 		if(rqst->stck->size() < 2)
 		{
 			rqst->handled = false;

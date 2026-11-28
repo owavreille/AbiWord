@@ -38,6 +38,7 @@ IE_Exp_OpenXML_Listener::IE_Exp_OpenXML_Listener(PD_Document* doc)
 	savedSection(nullptr),
 	paragraph(nullptr),
 	savedParagraph(nullptr),
+	savedTextboxParagraph(nullptr),
 	hyperlink(nullptr),
 	textbox(nullptr),
 	bInPositionedImage(false),
@@ -46,9 +47,14 @@ IE_Exp_OpenXML_Listener::IE_Exp_OpenXML_Listener(PD_Document* doc)
 	idCount(10) //the first ten IDs are reserved for the XML file references
 {
 	document = OXML_Document::getNewInstance();
+	if (!document)
+		return;
 
 	if(!pdoc->tellListener(static_cast<PL_Listener *>(this)))
+	{
 		document = nullptr;
+		return;
+	}
 
 	if(setPageSize() != UT_OK)
 	{
@@ -58,16 +64,19 @@ IE_Exp_OpenXML_Listener::IE_Exp_OpenXML_Listener(PD_Document* doc)
 	{
 		UT_DEBUGMSG(("FRT: ERROR, Adding Document Styles Failed\n"));
 		document = nullptr;
+		return;
 	}
 	if(addLists() != UT_OK)
 	{
 		UT_DEBUGMSG(("FRT: ERROR, Adding Lists Failed\n"));
 		document = nullptr;
+		return;
 	}
 	if(addImages() != UT_OK)
 	{
 		UT_DEBUGMSG(("FRT: ERROR, Adding Images Failed\n"));
 		document = nullptr;
+		return;
 	}
 }
 
@@ -242,6 +251,8 @@ bool IE_Exp_OpenXML_Listener::populate(fl_ContainerLayout* /* sfh */, const PX_C
 								}
 							}
 
+							if (bInHyperlink && hyperlink)
+								return hyperlink->appendElement(shared_element_field) == UT_OK;
 							return paragraph->appendElement(shared_element_field) == UT_OK;
 						}
 					}
@@ -298,7 +309,12 @@ bool IE_Exp_OpenXML_Listener::populate(fl_ContainerLayout* /* sfh */, const PX_C
 					OXML_Element_Run* element_run = new OXML_Element_Run(getNextId());
 					OXML_SharedElement shared_element_run(static_cast<OXML_Element*>(element_run));
 
-					if(paragraph->appendElement(shared_element_run) != UT_OK)
+					if (bInHyperlink && hyperlink)
+					{
+						if (hyperlink->appendElement(shared_element_run) != UT_OK)
+							return false;
+					}
+					else if(paragraph->appendElement(shared_element_run) != UT_OK)
 						return false;
 
 					OXML_Element_Image* element_image = new OXML_Element_Image(getNextId());
@@ -789,6 +805,10 @@ bool IE_Exp_OpenXML_Listener::populateStrux(pf_Frag_Strux* sdh, const PX_ChangeR
 				auto cell = m_cellStack.top();
 				return cell->appendElement(shared_table) == UT_OK;
 			}
+			if(bInTextbox && textbox)
+			{
+				return textbox->appendElement(shared_table) == UT_OK;
+			}
 
 			return section->appendElement(shared_table) == UT_OK;
 		}
@@ -943,6 +963,7 @@ bool IE_Exp_OpenXML_Listener::populateStrux(pf_Frag_Strux* sdh, const PX_ChangeR
 
 			if(bInTextbox)
 			{
+				savedTextboxParagraph = paragraph;
 				textbox = new OXML_Element_TextBox(getNextId());
 				OXML_SharedElement shared_textbox(static_cast<OXML_Element*>(textbox));
 
@@ -1071,7 +1092,11 @@ bool IE_Exp_OpenXML_Listener::populateStrux(pf_Frag_Strux* sdh, const PX_ChangeR
 		case PTX_EndFrame:
 		{
 			if(bInTextbox)
+			{
 				bInTextbox = false;
+				paragraph = savedTextboxParagraph;
+				savedTextboxParagraph = nullptr;
+			}
 			bInPositionedImage = false;
 			return true;
 		}
@@ -1155,6 +1180,8 @@ UT_Error IE_Exp_OpenXML_Listener::addDocumentStyles()
 	PT_AttrPropIndex api = pdoc->getAttrPropIndex();
 	bool bHaveProp = pdoc->getAttrProp(api, &pAP);
 
+	if(!document)
+		return UT_ERROR;
 	if(!bHaveProp || !pAP)
 		return UT_OK;
 
@@ -1240,6 +1267,8 @@ UT_Error IE_Exp_OpenXML_Listener::addLists()
 	PT_AttrPropIndex api = pdoc->getAttrPropIndex();
 	bool bHaveProp = pdoc->getAttrProp(api, &pAP);
 
+	if(!document)
+		return UT_ERROR;
 	if(!bHaveProp || !pAP)
 		return UT_OK;
 
@@ -1276,6 +1305,8 @@ UT_Error IE_Exp_OpenXML_Listener::addLists()
 
 UT_Error IE_Exp_OpenXML_Listener::addImages()
 {
+	if(!document)
+		return UT_ERROR;
 	UT_Error err = UT_OK;
 
 	const char* szName = nullptr;

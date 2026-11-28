@@ -1979,6 +1979,7 @@ static std::string noteIdForWord(const char* id)
 
 UT_Error IE_Exp_OpenXML::startFootnote(const char* id)
 {
+	m_imageRelPart = "footnotes.xml.rels";
 	std::string str("<w:footnote w:id=\"");
 	str += noteIdForWord(id);
 	str += "\">";
@@ -1990,6 +1991,7 @@ UT_Error IE_Exp_OpenXML::startFootnote(const char* id)
  */
 UT_Error IE_Exp_OpenXML::finishFootnote()
 {
+	m_imageRelPart.clear();
 	return writeTargetStream(TARGET_FOOTNOTE, "</w:footnote>");
 }
 
@@ -1998,6 +2000,7 @@ UT_Error IE_Exp_OpenXML::finishFootnote()
  */
 UT_Error IE_Exp_OpenXML::startEndnote(const char* id)
 {
+	m_imageRelPart = "endnotes.xml.rels";
 	std::string str("<w:endnote w:id=\"");
 	str += noteIdForWord(id);
 	str += "\">";
@@ -2009,6 +2012,7 @@ UT_Error IE_Exp_OpenXML::startEndnote(const char* id)
  */
 UT_Error IE_Exp_OpenXML::finishEndnote()
 {
+	m_imageRelPart.clear();
 	return writeTargetStream(TARGET_ENDNOTE, "</w:endnote>");
 }
 
@@ -2089,6 +2093,7 @@ static std::string oxmlInitials(const char* author, const char* stored)
 
 UT_Error IE_Exp_OpenXML::startComment(const char* id, OXML_Section* section)
 {
+	m_imageRelPart = "comments.xml.rels";
 	const gchar* author = nullptr;
 	const gchar* date = nullptr;
 	const gchar* initials = nullptr;
@@ -2112,6 +2117,7 @@ UT_Error IE_Exp_OpenXML::startComment(const char* id, OXML_Section* section)
 
 UT_Error IE_Exp_OpenXML::finishComment(OXML_Section* section)
 {
+	m_imageRelPart.clear();
 	UT_Error err = writeTargetStream(TARGET_COMMENT, "</w:comment>");
 	if (err != UT_OK || !section)
 		return err;

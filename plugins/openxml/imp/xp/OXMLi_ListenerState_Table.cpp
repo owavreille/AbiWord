@@ -56,6 +56,7 @@ void OXMLi_ListenerState_Table::startElement (OXMLi_StartElementRequest * rqst)
 		auto table = m_tableStack.top();
 		OXML_Element_Row* pRow = new OXML_Element_Row("", table.get());
 		m_rowStack.push(pRow);
+		m_rowHeightSeenStack.push(false);
 		OXML_SharedElement row(pRow);
 		rqst->stck->push(row);
 		rqst->handled = true;
@@ -205,6 +206,10 @@ void OXMLi_ListenerState_Table::startElement (OXMLi_StartElementRequest * rqst)
 			{
 				UT_DEBUGMSG(("FRT:OpenXML importer can't set table-row-heights:%s\n", rowHeights.c_str()));
 			}
+			else if(!m_rowHeightSeenStack.empty())
+			{
+				m_rowHeightSeenStack.top() = true;
+			}
 		}
 		rqst->handled = true;
 	}
@@ -272,8 +277,13 @@ void OXMLi_ListenerState_Table::startElement (OXMLi_StartElementRequest * rqst)
 		std::string styleValue = "1"; //single line border by default
 		if(val)
 		{
-			if(!strcmp(val, "dashed"))
-				styleValue = "0"; 
+			if(!strcmp(val, "none") || !strcmp(val, "nil"))
+				styleValue = "0";
+			else if(!strcmp(val, "dotted"))
+				styleValue = "2";
+			else if(!strcmp(val, "dashed") || !strcmp(val, "dashSmallGap") ||
+			        !strcmp(val, "dotDash") || !strcmp(val, "dotDotDash"))
+				styleValue = "3";
 		}
 
 		ret = element->setProperty(borderStyle, styleValue);
@@ -411,6 +421,21 @@ void OXMLi_ListenerState_Table::endElement (OXMLi_EndElementRequest * rqst)
 		rqst->stck->pop(); //pop row
 		OXML_SharedElement table = rqst->stck->top();
 		table->appendElement(row);
+		if(!m_rowHeightSeenStack.empty())
+		{
+			if(!m_rowHeightSeenStack.top() && !m_tableStack.empty())
+			{
+				auto curTable = m_tableStack.top();
+				const gchar* tableRowHeights = nullptr;
+				UT_Error ret = curTable->getProperty("table-row-heights", tableRowHeights);
+				if((ret != UT_OK) || !tableRowHeights)
+					tableRowHeights = "";
+				std::string rowHeights(tableRowHeights);
+				rowHeights += "/";
+				curTable->setProperty("table-row-heights", rowHeights);
+			}
+			m_rowHeightSeenStack.pop();
+		}
 		m_rowStack.pop();
 		rqst->handled = true;
 	}

@@ -82,6 +82,7 @@ private:
 	OXML_Section* savedSection;
 	OXML_Element_Paragraph* paragraph;
 	OXML_Element_Paragraph* savedParagraph;
+	OXML_Element_Paragraph* savedTextboxParagraph;
 
 	std::stack<OXML_Element_Table*> m_tableStack;
 	std::stack<OXML_Element_Row*> m_rowStack;

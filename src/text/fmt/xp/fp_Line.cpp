@@ -646,7 +646,7 @@ bool fp_Line::canDrawBotBorder(void) const
   if(pMyCon == nullptr)
     return false;
   fp_Container * pNext = pLast->getNextContainerInSection();
-  if(pNext == nullptr)
+  if(pNext == nullptr || pNext->getContainerType() != FP_CONTAINER_LINE)
     return true;
   fp_Line * pNextL = static_cast<fp_Line *>(pNext);
   if(pNextL->getContainer() == nullptr)
@@ -654,7 +654,7 @@ bool fp_Line::canDrawBotBorder(void) const
   if(pNextL->getContainer() != pMyCon)
     return true;
   fl_BlockLayout * pNextBlock = pNextL->getBlock();
-  if(pNextBlock->canMergeBordersWithPrev())
+  if(pNextBlock && pNextBlock->canMergeBordersWithPrev())
     return false;
   return (pLast == this);
 }
@@ -731,12 +731,12 @@ UT_sint32  fp_Line::getColumnGap(void) const
 bool fp_Line::containsOffset(PT_DocPosition blockOffset)
 {
 	fp_Run * pRun = getFirstVisRun();
-	if(blockOffset < pRun->getBlockOffset())
+	if(!pRun || blockOffset < pRun->getBlockOffset())
 	{
 		return false;
 	}
 	pRun = getLastVisRun();
-	if(blockOffset > (pRun->getBlockOffset() + pRun->getLength()))
+	if(!pRun || blockOffset > (pRun->getBlockOffset() + pRun->getLength()))
 	{
 		return false;
 	}
@@ -1606,6 +1606,11 @@ void fp_Line::recalcHeight(fp_Run * pLastRun)
 				pPrev->setDescent(iNewDescent);
 				pPrev->setScreenHeight(-1);
 			}
+			clearScreen();
+			setHeight(iNewHeight);
+			m_iScreenHeight = -1;
+			m_iAscent = iNewAscent;
+			m_iDescent = iNewDescent;
 			return;
 		}
 		else if(iNewHeight < pPrev->getHeight())
@@ -2218,12 +2223,12 @@ void fp_Line::draw(GR_Graphics* pG)
 
 		da.yoff += pRun->getY();
 		// shortcircuit drawing if we're not included in the dirty region
-		UT_Rect runRect(da.xoff, da.yoff, pRun->getWidth(), pRun->getHeight());
+		UT_Rect runRect(da.xoff, da.yoff - pRun->getAscent(), pRun->getWidth(), pRun->getHeight());
 
 		if (pRect == nullptr || pRect->intersectsRect(&runRect))
 			pRun->draw(&da);
 
-		da.xoff -= pRun->getX();
+		da.xoff = my_xoff;
 		da.yoff -= pRun->getY();
 	}
 //
@@ -3466,7 +3471,8 @@ bool fp_Line::recalculateFields(UT_uint32 iUpdateCount)
 		if (pRun->getType() == FPRUN_FIELD)
 		{
 			fp_FieldRun* pFieldRun = static_cast<fp_FieldRun*>(pRun);
-			if(iUpdateCount && (iUpdateCount % pFieldRun->needsFrequentUpdates()))
+			UT_uint32 iFreq = pFieldRun->needsFrequentUpdates();
+			if(iUpdateCount && (!iFreq || (iUpdateCount % iFreq)))
 				continue;
 			bool bSizeChanged = pFieldRun->calculateValue();
 
@@ -4401,7 +4407,7 @@ fp_Run * fp_Line::getLastVisRun()
 fp_Run * fp_Line::getFirstVisRun()
 {
 	if(!m_iRunsRTLcount)
-		return nullptr;
+		return getFirstRun();
 
 	_createMapOfRuns();
 	return m_vecRuns.getNthItem(s_pMapOfRunsV2L[0]);

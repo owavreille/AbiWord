@@ -405,10 +405,13 @@ void ODi_TextContent_ListenerState::startElement (const gchar* pName,
     } else if (!strcmp(pName, "text:a")) {
         
         _flush();
-        const PP_PropertyVector xlink_atts = {
-            "xlink:href", UT_getAttribute("xlink:href", ppAtts)
-        };
-        m_pAbiDocument->appendObject(PTO_Hyperlink, xlink_atts);
+        const gchar * pHref = UT_getAttribute("xlink:href", ppAtts);
+        if (pHref) {
+            const PP_PropertyVector xlink_atts = {
+                "xlink:href", pHref
+            };
+            m_pAbiDocument->appendObject(PTO_Hyperlink, xlink_atts);
+        }
         
     } else if (!strcmp(pName, "text:bookmark")) {
         
@@ -428,9 +431,9 @@ void ODi_TextContent_ListenerState::startElement (const gchar* pName,
         _flush ();
         const gchar * pAttr = UT_getAttribute ("text:name", ppAtts);
         const gchar* xmlid = UT_getAttribute("xml:id", ppAtts);
-        xmlidMapForBookmarks[pAttr] = ( xmlid ? xmlid : "" );
         
         if(pAttr) {
+            xmlidMapForBookmarks[pAttr] = ( xmlid ? xmlid : "" );
             _insertBookmark (pAttr, "start", xmlid );
         } else {
             UT_ASSERT_HARMLESS(UT_SHOULD_NOT_HAPPEN);
@@ -440,20 +443,18 @@ void ODi_TextContent_ListenerState::startElement (const gchar* pName,
 
         _flush ();
         const gchar * pAttr = UT_getAttribute ("text:name", ppAtts);
-        std::string xmlid = "";
-        
-
-        if( const gchar* t = UT_getAttribute("xml:id", ppAtts))
-        {
-            xmlid = t;
-        }
-        else
-        {
-            xmlid = xmlidMapForBookmarks[pAttr];
-        }
-        xmlidMapForBookmarks.erase(pAttr);
         
         if(pAttr) {
+            std::string xmlid = "";
+            if( const gchar* t = UT_getAttribute("xml:id", ppAtts))
+            {
+                xmlid = t;
+            }
+            else
+            {
+                xmlid = xmlidMapForBookmarks[pAttr];
+            }
+            xmlidMapForBookmarks.erase(pAttr);
             _insertBookmark (pAttr, "end", xmlid.c_str() );
         } else {
             UT_ASSERT_HARMLESS(UT_SHOULD_NOT_HAPPEN);
@@ -488,7 +489,7 @@ void ODi_TextContent_ListenerState::startElement (const gchar* pName,
             type = "page_count";
         else if(!strcmp(pName, "text:file-name")){
         	const gchar * pDisplay = UT_getAttribute ("text:display", ppAtts);
-        	if (!strcmp(pDisplay, "name-and-extension"))
+        	if (pDisplay && !strcmp(pDisplay, "name-and-extension"))
         		type = "short_file_name";
         	else type = "file_name";
         }

@@ -87,7 +87,11 @@ private:
 	UT_Rect               m_recDoc;
 
 	// autoscroll stuff
+	void				  _stopAutoScroll(void);
 	UT_Timer *			  m_pAutoScrollTimer;
+	UT_Worker *			  m_pScrollWorker;
+	bool				  m_bScrollRunning;
+	UT_sint32			  m_iScrollExtra;
 	UT_sint32			  m_xLastMouse;
 	UT_sint32			  m_yLastMouse;
 

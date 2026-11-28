@@ -559,6 +559,7 @@ UT_uint64 ODe_Style_Style::equivalenceHash() const {
         ode_hash_str(h, p.m_marginBottom);
         ode_hash_str(h, p.m_keepWithNext);
         ode_hash_str(h, p.m_breakBefore);
+        ode_hash_str(h, p.m_breakAfter);
         ode_hash_str(h, p.m_writingMode);
         ode_hash_str(h, p.m_borderMerge);
         ode_hash_str(h, p.m_borderLeft);
@@ -832,6 +833,13 @@ void ODe_Style_Style::setBreakBefore(const gchar* pBreakBefore) {
         m_pParagraphProps = new ParagraphProps(m_defaultStyle);
     }
     m_pParagraphProps->m_breakBefore = pBreakBefore;
+}
+
+void ODe_Style_Style::setBreakAfter(const gchar* pBreakAfter) {
+    if (m_pParagraphProps == nullptr) {
+        m_pParagraphProps = new ParagraphProps(m_defaultStyle);
+    }
+    m_pParagraphProps->m_breakAfter = pBreakAfter;
 }
 
 
@@ -1249,6 +1257,7 @@ bool ODe_Style_Style::ParagraphProps::isEmpty() const {
              m_marginBottom.empty() &&
              m_keepWithNext.empty() &&
              m_breakBefore.empty() &&
+             m_breakAfter.empty() &&
              m_writingMode.empty()) &&
              m_borderMerge.empty() &&
              m_borderLeft.empty() &&
@@ -1639,6 +1648,7 @@ write(UT_UTF8String& rOutput, const UT_UTF8String& rSpacesOffset) const {
     ODe_writeAttribute(rOutput, "fo:margin-bottom", m_marginBottom);
     ODe_writeAttribute(rOutput, "fo:keep-with-next", m_keepWithNext);
     ODe_writeAttribute(rOutput, "fo:break-before", m_breakBefore);
+    ODe_writeAttribute(rOutput, "fo:break-after", m_breakAfter);
     ODe_writeAttribute(rOutput, "style:writing-mode", m_writingMode);
     ODe_writeAttribute(rOutput, "fo:border-left", m_borderLeft);
     ODe_writeAttribute(rOutput, "fo:border-right", m_borderRight);
@@ -1700,6 +1710,7 @@ ODe_Style_Style::ParagraphProps& ODe_Style_Style::ParagraphProps::operator=(
     m_marginBottom = rParagraphProps.m_marginBottom;
     m_keepWithNext = rParagraphProps.m_keepWithNext;
     m_breakBefore = rParagraphProps.m_breakBefore;
+    m_breakAfter = rParagraphProps.m_breakAfter;
     m_writingMode = rParagraphProps.m_writingMode;
     m_borderMerge = rParagraphProps.m_borderMerge;
     m_borderLeft = rParagraphProps.m_borderLeft;
@@ -1736,6 +1747,7 @@ bool ODe_Style_Style::ParagraphProps::operator==(
         m_marginBottom    == rParagraphProps.m_marginBottom &&
         m_keepWithNext    == rParagraphProps.m_keepWithNext &&
         m_breakBefore     == rParagraphProps.m_breakBefore &&
+        m_breakAfter      == rParagraphProps.m_breakAfter &&
         m_writingMode     == rParagraphProps.m_writingMode &&
         m_borderMerge     == rParagraphProps.m_borderMerge &&
         m_borderLeft      == rParagraphProps.m_borderLeft &&

@@ -117,6 +117,7 @@ public:
     const UT_UTF8String& getFontName();
 
     void setBreakBefore(const gchar* pBreakBefore);
+    void setBreakAfter(const gchar* pBreakAfter);
     void setColumnWidth(const gchar* pColumnWidth);
     void setRelColumnWidth(const gchar* pRelColumnWidth);
     void setRelTableWidth(const gchar* pRelTableWidth);
@@ -222,6 +223,7 @@ private:
         UT_UTF8String m_marginBottom;    // fo:margin-bottom
         UT_UTF8String m_keepWithNext;    // fo:keep-with-next
         UT_UTF8String m_breakBefore;     // fo:break-before
+        UT_UTF8String m_breakAfter;      // fo:break-after
         UT_UTF8String m_writingMode;     // style:writing-mode
         UT_UTF8String m_borderMerge;     // style:join-border
         UT_UTF8String m_borderLeft;      // fo:border-left

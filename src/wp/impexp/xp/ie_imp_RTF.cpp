@@ -2468,14 +2468,14 @@ void IE_Imp_RTF::HandleAnnotation(void)
 		ann_attrs[2] = PT_PROPS_ATTRIBUTE_NAME;
 		UT_sint32 k = 0;
 		std::string sProperties;
-		for(k=0; k<i;k++)
+		for(k=0; k + 1 < i; )
 		{
 			sProperties += pszAnn[k];
 			k++;
 			sProperties += ":";
 			sProperties += pszAnn[k];
 			k++;
-			if(k < i)
+			if(k + 1 < i)
 				sProperties += ";";
 		}
 		ann_attrs[3] = sProperties.c_str();
@@ -4054,20 +4054,20 @@ gchar *IE_Imp_RTF::_parseFldinstBlock (UT_ByteBuf & _buf, gchar *xmlField, bool 
 
 			const char * s = href.c_str();
 
-			if(*s != '#' && !UT_go_path_is_uri(s))
+			if(*s != '#' && !UT_go_path_is_uri(s) && !m_hyperlinkBase.empty())
 			{
 				// TODO we are dealing with a relative URL; until AW
 				// can handle relative URLs we will convert it into an
 				// absolute one
 				full_href = m_hyperlinkBase;
-				const char * s2 = full_href.c_str();
+				const char lastChar = full_href[full_href.size() - 1];
 
-				if(*s != '/' && s2[strlen(s2)-1] != '/')
+				if(*s != '/' && lastChar != '/')
 				{
 					full_href += '/';
 					full_href += s;
 				}
-				else if(*s == '/' && s2[strlen(s2)-1] == '/')
+				else if(*s == '/' && lastChar == '/')
 				{
 					full_href += (s+1);
 				}
@@ -8509,11 +8509,17 @@ bool IE_Imp_RTF::HandleListLevel(RTF_msword97_list * pList, UT_uint32 levelCount
 			}
 			if(strcmp(reinterpret_cast<char*>(&keyword[0]),"levelnumbers") == 0)
 			{
-				szLevelNumbers = getCharsInsideBrace();
+				const char * pszNums = getCharsInsideBrace();
+				if (!pszNums)
+					return false;
+				szLevelNumbers = pszNums;
 			}
 			else if(strcmp(reinterpret_cast<char*>(&keyword[0]),"leveltext") == 0)
 			{
-				szLevelText = getCharsInsideBrace();
+				const char * pszText = getCharsInsideBrace();
+				if (!pszText)
+					return false;
+				szLevelText = pszText;
 			}
 			else
 			{
@@ -8530,12 +8536,10 @@ bool IE_Imp_RTF::HandleListLevel(RTF_msword97_list * pList, UT_uint32 levelCount
 			{
 				return false;
 			}
-			if(strcmp(reinterpret_cast<char*>(&keyword[0]),"levelnfc") == 0) // RTF list Type
+			if(strcmp(reinterpret_cast<char*>(&keyword[0]),"levelnfc") == 0 ||
+			   strcmp(reinterpret_cast<char*>(&keyword[0]),"levelnfcn") == 0) // RTF list Type
 			{
 				pLevel->m_RTFListType = static_cast<UT_uint32>(parameter);
-			}
-			else if(strcmp(reinterpret_cast<char*>(&keyword[0]),"levelnfcn") == 0)  // Not in my docs
-			{
 			}
 			else if(strcmp(reinterpret_cast<char*>(&keyword[0]),"leveljc") == 0) // Justification
 			{
@@ -8573,7 +8577,7 @@ bool IE_Imp_RTF::HandleListLevel(RTF_msword97_list * pList, UT_uint32 levelCount
 			}
 			else if(strcmp(reinterpret_cast<char*>(&keyword[0]), "levelnorestart") ==0)
 			{
-				pLevel->m_bRestart = (parameter == 1);
+				pLevel->m_bRestart = (parameter == 0);
 			}
 //
 // OK parse againgst all the character and allowed paragraph properties.
@@ -11337,6 +11341,7 @@ IE_Imp_RTF::RTFTokenType IE_Imp_RTF::NextToken (unsigned char *pKeyword, UT_sint
  */
 bool IE_Imp_RTF::HandleBookmark (RTFBookmarkType type)
 {
+	FlushStoredChars();
 	UT_UTF8String bookmarkName;
 
 	xxx_UT_DEBUGMSG(("hub: HandleBookmark of type %d\n", type));

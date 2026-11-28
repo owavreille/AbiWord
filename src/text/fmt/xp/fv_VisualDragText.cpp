@@ -52,6 +52,9 @@ FV_VisualDragText::FV_VisualDragText (FV_View * pView)
 	  m_bCursorDrawn(false),
 	  m_recCursor(0,0,0,0),
 	  m_pAutoScrollTimer(nullptr),
+	  m_pScrollWorker(nullptr),
+	  m_bScrollRunning(false),
+	  m_iScrollExtra(0),
 	  m_xLastMouse(1),
 	  m_yLastMouse(1),
 	  m_bDoingCopy(false),
@@ -61,14 +64,27 @@ FV_VisualDragText::FV_VisualDragText (FV_View * pView)
 	UT_ASSERT_HARMLESS(pView);
 }
 
-FV_VisualDragText::~FV_VisualDragText()
+void FV_VisualDragText::_stopAutoScroll(void)
 {
-	DELETEP(m_pDragImage);
 	if(m_pAutoScrollTimer != nullptr)
 	{
 		m_pAutoScrollTimer->stop();
 		DELETEP(m_pAutoScrollTimer);
 	}
+	if(m_pScrollWorker != nullptr)
+	{
+		m_pScrollWorker->stop();
+		DELETEP(m_pScrollWorker);
+	}
+	m_bScrollRunning = false;
+	m_iScrollExtra = 0;
+}
+
+FV_VisualDragText::~FV_VisualDragText()
+{
+	_stopAutoScroll();
+	DELETEP(m_pDragImage);
+	DELETEP(m_pDocUnderCursor);
 }
 
 bool FV_VisualDragText::isActive(void) const
@@ -95,10 +111,6 @@ void FV_VisualDragText::setMode(FV_VisualDragMode iEditMode)
 	}
 }
 
-static UT_sint32 iExtra = 0;
-static bool bScrollRunning = false;
-static UT_Worker * s_pScroll = nullptr;
-
 void FV_VisualDragText::_actuallyScroll(UT_Worker * pWorker)
 {
 	UT_return_if_fail(pWorker);
@@ -107,6 +119,11 @@ void FV_VisualDragText::_actuallyScroll(UT_Worker * pWorker)
 
 	FV_VisualDragText * pVis = static_cast<FV_VisualDragText *>(pWorker->getInstanceData());
 	UT_return_if_fail(pVis);
+	if (!pVis->isActive())
+	{
+		pVis->_stopAutoScroll();
+		return;
+	}
 	FV_View * pView = pVis->m_pView;
 	pVis->getGraphics()->setClipRect(&pVis->m_recCurFrame);
 	pView->updateScreen(false);
@@ -143,14 +160,14 @@ void FV_VisualDragText::_actuallyScroll(UT_Worker * pWorker)
 		        UT_sint32 yscroll = abs(y);
 			if(yscroll < minScroll)
 			    yscroll = minScroll;
-			pView->cmdScroll(AV_SCROLLCMD_LINEUP, static_cast<UT_uint32>( yscroll) + iExtra);
+			pView->cmdScroll(AV_SCROLLCMD_LINEUP, static_cast<UT_uint32>( yscroll) + pVis->m_iScrollExtra);
 		}
 		else if(bScrollDown)
 		{
 		        UT_sint32 yscroll = y - pView->getWindowHeight();
 			if(yscroll < minScroll)
 			    yscroll = minScroll;
-			pView->cmdScroll(AV_SCROLLCMD_LINEDOWN, static_cast<UT_uint32>(yscroll) + iExtra);
+			pView->cmdScroll(AV_SCROLLCMD_LINEDOWN, static_cast<UT_uint32>(yscroll) + pVis->m_iScrollExtra);
 		}
 		if(bScrollLeft)
 		{
@@ -161,26 +178,10 @@ void FV_VisualDragText::_actuallyScroll(UT_Worker * pWorker)
 			pView->cmdScroll(AV_SCROLLCMD_LINERIGHT, static_cast<UT_uint32>(x -pView->getWindowWidth()));
 		}
 		pVis->drawImage();
-#if 0
-		PT_DocPosition posAtXY = pVis->getPosFromXY(x,y);
-		pView->_setPoint(posAtXY);
-		pVis->drawCursor(posAtXY);
-#endif
-		iExtra = 0;
+		pVis->m_iScrollExtra = 0;
 		return;
 	}
-	else
-	{
-		if(pVis->m_pAutoScrollTimer)
-			pVis->m_pAutoScrollTimer->stop();
-		DELETEP(pVis->m_pAutoScrollTimer);
-	}
-	s_pScroll->stop();
-	delete s_pScroll;
-	s_pScroll = nullptr;
-	bScrollRunning = false;
-	iExtra = 0;
-
+	pVis->_stopAutoScroll();
 }
 
 void FV_VisualDragText::_autoScroll(UT_Worker * pWorker)
@@ -191,28 +192,35 @@ void FV_VisualDragText::_autoScroll(UT_Worker * pWorker)
 	UT_return_if_fail(pWorker);
 	FV_VisualDragText * pVis = static_cast<FV_VisualDragText *>(pWorker->getInstanceData());
 	UT_return_if_fail(pVis);
-	if(bScrollRunning)
+	if (!pVis->isActive())
+	{
+		pVis->_stopAutoScroll();
+		return;
+	}
+	if(pVis->m_bScrollRunning)
 	{
 	    UT_DEBUGMSG(("Dropping VisualDragText autoscroll !!!!!!! \n"));
-	    if(iExtra < pVis->getGraphics()->tlu(600))
-	      iExtra += pVis->getGraphics()->tlu(20);
+	    if(pVis->m_iScrollExtra < pVis->getGraphics()->tlu(600))
+	      pVis->m_iScrollExtra += pVis->getGraphics()->tlu(20);
 	    return;
 	}
 
 	int inMode = UT_WorkerFactory::IDLE | UT_WorkerFactory::TIMER;
 	UT_WorkerFactory::ConstructMode outMode = UT_WorkerFactory::NONE;
-	s_pScroll = UT_WorkerFactory::static_constructor (_actuallyScroll,pVis, inMode, outMode);
+	pVis->m_pScrollWorker = UT_WorkerFactory::static_constructor (_actuallyScroll,pVis, inMode, outMode);
+	if (!pVis->m_pScrollWorker)
+		return;
 
 	// If the worker is working on a timer instead of in the idle
 	// time, set the frequency of the checks.
 	if ( UT_WorkerFactory::TIMER == outMode )
 	{
 		// this is really a timer, so it's safe to static_cast it
-		static_cast<UT_Timer*>(s_pScroll)->set(100);
+		static_cast<UT_Timer*>(pVis->m_pScrollWorker)->set(100);
 	}
-	bScrollRunning = true;
-	iExtra = 0;
-	s_pScroll->start();
+	pVis->m_bScrollRunning = true;
+	pVis->m_iScrollExtra = 0;
+	pVis->m_pScrollWorker->start();
 }
 
 void FV_VisualDragText::mouseDrag(UT_sint32 x, UT_sint32 y)
@@ -565,7 +573,7 @@ void FV_VisualDragText::clearCursor(void)
 		        getGraphics()->allCarets()->disable(true);
 		        m_pView->m_countDisable++;
 			GR_Painter painter(getGraphics());
-			painter.drawImage(m_pDocUnderCursor,m_recDoc.left,m_recCursor.top);
+			painter.drawImage(m_pDocUnderCursor,m_recDoc.left,m_recDoc.top);
 			m_bCursorDrawn = false;
 			DELETEP(m_pDocUnderCursor);
 		}
@@ -657,7 +665,9 @@ void FV_VisualDragText::getImageFromSelection(UT_sint32 x, UT_sint32 y)
 		UT_return_if_fail(pCL->getContainerType() == FL_CONTAINER_CELL);
 		fp_CellContainer * pCCon = static_cast<fp_CellContainer *>(pCL->getFirstContainer());
 		UT_return_if_fail(pCCon);
-		UT_Rect pRect = pCCon->getScreenRect().value();
+		auto optRectLow = pCCon->getScreenRect();
+		UT_return_if_fail(optRectLow.has_value());
+		UT_Rect pRect = optRectLow.value();
 		xLow = pRect.left;
 		yLow = pRect.top;
 		m_recCurFrame.left = xLow;
@@ -677,7 +687,9 @@ void FV_VisualDragText::getImageFromSelection(UT_sint32 x, UT_sint32 y)
 		UT_return_if_fail(pCL->getContainerType() == FL_CONTAINER_CELL);
 		pCCon = static_cast<fp_CellContainer *>(pCL->getFirstContainer());
 		UT_return_if_fail(pCCon);
-		pRect = pCCon->getScreenRect().value();
+		auto optRectHigh = pCCon->getScreenRect();
+		UT_return_if_fail(optRectHigh.has_value());
+		pRect = optRectHigh.value();
 		xHigh = pRect.left + pRect.width;
 		yHigh = pRect.top + pRect.height;
 		m_recCurFrame.width = xHigh - xLow;
@@ -726,7 +738,9 @@ void FV_VisualDragText::getImageFromSelection(UT_sint32 x, UT_sint32 y)
 	fp_Line * pLineLow = pRunLow->getLine();
 	fp_Run * pRunHigh = nullptr;
 	m_pView->_findPositionCoords(posHigh, bEOL, xHigh, yHigh, xCaret2, yCaret2, heightCaret, bDirection, nullptr, &pRunHigh);
+	UT_return_if_fail(pRunHigh && pLineLow);
 	fp_Line * pLineHigh = pRunHigh->getLine();
+	UT_return_if_fail(pLineHigh);
 	pPageLow = pLineLow->getPage();
 	pPageHigh = pLineHigh->getPage();
 	//
@@ -741,7 +755,7 @@ void FV_VisualDragText::getImageFromSelection(UT_sint32 x, UT_sint32 y)
 	{
 	     bOffscreen = true;
 	}
-	if(!bOffscreen && ((xLow <0) || (xHigh <0) || (xLow >  m_pView->getWindowWidth()) ||(xLow >  m_pView->getWindowWidth())))
+	if(!bOffscreen && ((xLow <0) || (xHigh <0) || (xLow >  m_pView->getWindowWidth()) || (xHigh >  m_pView->getWindowWidth())))
 	{
 	     bOffscreen = true;
 	}
@@ -1024,7 +1038,7 @@ void FV_VisualDragText::mouseCut(UT_sint32 x, UT_sint32 y)
 void FV_VisualDragText::mouseCopy(UT_sint32 x, UT_sint32 y)
 {
 	getImageFromSelection(x,y);
-	bool bPasteTableCol = (m_pView->getPrevSelectionMode() == FV_SelectionMode_TableColumn);
+	bool bPasteTableCol = (m_pView->getSelectionMode() == FV_SelectionMode_TableColumn);
 	if(!bPasteTableCol)
 	{
 		PT_DocPosition pos1 = m_pView->getSelectionAnchor();
@@ -1067,11 +1081,8 @@ PT_DocPosition FV_VisualDragText::getPosFromXY(UT_sint32 x, UT_sint32 y)
  */
 void   FV_VisualDragText::abortDrag(void)
 {
-        if(m_pAutoScrollTimer != nullptr)
-	{
-		m_pAutoScrollTimer->stop();
-		DELETEP(m_pAutoScrollTimer);
-	}
+	_stopAutoScroll();
+	DELETEP(m_pDragImage);
 	m_bSelectedRow = false;
 	bool bDidCopy = m_bDoingCopy;
 	m_bDoingCopy = false;
@@ -1090,6 +1101,11 @@ void   FV_VisualDragText::abortDrag(void)
 	m_pView->updateScreen(false);
 	getGraphics()->setClipRect(nullptr);
 	setMode(FV_VisualDrag_NOT_ACTIVE);
+	if (m_bTextCut)
+	{
+		m_pView->getDocument()->endUserAtomicGlob();
+		m_bTextCut = false;
+	}
 	if(!bDidCopy)
 	{
 	  m_pView->cmdUndo(1);
@@ -1102,11 +1118,7 @@ void   FV_VisualDragText::abortDrag(void)
  */
 void FV_VisualDragText::mouseRelease(UT_sint32 x, UT_sint32 y)
 {
-        if(m_pAutoScrollTimer != nullptr)
-	{
-		m_pAutoScrollTimer->stop();
-		DELETEP(m_pAutoScrollTimer);
-	}
+	_stopAutoScroll();
 	m_bDoingCopy = false;
 	m_bNotDraggingImage = false;
 	m_bSelectedRow = false;

@@ -41,6 +41,7 @@ public:
 private:
 	std::stack<OXML_SharedElement_Table> m_tableStack;
 	std::stack<OXML_Element_Row*> m_rowStack;
+	std::stack<bool> m_rowHeightSeenStack;
 	std::stack<OXML_SharedElement_Cell> m_cellStack;
 };
 

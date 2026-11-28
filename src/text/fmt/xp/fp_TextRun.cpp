@@ -344,10 +344,21 @@ void fp_TextRun::_lookupProperties(const PP_AttrProp * pSpanAP,
 		else if (strcmp(pszTextTransform,"uppercase") == 0)
 			setTextTransform(GR_ShapingInfo::UPPERCASE);
 		else if (strcmp(pszTextTransform,"lowercase") == 0)
-			setTextTransform(GR_ShapingInfo::LOWERCASE);							 
+			setTextTransform(GR_ShapingInfo::LOWERCASE);
+		else
+			setTextTransform(GR_ShapingInfo::NONE);
+	}
+	else
+	{
+		setTextTransform(GR_ShapingInfo::NONE);
 	}
 
-	bChanged |= (oldTextTransform != getTextTransform());
+	if (oldTextTransform != getTextTransform())
+	{
+		bChanged = true;
+		markDrawBufferDirty();
+		markWidthDirty();
+	}
 
 	if(bChanged && !bDontClear)
 		clearScreen();
@@ -1297,7 +1308,7 @@ UT_sint32 fp_TextRun::simpleRecalcWidth(UT_sint32 iLength)
 	UT_return_val_if_fail(m_pRenderInfo,0);
 	
 	m_pRenderInfo->m_iOffset = 0;
-	m_pRenderInfo->m_iLength = getLength();
+	m_pRenderInfo->m_iLength = static_cast<UT_uint32>(iLength);
 	UT_sint32 iWidth = getGraphics()->getTextWidth(*m_pRenderInfo);
 	
 	return iWidth;
@@ -2472,10 +2483,11 @@ void fp_TextRun::drawSquiggle(UT_uint32 iOffset, UT_uint32 iLen,FL_SQUIGGLE_TYPE
 		// I think this is safe, although it begs the question, why did we get called if iLen is zero?	TODO
 		return;
 	}
-	if(getLine())
+	if(!getLine())
 	{
-		getLine()->setScreenCleared(false);
+		return;
 	}
+	getLine()->setScreenCleared(false);
 	UT_sint32 xoff = 0, yoff = 0;
 	UT_sint32 iAscent = getLine()->getAscent();
 	UT_sint32 iDescent = getLine()->getDescent();
