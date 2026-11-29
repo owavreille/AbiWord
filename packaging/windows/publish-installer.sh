@@ -20,10 +20,7 @@ data = path.read_bytes()
 sys.stdout.write(hashlib.sha256(data).hexdigest() + " " + str(len(data)))' "$SETUP")
 digest=${meta%% *}
 bytes=${meta##* }
-{
-	cd "$(dirname "$SETUP")"
-	printf '%s  %s\n' "$digest" "$base"
-} > "${SETUP}.sha256"
+printf '%s  %s\n' "$digest" "$base" > "${SETUP}.sha256"
 gh release upload "$RELEASE_TAG" "$SETUP" "${SETUP}.sha256" --clobber
 if [[ "${UPDATE_NOTES:-}" != "yes" ]]; then
 	exit 0
