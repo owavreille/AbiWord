@@ -51,6 +51,12 @@ SetCompressor /SOLID lzma
 ShowInstDetails show
 ShowUninstDetails show
 BrandingText "AbiWord ${VERSION}"
+VIProductVersion "${VERSION}.0.0"
+VIAddVersionKey "ProductName" "AbiWord"
+VIAddVersionKey "FileDescription" "AbiWord"
+VIAddVersionKey "FileVersion" "${VERSION}.0.0"
+VIAddVersionKey "ProductVersion" "${VERSION}"
+VIAddVersionKey "LegalCopyright" "GPL-2.0-or-later"
 
 !define MUI_ICON "${ICON}"
 !define MUI_UNICON "${ICON}"

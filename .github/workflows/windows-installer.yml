@@ -6,8 +6,10 @@
 # Enchant/Hunspell. NSIS 3.13 est ensuite compilé sur Ubuntu :
 # les stubs viennent de l'archive officielle, makensis est natif.
 # Un push sur main remplace l'installateur de la release v3.1-windows.
-# La signature publique passe par Azure Artifact Signing (clé dans le HSM
-# Microsoft). Un PKCS#12 n'est utilisé que s'il est encore exportable.
+# La signature publique passe par SignPath.io, avec le certificat de la
+# SignPath Foundation. GitHub Actions soumet l'installateur ; la clé
+# reste dans le module de SignPath. Un PKCS#12 n'est utilisé que s'il
+# est encore exportable.
 
 name: Installateur Windows
 
@@ -173,6 +175,8 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: write
+    outputs:
+      signpath_artifact_id: ${{ steps.signpath-artifact.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v6
 
@@ -263,8 +267,16 @@ jobs:
           path: dist/AbiWord-*-windows-x64-setup.exe
           retention-days: 30
 
+      - uses: actions/upload-artifact@v7
+        id: signpath-artifact
+        with:
+          name: AbiWord-setup-for-signpath
+          path: ${{ env.SETUP }}
+          archive: false
+          retention-days: 30
+
       - name: Publier l'installateur
-        if: ${{ (github.ref == 'refs/heads/main' || github.event_name == 'release') && (vars.AZURE_CLIENT_ID == '' || vars.AZURE_TENANT_ID == '' || vars.AZURE_SUBSCRIPTION_ID == '' || vars.AZURE_SIGNING_ACCOUNT == '' || vars.AZURE_CERT_PROFILE == '') }}
+        if: ${{ (github.ref == 'refs/heads/main' || github.event_name == 'release') && (vars.SIGNPATH_ORGANIZATION_ID == '' || vars.SIGNPATH_PROJECT_SLUG == '' || vars.SIGNPATH_POLICY_SLUG == '') }}
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_SHA: ${{ github.sha }}
@@ -274,107 +286,53 @@ jobs:
         run: bash packaging/windows/publish-installer.sh
 
   sign:
-    name: Signature Azure
+    name: Signature SignPath
     needs: [tests, compile, installer]
-    if: ${{ (github.ref == 'refs/heads/main' || github.event_name == 'release') && vars.AZURE_CLIENT_ID != '' && vars.AZURE_TENANT_ID != '' && vars.AZURE_SUBSCRIPTION_ID != '' && vars.AZURE_SIGNING_ACCOUNT != '' && vars.AZURE_CERT_PROFILE != '' }}
-    runs-on: windows-2022
-    timeout-minutes: 30
+    if: ${{ (github.ref == 'refs/heads/main' || github.event_name == 'release') && vars.SIGNPATH_ORGANIZATION_ID != '' && vars.SIGNPATH_PROJECT_SLUG != '' && vars.SIGNPATH_POLICY_SLUG != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
-      id-token: write
+      actions: read
       contents: write
     steps:
       - uses: actions/checkout@v6
 
-      - uses: actions/download-artifact@v8
-        with:
-          name: windows-dist
-          path: dist/windows-x86_64
-
-      - name: Connexion Azure
-        uses: azure/login@v3
-        with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-
-      - name: Signer les programmes
-        uses: azure/artifact-signing-action@v2
-        with:
-          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT || 'https://weu.codesigning.azure.net/' }}
-          signing-account-name: ${{ vars.AZURE_SIGNING_ACCOUNT }}
-          certificate-profile-name: ${{ vars.AZURE_CERT_PROFILE }}
-          files-folder: ${{ github.workspace }}\dist\windows-x86_64
-          files-folder-filter: exe,dll
-          files-folder-recurse: true
-          file-digest: SHA256
-          timestamp-rfc3161: http://timestamp.acs.microsoft.com
-          timestamp-digest: SHA256
-          description: AbiWord
-          description-url: https://github.com/owavreille/AbiWord
-
-      - name: Installer NSIS 3.13
-        shell: pwsh
+      - name: Vérifier le jeton SignPath
+        env:
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
         run: |
-          $dest = Join-Path $env:RUNNER_TEMP "nsis.zip"
-          Invoke-WebRequest -Uri "https://sourceforge.net/projects/nsis/files/NSIS%203/3.13/nsis-3.13.zip/download" -OutFile $dest
-          $hash = (Get-FileHash $dest -Algorithm SHA256).Hash.ToLower()
-          if ($hash -ne "ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8") {
-            throw "condensat NSIS inattendu : $hash"
-          }
-          $root = Join-Path $env:RUNNER_TEMP "nsis"
-          Expand-Archive $dest $root
-          $exe = Get-ChildItem $root -Recurse -Filter makensis.exe | Select-Object -First 1
-          if (-not $exe) { throw "makensis.exe introuvable" }
-          "MAKENSIS=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8NoBOM
+          if [[ -z "${SIGNPATH_API_TOKEN:-}" ]]; then
+            echo "Le secret SIGNPATH_API_TOKEN est absent." >&2
+            exit 1
+          fi
 
-      - name: Créer l'installateur signé
-        shell: pwsh
-        run: |
-          $ac = Get-Content -Raw configure.ac
-          if ($ac -notmatch 'abi_version_major\], \[(\d+)\]') { throw "version majeure introuvable" }
-          $major = $Matches[1]
-          if ($ac -notmatch 'abi_version_minor\], \[(\d+)\]') { throw "version mineure introuvable" }
-          $minor = $Matches[1]
-          $version = "$major.$minor"
-          $out = Join-Path (Get-Location) "dist\AbiWord-$version-windows-x64-setup.exe"
-          & $env:MAKENSIS `
-            "-DVERSION=$version" `
-            "-DDIST=$(Join-Path (Get-Location) 'dist\windows-x86_64')" `
-            "-DOUTFILE=$out" `
-            "-DLICENSE=$(Join-Path (Get-Location) 'COPYING')" `
-            "-DICON_LICENSE=$(Join-Path (Get-Location) 'src\wp\ap\win\ToolbarIcons\LICENSE.icons.txt')" `
-            "-DNOTICES=$(Join-Path (Get-Location) 'packaging\windows\THIRD-PARTY-NOTICES.txt')" `
-            "-DICON=$(Join-Path (Get-Location) 'src\wp\ap\win\abiword_app_32.ico')" `
-            (Join-Path (Get-Location) "packaging\windows\abiword.nsi")
-          if ($LASTEXITCODE -ne 0) { throw "makensis a échoué : $LASTEXITCODE" }
-          "SETUP=$out" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8NoBOM
-
-      - name: Signer l'installateur
-        uses: azure/artifact-signing-action@v2
+      - name: Soumettre l'installateur à SignPath
+        id: signpath
+        uses: signpath/github-action-submit-signing-request@v3
         with:
-          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT || 'https://weu.codesigning.azure.net/' }}
-          signing-account-name: ${{ vars.AZURE_SIGNING_ACCOUNT }}
-          certificate-profile-name: ${{ vars.AZURE_CERT_PROFILE }}
-          files: ${{ env.SETUP }}
-          file-digest: SHA256
-          timestamp-rfc3161: http://timestamp.acs.microsoft.com
-          timestamp-digest: SHA256
-          description: AbiWord
-          description-url: https://github.com/owavreille/AbiWord
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: AbiWord-windows-x64-setup-signed
-          path: dist/AbiWord-*-windows-x64-setup.exe
-          retention-days: 30
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          github-artifact-id: ${{ needs.installer.outputs.signpath_artifact_id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 2400
+          output-artifact-directory: ${{ github.workspace }}/dist/signed
 
       - name: Publier l'installateur signé
         if: github.ref == 'refs/heads/main' || github.event_name == 'release'
-        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_SHA: ${{ github.sha }}
           INSTALLER_SIGNED: yes
           RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || 'v3.1-windows' }}
           UPDATE_NOTES: ${{ github.ref == 'refs/heads/main' && 'yes' || 'no' }}
-        run: bash packaging/windows/publish-installer.sh
+        run: |
+          setup=$(find dist/signed -type f -name 'AbiWord-*-windows-x64-setup.exe' -print -quit)
+          if [[ -z "$setup" ]]; then
+            echo "installateur signé introuvable" >&2
+            find dist/signed -print >&2 || true
+            exit 1
+          fi
+          export SETUP="$setup"
+          bash packaging/windows/publish-installer.sh
