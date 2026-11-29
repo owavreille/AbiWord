@@ -6,6 +6,8 @@
 # Enchant/Hunspell. NSIS 3.13 est ensuite compilé sur Ubuntu :
 # les stubs viennent de l'archive officielle, makensis est natif.
 # Un push sur main remplace l'installateur de la release v3.1-windows.
+# La signature publique passe par Azure Artifact Signing (clé dans le HSM
+# Microsoft). Un PKCS#12 n'est utilisé que s'il est encore exportable.
 
 name: Installateur Windows
 
@@ -250,84 +252,117 @@ jobs:
           retention-days: 30
 
       - name: Publier l'installateur
-        if: github.ref == 'refs/heads/main' || github.event_name == 'release'
+        if: ${{ (github.ref == 'refs/heads/main' || github.event_name == 'release') && (secrets.AZURE_CLIENT_ID == '' || secrets.AZURE_TENANT_ID == '' || secrets.AZURE_SUBSCRIPTION_ID == '' || secrets.AZURE_SIGNING_ACCOUNT == '' || secrets.AZURE_CERT_PROFILE == '') }}
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_SHA: ${{ github.sha }}
           INSTALLER_SIGNED: ${{ env.INSTALLER_SIGNED }}
           RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || 'v3.1-windows' }}
           UPDATE_NOTES: ${{ github.ref == 'refs/heads/main' && 'yes' || 'no' }}
+        run: bash packaging/windows/publish-installer.sh
+
+  sign:
+    name: Signature Azure
+    needs: [tests, compile, installer]
+    if: ${{ (github.ref == 'refs/heads/main' || github.event_name == 'release') && secrets.AZURE_CLIENT_ID != '' && secrets.AZURE_TENANT_ID != '' && secrets.AZURE_SUBSCRIPTION_ID != '' && secrets.AZURE_SIGNING_ACCOUNT != '' && secrets.AZURE_CERT_PROFILE != '' }}
+    runs-on: windows-2022
+    timeout-minutes: 30
+    permissions:
+      id-token: write
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-dist
+          path: dist/windows-x86_64
+
+      - name: Connexion Azure
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Signer les programmes
+        uses: azure/artifact-signing-action@v2
+        with:
+          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT || 'https://weu.codesigning.azure.net/' }}
+          signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_CERT_PROFILE }}
+          files-folder: ${{ github.workspace }}\dist\windows-x86_64
+          files-folder-filter: exe,dll
+          files-folder-recurse: true
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: AbiWord
+          description-url: https://github.com/owavreille/AbiWord
+
+      - name: Installer NSIS 3.13
+        shell: pwsh
         run: |
-          base=$(basename "$SETUP")
-          digest=$(sha256sum "$SETUP" | awk '{print $1}')
-          bytes=$(wc -c < "$SETUP" | tr -d ' ')
-          (
-            cd "$(dirname "$SETUP")"
-            sha256sum "$base"
-          ) > "${SETUP}.sha256"
-          gh release upload "$RELEASE_TAG" "$SETUP" "${SETUP}.sha256" --clobber
-          if [ "$UPDATE_NOTES" != "yes" ]; then
-            exit 0
-          fi
-          size=$(printf '%s' "$bytes" | python3 -c 'import sys; print(f"{int(sys.stdin.read()):,}".replace(",", " "))')
-          gh release view "$RELEASE_TAG" --json body --jq .body > /tmp/release-notes.md
-          DIGEST="$digest" SIZE="$size" NAME="$base" SOURCE_SHA="$SOURCE_SHA" python3 - <<'PY'
-          import os, re
-          digest = os.environ["DIGEST"]
-          size = os.environ["SIZE"]
-          name = os.environ["NAME"]
-          sha = os.environ["SOURCE_SHA"]
-          notes = open("/tmp/release-notes.md", encoding="utf-8").read()
-          notes, n_src = re.subn(
-              r"(?m)^Code source de l'installateur : `[^`]+`\.$",
-              f"Code source de l'installateur : `{sha}`.",
-              notes, count=1)
-          notes, n_file = re.subn(
-              r"(?m)^Installateur : `[^`]+` \([^)]+ octets\)\.$",
-              f"Installateur : `{name}` ({size} octets).",
-              notes, count=1)
-          notes, n_hash = re.subn(
-              r"(?m)^SHA-256 : `[0-9a-fA-F]+`$",
-              f"SHA-256 : `{digest}`",
-              notes, count=1)
-          if n_src != 1 or n_file != 1 or n_hash != 1:
-              raise SystemExit("notes de release : lignes de l'installateur introuvables")
-          open("/tmp/release-notes.md", "w", encoding="utf-8").write(notes)
-          PY
-          gh release edit "$RELEASE_TAG" --notes-file /tmp/release-notes.md
-          git fetch --depth=1 origin main
-          git checkout -B publish-installer FETCH_HEAD
-          DIGEST="$digest" SIZE="$size" SOURCE_SHA="$SOURCE_SHA" python3 - <<'PY'
-          import os, re
-          digest = os.environ["DIGEST"]
-          size = os.environ["SIZE"]
-          sha = os.environ["SOURCE_SHA"]
-          readme = open("README.md", encoding="utf-8").read()
-          readme, a = re.subn(
-              r"\| Taille \| [^|\n]*octets \|",
-              f"| Taille | {size} octets |", readme, count=1)
-          readme, b = re.subn(
-              r"\| SHA-256 \| `[^`]+` \|",
-              f"| SHA-256 | `{digest}` |", readme, count=1)
-          readme, c = re.subn(
-              r"\| Code source de ce binaire \| `[^`]+` \|",
-              f"| Code source de ce binaire | `{sha}` |", readme, count=1)
-          signed = os.environ.get("INSTALLER_SIGNED") == "yes"
-          signature = "Authenticode SHA-256, horodatée" if signed else "non signée"
-          readme, d = re.subn(
-              r"\| Signature \| [^|\n]* \|",
-              f"| Signature | {signature} |", readme, count=1)
-          if a != 1 or b != 1 or c != 1 or d != 1:
-              raise SystemExit("README : lignes de l'installateur introuvables")
-          open("README.md", "w", encoding="utf-8").write(readme)
-          PY
-          git add README.md
-          if git diff --cached --quiet; then
-            echo "Le README cite déjà cet installateur."
-            exit 0
-          fi
-          git -c user.name='github-actions[bot]' \
-              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-              commit -m "Mettre à jour la taille et le condensat de l'installateur publié." \
-              -m "Le binaire vient de ${SOURCE_SHA}."
-          git push origin HEAD:main
+          $dest = Join-Path $env:RUNNER_TEMP "nsis.zip"
+          Invoke-WebRequest -Uri "https://sourceforge.net/projects/nsis/files/NSIS%203/3.13/nsis-3.13.zip/download" -OutFile $dest
+          $hash = (Get-FileHash $dest -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne "ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8") {
+            throw "condensat NSIS inattendu : $hash"
+          }
+          $root = Join-Path $env:RUNNER_TEMP "nsis"
+          Expand-Archive $dest $root
+          $exe = Get-ChildItem $root -Recurse -Filter makensis.exe | Select-Object -First 1
+          if (-not $exe) { throw "makensis.exe introuvable" }
+          "MAKENSIS=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8NoBOM
+
+      - name: Créer l'installateur signé
+        shell: pwsh
+        run: |
+          $ac = Get-Content -Raw configure.ac
+          if ($ac -notmatch 'abi_version_major\], \[(\d+)\]') { throw "version majeure introuvable" }
+          $major = $Matches[1]
+          if ($ac -notmatch 'abi_version_minor\], \[(\d+)\]') { throw "version mineure introuvable" }
+          $minor = $Matches[1]
+          $version = "$major.$minor"
+          $out = Join-Path (Get-Location) "dist\AbiWord-$version-windows-x64-setup.exe"
+          & $env:MAKENSIS `
+            "-DVERSION=$version" `
+            "-DDIST=$(Join-Path (Get-Location) 'dist\windows-x86_64')" `
+            "-DOUTFILE=$out" `
+            "-DLICENSE=$(Join-Path (Get-Location) 'COPYING')" `
+            "-DICON_LICENSE=$(Join-Path (Get-Location) 'src\wp\ap\win\ToolbarIcons\LICENSE.icons.txt')" `
+            "-DNOTICES=$(Join-Path (Get-Location) 'packaging\windows\THIRD-PARTY-NOTICES.txt')" `
+            "-DICON=$(Join-Path (Get-Location) 'src\wp\ap\win\abiword_app_32.ico')" `
+            (Join-Path (Get-Location) "packaging\windows\abiword.nsi")
+          if ($LASTEXITCODE -ne 0) { throw "makensis a échoué : $LASTEXITCODE" }
+          "SETUP=$out" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8NoBOM
+
+      - name: Signer l'installateur
+        uses: azure/artifact-signing-action@v2
+        with:
+          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT || 'https://weu.codesigning.azure.net/' }}
+          signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_CERT_PROFILE }}
+          files: ${{ env.SETUP }}
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: AbiWord
+          description-url: https://github.com/owavreille/AbiWord
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: AbiWord-windows-x64-setup-signed
+          path: dist/AbiWord-*-windows-x64-setup.exe
+          retention-days: 30
+
+      - name: Publier l'installateur signé
+        if: github.ref == 'refs/heads/main' || github.event_name == 'release'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ github.sha }}
+          INSTALLER_SIGNED: yes
+          RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || 'v3.1-windows' }}
+          UPDATE_NOTES: ${{ github.ref == 'refs/heads/main' && 'yes' || 'no' }}
+        run: bash packaging/windows/publish-installer.sh

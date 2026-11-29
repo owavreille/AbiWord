@@ -48,9 +48,11 @@ L'import `.doc` lit ces documents par wv 1.2.9. Le plancher d'API reste celui de
 demande les droits d'administrateur parce qu'il copie les fichiers dans
 `Program Files`.
 
-La signature Authenticode n'est appliquée que si les secrets
-`WINDOWS_CERT_BASE64` et `WINDOWS_CERT_PASSWORD` sont présents au moment
-de la publication. Ils ne l'étaient pas pour le binaire ci-dessus.
+La signature Authenticode passe par Azure Artifact Signing. La clé reste
+dans le module de Microsoft et chaque publication horodate les programmes
+puis l'installateur. Le dépôt n'a pas encore ces secrets, donc le binaire
+ci-dessus n'est pas signé. Un ancien certificat exportable peut encore
+être fourni par `WINDOWS_CERT_BASE64` et `WINDOWS_CERT_PASSWORD`.
 
 ## Objectifs
 
