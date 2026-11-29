@@ -297,8 +297,8 @@ void XAP_Win32Dialog_About::runModal(XAP_Frame * pFrame)
 	const wchar_t * pClassName = L"AbiSource_About";
 	
 	ATOM a = UT_RegisterClassEx(CS_HREDRAW | CS_VREDRAW, s_dlgProc, pWin32App->getInstance(),
-								nullptr, LoadCursorW(nullptr, (LPCWSTR)IDC_ARROW), nullptr, nullptr,
-								nullptr, pClassName);
+								pWin32App->getIcon(), LoadCursorW(nullptr, (LPCWSTR)IDC_ARROW), nullptr,
+								pWin32App->getSmallIcon(), nullptr, pClassName);
 	if (!a)
 	{
 		DeleteObject(hfontHeading);
