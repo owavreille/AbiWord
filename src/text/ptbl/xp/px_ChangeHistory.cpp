@@ -584,13 +584,18 @@ void px_ChangeHistory::coalesceHistory(const PX_ChangeRecord * pcr)
 		case PX_ChangeRecord::PXT_DeleteSpan:
 			{
 				UT_sint32 iAdj = m_iAdjustOffset;
+				// The record to extend is the current undo tip. Invalidating
+				// the redo keeps remote records and moves the tip onto the
+				// last of those, so the index has to be taken first.
+				UT_sint32 target = m_undoPosition - 1;
 				if (pcr->isFromThisDoc())
 				{
+					target = m_undoPosition - m_iAdjustOffset - 1;
 					_invalidateRedo();
 					m_iAdjustOffset = 0;
 				}
-				UT_return_if_fail (m_undoPosition > 0);
-				PX_ChangeRecord * pcrUndo = m_vecChangeRecords.getNthItem(m_undoPosition - 1);
+				UT_return_if_fail (target >= 0);
+				PX_ChangeRecord * pcrUndo = m_vecChangeRecords.getNthItem(target);
 				UT_return_if_fail (pcrUndo);
 				UT_return_if_fail (pcr->getType() == pcrUndo->getType());
 

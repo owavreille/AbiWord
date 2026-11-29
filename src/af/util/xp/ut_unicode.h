@@ -23,6 +23,8 @@
 
 #pragma once
 #include "ut_types.h"
+#include <cstring>
+#include <string>
 
 /** contain various unicode function. Just a namespace */
 class ABI_EXPORT UT_Unicode
@@ -252,6 +254,179 @@ inline int UT_ruler_drag_slack (bool draggingMargin, int width)
 	if (!draggingMargin || width <= 0)
 		return 0;
 	return width * 2;
+}
+
+// A lost mouse capture used to release the left ruler at x = -1. The margin
+// slack is two ruler widths, so -1 still commits the drag. This x is always
+// outside that slack.
+inline int UT_ruler_capture_cancel_x (int width)
+{
+	const int slack = UT_ruler_drag_slack(true, width);
+	if (slack >= 2000000000)
+		return -2000000000;
+	return -slack - 1;
+}
+
+// m_col is incremented when a cell starts, so colAfterStart is the 1-based
+// left of the original cell. The repeated span occupies [left, left+span*repeat).
+// The next cell increments m_col and reads left = m_col-1, so m_col has to be
+// that exclusive end. Covered cells of this same span are then skipped.
+inline int UT_odt_repeated_cell_end (int colAfterStart, int span, int repeat)
+{
+	if (colAfterStart < 1)
+		colAfterStart = 1;
+	if (span < 1)
+		span = 1;
+	if (repeat < 1)
+		repeat = 1;
+	const long long end = static_cast<long long>(colAfterStart - 1)
+		+ static_cast<long long>(span) * static_cast<long long>(repeat);
+	if (end > 32767)
+		return 32767;
+	return static_cast<int>(end);
+}
+
+inline int UT_odt_covered_to_skip (int span, int repeat)
+{
+	if (span < 1)
+		span = 1;
+	if (repeat < 1)
+		repeat = 1;
+	const long long skip = static_cast<long long>(span - 1) * static_cast<long long>(repeat);
+	if (skip > 32767)
+		return 32767;
+	return static_cast<int>(skip);
+}
+
+// Expand the five predefined entities and numeric character references.
+// A name such as &foo; is left unchanged, so a document cannot supply its
+// own replacement text.
+inline std::string UT_xml_expand_predefined (const char * text, int length)
+{
+	if (!text)
+		return std::string();
+	if (length < 0)
+		length = static_cast<int>(strlen(text));
+	std::string out;
+	out.reserve(static_cast<size_t>(length > 0 ? length : 0));
+	for (int i = 0; i < length; ++i)
+	{
+		if (text[i] != '&')
+		{
+			out.push_back(text[i]);
+			continue;
+		}
+		int semi = -1;
+		const int limit = (i + 12 < length) ? i + 12 : length;
+		for (int k = i + 1; k < limit; ++k)
+		{
+			if (text[k] == ';')
+			{
+				semi = k;
+				break;
+			}
+		}
+		if (semi < 0)
+		{
+			out.push_back('&');
+			continue;
+		}
+		const int body = i + 1;
+		const int bodyLen = semi - body;
+		bool replaced = false;
+		if (bodyLen == 3 && memcmp(text + body, "amp", 3) == 0)
+		{
+			out.push_back('&');
+			replaced = true;
+		}
+		else if (bodyLen == 2 && memcmp(text + body, "lt", 2) == 0)
+		{
+			out.push_back('<');
+			replaced = true;
+		}
+		else if (bodyLen == 2 && memcmp(text + body, "gt", 2) == 0)
+		{
+			out.push_back('>');
+			replaced = true;
+		}
+		else if (bodyLen == 4 && memcmp(text + body, "quot", 4) == 0)
+		{
+			out.push_back('"');
+			replaced = true;
+		}
+		else if (bodyLen == 4 && memcmp(text + body, "apos", 4) == 0)
+		{
+			out.push_back('\'');
+			replaced = true;
+		}
+		else if (bodyLen >= 2 && text[body] == '#')
+		{
+			unsigned long cp = 0;
+			bool ok = bodyLen >= 2;
+			if (text[body + 1] == 'x' || text[body + 1] == 'X')
+			{
+				ok = bodyLen >= 3;
+				for (int k = body + 2; ok && k < semi; ++k)
+				{
+					const char c = text[k];
+					unsigned long digit = 0;
+					if (c >= '0' && c <= '9')
+						digit = static_cast<unsigned long>(c - '0');
+					else if (c >= 'a' && c <= 'f')
+						digit = static_cast<unsigned long>(c - 'a' + 10);
+					else if (c >= 'A' && c <= 'F')
+						digit = static_cast<unsigned long>(c - 'A' + 10);
+					else
+						ok = false;
+					if (ok && cp > 0x10FFFFUL / 16UL)
+						ok = false;
+					if (ok)
+						cp = cp * 16UL + digit;
+				}
+			}
+			else
+			{
+				ok = bodyLen >= 2;
+				for (int k = body + 1; ok && k < semi; ++k)
+				{
+					if (text[k] < '0' || text[k] > '9')
+						ok = false;
+					else if (cp > 0x10FFFFUL / 10UL)
+						ok = false;
+					else
+						cp = cp * 10UL + static_cast<unsigned long>(text[k] - '0');
+				}
+			}
+			if (ok && cp > 0 && cp <= 0x10FFFFUL && !(cp >= 0xD800UL && cp <= 0xDFFFUL))
+			{
+				if (cp < 0x80UL)
+					out.push_back(static_cast<char>(cp));
+				else if (cp < 0x800UL)
+				{
+					out.push_back(static_cast<char>(0xC0 | (cp >> 6)));
+					out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+				}
+				else if (cp < 0x10000UL)
+				{
+					out.push_back(static_cast<char>(0xE0 | (cp >> 12)));
+					out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+					out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+				}
+				else
+				{
+					out.push_back(static_cast<char>(0xF0 | (cp >> 18)));
+					out.push_back(static_cast<char>(0x80 | ((cp >> 12) & 0x3F)));
+					out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+					out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+				}
+				replaced = true;
+			}
+		}
+		if (!replaced)
+			out.append(text + i, static_cast<size_t>(semi - i + 1));
+		i = semi;
+	}
+	return out;
 }
 
 // Windows reports a positive iDelta for the up arrow. The spin value moves

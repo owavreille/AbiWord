@@ -29,6 +29,7 @@
 #include "ap_Win32Frame.h"
 #include "ut_Win32LocaleString.h"
 #include "ut_misc.h"
+#include "ut_unicode.h"
 #include "fv_View.h"
 
 /*****************************************************************/
@@ -168,7 +169,8 @@ LRESULT CALLBACK AP_Win32LeftRuler::_LeftRulerWndProc(HWND hwnd, UINT iMsg, WPAR
 	{
 	case WM_CAPTURECHANGED:
 		if (!pRuler->m_bReleasingCapture && reinterpret_cast<HWND>(lParam) != hwnd)
-			pRuler->mouseRelease(0, EV_EMB_BUTTON1, -1, 0);
+			pRuler->mouseRelease(0, EV_EMB_BUTTON1,
+				UT_ruler_capture_cancel_x(static_cast<int>(pRuler->getWidth())), 0);
 		return 0;
 
 	case WM_LBUTTONDOWN:

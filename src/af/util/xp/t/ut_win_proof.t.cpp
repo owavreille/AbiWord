@@ -227,6 +227,25 @@ TFTEST_MAIN("A margin drag may leave the ruler and a cell stops at the table edg
 	TFPASS(UT_cell_inside_row_span(2, 3, 2, 4));
 	TFPASS(!UT_cell_inside_row_span(1, 3, 2, 4));
 	TFPASS(!UT_cell_inside_row_span(2, 5, 2, 4));
+
+	TFPASS(UT_ruler_capture_cancel_x(40) == -81);
+	TFPASS(UT_ruler_capture_cancel_x(40) < -UT_ruler_drag_slack(true, 40));
+	TFPASS(UT_ruler_capture_cancel_x(0) < 0);
+
+	TFPASS(UT_odt_repeated_cell_end(1, 1, 1) == 1);
+	TFPASS(UT_odt_repeated_cell_end(1, 2, 1) == 2);
+	TFPASS(UT_odt_repeated_cell_end(1, 2, 2) == 4);
+	TFPASS(UT_odt_repeated_cell_end(1, 1, 2) == 2);
+	TFPASS(UT_odt_covered_to_skip(2, 2) == 2);
+	TFPASS(UT_odt_covered_to_skip(2, 1) == 1);
+	TFPASS(UT_odt_covered_to_skip(1, 4) == 0);
+
+	TFPASS(UT_xml_expand_predefined("&#38;", -1) == "&");
+	TFPASS(UT_xml_expand_predefined("&amp;", -1) == "&");
+	TFPASS(UT_xml_expand_predefined("A&amp;B", -1) == "A&B");
+	TFPASS(UT_xml_expand_predefined("&foo;", -1) == "&foo;");
+	TFPASS(UT_xml_expand_predefined("&#x26;", -1) == "&");
+	TFPASS(UT_xml_expand_predefined("plain", -1) == "plain");
 }
 
 TFTEST_MAIN("A page scale stays in range and an up arrow steps down")

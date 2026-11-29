@@ -2288,10 +2288,32 @@ bool FV_View::cmdDeleteCol(PT_DocPosition posCol)
 	// Now trigger a rebuild of the whole table by sending a changeStrux to the table strux
 	// with property table-wait-index incremented by 1 so that it is set to a value different from 0.
 	//
+	const UT_sint32 waitIndex = pTL->getTableWaitIndex();
 	PP_PropertyVector tableProps = {
-		"table-wait-index",	UT_std_string_sprintf("%d", pTL->getTableWaitIndex() + 1)
+		"table-wait-index",	UT_std_string_sprintf("%d", waitIndex + 1)
 	};
 	m_pDoc->changeStruxFmt(PTC_AddFmt, posTable, posTable, PP_NOPROPS, tableProps, PTX_SectionTable);
+	// A missing end marker used to delete the width-1 cells and then
+	// return success without renumbering the rest of the table.
+	const pf_Frag_Strux* endTableSDH = m_pDoc->getEndTableStruxFromTableStrux(tableSDH);
+	if (endTableSDH == nullptr)
+	{
+		UT_ASSERT(UT_SHOULD_NOT_HAPPEN);
+		if (waitIndex <= 0)
+		{
+			m_pDoc->changeStruxFmt(PTC_RemoveFmt, posTable, posTable, PP_NOPROPS, tableProps, PTX_SectionTable);
+		}
+		else
+		{
+			tableProps[1] = UT_std_string_sprintf("%d", waitIndex);
+			m_pDoc->changeStruxFmt(PTC_AddFmt, posTable, posTable, PP_NOPROPS, tableProps, PTX_SectionTable);
+		}
+		m_pDoc->setDontImmediatelyLayout(false);
+		_restorePieceTableState();
+		m_pDoc->endUserAtomicGlob();
+		m_pDoc->enableListUpdates();
+		return false;
+	}
 //
 // OK loop through all the rows in this column and delete the entries in the specified
 // column if the cell spans just the width of the column..
@@ -2316,14 +2338,6 @@ bool FV_View::cmdDeleteCol(PT_DocPosition posCol)
 //
 // We stop when we reach the matching endTable strux, skipping nested tables.
 //
-	const pf_Frag_Strux* endTableSDH = m_pDoc->getEndTableStruxFromTableStrux(tableSDH);
-	if(endTableSDH == nullptr)
-	{
-		//
-		// Disaster! the table structure in the piecetable is screwed.
-		// we're totally stuffed now.
-		UT_ASSERT(UT_SHOULD_NOT_HAPPEN);
-	}
 	UT_sint32 iCurLeft,iCurRight,iCurTop,iCurBot,iNewLeft,iNewRight;
 	UT_sint32 tableDepth = 0;
 	const pf_Frag_Strux* curSDH = tableSDH;

@@ -33,8 +33,13 @@
 
 // AbiWord includes
 #include "pd_Document.h"
+#include "pf_Frag.h"
+#include "pf_Frag_Strux.h"
+#include "pf_Frag_Text.h"
 #include "ut_std_string.h"
 #include "ut_unicode.h"
+
+#include <vector>
 
 
 /**
@@ -55,6 +60,8 @@ ODi_Table_ListenerState::ODi_Table_ListenerState (PD_Document* pDocument,
                                  m_cellRepeatCount(0),
                                  m_cellRepeatColSpan(1),
                                  m_cellRepeatRowSpan(1),
+                                 m_skipCoveredCols(0),
+                                 m_cellContentPos(0),
                                  m_gotAllColumnWidths(true)
 {
     if (m_rElementStack.hasElement("office:document-content")) {
@@ -94,11 +101,17 @@ void ODi_Table_ListenerState::startElement (const gchar* pName,
        _parseRowStart(ppAtts, rAction);
        
     } else if (!strcmp(pName, "table:table-cell")) {
+        m_skipCoveredCols = 0;
         _parseCellStart (ppAtts, rAction);
     }
     else if(!strcmp(pName,"table:covered-table-cell")){
         const gchar* pRepeated = UT_getAttribute("table:number-columns-repeated", ppAtts);
-        const UT_sint32 repeated = UT_repeated_count(pRepeated, 1024);
+        UT_sint32 repeated = UT_repeated_count(pRepeated, 1024);
+        if (m_skipCoveredCols > 0) {
+            const UT_sint32 skip = repeated < m_skipCoveredCols ? repeated : m_skipCoveredCols;
+            m_skipCoveredCols -= skip;
+            repeated -= skip;
+        }
         m_col += repeated;
     }
 
@@ -145,13 +158,58 @@ void ODi_Table_ListenerState::endElement (const gchar* pName,
         if (m_onFirstPass) {
             // Do nothing.
         } else {
+            std::vector<std::vector<UT_UCS4Char>> blocks;
+            if (m_cellContentPos > 0)
+            {
+                PT_DocPosition endPos = 0;
+                if (m_pAbiDocument->getBounds(true, endPos))
+                {
+                    pf_Frag * pf = m_pAbiDocument->getFragFromPosition(m_cellContentPos);
+                    if (pf && pf->getPos() < m_cellContentPos)
+                        pf = pf->getNext();
+                    int nested = 0;
+                    while (pf && pf->getPos() < endPos)
+                    {
+                        if (pf->getType() == pf_Frag::PFT_Strux)
+                        {
+                            pf_Frag_Strux * ps = static_cast<pf_Frag_Strux *>(pf);
+                            const PTStruxType kind = ps->getStruxType();
+                            if (kind == PTX_EndCell)
+                            {
+                                if (nested == 0)
+                                    break;
+                                --nested;
+                            }
+                            else if (kind == PTX_SectionTable || kind == PTX_SectionCell)
+                                ++nested;
+                            else if (kind == PTX_EndTable && nested > 0)
+                                --nested;
+                            else if (kind == PTX_Block && nested == 0)
+                                blocks.emplace_back();
+                        }
+                        else if (nested == 0 && pf->getType() == pf_Frag::PFT_Text)
+                        {
+                            if (blocks.empty())
+                                blocks.emplace_back();
+                            pf_Frag_Text * pText = static_cast<pf_Frag_Text *>(pf);
+                            const UT_UCS4Char * pChars = m_pAbiDocument->getPointer(pText->getBufIndex());
+                            if (pChars && pText->getLength() > 0)
+                                blocks.back().insert(blocks.back().end(), pChars, pChars + pText->getLength());
+                        }
+                        pf = pf->getNext();
+                    }
+                }
+            }
             m_pAbiDocument->appendStrux(PTX_EndCell, PP_NOPROPS);
-            for (UT_sint32 r = 1; r < m_cellRepeatCount; r++) {
-                m_col += m_cellRepeatColSpan;
+            const UT_sint32 span = m_cellRepeatColSpan < 1 ? 1 : m_cellRepeatColSpan;
+            const UT_sint32 repeat = m_cellRepeatCount < 1 ? 1 : m_cellRepeatCount;
+            const UT_sint32 origin = m_col > 0 ? m_col - 1 : 0;
+            for (UT_sint32 r = 1; r < repeat; r++) {
+                const UT_sint32 left = origin + r * span;
                 std::string props = UT_std_string_sprintf(
                     "top-attach: %d; bot-attach: %d; left-attach: %d; right-attach: %d",
                     m_row - 1, m_row + (m_cellRepeatRowSpan - 1),
-                    m_col - 1, m_col + (m_cellRepeatColSpan - 1));
+                    left, left + span);
                 props += m_cellRepeatStyleProps;
 
                 PP_PropertyVector cell_props;
@@ -162,10 +220,22 @@ void ODi_Table_ListenerState::endElement (const gchar* pName,
                     cell_props.push_back(m_cellRepeatDataID);
                 }
                 m_pAbiDocument->appendStrux(PTX_SectionCell, cell_props);
-                m_pAbiDocument->appendStrux(PTX_Block, PP_NOPROPS);
+                if (blocks.empty())
+                    m_pAbiDocument->appendStrux(PTX_Block, PP_NOPROPS);
+                for (const std::vector<UT_UCS4Char> & block : blocks)
+                {
+                    m_pAbiDocument->appendStrux(PTX_Block, PP_NOPROPS);
+                    if (!block.empty())
+                        m_pAbiDocument->appendSpan(block.data(), static_cast<UT_uint32>(block.size()));
+                }
                 m_pAbiDocument->appendStrux(PTX_EndCell, PP_NOPROPS);
             }
+            const int endCol = UT_odt_repeated_cell_end(m_col, span, repeat);
+            if (endCol > 0)
+                m_col = static_cast<UT_sint16>(endCol);
+            m_skipCoveredCols = UT_odt_covered_to_skip(span, repeat);
             m_cellRepeatCount = 0;
+            m_cellContentPos = 0;
         }
     }
     
@@ -296,6 +366,7 @@ void ODi_Table_ListenerState::_parseTableStart(const gchar** ppAtts,
 void ODi_Table_ListenerState::_parseRowStart (const gchar** ppAtts,
                                                  ODi_ListenerStateAction& rAction)
 {
+    m_skipCoveredCols = 0;
     if (m_onFirstPass) 
     {
         const gchar* pStyleName = UT_getAttribute("table:style-name", ppAtts);
@@ -614,6 +685,10 @@ void ODi_Table_ListenerState::_parseCellStart (const gchar** ppAtts,
             cell_props.push_back(dataID);
         }
         m_pAbiDocument->appendStrux(PTX_SectionCell, cell_props);
+        PT_DocPosition contentPos = 0;
+        m_cellContentPos = 0;
+        if (m_pAbiDocument->getBounds(true, contentPos))
+            m_cellContentPos = contentPos;
 
         // Now parse the cell text content.
         rAction.pushState("TextContent");

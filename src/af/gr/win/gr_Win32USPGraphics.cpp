@@ -2613,15 +2613,46 @@ void GR_Win32USPGraphics::_drawChars(const UT_UCS4Char* pChars,
 		bDeleteChars = true;
 	}
 
+	int stackDx[100];
+	int * pDx = nullptr;
+	bool bDeleteDx = false;
+	if (pCharWidth)
+	{
+		if (capacity > 100)
+		{
+			pDx = new int[capacity];
+			bDeleteDx = true;
+		}
+		else
+			pDx = stackDx;
+	}
+
 	UT_uint32 nUtf16 = 0;
+	UT_sint32 iwidth = 0;
+	UT_sint32 iadvance = 0;
 	for(UT_sint32 i = 0; i < iLength; ++i)
+	{
+		const UT_uint32 before = nUtf16;
 		s_storeUtf16(pwChars, nUtf16, pChars[i + iCharOffset]);
-	UT_UNUSED(pCharWidth);
+		if (!pDx)
+			continue;
+		const UT_uint32 units = nUtf16 - before;
+		if (units == 0)
+			continue;
+		iwidth += pCharWidth[i + iCharOffset];
+		const UT_sint32 next = (UT_sint32)((double)_tduX(iwidth) * m_fXYRatio);
+		const int cell = next - iadvance;
+		iadvance = next;
+		pDx[before] = UT_utf16_unit_advance(0, cell);
+		if (units > 1)
+			pDx[before + 1] = UT_utf16_unit_advance(1, cell);
+	}
 
 	// The ruler labels are plain text. ScriptStringAnalyse / ScriptStringOut /
 	// ScriptStringFree corrupt the process heap on Windows 11 (0xC0000374)
-	// as soon as the first label is drawn. ExtTextOutW draws that string;
-	// complex document text goes through renderChars.
+	// as soon as the first label is drawn. ExtTextOutW draws that string and
+	// keeps the advances the layout already measured. Complex document text
+	// on screen goes through renderChars.
 	// https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-exttextoutw
 	GR_Win32USPFont * pFont = static_cast<GR_Win32USPFont *>(m_pFont);
 	UT_Win32TraceF("chars-font font=%p len=%d", (void*)pFont, (int)nUtf16);
@@ -2634,7 +2665,7 @@ void GR_Win32USPGraphics::_drawChars(const UT_UCS4Char* pChars,
 	UT_Win32TraceF("chars x=%d y=%d len=%d hdc=%p c0=%u",
 				   x, y, (int)nUtf16, (void*)m_hdc,
 				   (nUtf16 > 0) ? (unsigned)pwChars[0] : 0);
-	BOOL drew = ExtTextOutW(m_hdc, x, y, 0, nullptr, pwChars, nUtf16, nullptr);
+	BOOL drew = ExtTextOutW(m_hdc, x, y, 0, nullptr, pwChars, nUtf16, pDx);
 	UT_Win32TraceF("chars-end drew=%d err=%lu", drew ? 1 : 0, (unsigned long)GetLastError());
 	UT_Win32TraceHeap("chars-end");
 
@@ -2644,6 +2675,8 @@ void GR_Win32USPGraphics::_drawChars(const UT_UCS4Char* pChars,
 		delete [] pwChars;
 		UT_Win32TraceHeap("chars-free");
 	}
+	if (bDeleteDx)
+		delete [] pDx;
 }
 
 void GR_Win32USPGraphics::drawChars(const UT_UCS4Char* pChars,

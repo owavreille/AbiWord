@@ -1307,10 +1307,12 @@ UT_sint32 fp_TextRun::simpleRecalcWidth(UT_sint32 iLength)
 	_refreshDrawBuffer();
 	UT_return_val_if_fail(m_pRenderInfo,0);
 	
+	const auto savedLength = m_pRenderInfo->m_iLength;
 	m_pRenderInfo->m_iOffset = 0;
 	m_pRenderInfo->m_iLength = static_cast<UT_uint32>(iLength);
 	UT_sint32 iWidth = getGraphics()->getTextWidth(*m_pRenderInfo);
-	
+	m_pRenderInfo->m_iLength = savedLength;
+
 	return iWidth;
 }
 

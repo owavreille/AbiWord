@@ -2073,7 +2073,7 @@ void FV_View::toggleCase (ToggleCase c)
 				xxx_UT_DEBUGMSG(("case 2\n"));
 				c = CASE_UPPER;
 			}
-			else if(pT && (offset + 1 == buffer.getLength()) && UT_UCS4_islower (*pT))
+			else if(pT && (offset + 1 == buffer.getLength()) && (low + 1 >= high) && UT_UCS4_islower (*pT))
 			{
 				// single lowercase letter
 				xxx_UT_DEBUGMSG(("case 3\n"));

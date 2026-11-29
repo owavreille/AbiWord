@@ -1415,8 +1415,20 @@ void ODe_AbiDocListener::_insertMath(PT_AttrPropIndex api) {
                     continue;
                 } else if (i + 8 < len && buf[i + 2] == '[' && buf[i + 3] == 'C' && buf[i + 4] == 'D' &&
                            buf[i + 5] == 'A' && buf[i + 6] == 'T' && buf[i + 7] == 'A' && buf[i + 8] == '[') {
-                    // Preserve CDATA start without prefixing
-                    output += '<';
+                    // Copy the whole section. A '<' inside CDATA is text, not a math tag.
+                    UT_uint32 end = i + 9;
+                    while (end + 2 < len && !(buf[end] == ']' && buf[end + 1] == ']' && buf[end + 2] == '>'))
+                        ++end;
+                    if (end + 2 < len)
+                        end += 3;
+                    else
+                        end = len;
+                    while (i < end) {
+                        output += buf[i];
+                        ++i;
+                    }
+                    if (i > 0)
+                        --i;
                     continue;
                 } else {
                     // Skip <!DOCTYPE ...>

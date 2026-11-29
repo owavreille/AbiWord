@@ -1150,8 +1150,11 @@ bool pt_PieceTable::deleteSpan(PT_DocPosition dpos1,
 					{
                         // UT_DEBUGMSG(("ODTCT: deleteSpan(revisions) calling realDeleteSpan %d %d\n", dpos1, dposEnd ));
                         
+						// deleteSpan already opened the multi-step undo group.
+						// Passing the same flag would open a second group, and
+						// undo stops at the inner end.
 						if(!_realDeleteSpan(dpos1, dposEnd, p_AttrProp_Before,bDeleteTableStruxes,
-											bDontGlob))
+											true))
 							return false;
 					}
 					

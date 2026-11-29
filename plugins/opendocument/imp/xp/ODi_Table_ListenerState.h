@@ -96,6 +96,8 @@ private:
     UT_sint32 m_cellRepeatCount;
     UT_sint32 m_cellRepeatColSpan;
     UT_sint32 m_cellRepeatRowSpan;
+    UT_sint32 m_skipCoveredCols;
+    UT_uint32 m_cellContentPos;
     std::string m_cellRepeatStyleProps;
     std::string m_cellRepeatDataID;
 

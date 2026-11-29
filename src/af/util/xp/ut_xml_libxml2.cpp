@@ -21,11 +21,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdarg.h>
+#include <vector>
 
 #include "ut_assert.h"
 #include "ut_debugmsg.h"
 #include "ut_string.h"
 #include "ut_std_string.h"
+#include "ut_unicode.h"
 #include "ut_xml.h"
 
 // Please keep the "/**/" to stop MSVC dependency generator complaining.
@@ -58,6 +60,35 @@ static void _startElement (void * userData, const gchar * name, const gchar ** a
   if (atts == nullptr)
     new_atts = &ptr;
 
+  std::vector<std::string> expandedValues;
+  std::vector<const gchar *> expandedAtts;
+  if (atts != nullptr)
+  {
+    int count = 0;
+    while (atts[count] != nullptr)
+      ++count;
+    bool hasEntity = false;
+    for (int i = 1; i < count; i += 2)
+    {
+      if (atts[i] != nullptr && strchr(reinterpret_cast<const char *>(atts[i]), '&') != nullptr)
+        hasEntity = true;
+    }
+    if (hasEntity)
+    {
+      expandedValues.reserve(static_cast<size_t>(count));
+      expandedAtts.reserve(static_cast<size_t>(count) + 1);
+      for (int i = 0; i < count; i += 2)
+      {
+        expandedAtts.push_back(atts[i]);
+        const char * value = atts[i + 1] != nullptr ? reinterpret_cast<const char *>(atts[i + 1]) : "";
+        expandedValues.push_back(UT_xml_expand_predefined(value, -1));
+        expandedAtts.push_back(reinterpret_cast<const gchar *>(expandedValues.back().c_str()));
+      }
+      expandedAtts.push_back(nullptr);
+      new_atts = expandedAtts.data();
+    }
+  }
+
   pXML->startElement (reinterpret_cast<const char *>(name), reinterpret_cast<const char **>(new_atts));
 }
 
@@ -75,6 +106,12 @@ static xmlEntityPtr _getEntity (void * /*userData*/, const gchar * name)
 static void _charData (void * userData, const gchar * buffer, int length)
 {
   UT_XML * pXML = reinterpret_cast<UT_XML *>(userData);
+  if (buffer != nullptr && length > 0 && memchr(buffer, '&', static_cast<size_t>(length)) != nullptr)
+  {
+    const std::string expanded = UT_xml_expand_predefined(reinterpret_cast<const char *>(buffer), length);
+    pXML->charData(expanded.c_str(), static_cast<int>(expanded.size()));
+    return;
+  }
   pXML->charData (reinterpret_cast<const char *>(buffer), length);
 }
 
@@ -229,11 +266,11 @@ UT_Error UT_XML::parse (const char * szFilename)
 			reader->closeFile ();
 			return UT_ERROR;
 		}
-		// NONET blocks external fetches. NOENT expands &amp; to '&'.
-		// Without it, libxml2 leaves the five characters &#38; in SAX
-		// attributes. Windows then treats '&' as a mnemonic and every
-		// menu label shows the leftover "#38;".
-		xmlCtxtUseOptions (ctxt, XML_PARSE_NONET | XML_PARSE_NOENT);
+		// NONET blocks external fetches. NOENT would also expand entities
+		// declared in the document. The five predefined entities and the
+		// numeric character references are expanded in the SAX callbacks,
+		// which is what menu labels need for '&'.
+		xmlCtxtUseOptions (ctxt, XML_PARSE_NONET);
 #if defined(LIBXML_VERSION) && LIBXML_VERSION >= 21200
 		xmlCtxtSetMaxAmplification (ctxt, 5);
 #endif
@@ -333,7 +370,7 @@ UT_Error UT_XML::parse (const char * buffer, UT_uint32 length)
     }
   memcpy(ctxt->sax, &hdl, sizeof(hdl));
   ctxt->userData = static_cast<void *>(this);
-  xmlCtxtUseOptions (ctxt, XML_PARSE_NONET | XML_PARSE_NOENT);
+  xmlCtxtUseOptions (ctxt, XML_PARSE_NONET);
 #if defined(LIBXML_VERSION) && LIBXML_VERSION >= 21200
   xmlCtxtSetMaxAmplification (ctxt, 5);
 #endif

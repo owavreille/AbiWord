@@ -20,6 +20,7 @@
  */
 
 #include <sstream>
+#include <vector>
 
 #include "pp_Revision.h"
 #include "pp_AttrProp.h"
@@ -1474,6 +1475,7 @@ bool PP_RevisionAttr::operator== (const PP_RevisionAttr &op2) const
 	if (m_vRev.size() != op2.m_vRev.size())
 		return false;
 
+	std::vector<char> used(op2.m_vRev.size(), 0);
 	for (size_t i = 0; i < m_vRev.size(); i++) {
 		const PP_Revision * r1 = m_vRev.at(i);
 		if (!r1)
@@ -1481,8 +1483,11 @@ bool PP_RevisionAttr::operator== (const PP_RevisionAttr &op2) const
 
 		bool bMatched = false;
 		for (size_t j = 0; j < op2.m_vRev.size(); j++) {
+			if (used[j])
+				continue;
 			const PP_Revision * r2 = op2.m_vRev.at(j);
 			if (r2 && (*r1 == *r2)) {
+				used[j] = 1;
 				bMatched = true;
 				break;
 			}
