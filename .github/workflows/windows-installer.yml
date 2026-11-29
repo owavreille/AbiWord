@@ -183,19 +183,21 @@ jobs:
 
       - name: Installer NSIS 3.13
         run: |
-          sudo apt-get update
-          sudo apt-get install -y scons g++ zlib1g-dev unzip
+          curl -fsSL -o /tmp/SCons-4.8.1-py3-none-any.whl \
+            "https://files.pythonhosted.org/packages/b8/a7/823091100c88d7d992c8c608d82a88ed59e227d13f8ccb33ea7a96d43d51/SCons-4.8.1-py3-none-any.whl"
           curl -fsSL -o /tmp/nsis-src.tar.bz2 \
             "https://sourceforge.net/projects/nsis/files/NSIS%203/3.13/nsis-3.13-src.tar.bz2/download"
           curl -fsSL -o /tmp/nsis.zip \
             "https://sourceforge.net/projects/nsis/files/NSIS%203/3.13/nsis-3.13.zip/download"
           printf '%s\n' \
+            "a4c3b434330e2d7d975002fd6783284ba348bf394db94c8f83fdc5bf69cdb8d7  /tmp/SCons-4.8.1-py3-none-any.whl" \
             "a8ffe024602d46b6d766f9e1ce30c324ad2a24daeacd3efc2642d436a0c157ac  /tmp/nsis-src.tar.bz2" \
             "ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8  /tmp/nsis.zip" \
             | sha256sum -c -
+          unzip -q /tmp/SCons-4.8.1-py3-none-any.whl -d /tmp/scons-pkg
           unzip -q /tmp/nsis.zip -d "$HOME"
           tar -xjf /tmp/nsis-src.tar.bz2 -C /tmp
-          scons -C /tmp/nsis-3.13-src \
+          PYTHONPATH=/tmp/scons-pkg python3 -m SCons -C /tmp/nsis-3.13-src \
             VERSION=3.13 \
             VER_MAJOR=3 \
             VER_MINOR=13 \
@@ -216,8 +218,18 @@ jobs:
           WINDOWS_CERT_BASE64: ${{ secrets.WINDOWS_CERT_BASE64 }}
           WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
         run: |
-          sudo apt-get update
-          sudo apt-get install -y osslsigncode file
+          if [[ -z "${WINDOWS_CERT_BASE64:-}" ]]; then
+            echo "INSTALLER_SIGNED=no" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          for attempt in 1 2 3 4 5; do
+            sudo apt-get update && sudo apt-get install -y osslsigncode file && break
+            if [[ "$attempt" -eq 5 ]]; then
+              echo "installation d'osslsigncode impossible" >&2
+              exit 1
+            fi
+            sleep $((attempt * 10))
+          done
           chmod +x packaging/windows/sign-windows.sh
           packaging/windows/sign-windows.sh dist/windows-x86_64
 
