@@ -27,6 +27,7 @@
 #ifdef TOOLKIT_WIN
 #include <io.h>
 #include <windows.h>
+#include <shellapi.h>
 #else
 // this ansi header is not available on Windows.
 // needed for close()
@@ -3147,7 +3148,23 @@ Defun1(filePreviewWeb)
 	// The browser association opens a local path. A file URI that
 	// the shell does not accept leaves the preview window empty.
 #ifdef TOOLKIT_WIN
-	bool bOk = _openURL(file.c_str());
+	// openURL() refuses .html links, since a link in a document could
+	// point at a hostile page. This file is the one we just wrote in the
+	// temp folder, so hand it to the browser association directly.
+	bool bOk = false;
+	{
+		const int needed = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, file.c_str(), -1, nullptr, 0);
+		if (needed > 0)
+		{
+			WCHAR * wide = new WCHAR[needed];
+			if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, file.c_str(), -1, wide, needed) > 0)
+			{
+				const INT_PTR res = reinterpret_cast<INT_PTR>(ShellExecuteW(GetActiveWindow(), L"open", wide, nullptr, nullptr, SW_SHOWNORMAL));
+				bOk = (res > 32);
+			}
+			delete [] wide;
+		}
+	}
 	if (!bOk)
 		bOk = _openURL(uri);
 #else
