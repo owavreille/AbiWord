@@ -524,6 +524,12 @@ UT_Error OXML_Document::serialize(IE_Exp_OpenXML* exporter)
 			if (ret != UT_OK)
 				return ret;
 		}
+		else
+		{
+			ret = it5->second->serializePendingHdrFtrContent(exporter);
+			if (ret != UT_OK)
+				return ret;
+		}
 	}
 
 	//serialize footers
@@ -540,6 +546,12 @@ UT_Error OXML_Document::serialize(IE_Exp_OpenXML* exporter)
 		{
 			it6->second->setHandledHdrFtr(true);
 			ret = it6->second->serializeFooter(exporter);
+			if (ret != UT_OK)
+				return ret;
+		}
+		else
+		{
+			ret = it6->second->serializePendingHdrFtrContent(exporter);
 			if (ret != UT_OK)
 				return ret;
 		}

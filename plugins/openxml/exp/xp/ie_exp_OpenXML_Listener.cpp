@@ -595,6 +595,9 @@ bool IE_Exp_OpenXML_Listener::populateStrux(pf_Frag_Strux* sdh, const PX_ChangeR
 	{
 		case PTX_Section:
 		{
+			// A frame opening the new story must not land in the paragraph
+			// of the previous one.
+			paragraph = nullptr;
 			section = new OXML_Section();
 			section->setTarget(TARGET_DOCUMENT);
 			OXML_SharedSection shared_section(section);
@@ -682,6 +685,9 @@ bool IE_Exp_OpenXML_Listener::populateStrux(pf_Frag_Strux* sdh, const PX_ChangeR
         {
 			OXML_SharedSection shared_section(new OXML_Section(getNextId()));
 			OXML_Section * hdrFtrSection = shared_section.get();
+			// A header picture frame comes before the first header block.
+			// The stale body paragraph took it out of the header.
+			paragraph = nullptr;
 
 			if(bHaveProp && pAP)
 			{

@@ -88,8 +88,9 @@ public:
 	UT_Error serializeProperties(IE_Exp_OpenXML* exporter, OXML_Element_Paragraph* pParagraph);
 	void applyDocumentProperties();
 
-	UT_Error serializeHeader(IE_Exp_OpenXML* exporter);
-	UT_Error serializeFooter(IE_Exp_OpenXML* exporter);
+	UT_Error serializeHeader(IE_Exp_OpenXML* exporter, bool bContentLater = false);
+	UT_Error serializeFooter(IE_Exp_OpenXML* exporter, bool bContentLater = false);
+	UT_Error serializePendingHdrFtrContent(IE_Exp_OpenXML* exporter);
 	UT_Error serializeFootnote(IE_Exp_OpenXML* exporter);
 	UT_Error serializeEndnote(IE_Exp_OpenXML* exporter);
 	UT_Error serializeComment(IE_Exp_OpenXML* exporter);
@@ -125,8 +126,10 @@ private:
 	char * m_footerIds[3];
 	int m_target;
 	bool m_handledHdrFtr;
+	int m_pendingHdrFtr; // 0 none, 1 header, 2 footer
 
 	UT_Error _setReferenceIds();
+	UT_Error _serializeHdrFtrContent(IE_Exp_OpenXML* exporter, bool bHeader, const gchar* id);
 };
 
 

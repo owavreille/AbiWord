@@ -45,7 +45,8 @@ OXML_Section::OXML_Section() :
 	m_breakType(NEXTPAGE_BREAK),
 	m_lastParagraph(nullptr),
 	m_target(0),
-	m_handledHdrFtr(false)
+	m_handledHdrFtr(false),
+	m_pendingHdrFtr(0)
 {
 	m_headerIds[0] = nullptr;
 	m_headerIds[1] = nullptr;
@@ -64,7 +65,8 @@ OXML_Section::OXML_Section(const std::string & id) :
 	m_breakType(NEXTPAGE_BREAK),
 	m_lastParagraph(nullptr),
 	m_target(0),
-	m_handledHdrFtr(false)
+	m_handledHdrFtr(false),
+	m_pendingHdrFtr(0)
 {
 	m_headerIds[0] = nullptr;
 	m_headerIds[1] = nullptr;
@@ -255,7 +257,10 @@ UT_Error OXML_Section::serializeProperties(IE_Exp_OpenXML* exporter, OXML_Elemen
 		if(header_section != nullptr)
 		{
 			header_section->setHandledHdrFtr(true);
-			err = header_section->serializeHeader(exporter);
+			// We are inside this paragraph's w:pPr. Writing the header
+			// paragraphs now reset the pPr capture, and the w:sectPr went
+			// out bare inside w:p. Only the reference is written here.
+			err = header_section->serializeHeader(exporter, true);
 			if (err != UT_OK)
 				return err;
 		}
@@ -267,7 +272,7 @@ UT_Error OXML_Section::serializeProperties(IE_Exp_OpenXML* exporter, OXML_Elemen
 		if(footer_section != nullptr)
 		{
 			footer_section->setHandledHdrFtr(true);
-			err = footer_section->serializeFooter(exporter);
+			err = footer_section->serializeFooter(exporter, true);
 			if (err != UT_OK)
 				return err;
 		}
@@ -316,7 +321,7 @@ bool OXML_Section::hasEvenPageHdrFtr() const
 /**
  * Serialize the section as a header
  */
-UT_Error OXML_Section::serializeHeader(IE_Exp_OpenXML* exporter)
+UT_Error OXML_Section::serializeHeader(IE_Exp_OpenXML* exporter, bool bContentLater)
 {
 	UT_Error ret = UT_OK;
 
@@ -358,26 +363,57 @@ UT_Error OXML_Section::serializeHeader(IE_Exp_OpenXML* exporter)
 	if(ret != UT_OK)
 		return ret;	
 
-	ret = exporter->startHeaderStream(headerId);
+	if(bContentLater)
+	{
+		m_pendingHdrFtr = 1;
+		return UT_OK;
+	}
+
+	return _serializeHdrFtrContent(exporter, true, headerId);
+}
+
+UT_Error OXML_Section::_serializeHdrFtrContent(IE_Exp_OpenXML* exporter, bool bHeader, const gchar* id)
+{
+	m_pendingHdrFtr = 0;
+	UT_Error ret = bHeader ? exporter->startHeaderStream(id)
+						   : exporter->startFooterStream(id);
 	if(ret != UT_OK)
-		return ret;	
+		return ret;
 
 	OXML_ElementVector::size_type i;
 	for (i = 0; i < m_children.size(); i++)
 	{
-		m_children[i]->setTarget(TARGET_HEADER);
+		m_children[i]->setTarget(bHeader ? TARGET_HEADER : TARGET_FOOTER);
 		ret = m_children[i]->serialize(exporter);
 		if(ret != UT_OK)
 			return ret;
 	}
 
-	return exporter->finishHeaderStream();
+	return bHeader ? exporter->finishHeaderStream()
+				   : exporter->finishFooterStream();
+}
+
+/**
+ * Writes the part of a header or footer whose reference went out
+ * inside a paragraph's section properties.
+ */
+UT_Error OXML_Section::serializePendingHdrFtrContent(IE_Exp_OpenXML* exporter)
+{
+	if(!m_pendingHdrFtr)
+		return UT_OK;
+	const gchar* id = nullptr;
+	if(getAttribute("id", id) != UT_OK || !id)
+	{
+		m_pendingHdrFtr = 0;
+		return UT_OK;
+	}
+	return _serializeHdrFtrContent(exporter, m_pendingHdrFtr == 1, id);
 }
 
 /**
  * Serialize the section as a footer
  */
-UT_Error OXML_Section::serializeFooter(IE_Exp_OpenXML* exporter)
+UT_Error OXML_Section::serializeFooter(IE_Exp_OpenXML* exporter, bool bContentLater)
 {
 	UT_Error ret = UT_OK;
 
@@ -420,20 +456,13 @@ UT_Error OXML_Section::serializeFooter(IE_Exp_OpenXML* exporter)
 	if(ret != UT_OK)
 		return ret;	
 
-	ret = exporter->startFooterStream(footerId);
-	if(ret != UT_OK)
-		return ret;	
-
-	OXML_ElementVector::size_type i;
-	for (i = 0; i < m_children.size(); i++)
+	if(bContentLater)
 	{
-		m_children[i]->setTarget(TARGET_FOOTER);
-		ret = m_children[i]->serialize(exporter);
-		if(ret != UT_OK)
-			return ret;
+		m_pendingHdrFtr = 2;
+		return UT_OK;
 	}
 
-	return exporter->finishFooterStream();
+	return _serializeHdrFtrContent(exporter, false, footerId);
 }
 
 /**

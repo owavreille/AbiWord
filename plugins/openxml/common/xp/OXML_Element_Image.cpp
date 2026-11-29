@@ -73,7 +73,9 @@ UT_Error OXML_Element_Image::serialize(IE_Exp_OpenXML* exporter)
 		extension = ".png";
 	filename += extension;
 
-	std::string relId("rId");
+	// rId1..rId5 are taken by styles, numbering, settings and the notes
+	// parts. An element id in that range gave two relationships one Id.
+	std::string relId("rIdImg");
 	relId += getId();
 
 	err = exporter->setImageRelation(filename.c_str(), relId.c_str());
@@ -86,7 +88,8 @@ UT_Error OXML_Element_Image::serialize(IE_Exp_OpenXML* exporter)
 		// image has no xpos/ypos until it is dragged, so writing those
 		// defaults put it at the origin.
 		const gchar* positionTo = nullptr;
-		const char* relativeH = "paragraph";
+		// ST_RelFromH has no "paragraph" value; Word rejects the file.
+		const char* relativeH = "column";
 		const char* relativeV = "paragraph";
 		const char* xName = "xpos";
 		const char* yName = "ypos";

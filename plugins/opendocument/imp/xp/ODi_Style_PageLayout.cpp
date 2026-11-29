@@ -169,6 +169,14 @@ void ODi_Style_PageLayout::_parseHeaderFooterProperties(const gchar** ppAtts) {
     
     const gchar* pVal = nullptr;
     pVal = UT_getAttribute ("svg:height", ppAtts);
+    if (!pVal) {
+        // LibreOffice and our own exporter give the height as fo:min-height.
+        // Ignoring it fell back to 0.5in, whatever the real footer was.
+        const gchar* pMin = UT_getAttribute ("fo:min-height", ppAtts);
+        UT_LocaleTransactor lt(LC_NUMERIC, "C");
+        if (pMin && UT_convertToDimension(pMin, DIM_IN) > 0.0)
+            pVal = pMin;
+    }
     
     if (m_rElementStack.hasElement("style:header-style")) {
         m_headerHeight = pVal ? pVal : "";

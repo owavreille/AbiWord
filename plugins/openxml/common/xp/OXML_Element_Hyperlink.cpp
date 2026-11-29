@@ -53,7 +53,7 @@ UT_Error OXML_Element_Hyperlink::serialize(IE_Exp_OpenXML* exporter)
 		if(*szValue != '#')
 		{
 			//external reference
-			std::string relId("rId");
+			std::string relId("rIdLnk");
 			relId += getId();
 
 			err = exporter->setHyperlinkRelation(TARGET, relId.c_str(), szValue, "External");

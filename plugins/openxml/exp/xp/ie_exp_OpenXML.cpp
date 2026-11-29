@@ -2990,6 +2990,7 @@ UT_Error IE_Exp_OpenXML::startContentTypes()
 	str += "<Default Extension=\"gif\" ContentType=\"image/gif\"/>";
 	str += "<Default Extension=\"tiff\" ContentType=\"image/tiff\"/>";
 	str += "<Default Extension=\"svg\" ContentType=\"image/svg+xml\"/>";
+	str += "<Default Extension=\"bmp\" ContentType=\"image/bmp\"/>";
 	str += "<Override PartName=\"/word/document.xml\" ";
 	str += "ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>";
 	str += "<Override PartName=\"/word/styles.xml\" ";

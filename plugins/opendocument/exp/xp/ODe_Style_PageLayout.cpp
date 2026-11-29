@@ -343,7 +343,11 @@ bool ODe_Style_PageLayout::write(GsfOutput* pODT,
         UT_UTF8String_sprintf(output, "%s  <style:header-footer-properties",
                               rSpacesOffset.utf8_str());
         ODe_writeAttribute(output, "fo:min-height", m_footerHeight);
-        ODe_writeAttribute(output, "style:dynamic-spacing", "true");
+        // With dynamic spacing LibreOffice lets the spacing eat the footer
+        // height and sets the text at the bottom of it, 0.5in from the paper
+        // edge. AbiWord starts the footer at the bottom margin.
+        ODe_writeAttribute(output, "fo:margin-top", "0cm");
+        ODe_writeAttribute(output, "style:dynamic-spacing", "false");
         output += "/>\n";
         ODe_writeUTF8String(pODT, output);
         
