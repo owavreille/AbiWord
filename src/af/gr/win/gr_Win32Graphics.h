@@ -49,9 +49,6 @@ public:
 	void         setHeight(UT_uint32 n)  { m_tm.tmHeight = n; }
 
 	UT_uint32	getAscent(HDC hdc, HDC printHDC);
-	// Layout units already cached. Does not query the DC: a metafile
-	// reports the screen face, which is not the ascent the line used.
-	UT_uint32	getCachedAscent() const { return static_cast<UT_uint32>(m_tm.tmAscent); }
 	UT_uint32	getDescent(HDC hdc, HDC printHDC);
 	UT_uint32	getHeight(HDC hdc, HDC printHDC);
 	UT_uint32   getUnscaledHeight() const { return m_iHeight;}
@@ -291,7 +288,6 @@ public:
 
 	virtual void          setPrintDC(HDC dc);
 	HDC                   getPrintDC() const {return m_printHDC;}
-	bool                  isPrintPreview() const {return m_bIsPreview;}
 	HDC                   getPrimaryDC() const {return m_hdc;}
 
 	void                  setPrintDCFontAllocNo(UT_uint32 i){m_iPrintDCFontAllocNo = i;}

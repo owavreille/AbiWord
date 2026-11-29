@@ -617,17 +617,7 @@ void GR_Win32Graphics::drawChar(UT_UCS4Char Char, UT_sint32 xoff, UT_sint32 yoff
 	SetTextAlign(m_hdc, TA_LEFT | TA_TOP);
 	SetBkMode(m_hdc, TRANSPARENT);		// TODO: remember and reset?
 
-	// Same rule as the USP drawer: the layout ascent, not the screen
-	// face GetTextMetrics would report on the metafile.
-	if (m_bIsPreview)
-	{
-		const UT_sint32 layoutAscent = static_cast<UT_sint32>(m_pFont->getCachedAscent());
-		yoff = _tduY(UT_preview_baseline_layout(yoff, layoutAscent));
-		if (layoutAscent > 0)
-			SetTextAlign(m_hdc, TA_LEFT | TA_BASELINE);
-	}
-	else
-		yoff = _tduY(yoff);
+	yoff = _tduY(yoff);
 
 	if(Char == 0x200B || Char == 0xFEFF
 	   /*|| Char == UCS_LIGATURE_PLACEHOLDER*/)

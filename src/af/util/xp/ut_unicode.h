@@ -58,18 +58,6 @@ inline int UT_utf16_unit_advance (int unitIndex, int cellAdvance)
 	return unitIndex == 0 ? cellAdvance : 0;
 }
 
-// Preview text is positioned by its top, and that top is already
-// baseline minus the layout ascent. The GDI face selected into the
-// metafile is taller. Adding that face ascent drops a header title
-// onto its rule and onto the page number. The recorded baseline is
-// the layout one. A missing ascent leaves the top unchanged.
-inline UT_sint32 UT_preview_baseline_layout (UT_sint32 yTop, UT_sint32 layoutAscent)
-{
-	if (layoutAscent <= 0)
-		return yTop;
-	return yTop + layoutAscent;
-}
-
 // Device Y stays page-local. Folding it with the physical page height
 // sent a picture past the paper edge back to the top.
 inline UT_sint32 UT_image_page_y (UT_sint32 yDest)
@@ -104,6 +92,52 @@ inline int UT_ui_px_at_dpi (int pxAt96, int dpi)
 	if (pxAt96 > 0 && scaled < 1)
 		return 1;
 	return scaled;
+}
+
+// Hover frame of a text or background colour button. The control is wider
+// than the icon because the arrow sits beside it. The frame is a square on
+// the icon, or a square on the arrow when the pointer is over that side.
+struct UT_HoverSquare
+{
+	int left;
+	int top;
+	int right;
+	int bottom;
+};
+
+inline UT_HoverSquare UT_toolbar_color_hover_square (int left, int top, int right, int bottom,
+													 int arrowLeft, bool pointerOverArrow)
+{
+	UT_HoverSquare box;
+	box.left = left;
+	box.top = top;
+	box.right = right;
+	box.bottom = bottom;
+	const int height = bottom - top;
+	if (height <= 0 || right <= left || arrowLeft <= left || arrowLeft >= right)
+		return box;
+
+	int spanLeft = left;
+	int spanRight = arrowLeft;
+	if (pointerOverArrow)
+	{
+		spanLeft = arrowLeft;
+		spanRight = right;
+	}
+	const int avail = spanRight - spanLeft;
+	if (avail <= 0)
+		return box;
+
+	int side = height;
+	if (side > avail)
+		side = avail;
+	const int cx = spanLeft + avail / 2;
+	const int cy = top + height / 2;
+	box.left = cx - side / 2;
+	box.top = cy - side / 2;
+	box.right = box.left + side;
+	box.bottom = box.top + side;
+	return box;
 }
 
 // A status pane used to be ten pixels per character. That width is the

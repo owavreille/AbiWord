@@ -32,11 +32,18 @@ TFTEST_MAIN("UTF-16 keeps a surrogate pair and drops an ignorable")
 	TFPASS(units[1] == 0xDE00);
 	TFPASS(UT_utf16_unit_advance(0, 12) == 12);
 	TFPASS(UT_utf16_unit_advance(1, 12) == 0);
-	// Header title at layout top 1000, layout ascent 160. A screen face
-	// ascent of 240 must not be added: that is what stacked the header.
-	TFPASS(UT_preview_baseline_layout(1000, 160) == 1160);
-	TFPASS(UT_preview_baseline_layout(1000, 0) == 1000);
-	TFPASS(UT_preview_baseline_layout(1000, -4) == 1000);
+	// Colour button 1,2..40,28 with the arrow at x=28. Hover stays a square
+	// on the icon, and a square on the arrow when the pointer is there.
+	{
+		const UT_HoverSquare icon = UT_toolbar_color_hover_square(1, 2, 40, 28, 28, false);
+		TFPASS(icon.right - icon.left == icon.bottom - icon.top);
+		TFPASS(icon.right - icon.left == 26);
+		TFPASS(icon.left == 1 && icon.top == 2);
+		const UT_HoverSquare arrow = UT_toolbar_color_hover_square(1, 2, 40, 28, 28, true);
+		TFPASS(arrow.right - arrow.left == arrow.bottom - arrow.top);
+		TFPASS(arrow.right - arrow.left == 12);
+		TFPASS(arrow.left == 28 && arrow.right == 40);
+	}
 
 	TFPASS(UT_Unicode::UCS4_to_UTF16(0x200B, units, true) == 0);
 	TFPASS(UT_Unicode::UCS4_to_UTF16(0xFEFF, units, true) == 0);

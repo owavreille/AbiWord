@@ -1633,6 +1633,19 @@ LRESULT EV_Win32Toolbar::onCustomDraw(LPNMTBCUSTOMDRAW lpcd)
 		const bool pressed = ((state & CDIS_SELECTED) != 0) || ((tbb.fsState & TBSTATE_PRESSED) != 0);
 		const bool hot = (state & CDIS_HOT) != 0;
 
+		const bool hasDropArrow = (tbb.fsStyle & TBSTYLE_DROPDOWN) != 0;
+		const int arrowW = hasDropArrow ? UT_ui_px_at_dpi(12, dpi) : 0;
+		RECT contentRc = rc;
+		RECT arrowRc = rc;
+		bool splitArrow = false;
+		if (hasDropArrow && contentRc.right - contentRc.left > arrowW + 4)
+		{
+			arrowRc.left = rc.right - arrowW - UT_ui_px_at_dpi(2, dpi);
+			arrowRc.right = rc.right - UT_ui_px_at_dpi(2, dpi);
+			contentRc.right = arrowRc.left;
+			splitArrow = arrowRc.left > rc.left && arrowRc.left < arrowRc.right;
+		}
+
 		COLORREF prevBrush = SetDCBrushColor(hdc, tc.chromeBg);
 		FillRect(hdc, &rc, dcBrush);
 
@@ -1643,42 +1656,64 @@ LRESULT EV_Win32Toolbar::onCustomDraw(LPNMTBCUSTOMDRAW lpcd)
 
 		if (!disabled && (pressed || checked || hot) && pillRc.right > pillRc.left && pillRc.bottom > pillRc.top)
 		{
-			const COLORREF fill = pressed ? tc.pressedFill : (checked ? tc.checkedFill : tc.hoverFill);
-			const int rad = UT_ui_px_at_dpi(4, dpi) * 2;
-			HBRUSH oldBrush = static_cast<HBRUSH>(SelectObject(hdc, dcBrush));
-			SetDCBrushColor(hdc, fill);
-			HPEN oldPen = nullptr;
-			COLORREF prevPen = CLR_INVALID;
-			if (checked)
+			RECT frameRc = pillRc;
+			// Text and background colour buttons are wider than the icon
+			// because of the arrow. The hover frame stays a square on the
+			// part under the pointer.
+			if (splitArrow)
 			{
-				oldPen = static_cast<HPEN>(SelectObject(hdc, GetStockObject(DC_PEN)));
-				prevPen = SetDCPenColor(hdc, tc.checkedBorder);
+				bool overArrow = false;
+				POINT cursor;
+				if (GetCursorPos(&cursor) && ScreenToClient(m_hwnd, &cursor))
+				{
+					overArrow = cursor.x >= arrowRc.left && cursor.x < rc.right
+						&& cursor.y >= rc.top && cursor.y < rc.bottom;
+				}
+				const UT_HoverSquare sq = UT_toolbar_color_hover_square(
+					pillRc.left, pillRc.top, arrowRc.right, pillRc.bottom,
+					arrowRc.left, overArrow);
+				frameRc.left = sq.left;
+				frameRc.top = sq.top;
+				frameRc.right = sq.right;
+				frameRc.bottom = sq.bottom;
 			}
-			else
+			if (frameRc.right > frameRc.left && frameRc.bottom > frameRc.top)
 			{
-				oldPen = static_cast<HPEN>(SelectObject(hdc, GetStockObject(NULL_PEN)));
+				const COLORREF fill = pressed ? tc.pressedFill : (checked ? tc.checkedFill : tc.hoverFill);
+				int rad = UT_ui_px_at_dpi(4, dpi) * 2;
+				const int side = frameRc.right - frameRc.left;
+				if (rad > side)
+					rad = side;
+				HBRUSH oldBrush = static_cast<HBRUSH>(SelectObject(hdc, dcBrush));
+				SetDCBrushColor(hdc, fill);
+				HPEN oldPen = nullptr;
+				COLORREF prevPen = CLR_INVALID;
+				if (checked)
+				{
+					oldPen = static_cast<HPEN>(SelectObject(hdc, GetStockObject(DC_PEN)));
+					prevPen = SetDCPenColor(hdc, tc.checkedBorder);
+				}
+				else
+				{
+					oldPen = static_cast<HPEN>(SelectObject(hdc, GetStockObject(NULL_PEN)));
+				}
+				// Colour buttons use a square. RoundRect bows the four corners.
+				if (splitArrow)
+					Rectangle(hdc, frameRc.left, frameRc.top, frameRc.right, frameRc.bottom);
+				else
+					RoundRect(hdc, frameRc.left, frameRc.top, frameRc.right, frameRc.bottom, rad, rad);
+				if (prevPen != CLR_INVALID)
+					SetDCPenColor(hdc, prevPen);
+				if (oldPen)
+					SelectObject(hdc, oldPen);
+				if (oldBrush)
+					SelectObject(hdc, oldBrush);
 			}
-			RoundRect(hdc, pillRc.left, pillRc.top, pillRc.right, pillRc.bottom, rad, rad);
-			if (prevPen != CLR_INVALID)
-				SetDCPenColor(hdc, prevPen);
-			if (oldPen)
-				SelectObject(hdc, oldPen);
-			if (oldBrush)
-				SelectObject(hdc, oldBrush);
 		}
 		SetDCBrushColor(hdc, prevBrush);
 
-		const bool hasDropArrow = (tbb.fsStyle & TBSTYLE_DROPDOWN) != 0;
-		const int arrowW = hasDropArrow ? UT_ui_px_at_dpi(12, dpi) : 0;
-		RECT contentRc = rc;
-		if (hasDropArrow && contentRc.right - contentRc.left > arrowW + 4)
-		{
-			RECT arrowRc = rc;
-			arrowRc.left = rc.right - arrowW - UT_ui_px_at_dpi(2, dpi);
-			arrowRc.right = rc.right - UT_ui_px_at_dpi(2, dpi);
+		if (splitArrow)
 			s_drawDropArrow(hdc, arrowRc, disabled ? tc.textDisabled : tc.textMuted, dpi);
-			contentRc.right = arrowRc.left;
-		}
 
 		const XAP_Toolbar_Id id = ItemIdFromWmCommand(cmd);
 
@@ -2582,41 +2617,53 @@ static int s_hitColor(HWND hwnd, int x, int y)
 	return -1;
 }
 
+// A wide pen on RoundRect overshoots the four corners. Four filled edges
+// meet on the square and stay inside the cell, so the next swatch cannot
+// clip them.
+static void s_squareFrame(HDC hdc, const RECT & rc, int thickness, COLORREF color)
+{
+	if (thickness < 1)
+		thickness = 1;
+	const int width = rc.right - rc.left;
+	const int height = rc.bottom - rc.top;
+	if (width <= thickness * 2 || height <= thickness * 2)
+		return;
+	HBRUSH brush = static_cast<HBRUSH>(GetStockObject(DC_BRUSH));
+	COLORREF prev = SetDCBrushColor(hdc, color);
+	RECT edge = { rc.left, rc.top, rc.right, rc.top + thickness };
+	FillRect(hdc, &edge, brush);
+	edge.top = rc.bottom - thickness;
+	edge.bottom = rc.bottom;
+	FillRect(hdc, &edge, brush);
+	edge.top = rc.top + thickness;
+	edge.bottom = rc.bottom - thickness;
+	edge.right = rc.left + thickness;
+	FillRect(hdc, &edge, brush);
+	edge.left = rc.right - thickness;
+	edge.right = rc.right;
+	FillRect(hdc, &edge, brush);
+	SetDCBrushColor(hdc, prev);
+}
+
 static void s_fillSwatch(HDC hdc, const RECT & cell, COLORREF color, bool hot, int dpi)
 {
 	const UT_Win32ThemeColors tc = UT_Win32GetThemeColors();
-	const int rad = UT_ui_px_at_dpi(3, dpi) * 2;
 	HBRUSH dcBrush = static_cast<HBRUSH>(GetStockObject(DC_BRUSH));
-	HPEN dcPen = static_cast<HPEN>(GetStockObject(DC_PEN));
 	HBRUSH oldBrush = static_cast<HBRUSH>(SelectObject(hdc, dcBrush));
-	HPEN oldPen = static_cast<HPEN>(SelectObject(hdc, dcPen));
 	COLORREF prevBrush = SetDCBrushColor(hdc, color);
-	COLORREF prevPen = SetDCPenColor(hdc, tc.border);
-
-	RoundRect(hdc, cell.left, cell.top, cell.right, cell.bottom, rad, rad);
-
-	if (hot)
-	{
-		RECT ring = cell;
-		InflateRect(&ring, 2, 2);
-		SelectObject(hdc, GetStockObject(NULL_BRUSH));
-		const COLORREF ringColor = tc.highContrast ? GetSysColor(COLOR_HIGHLIGHT) : tc.checkedBorder;
-		HPEN hotPen = CreatePen(PS_SOLID, UT_ui_px_at_dpi(2, dpi), ringColor);
-		if (hotPen)
-		{
-			SelectObject(hdc, hotPen);
-			RoundRect(hdc, ring.left, ring.top, ring.right, ring.bottom, rad + 2, rad + 2);
-			SelectObject(hdc, dcPen);
-			DeleteObject(hotPen);
-		}
-	}
-
-	SetDCPenColor(hdc, prevPen);
+	FillRect(hdc, &cell, dcBrush);
 	SetDCBrushColor(hdc, prevBrush);
-	if (oldPen)
-		SelectObject(hdc, oldPen);
 	if (oldBrush)
 		SelectObject(hdc, oldBrush);
+
+	const COLORREF ringColor = hot
+		? (tc.highContrast ? GetSysColor(COLOR_HIGHLIGHT) : tc.checkedBorder)
+		: tc.border;
+	int thickness = hot ? UT_ui_px_at_dpi(2, dpi) : 1;
+	const int side = cell.right - cell.left;
+	if (thickness > side / 4)
+		thickness = side / 4;
+	s_squareFrame(hdc, cell, thickness, ringColor);
 }
 
 static void s_paintFooter(HDC hdc, const RECT & cell, const wchar_t * text, bool hot, int dpi)
