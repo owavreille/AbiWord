@@ -618,6 +618,20 @@ void GR_Win32Graphics::drawChar(UT_UCS4Char Char, UT_sint32 xoff, UT_sint32 yoff
 	SetTextAlign(m_hdc, TA_LEFT | TA_TOP);
 	SetBkMode(m_hdc, TRANSPARENT);		// TODO: remember and reset?
 
+	// Playback of an enhanced metafile re-hints the font. A top-aligned
+	// cell then drops by the new internal leading. The baseline is a
+	// recorded coordinate, so the glyph stays with the underline.
+	if (m_bIsPreview)
+	{
+		TEXTMETRICW tm;
+		memset(&tm, 0, sizeof(tm));
+		if (GetTextMetricsW(m_hdc, &tm))
+		{
+			yoff += tm.tmAscent;
+			SetTextAlign(m_hdc, TA_LEFT | TA_BASELINE);
+		}
+	}
+
 	if(Char == 0x200B || Char == 0xFEFF
 	   /*|| Char == UCS_LIGATURE_PLACEHOLDER*/)
 		return;

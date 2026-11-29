@@ -2592,7 +2592,7 @@ void GR_Win32USPGraphics::positionToXY(const GR_RenderInfo & ri,
 void GR_Win32USPGraphics::_drawChars(const UT_UCS4Char* pChars,
 									int iCharOffset, int iLength,
 									UT_sint32 xoff, UT_sint32 yoff,
-									int * /*pCharWidth*/)
+									int * pCharWidth)
 {
 	if(!pChars || ! iLength)
 		return;
@@ -2602,19 +2602,51 @@ void GR_Win32USPGraphics::_drawChars(const UT_UCS4Char* pChars,
 		SetBkMode(m_hdc, TRANSPARENT); // this is necessary
 	}
 
-	static WCHAR buff[100];
-	WCHAR * pwChars = buff;
-    bool bDelete = false;
-	
-	if(iLength * 2 > 100)
+	const int capacity = iLength * 2;
+	WCHAR stackChars[100];
+	int stackDx[100];
+	WCHAR * pwChars = stackChars;
+	int * pDx = nullptr;
+	bool bDeleteChars = false;
+	bool bDeleteDx = false;
+
+	if(capacity > 100)
 	{
-		pwChars = new WCHAR[iLength * 2];
-		bDelete = true;
+		pwChars = new WCHAR[capacity];
+		bDeleteChars = true;
+	}
+
+	// Print preview reaches this drawer through the generic renderer, which
+	// already measured each advance. Leaving them out lets playback re-space
+	// the glyphs with a different font, so justified and formatted runs drift.
+	if(isPrintPreview() && pCharWidth)
+	{
+		if(capacity > 100)
+		{
+			pDx = new int[capacity];
+			bDeleteDx = true;
+		}
+		else
+			pDx = stackDx;
 	}
 
 	UT_uint32 nUtf16 = 0;
+	UT_sint32 iwidth = 0;
+	UT_sint32 iadvance = 0;
 	for(UT_sint32 i = 0; i < iLength; ++i)
+	{
+		const UT_uint32 before = nUtf16;
 		s_storeUtf16(pwChars, nUtf16, pChars[i + iCharOffset]);
+		if(!pDx || nUtf16 <= before)
+			continue;
+		iwidth += pCharWidth[iCharOffset + i];
+		const UT_sint32 inext = (UT_sint32)((double)_tduX(iwidth) * m_fXYRatio);
+		const int cell = inext - iadvance;
+		pDx[before] = UT_utf16_unit_advance(0, cell);
+		if(nUtf16 > before + 1)
+			pDx[before + 1] = UT_utf16_unit_advance(1, cell);
+		iadvance = inext;
+	}
 
 	// The ruler labels are plain text. ScriptStringAnalyse / ScriptStringOut /
 	// ScriptStringFree corrupt the process heap on Windows 11 (0xC0000374)
@@ -2628,19 +2660,37 @@ void GR_Win32USPGraphics::_drawChars(const UT_UCS4Char* pChars,
 
 	UT_sint32 x = (UT_sint32)((double)_tduX(xoff) * m_fXYRatio);
 	UT_sint32 y = _tduY(yoff);
+
+	// The y we receive is the top of the cell. Metafile playback re-hints the
+	// font and a top-aligned glyph drops by its new internal leading. Fonts
+	// with a different leading (bold, italic, another size) move while rules
+	// stay put. Recording the baseline keeps the ink on that line.
+	if(isPrintPreview() && (GetTextAlign(m_hdc) & TA_BASELINE) == 0)
+	{
+		TEXTMETRICW tm;
+		memset(&tm, 0, sizeof(tm));
+		if(GetTextMetricsW(m_hdc, &tm))
+		{
+			y += tm.tmAscent;
+			SetTextAlign(m_hdc, TA_LEFT | TA_BASELINE);
+		}
+	}
+
 	UT_Win32TraceF("chars x=%d y=%d len=%d hdc=%p c0=%u",
 				   x, y, (int)nUtf16, (void*)m_hdc,
 				   (nUtf16 > 0) ? (unsigned)pwChars[0] : 0);
-	BOOL drew = ExtTextOutW(m_hdc, x, y, 0, nullptr, pwChars, nUtf16, nullptr);
+	BOOL drew = ExtTextOutW(m_hdc, x, y, 0, nullptr, pwChars, nUtf16, pDx);
 	UT_Win32TraceF("chars-end drew=%d err=%lu", drew ? 1 : 0, (unsigned long)GetLastError());
 	UT_Win32TraceHeap("chars-end");
 
-	if(bDelete)
+	if(bDeleteChars)
 	{
 		UT_Win32Trace("chars-free");
 		delete [] pwChars;
 		UT_Win32TraceHeap("chars-free");
 	}
+	if(bDeleteDx)
+		delete [] pDx;
 }
 
 void GR_Win32USPGraphics::drawChars(const UT_UCS4Char* pChars,
