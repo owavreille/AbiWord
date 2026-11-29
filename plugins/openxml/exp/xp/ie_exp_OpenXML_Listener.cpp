@@ -44,6 +44,8 @@ IE_Exp_OpenXML_Listener::IE_Exp_OpenXML_Listener(PD_Document* doc)
 	bInPositionedImage(false),
 	bInHyperlink(false),
 	bInTextbox(false),
+	m_noteCellDepth(0),
+	m_noteHadTextbox(false),
 	idCount(10) //the first ten IDs are reserved for the XML file references
 {
 	document = OXML_Document::getNewInstance();
@@ -84,6 +86,37 @@ IE_Exp_OpenXML_Listener::~IE_Exp_OpenXML_Listener()
 {
 	OXML_Document::destroyInstance();
 	document = nullptr;
+}
+
+void IE_Exp_OpenXML_Listener::_rememberNoteContext()
+{
+	m_noteCellDepth = m_cellStack.size();
+	m_noteHadTextbox = bInTextbox;
+}
+
+bool IE_Exp_OpenXML_Listener::_inNoteOrComment() const
+{
+	return section && (section->getTarget() == TARGET_FOOTNOTE ||
+		section->getTarget() == TARGET_ENDNOTE ||
+		section->getTarget() == TARGET_COMMENT);
+}
+
+bool IE_Exp_OpenXML_Listener::_appendBlockToCell() const
+{
+	if (m_cellStack.empty())
+		return false;
+	if (!_inNoteOrComment())
+		return true;
+	return m_cellStack.size() > m_noteCellDepth;
+}
+
+bool IE_Exp_OpenXML_Listener::_appendBlockToTextbox() const
+{
+	if (!bInTextbox)
+		return false;
+	if (!_inNoteOrComment())
+		return true;
+	return !m_noteHadTextbox;
 }
 
 bool IE_Exp_OpenXML_Listener::populate(fl_ContainerLayout* /* sfh */, const PX_ChangeRecord* pcr)
@@ -635,15 +668,12 @@ bool IE_Exp_OpenXML_Listener::populateStrux(pf_Frag_Strux* sdh, const PX_ChangeR
 				}
 			}
 
-			bool isNoteOrComment = section && (section->getTarget() == TARGET_FOOTNOTE ||
-											   section->getTarget() == TARGET_ENDNOTE ||
-											   section->getTarget() == TARGET_COMMENT);
-			if(!isNoteOrComment && !m_cellStack.empty())
+			if(_appendBlockToCell())
 			{
 				auto cell = m_cellStack.top();
 				return cell->appendElement(shared_paragraph) == UT_OK;
 			}
-			else if(!isNoteOrComment && bInTextbox)
+			else if(_appendBlockToTextbox())
 				return textbox->appendElement(shared_paragraph) == UT_OK;
 
 			return section->appendElement(shared_paragraph) == UT_OK;
@@ -716,6 +746,7 @@ bool IE_Exp_OpenXML_Listener::populateStrux(pf_Frag_Strux* sdh, const PX_ChangeR
 		}
 		case PTX_SectionEndnote:
         {
+			_rememberNoteContext();
 			savedSection = section; //save the current section
 			savedParagraph = paragraph; //save the current paragraph
 
@@ -799,13 +830,13 @@ bool IE_Exp_OpenXML_Listener::populateStrux(pf_Frag_Strux* sdh, const PX_ChangeR
 			bool tableInTable = !m_tableStack.empty();
 			m_tableStack.push(table);
 
-			if(tableInTable)
+			if(tableInTable && _appendBlockToCell())
 			{
-				//this is a table inside another table
+				//this is a table inside another table of the same story
 				auto cell = m_cellStack.top();
 				return cell->appendElement(shared_table) == UT_OK;
 			}
-			if(bInTextbox && textbox)
+			if(_appendBlockToTextbox() && textbox)
 			{
 				return textbox->appendElement(shared_table) == UT_OK;
 			}
@@ -883,6 +914,7 @@ bool IE_Exp_OpenXML_Listener::populateStrux(pf_Frag_Strux* sdh, const PX_ChangeR
 		}
 		case PTX_SectionFootnote:
         {
+			_rememberNoteContext();
 			savedSection = section; //save the current section
 			savedParagraph = paragraph; //save the current paragraph
 
@@ -952,7 +984,7 @@ bool IE_Exp_OpenXML_Listener::populateStrux(pf_Frag_Strux* sdh, const PX_ChangeR
 					return true;
 				paragraph = new OXML_Element_Paragraph(getNextId());
 				OXML_SharedElement shared_paragraph(static_cast<OXML_Element*>(paragraph));
-				if(!m_cellStack.empty())
+				if(_appendBlockToCell())
 				{
 					if(m_cellStack.top()->appendElement(shared_paragraph) != UT_OK)
 						return false;
@@ -1102,6 +1134,7 @@ bool IE_Exp_OpenXML_Listener::populateStrux(pf_Frag_Strux* sdh, const PX_ChangeR
 		}
 		case PTX_SectionAnnotation:
 		{
+			_rememberNoteContext();
 			savedSection = section;
 			savedParagraph = paragraph;
 			const gchar* id = nullptr;

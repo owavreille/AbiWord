@@ -2636,7 +2636,7 @@ void IE_Exp_HTML_Listener::_openHyperlink(PT_AttrPropIndex api)
                 }
             }
             
-            szEscapedUrl = url.escapeXML().utf8_str();
+            szEscapedUrl = url.utf8_str();
             UT_DEBUGMSG(("Escaped URL %s\n", szEscapedUrl));
         }
 
@@ -2847,19 +2847,15 @@ void IE_Exp_HTML_Listener::_handleImage(PT_AttrPropIndex api,
     UT_UTF8String title;
     if (pAP)
         pAP->getAttribute("title", szTitle);
-    if (szTitle) {
+    if (szTitle)
         title = szTitle;
-        title.escapeXML();
-    }
 
     const gchar * szAlt = nullptr;
     UT_UTF8String alt;
     if (pAP)
         pAP->getAttribute("alt", szAlt);
-    if (szAlt) {
+    if (szAlt)
         alt = szAlt;
-        alt.escapeXML();
-    }
 
     UT_UTF8String imageName;
 

@@ -1079,7 +1079,7 @@ UT_sint32 ie_imp_table::NewRow(void)
 			{
 				UT_sint32 prevX = m_vecCellX.getNthItem(j);
 				UT_DEBUGMSG(("Prev cell %d cellx %d \n",j,prevX));
-				bool bLast = (i == szCurRow - 1);
+				bool bLast = (i == szCurRow - 1) && (j + 1 == m_vecCellX.getItemCount());
 				bMatch =  doCellXMatch(prevX,curX,bLast);
 			}
 			if(bMatch)

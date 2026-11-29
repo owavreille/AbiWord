@@ -94,8 +94,14 @@ private:
 	bool bInPositionedImage;
 	bool bInHyperlink;
 	bool bInTextbox;
+	size_t m_noteCellDepth;
+	bool m_noteHadTextbox;
 	int idCount;
 
+	void _rememberNoteContext();
+	bool _inNoteOrComment() const;
+	bool _appendBlockToCell() const;
+	bool _appendBlockToTextbox() const;
 	UT_Error addDocumentStyles();
 	UT_Error addLists();
 	UT_Error addImages();
