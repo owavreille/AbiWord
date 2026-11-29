@@ -1523,9 +1523,29 @@ static void _sFrequentRepeat(UT_Worker * pWorker)
 	//
 	s_pFrequentRepeat = nullptr;
 
-	pFreq->m_pExe(pFreq->m_pView,pFreq->m_pData);
-	DELETEP(pFreq->m_pData);
-	delete pFreq;
+	// Verify the captured view still belongs to a live frame before invoking.
+	bool bViewAlive = false;
+	XAP_App * pApp = XAP_App::getApp();
+	if (pApp && pFreq && pFreq->m_pView)
+	{
+		const UT_sint32 nFrames = pApp->getFrameCount();
+		for (UT_sint32 i = 0; i < nFrames; ++i)
+		{
+			XAP_Frame * pFrame = pApp->getFrame(i);
+			if (pFrame && pFrame->getCurrentView() == pFreq->m_pView)
+			{
+				bViewAlive = true;
+				break;
+			}
+		}
+	}
+	if (bViewAlive && pFreq->m_pExe)
+		pFreq->m_pExe(pFreq->m_pView, pFreq->m_pData);
+	if (pFreq)
+	{
+		DELETEP(pFreq->m_pData);
+		delete pFreq;
+	}
 	delete pTmp;
 
 	
@@ -3824,6 +3844,24 @@ s_closeWindow (AV_View * pAV_View, EV_EditMethodCallData * pCallData,
 #endif
 	}
 
+	// Cancel any pending deferred edit worker targeting this frame's view.
+	if (s_pFrequentRepeat)
+	{
+		_Freq * pFreq = static_cast<_Freq *>(s_pFrequentRepeat->getInstanceData());
+		if (!pFreq || pFreq->m_pView == pFrame->getCurrentView())
+		{
+			s_pFrequentRepeat->stop();
+			UT_Worker * pTmp = s_pFrequentRepeat;
+			s_pFrequentRepeat = nullptr;
+			if (pFreq)
+			{
+				DELETEP(pFreq->m_pData);
+				delete pFreq;
+			}
+			delete pTmp;
+		}
+	}
+
 	// nuke the window
 
 	pApp->forgetFrame(pFrame);
@@ -5506,8 +5544,8 @@ Defun1(selectTable)
 	}
 	posStartTab = pDoc->getStruxPosition(tableSDH); //was -1
 	UT_DEBUGMSG(("PosStart %d TableSDH %p \n", posStartTab, (void*)tableSDH));
-	bRes = pDoc->getNextStruxOfType(tableSDH,PTX_EndTable,&endTableSDH);
-	if(!bRes)
+	endTableSDH = pDoc->getEndTableStruxFromTableStrux(tableSDH);
+	if(!endTableSDH)
 	{
 		UT_DEBUGMSG(("No End Table Strux found!! \n"));
 		return false;
@@ -5643,13 +5681,17 @@ Defun1(selectRow)
     //
 	UT_sint32 numRows,numCols;
 	bRes = pDoc->getRowsColsFromTableStrux(tableSDH, pView->isShowRevisions(), pView->getRevisionLevel(), &numRows, &numCols);
-	if(!bRes)
+	if(!bRes || numCols <= 0)
 	{
 		return false;
 	}
 	rowSDH = pDoc->getCellStruxFromRowCol(tableSDH, pView->isShowRevisions(), pView->getRevisionLevel(), iTop, 0);
-	posStartRow = pDoc->getStruxPosition(rowSDH) - 1;
 	endRowSDH = pDoc->getCellStruxFromRowCol(tableSDH, pView->isShowRevisions(), pView->getRevisionLevel(), iTop, numCols -1);
+	if(!rowSDH || !endRowSDH)
+	{
+		return false;
+	}
+	posStartRow = pDoc->getStruxPosition(rowSDH) - 1;
 	posEndRow = pDoc->getStruxPosition(endRowSDH);
 	bRes = pDoc->getNextStruxOfType(endRowSDH,PTX_EndCell,&endRowSDH);
 	if(!bRes)
@@ -14248,11 +14290,11 @@ UT_return_val_if_fail(pDialog, false);//
 		{
 			pView->removeThisHdrFtr(FL_HDRFTR_FOOTER_EVEN);
 		}
-		if(bOldHdrFirst && !bNewHdrFirst)
+		if(bOldFtrFirst && !bNewFtrFirst)
 		{
 			pView->removeThisHdrFtr(FL_HDRFTR_FOOTER_FIRST);
 		}
-		if(bOldHdrLast && !bNewHdrLast)
+		if(bOldFtrLast && !bNewFtrLast)
 		{
 			pView->removeThisHdrFtr(FL_HDRFTR_FOOTER_LAST);
 		}

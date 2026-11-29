@@ -1035,8 +1035,13 @@ bool FV_View::cmdMergeCells(PT_DocPosition posSource, PT_DocPosition posDestinat
 			Left = dRight;
 			while(Left < sRight)
 			{
-				posWork = findCellPosAt(posTable,dTop,Left) +1;
-				getCellParams(posWork,&Left,&Right,&Top,&Bot);
+				const PT_DocPosition posCell = findCellPosAt(posTable,dTop,Left);
+				if (posCell == 0)
+					break;
+				posWork = posCell + 1;
+				const UT_sint32 prevLeft = Left;
+				if (!getCellParams(posWork,&Left,&Right,&Top,&Bot) || Right <= prevLeft)
+					break;
 //
 // Do the merge without all the undo/update trimings
 // append onto destination
@@ -1090,8 +1095,13 @@ bool FV_View::cmdMergeCells(PT_DocPosition posSource, PT_DocPosition posDestinat
 			Left = sRight;
 			while(Left < dRight)
 			{
-				posWork = findCellPosAt(posTable,sTop,Left) +1;
-				getCellParams(posWork,&Left,&Right,&Top,&Bot);
+				const PT_DocPosition posCell = findCellPosAt(posTable,sTop,Left);
+				if (posCell == 0)
+					break;
+				posWork = posCell + 1;
+				const UT_sint32 prevLeft = Left;
+				if (!getCellParams(posWork,&Left,&Right,&Top,&Bot) || Right <= prevLeft)
+					break;
 //
 // Do the merge without all the undo/update trimings
 //
@@ -3323,12 +3333,29 @@ void FV_View::cmdCharDelete(bool bForward, UT_uint32 count)
 			}
 		}
 
+		struct DelBlockFramesGuard
+		{
+			FV_View * view;
+			PD_Document * doc;
+			bool active;
+			~DelBlockFramesGuard()
+			{
+				if (active)
+				{
+					doc->enableListUpdates();
+					doc->endUserAtomicGlob();
+					view->_restorePieceTableState();
+				}
+			}
+		} delFramesGuard = { this, m_pDoc, false };
+
 		if (b_delBlockWithFrames)
 		{
 			_saveAndNotifyPieceTableChange();
 			m_pDoc->beginUserAtomicGlob();
 			m_pDoc->disableListUpdates();
 			b_editStarted = true;
+			delFramesGuard.active = true;
 
 			UT_sint32 extraHeight = 0;
 			bool b_evalHeightOfFirstBlock = false;
@@ -3736,6 +3763,7 @@ void FV_View::cmdCharDelete(bool bForward, UT_uint32 count)
 		}
 		if (b_delBlockWithFrames)
 		{
+			delFramesGuard.active = false;
 			m_pDoc->endUserAtomicGlob();
 		}
 	}
@@ -4119,7 +4147,7 @@ void FV_View::cmdUndo(UT_uint32 count)
 	PT_DocPosition posEnd = 0;
 	PT_DocPosition posBOD = 0;
 	getEditableBounds(true, posEnd);
-	getEditableBounds(true, posBOD);
+	getEditableBounds(false, posBOD);
 	bool bOK = true;
 	while(bOK && !isPointLegal() && (getPoint() < posEnd))
 	{
@@ -4281,6 +4309,7 @@ void FV_View::cmdCut(void)
 			pos = getPoint();
 		    }
 		}
+		cmdCopy(true);
 		_clearSelection();
 		cmdDeleteCol(pos);
 		return;
@@ -4301,6 +4330,7 @@ void FV_View::cmdCut(void)
 			pos = getPoint();
 		    }
 		}
+		cmdCopy(true);
 		_clearSelection();
 		cmdDeleteRow(pos);
 		return;
@@ -4709,7 +4739,7 @@ UT_Error FV_View::cmdInsertHyperlink(const char * szName, const char * szTitle)
 		UT_ASSERT((pFrame));
 
 		pFrame->showMessageBox(AP_STRING_ID_MSG_HyperlinkNoSelection, XAP_Dialog_MessageBox::b_O, XAP_Dialog_MessageBox::a_OK);
-		return false;
+		return UT_ERROR;
 	}
 
 	bool relLink = false;
@@ -4770,19 +4800,19 @@ UT_Error FV_View::cmdInsertHyperlink(const char * szName, const char * szTitle)
 
 		pFrame->showMessageBox(AP_STRING_ID_MSG_HyperlinkCrossesBoundaries, XAP_Dialog_MessageBox::b_O, XAP_Dialog_MessageBox::a_OK);
 
-		return false;
+		return UT_ERROR;
 	}
 	if(isTOCSelected())
 	{
 //
 // Fixme place message box here
 //
-		return false;
+		return UT_ERROR;
 
 	}
 	// Silently fail (TODO: pop up message) if we try to nest hyperlinks.
 	if (_getHyperlinkInRange(posStart, posEnd) != nullptr)
-		return false;
+		return UT_ERROR;
 //
 // Under sum1 induced conditions posEnd could give the same block pointer
 // despite being past the end of the block. This extra fail-safe code
@@ -4790,7 +4820,7 @@ UT_Error FV_View::cmdInsertHyperlink(const char * szName, const char * szTitle)
 //
 	if(!pBl1 || (pBl1->getPosition() + pBl1->getLength() -1) < posEnd)
 	{
-		return false;
+		return UT_ERROR;
 	}
 
 	std::string target;
@@ -4818,6 +4848,7 @@ UT_Error FV_View::cmdInsertHyperlink(const char * szName, const char * szTitle)
 
 	// Signal PieceTable Change
 	_saveAndNotifyPieceTableChange();
+	m_pDoc->beginUserAtomicGlob();
 
 	// we first insert the end run, so that we can use it as a stop
 	// after inserting the start run when marking the runs in between
@@ -4838,12 +4869,13 @@ UT_Error FV_View::cmdInsertHyperlink(const char * szName, const char * szTitle)
 		m_Selection.setSelectionAnchor(iAnchorOrig + 1);
 	}
 
+	m_pDoc->endUserAtomicGlob();
 	// Signal piceTable is stable again
 	_restorePieceTableState();
 
 	_generalUpdate();
 
-	return bRet;
+	return bRet ? UT_OK : UT_ERROR;
 
 }
 
@@ -4920,7 +4952,7 @@ UT_Error FV_View::cmdInsertBookmark(const char * szName)
 		// Fixme put message boxes here
 		//
 		_restorePieceTableState();
-		return false;
+		return UT_ERROR;
 	}
 	if(isTOCSelected())
 	{
@@ -4928,8 +4960,10 @@ UT_Error FV_View::cmdInsertBookmark(const char * szName)
 		// Fixme put message boxes here
 		//
 		_restorePieceTableState();
-		return false;
+		return UT_ERROR;
 	}
+
+	m_pDoc->beginUserAtomicGlob();
 
 	if(!m_pDoc->isBookmarkUnique(static_cast<const gchar*>(szName)))
 	{
@@ -4949,8 +4983,9 @@ UT_Error FV_View::cmdInsertBookmark(const char * szName)
 		else
 		{
 			xxx_UT_DEBUGMSG(("User canceled bookmark replacement\n"));
+			m_pDoc->endUserAtomicGlob();
 			_restorePieceTableState();
-			return false;
+			return UT_ERROR;
 		}
 	}
 
@@ -4976,11 +5011,12 @@ UT_Error FV_View::cmdInsertBookmark(const char * szName)
 	}
 
 
+	m_pDoc->endUserAtomicGlob();
 	// Signal piceTable is stable again
 	_restorePieceTableState();
 	_generalUpdate();
 
-	return bRet;
+	return bRet ? UT_OK : UT_ERROR;
 
 }
 
@@ -5127,7 +5163,9 @@ UT_Error FV_View::cmdInsertTOC(void)
 //
 	if(getHyperLinkRun(getPoint()) != nullptr)
 	{
-		return false;
+		m_pDoc->endUserAtomicGlob();
+		_restorePieceTableState();
+		return UT_ERROR;
 	}
 	if(!isPointLegal())
 	{
@@ -5154,12 +5192,17 @@ UT_Error FV_View::cmdInsertTOC(void)
 // Point is here after insert TOC-------------------------|
 //
 	fl_BlockLayout * pBL = getCurrentBlock();
-	PT_DocPosition pos = pBL->getPosition(true);
-	if((pBL->getNext() == nullptr) || (pBL->getPrev() == nullptr))
+	PT_DocPosition pos = 0;
+	if (pBL != nullptr)
 	{
-		insertParagraphBreak();
-		pBL = getCurrentBlock();
 		pos = pBL->getPosition(true);
+		if((pBL->getNext() == nullptr) || (pBL->getPrev() == nullptr))
+		{
+			insertParagraphBreak();
+			pBL = getCurrentBlock();
+			if (pBL != nullptr)
+				pos = pBL->getPosition(true);
+		}
 	}
 	if(pBL != nullptr)
 	{
@@ -5304,6 +5347,21 @@ UT_Error FV_View::cmdInsertPositionedGraphic(const FG_ConstGraphicPtr& pFG, UT_s
 	// Signal PieceTable Change
 	_saveAndNotifyPieceTableChange();
 
+	struct PositionedGraphicCleanup
+	{
+		FV_View * view;
+		PD_Document * doc;
+		bool active;
+		~PositionedGraphicCleanup()
+		{
+			if (active)
+			{
+				view->_restorePieceTableState();
+				doc->endUserAtomicGlob();
+			}
+		}
+	} cleanup = { this, m_pDoc, true };
+
 	if (!isSelectionEmpty())
 	{
 	       _clearSelection();
@@ -5328,11 +5386,11 @@ UT_Error FV_View::cmdInsertPositionedGraphic(const FG_ConstGraphicPtr& pFG, UT_s
 	{
 		pRun = pBlock->findPointCoords(pos,bEOL,x1,y1,x2,y2,iHeight,bDir);
 	}
-	UT_nonnull_or_return(pRun, false);
+	UT_nonnull_or_return(pRun, UT_ERROR);
 	fp_Line * pLine = pRun->getLine();
 	if(pLine == nullptr)
 	{
-	        return false;
+	        return UT_ERROR;
 	}
 
 	// Also get max width, height
@@ -5492,12 +5550,16 @@ UT_Error FV_View::cmdInsertPositionedGraphic(const FG_ConstGraphicPtr& pFG, UT_s
 		  && (pBL->myContainingLayout()->getContainerType() != FL_CONTAINER_SHADOW));
 	pos = pBL->getPosition();
 	pf_Frag_Strux * pfFrame = nullptr;
-	m_pDoc->insertStrux(pos, PTX_SectionFrame, attributes, PP_NOPROPS, &pfFrame);
+	if (!m_pDoc->insertStrux(pos, PTX_SectionFrame, attributes, PP_NOPROPS, &pfFrame) || !pfFrame)
+	{
+		return UT_ERROR;
+	}
 	PT_DocPosition posFrame = pfFrame->getPos();
 	m_pDoc->insertStrux(posFrame+1,PTX_EndFrame);
 	insertParaBreakIfNeededAtPos(posFrame+2);
 
 	// Signal PieceTable Changes have finished
+	cleanup.active = false;
 	_restorePieceTableState();
 	m_pDoc->endUserAtomicGlob();
 	_generalUpdate();
@@ -5970,13 +6032,14 @@ void FV_View::cmdContextSuggest(UT_uint32 ndx, fl_BlockLayout * ppBL,
 		pBL = _findBlockAtPosition(pos);
 	else
 		pBL = ppBL;
-	UT_ASSERT(pBL);
+	UT_return_if_fail(pBL);
 
 	if (!ppPOB)
 		pPOB = pBL->getSpellSquiggles()->get(pos - pBL->getPosition());
 	else
 		pPOB = ppPOB;
-	UT_ASSERT(pPOB);
+	if (!pPOB)
+		return;
 
 	// grab the suggestion
 	UT_UCS4Char * replace = _lookupSuggestion(pBL, pPOB, ndx);
@@ -5990,10 +6053,12 @@ void FV_View::cmdContextSuggest(UT_uint32 ndx, fl_BlockLayout * ppBL,
 	moveInsPtTo(static_cast<PT_DocPosition>(pBL->getPosition() + pPOB->getOffset()));
 	extSelHorizontal(true, pPOB->getPTLength());
 
-	UT_UCS4Char * selection;
+	UT_UCS4Char * selection = nullptr;
 	getSelectionText(selection);
-	getDictForSelection ()->correctWord (selection, UT_UCS4_strlen (selection),
-										 replace, UT_UCS4_strlen (replace));
+	SpellChecker * pChecker = getDictForSelection();
+	if (pChecker && selection)
+		pChecker->correctWord (selection, UT_UCS4_strlen (selection),
+							   replace, UT_UCS4_strlen (replace));
 	cmdCharInsert(replace, UT_UCS4_strlen(replace));
 	FREEP(selection);
 	FREEP(replace);

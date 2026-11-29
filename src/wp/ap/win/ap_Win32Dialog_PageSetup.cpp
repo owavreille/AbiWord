@@ -988,10 +988,11 @@ void AP_Win32Dialog_PageSetup::updatePreview()
 		DeleteObject(brushBlack);
 		return;
 	}
-	UT_uint16 marginTop  = (UT_uint16) (getMarginTop() * mScale[getMarginUnits()] );
-	UT_uint16 marginLeft = (UT_uint16) (getMarginLeft() * mScale[getMarginUnits()] );
-	UT_uint16 marginRight= (UT_uint16) (getMarginRight() * mScale[getMarginUnits()] );
-	UT_uint16 marginBottom  = (UT_uint16) (getMarginBottom() * mScale[getMarginUnits()] );
+	const UT_Dimension marginUnit = getMarginUnits();
+	UT_uint16 marginTop    = (UT_uint16) UT_convertDimensions(getMarginTop(), marginUnit, DIM_MM);
+	UT_uint16 marginLeft   = (UT_uint16) UT_convertDimensions(getMarginLeft(), marginUnit, DIM_MM);
+	UT_uint16 marginRight  = (UT_uint16) UT_convertDimensions(getMarginRight(), marginUnit, DIM_MM);
+	UT_uint16 marginBottom = (UT_uint16) UT_convertDimensions(getMarginBottom(), marginUnit, DIM_MM);
 
 	double scale = ( (double)pageWidth/borderWidth > (double)pageHeight/borderHeight ) ?
 					(double)pageWidth / borderWidth :

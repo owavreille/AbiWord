@@ -130,7 +130,11 @@ void AP_Win32Dialog_Replace::notifyActiveFrame(XAP_Frame *pFrame)
 
 void AP_Win32Dialog_Replace::notifyCloseFrame(XAP_Frame *pFrame)
 {
-	if((HWND)GetWindowLongPtrW(m_hDlg, GWLP_HWNDPARENT) == static_cast<XAP_Win32FrameImpl*>(pFrame->getFrameImpl())->getTopLevelWindow())
+	if (pFrame && pFrame->getCurrentView() == m_pView)
+	{
+		setView(nullptr);
+	}
+	if(pFrame && (HWND)GetWindowLongPtrW(m_hDlg, GWLP_HWNDPARENT) == static_cast<XAP_Win32FrameImpl*>(pFrame->getFrameImpl())->getTopLevelWindow())
 	{
 		SetWindowLongPtrW(m_hDlg, GWLP_HWNDPARENT, 0);
 		SetWindowPos(m_hDlg, nullptr, 0, 0, 0, 0,
@@ -268,31 +272,34 @@ BOOL AP_Win32Dialog_Replace::_onCommand(HWND hWnd, WPARAM wParam, LPARAM /*lPara
 		bool currentVal = (IsDlgButtonChecked(hWnd,AP_RID_DIALOG_REPLACE_CHECK_REVERSEFIND)==BST_CHECKED);
 		setReverseFind(currentVal);
 
-		if (!m_pView->isSelectionEmpty())
+		if (m_pView)
 		{
-		// if there's a selection, clear it
-			UT_UCS4Char * pSelection;
-			m_pView->getSelectionText(pSelection);
-
-			if ( pSelection != nullptr)
+			if (!m_pView->isSelectionEmpty())
 			{
-				PT_DocPosition pt = m_pView->getSelectionAnchor();
-				PT_DocPosition ln = UT_UCS4_strlen (pSelection);
-				if (currentVal)
+			// if there's a selection, clear it
+				UT_UCS4Char * pSelection = nullptr;
+				m_pView->getSelectionText(pSelection);
+
+				if ( pSelection != nullptr)
 				{
-					m_pView->moveInsPtTo(pt);
+					PT_DocPosition pt = m_pView->getSelectionAnchor();
+					PT_DocPosition ln = UT_UCS4_strlen (pSelection);
+					if (currentVal)
+					{
+						m_pView->moveInsPtTo(pt);
+					}
+					else
+					{
+						m_pView->moveInsPtTo(pt+ln);
+					}
+					m_pView->cmdUnselectSelection();
 				}
-				else
-				{
-					m_pView->moveInsPtTo(pt+ln);
-				}
-				m_pView->cmdUnselectSelection();
+
+				FREEP(pSelection);
 			}
 
-			FREEP(pSelection);
+			m_pView->findSetStartAtInsPoint();
 		}
-
-		m_pView->findSetStartAtInsPoint();
 
 		return 1;	
 		}
@@ -317,6 +324,9 @@ BOOL AP_Win32Dialog_Replace::_onCommand(HWND hWnd, WPARAM wParam, LPARAM /*lPara
 
 BOOL AP_Win32Dialog_Replace::_onBtn_Find(HWND hWnd, tFindType findType)
 {
+	if (!m_pView)
+		return 1;
+
 	UT_Win32LocaleString findstr;
 	UT_Win32LocaleString replacestr;
 

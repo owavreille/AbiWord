@@ -735,6 +735,10 @@ BOOL AP_Win32Dialog_Options_General::_onCommand(HWND /*hWnd*/, WPARAM wParam, LP
             return TRUE;
 		}
 
+		case AP_RID_DIALOG_OPTIONS_CHK_LanguageWithKeyboard:
+			pParent->_enableDisableLogic(AP_Dialog_Options::id_CHECK_LANG_WITH_KEYBOARD);
+			return TRUE;
+
 		default:
 			break;
 	}
@@ -867,11 +871,6 @@ BOOL AP_Win32Dialog_Options_Document::_onCommand(HWND hWnd, WPARAM wParam, LPARA
 			EnableWindow( GetDlgItem( hWnd, AP_RID_DIALOG_OPTIONS_TXT_AutoSaveExtension), bChecked );
 		return TRUE;
 
-	    case AP_RID_DIALOG_OPTIONS_CHK_LanguageWithKeyboard:  
-            pParent->_enableDisableLogic(AP_Dialog_Options::id_CHECK_LANG_WITH_KEYBOARD);
-            return TRUE;
-
-		
 		default:
 		    break;
 	}
@@ -947,6 +946,9 @@ void AP_Win32Dialog_Options_Document::_onInitDialog()
 
 bool AP_Win32Dialog_Options_Document::isAutoSaveInRange()
 {
+	if (IsDlgButtonChecked(getHandle(), AP_RID_DIALOG_OPTIONS_CHK_AutoSaveFile) != BST_CHECKED)
+		return true;
+
 	BOOL translated = FALSE;
 	int iValue = GetDlgItemInt(getHandle(), AP_RID_DIALOG_OPTIONS_TXT_AutoSavePeriod, &translated, FALSE);
 	char szTemp[10];

@@ -132,6 +132,7 @@ public:
 	fl_BlockLayout *         getMatchingBlock(fl_BlockLayout * pBlock) const;
 	UT_UTF8String &          getTOCListLabel(fl_BlockLayout * pBlock) const;
 	const UT_UTF8String &    getTOCHeading(void) const { return m_sTOCHeading;}
+	bool                     hasTOCHeading(void) const { return m_bTOCHeading; }
 	UT_sint32                getCurrentLevel(void) const { return m_iCurrentLevel;}
 	FootnoteType             getNumType(UT_sint32 iLevel) const;
 	eTabLeader               getTabLeader(UT_sint32 iLevel) const;

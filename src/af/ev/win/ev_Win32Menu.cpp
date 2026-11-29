@@ -562,7 +562,7 @@ bool EV_Win32Menu::onCommand(AV_View * pView,
 	UT_return_val_if_fail(pEMC, false);
 
 	EV_EditMethod * pEM = pEMC->findEditMethodByName(szMethodName);
-	UT_ASSERT(pEM);						// make sure it's bound to something
+	UT_return_val_if_fail(pEM, false);	// make sure it's bound to something
 
 	UT_String script_name(pAction->getScriptName());
 	invokeMenuMethod(pView, pEM, script_name);
@@ -666,6 +666,13 @@ bool EV_Win32Menu::synthesizeMenu(XAP_Frame * pFrame, HMENU menuRoot)
 							else
 								AppendMenuW(m, flags|MF_OWNERDRAW, popupId, (const wchar_t*) item);
 						}
+					}
+					else if (sub)
+					{
+						// Not attached to parent menu: destroy to avoid leaking HMENU,
+						// while keeping a nullptr placeholder on stack for matching EndSubMenu.
+						stack.back() = nullptr;
+						DestroyMenu(sub);
 					}		
 						
 				}
@@ -801,7 +808,6 @@ bool EV_Win32Menu::onInitMenu(XAP_Frame * pFrame, AV_View * pView, HWND /*hWnd*/
 					// need to check before disabling ...
 					CheckMenuItem(hMenuBar,cmd,uCheck);
 					EnableMenuItem(hMenuBar,cmd,uEnable);
-					if (uBold)
 					{
 						MENUITEMINFOW mifBold;
 						memset(&mifBold, 0, sizeof(mifBold));
@@ -809,8 +815,13 @@ bool EV_Win32Menu::onInitMenu(XAP_Frame * pFrame, AV_View * pView, HWND /*hWnd*/
 						mifBold.fMask = MIIM_STATE;
 						if (GetMenuItemInfoW(hMenuBar, cmd, FALSE, &mifBold))
 						{
-							mifBold.fState |= MFS_DEFAULT;
-							SetMenuItemInfoW(hMenuBar, cmd, FALSE, &mifBold);
+							const UINT newState = uBold ? (mifBold.fState | MFS_DEFAULT)
+														: (mifBold.fState & ~MFS_DEFAULT);
+							if (newState != mifBold.fState)
+							{
+								mifBold.fState = newState;
+								SetMenuItemInfoW(hMenuBar, cmd, FALSE, &mifBold);
+							}
 						}
 					}
 					break;
@@ -866,7 +877,9 @@ bool EV_Win32Menu::onInitMenu(XAP_Frame * pFrame, AV_View * pView, HWND /*hWnd*/
 								memset(&mifUpdate, 0, sizeof(mifUpdate));
 								mifUpdate.cbSize = sizeof(mifUpdate);
 								mifUpdate.fMask = MIIM_STATE | MIIM_STRING;
-								mifUpdate.fState = uCheck | uEnable | uBold;
+								mifUpdate.fState = ((uCheck & MF_CHECKED) ? MFS_CHECKED : MFS_UNCHECKED)
+									| ((uEnable & MF_GRAYED) ? MFS_GRAYED : MFS_ENABLED)
+									| (uBold ? MFS_DEFAULT : 0);
 								mifUpdate.dwTypeData = (LPWSTR)szLabelName;
 								SetMenuItemInfoW (hMenuBar,cmd,FALSE,&mifUpdate);
 							}
@@ -1463,22 +1476,14 @@ bool EV_Win32MenuBar::synthesizeMenuBar(XAP_Frame * pFrame)
 	// make the menubar to layout RTL
 	// see http://www.microsoft.com/middleeast/msdn/faq.aspx
 	MENUITEMINFOW mii;
-
-	wchar_t buff[81];
-	memset(buff, 0, 80 * sizeof (wchar_t));
-	buff[80] = 0;
-	
+	memset(&mii, 0, sizeof(mii));
 	mii.cbSize = sizeof(mii);
-	mii.dwTypeData = buff;
-	mii.fType = MF_STRING;
-	mii.cch = 80;
-	mii.fState = MFS_DEFAULT;
-	mii.fMask = MIIM_ID | MIIM_DATA | MIIM_TYPE | MIIM_SUBMENU;
+	mii.fMask = MIIM_FTYPE;
 	
-	if(m_iDIR && GetMenuItemInfoW(m_myMenu, 0, 1, &mii))
+	if(m_iDIR && GetMenuItemInfoW(m_myMenu, 0, TRUE, &mii))
 	{
 		mii.fType |= MFT_RIGHTORDER;
-		SetMenuItemInfoW(m_myMenu, 0, 1, &mii);
+		SetMenuItemInfoW(m_myMenu, 0, TRUE, &mii);
 	}
 	
 	return bRet;
@@ -1512,21 +1517,14 @@ bool EV_Win32MenuPopup::synthesizeMenuPopup(XAP_Frame * pFrame)
 	// make the menubar to layout RTL
 	// see http://www.microsoft.com/middleeast/msdn/faq.aspx
 	MENUITEMINFOW mii;
-	wchar_t buff[81];
-	memset(buff, 0, 80 * sizeof(wchar_t));
-	buff[80] = 0;
-
+	memset(&mii, 0, sizeof(mii));
 	mii.cbSize = sizeof(mii);
-	mii.dwTypeData = buff;
-	mii.fType = MF_STRING;
-	mii.cch = 80;
-	mii.fState = MFS_DEFAULT;
-	mii.fMask = MIIM_ID | MIIM_DATA | MIIM_TYPE | MIIM_SUBMENU;
+	mii.fMask = MIIM_FTYPE;
 	
-	if(m_iDIR && GetMenuItemInfoW(m_myMenu, 0, 1, &mii))
+	if(m_iDIR && GetMenuItemInfoW(m_myMenu, 0, TRUE, &mii))
 	{
 		mii.fType |= MFT_RIGHTORDER;
-		SetMenuItemInfoW(m_myMenu, 0, 1, &mii);
+		SetMenuItemInfoW(m_myMenu, 0, TRUE, &mii);
 	}
 	
 	return bRet;

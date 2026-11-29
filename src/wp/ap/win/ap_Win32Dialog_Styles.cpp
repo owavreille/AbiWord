@@ -473,6 +473,8 @@ BOOL AP_Win32Dialog_Styles::_onInitDialog(HWND hWnd, WPARAM /*wParam*/, LPARAM /
 				_win32DialogNewModify.selectComboItem( AP_RID_DIALOG_STYLES_NEWMODIFY_CBX_FOLLOWPARA, result );
 			}
 
+			fillVecWithProps(szCurrentStyle,true);
+
 			if(PP_getAttribute("type", m_vecAllAttribs).find("P") != std::string::npos)
 			{
 				_win32DialogNewModify.setControlText( AP_RID_DIALOG_STYLES_NEWMODIFY_EBX_TYPE, 
@@ -487,8 +489,6 @@ BOOL AP_Win32Dialog_Styles::_onInitDialog(HWND hWnd, WPARAM /*wParam*/, LPARAM /
 			// Disable for editing top controls in Modify Dialog
 			_win32DialogNewModify.enableControl( AP_RID_DIALOG_STYLES_NEWMODIFY_EBX_NAME, false );
 			_win32DialogNewModify.enableControl( AP_RID_DIALOG_STYLES_NEWMODIFY_EBX_TYPE, false ); 
-
-			fillVecWithProps(szCurrentStyle,true);
 		}
 
 		// Generate the Preview class
@@ -542,6 +542,11 @@ BOOL AP_Win32Dialog_Styles::_onCommand(HWND hWnd, WPARAM wParam, LPARAM /*lParam
 		return 1;
 
 	case IDOK:
+		if (GetDlgItem(hWnd, AP_RID_DIALOG_STYLES_NEWMODIFY_EBX_NAME) == nullptr)
+		{
+			EndDialog(hWnd, 0);
+			return 1;
+		}
 		{	
      		const XAP_StringSet * pSS = m_pApp->getStringSet ();
 			WCHAR stylename[MAX_EBX_LENGTH+1];
@@ -967,11 +972,11 @@ void AP_Win32Dialog_Styles::eventBasedOn()
 
 	if (nData >= 0 ) {
 		getDoc()->enumStyles((UT_uint32)nData,&pText, &pStyle);
-		PP_addOrSetAttribute("basedon",pText, m_vecAllProps);
+		PP_addOrSetAttribute("basedon",pText, m_vecAllAttribs);
 		fillVecWithProps(pText,false);
 	} else {
 		// "None" was selected
-		PP_removeAttribute("basedon", m_vecAllProps);
+		PP_removeAttribute("basedon", m_vecAllAttribs);
 	}
 	updateCurrentStyle();
 }
@@ -992,9 +997,9 @@ void AP_Win32Dialog_Styles::eventFollowedBy()
 
 	if (nData >= 0) {
 		getDoc()->enumStyles((UT_uint32)nData,&pText, &pStyle);
-		PP_addOrSetAttribute("followedby", pText, m_vecAllProps);
+		PP_addOrSetAttribute("followedby", pText, m_vecAllAttribs);
 	} else {
-		PP_removeAttribute("followedby", m_vecAllProps);
+		PP_removeAttribute("followedby", m_vecAllAttribs);
 	}
 }
 
@@ -1009,6 +1014,6 @@ void AP_Win32Dialog_Styles::eventStyleType()
 	if(strstr(szTemp, pSS->getValue(AP_STRING_ID_DLG_Styles_ModifyCharacter)) != nullptr)
 		pszSt = "C";
 	
-	PP_addOrSetAttribute("type", pszSt, m_vecAllProps);
+	PP_addOrSetAttribute("type", pszSt, m_vecAllAttribs);
 }
 

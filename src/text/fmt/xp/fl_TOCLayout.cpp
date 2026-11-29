@@ -266,9 +266,10 @@ UT_uint32 fl_TOCLayout::getLength(void) const
 	PT_DocPosition startPos = getDocPosition();
 	const pf_Frag_Strux* sdhEnd = nullptr;
 	const pf_Frag_Strux* sdhStart = getStruxDocHandle();
-	UT_DebugOnly<bool> bres;
-	bres = m_pLayout->getDocument()->getNextStruxOfType(sdhStart,PTX_EndTOC,&sdhEnd);
+	bool bres = m_pLayout->getDocument()->getNextStruxOfType(sdhStart,PTX_EndTOC,&sdhEnd);
 	UT_ASSERT(bres && sdhEnd);
+	if (!bres || !sdhEnd)
+		return 0;
 	PT_DocPosition endPos = m_pLayout->getDocument()->getStruxPosition(sdhEnd);
 	UT_uint32 length = static_cast<UT_uint32>(endPos - startPos + 1); 
 	return length;
@@ -695,7 +696,7 @@ void fl_TOCLayout::_createAndFillTOCEntry(PT_DocPosition posStart, PT_DocPositio
 	else
 	{
 		pNewBlock = static_cast<fl_BlockLayout *>(getFirstLayout());
-		if(pNewBlock && (pNewBlock->getNext() != nullptr))
+		if(m_bTOCHeading && pNewBlock && (pNewBlock->getNext() != nullptr))
 		{
 			pNewBlock = static_cast<fl_BlockLayout *>(pNewBlock->getNext());
 		}
@@ -785,7 +786,7 @@ void fl_TOCLayout::_addBlockInVec(fl_BlockLayout * pBlock, UT_UTF8String & sStyl
 	
 	iAllBlocks = i;
 
-	if(pPrevBL == nullptr)
+	if(pPrevBL == nullptr && m_bTOCHeading)
 	{
 		pPrevBL = static_cast<fl_BlockLayout *>(getFirstLayout());
 	}
@@ -1476,8 +1477,8 @@ void fl_TOCLayout::_insertTOCContainer( fp_TOCContainer * pNewTOC)
 //
 				fl_TableLayout * pTL = static_cast<fl_TableLayout *>(pPrevL);
 				fp_TableContainer * pTC = static_cast<fp_TableContainer *>(pTL->getFirstContainer());
-				fp_TableContainer * pFirst = pTC->getFirstBrokenTable();
-				fp_TableContainer * pLast = pTC->getLastBrokenTable();
+				fp_TableContainer * pFirst = pTC ? pTC->getFirstBrokenTable() : nullptr;
+				fp_TableContainer * pLast = pTC ? pTC->getLastBrokenTable() : nullptr;
 				if((pLast != nullptr) && pLast != pFirst)
 				{
 					pPrevCon = static_cast<fp_Container *>(pLast);
@@ -1486,7 +1487,7 @@ void fl_TOCLayout::_insertTOCContainer( fp_TOCContainer * pNewTOC)
 				else
 				{
 					pPrevCon = pPrevL->getLastContainer();
-					pUpCon = pPrevCon->getContainer();
+					pUpCon = pPrevCon ? pPrevCon->getContainer() : myContainingLayout()->getFirstContainer();
 				}
 			}
 			else
@@ -1536,6 +1537,11 @@ void fl_TOCLayout::_insertTOCContainer( fp_TOCContainer * pNewTOC)
 		else if( i >=0 &&  (i+ 1) == pUpCon->countCons())
 		{
 			pUpCon->addCon(pNewTOC);
+			pNewTOC->setContainer(pUpCon);
+		}
+		else if(pPrevCon == nullptr)
+		{
+			pUpCon->insertConAt(pNewTOC, 0);
 			pNewTOC->setContainer(pUpCon);
 		}
 		else
@@ -2400,7 +2406,7 @@ bool fl_TOCListener::populateStrux(pf_Frag_Strux* sdh,
 	const PX_ChangeRecord_Strux * pcrx = static_cast<const PX_ChangeRecord_Strux *> (pcr);
 	m_bListening = true;
 	fl_BlockLayout * pMyBL = m_pPrevBL;
-	if(pMyBL == nullptr)
+	if(pMyBL == nullptr && m_pTOCL->hasTOCHeading())
 	{
 		pMyBL = static_cast<fl_BlockLayout *>(m_pTOCL->getFirstLayout());
 	}
@@ -2538,7 +2544,10 @@ bool fl_TOCLayout::fillTOC(void)
 	    
 	    if(pBlock->getPosition(true) < pos1)
 	    {
-		pBlock = pBlock->getNextBlockInDocument();
+		if (pBlock == pBlockLast)
+		    pBlock = nullptr;
+		else
+		    pBlock = pBlock->getNextBlockInDocument();
 	    }
 	}
 	else
@@ -2550,6 +2559,10 @@ bool fl_TOCLayout::fillTOC(void)
     
     while(pBlock)
     {
+	if (pBlockLast && pBlock->getPosition(true) > pBlockLast->getPosition(true))
+	{
+	    break;
+	}
 	pBlock->getStyle(sStyle);
 	if(isStyleInTOC(sStyle))
 	{

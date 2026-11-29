@@ -644,7 +644,7 @@ BOOL AP_Win32Dialog_Paragraph::_onDeltaPos(NM_UPDOWN * pnmud)
 
 #define _syncSPIN(w,c,i)	\
 		case i:				\
-			SetDlgItemText(w,AP_RID_DIALOG_##c,_getSpinItemValue(i));	\
+			setDlgItemText(w,AP_RID_DIALOG_##c,_getSpinItemValue(i));	\
 			break;			\
 
 void AP_Win32Dialog_Paragraph::_syncControls(tControl changed, bool bAll /* = false */)
@@ -672,12 +672,12 @@ void AP_Win32Dialog_Paragraph::_syncControls(tControl changed, bool bAll /* = fa
 		{
 		case indent_NONE:
 			// clear the spin control
-			SetDlgItemText(m_hwndSpacing, AP_RID_DIALOG_PARA_EDIT_BY, nullptr);
+			setDlgItemText(m_hwndSpacing, AP_RID_DIALOG_PARA_EDIT_BY, "");
 			break;
 
 		default:
 			// set the spin control
-			SetDlgItemText(m_hwndSpacing, AP_RID_DIALOG_PARA_EDIT_BY, _getSpinItemValue(id_SPIN_SPECIAL_INDENT));
+			setDlgItemText(m_hwndSpacing, AP_RID_DIALOG_PARA_EDIT_BY, _getSpinItemValue(id_SPIN_SPECIAL_INDENT));
 			break;
 		}
 	}
@@ -701,12 +701,12 @@ void AP_Win32Dialog_Paragraph::_syncControls(tControl changed, bool bAll /* = fa
 		case spacing_ONEANDHALF:
 		case spacing_DOUBLE:
 			// clear the spin control
-			SetDlgItemText(m_hwndSpacing, AP_RID_DIALOG_PARA_EDIT_AT, nullptr);
+			setDlgItemText(m_hwndSpacing, AP_RID_DIALOG_PARA_EDIT_AT, "");
 			break;
 
 		default:
 			// set the spin control
-			SetDlgItemText(m_hwndSpacing, AP_RID_DIALOG_PARA_EDIT_AT, _getSpinItemValue(id_SPIN_SPECIAL_SPACING));
+			setDlgItemText(m_hwndSpacing, AP_RID_DIALOG_PARA_EDIT_AT, _getSpinItemValue(id_SPIN_SPECIAL_SPACING));
 			break;
 		}
 	}

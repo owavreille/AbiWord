@@ -258,7 +258,7 @@ bool ev_Win32Keyboard::onKeyDown(AV_View * pView,
 		}
 		else
 		{
-			charData[0] = (UT_UCS4Char)mapped;
+			charData[0] = static_cast<UT_UCS4Char>(mapped & 0xFFFFu);
 			if(!charData[0]) // no mapping
 				return true;
 			if((ems & EV_EMS_SHIFT) == 0)
@@ -674,7 +674,9 @@ static EV_EditBits s_mapVirtualKeyCodeToNVK(WPARAM nVirtKey)
 	// these are referenced by NVK_ symbol so that the cross
 	// platform code can properly refer to them.
 	
-	UT_ASSERT(nVirtKey <= G_N_ELEMENTS(s_Table_NVK));
+	UT_ASSERT(nVirtKey < G_N_ELEMENTS(s_Table_NVK));
+	if (nVirtKey >= G_N_ELEMENTS(s_Table_NVK))
+		return 0;
 
 	return s_Table_NVK[nVirtKey];
 }

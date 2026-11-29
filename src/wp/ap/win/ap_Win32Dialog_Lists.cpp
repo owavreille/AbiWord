@@ -341,6 +341,7 @@ BOOL AP_Win32Dialog_Lists::_onCommand(HWND /*hWnd*/, WPARAM wParam, LPARAM /*lPa
 	case AP_RID_DIALOG_LIST_EDIT_DECIMAL:
 		if (wNotifyCode == EN_CHANGE)
 		{
+			setbisCustomized(true);
 			_getDisplayedData(wId);
 			setDirty();
 			_enableControls();
@@ -531,7 +532,7 @@ void AP_Win32Dialog_Lists::_enableControls(void)
 	// Note that we can end up here without any radio button yet checked,
 	// while initializing the dialog.
 
-	_win32Dialog.enableControl(AP_RID_DIALOG_LIST_COMBO_TYPE, bAnyRadio);
+	_win32Dialog.enableControl(AP_RID_DIALOG_LIST_COMBO_TYPE, isModal() || bAnyRadio);
 	_win32Dialog.enableControl(AP_RID_DIALOG_LIST_COMBO_STYLE, iType != 0);
 	_win32Dialog.enableControl(AP_RID_DIALOG_LIST_RADIO_APPLY_TO_CURRENT_LIST,
 								getisListAtPoint() && !bStartNew);
@@ -557,12 +558,19 @@ void AP_Win32Dialog_Lists::_enableControls(void)
 
 void AP_Win32Dialog_Lists::_onApply()
 {
-	const bool bStartNewList   = _isNewListChecked();
+	bool bStartNewList   = _isNewListChecked();
 	const bool bApplyToCurrent = _isApplyToCurrentChecked();
 	const bool bResumeList     = _isResumeListChecked();
 
-	// There can be only one.
-	UT_return_if_fail ((int(bStartNewList) + int(bApplyToCurrent) + int(bResumeList)) == 1);
+	if (isModal())
+	{
+		bStartNewList = true;
+	}
+	else
+	{
+		// There can be only one.
+		UT_return_if_fail ((int(bStartNewList) + int(bApplyToCurrent) + int(bResumeList)) == 1);
+	}
 
 	setbStartNewList(bStartNewList);
 	setbApplyToCurrent(bApplyToCurrent);
