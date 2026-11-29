@@ -50,9 +50,9 @@ demande les droits d'administrateur parce qu'il copie les fichiers dans
 
 La signature Authenticode passe par Azure Artifact Signing. La clé reste
 dans le module de Microsoft et chaque publication horodate les programmes
-puis l'installateur. Le dépôt n'a pas encore ces secrets, donc le binaire
-ci-dessus n'est pas signé. Un ancien certificat exportable peut encore
-être fourni par `WINDOWS_CERT_BASE64` et `WINDOWS_CERT_PASSWORD`.
+puis l'installateur. Les variables du dépôt ne sont pas encore renseignées,
+donc le binaire ci-dessus n'est pas signé. Un ancien certificat exportable
+peut encore être fourni par `WINDOWS_CERT_BASE64` et `WINDOWS_CERT_PASSWORD`.
 
 ## Objectifs
 
