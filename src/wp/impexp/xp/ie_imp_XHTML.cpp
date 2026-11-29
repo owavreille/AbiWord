@@ -792,18 +792,17 @@ void IE_Imp_XHTML::startElement(const gchar *name,
 
 		m_pMathBB->append(reinterpret_cast<const UT_Byte *>("<"), 1);
 		m_pMathBB->append(reinterpret_cast<const UT_Byte *>(name), strlen(name)); //build the mathml
-		if (atts)
+		for (PP_PropertyVector::size_type i = 0; i + 1 < atts.size(); i += 2)
 		{
-			for (const gchar ** a = atts; a[0] && a[1]; a += 2)
-			{
-				m_pMathBB->append(reinterpret_cast<const UT_Byte *>(" "), 1);
-				m_pMathBB->append(reinterpret_cast<const UT_Byte *>(a[0]), strlen(a[0]));
-				m_pMathBB->append(reinterpret_cast<const UT_Byte *>("=\""), 2);
-				UT_UTF8String escaped(a[1]);
-				escaped.escapeXML();
-				m_pMathBB->append(reinterpret_cast<const UT_Byte *>(escaped.utf8_str()), escaped.byteLength());
-				m_pMathBB->append(reinterpret_cast<const UT_Byte *>("\""), 1);
-			}
+			const std::string & attrName = atts[i];
+			const std::string & attrValue = atts[i + 1];
+			m_pMathBB->append(reinterpret_cast<const UT_Byte *>(" "), 1);
+			m_pMathBB->append(reinterpret_cast<const UT_Byte *>(attrName.c_str()), attrName.size());
+			m_pMathBB->append(reinterpret_cast<const UT_Byte *>("=\""), 2);
+			UT_UTF8String escaped(attrValue.c_str());
+			escaped.escapeXML();
+			m_pMathBB->append(reinterpret_cast<const UT_Byte *>(escaped.utf8_str()), escaped.byteLength());
+			m_pMathBB->append(reinterpret_cast<const UT_Byte *>("\""), 1);
 		}
 		m_pMathBB->append(reinterpret_cast<const UT_Byte *>(">"), 1);
 		return;
