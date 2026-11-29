@@ -2363,8 +2363,8 @@ void fp_TabRun::_draw(dg_DrawArgs* pDA)
 
 	xxx_UT_DEBUGMSG(("iFillTop Tab %d YTopOfRun %d \n",iFillTop, pDA->yoff - getAscent()));
 	FV_View* pView = _getView();
-	UT_uint32 iSelAnchor = pView->getSelectionAnchor();
-	UT_uint32 iPoint = pView->getPoint();
+	UT_uint32 iSelAnchor = pView ? pView->getSelectionAnchor() : 0;
+	UT_uint32 iPoint = pView ? pView->getPoint() : 0;
 
 	UT_uint32 iSel1 = UT_MIN(iSelAnchor, iPoint);
 	UT_uint32 iSel2 = UT_MAX(iSelAnchor, iPoint);
@@ -2388,11 +2388,11 @@ void fp_TabRun::_draw(dg_DrawArgs* pDA)
 	GR_Painter painter(pG);
 	const bool bScreen = pG->queryProperties(GR_Graphics::DGP_SCREEN);
 
-	if (bScreen && (isInSelectedTOC() ||
+	if (bScreen && pView && (isInSelectedTOC() ||
 	    /* pView->getFocus()!=AV_FOCUS_NONE && */
 		 ((iSel1 <= iRunBase)	&& (iSel2 > iRunBase)))		)
 	{
-		painter.fillRect(_getView()->getColorSelBackground(), /*pDA->xoff*/DA_xoff, iFillTop, getWidth(), iFillHeight2);
+		painter.fillRect(pView->getColorSelBackground(), /*pDA->xoff*/DA_xoff, iFillTop, getWidth(), iFillHeight2);
         if(pView->getShowPara()){
             _drawArrow(/*pDA->xoff*/DA_xoff, iFillTop, getWidth(), iFillHeight2);
         }
@@ -2400,7 +2400,7 @@ void fp_TabRun::_draw(dg_DrawArgs* pDA)
 	else
 	{
 		Fill(pG,DA_xoff, iFillTop, getWidth(), iFillHeight2);
-        if(bScreen && pView->getShowPara()){
+        if(bScreen && pView && pView->getShowPara()){
             _drawArrow(/*pDA->xoff*/DA_xoff, iFillTop, getWidth(), iFillHeight2);
         }
 	}
@@ -2439,7 +2439,7 @@ void fp_TabRun::_draw(dg_DrawArgs* pDA)
 		// we're not dealing with different letters
 		// here, after all.
 
-		i = 1;
+		i = 0;
 		cumWidth = 0;
 		FL_DocLayout * pLayout = getBlock()->getDocLayout();
 		UT_sint32 iTabTop = pDA->yoff - getAscent();
@@ -2447,11 +2447,11 @@ void fp_TabRun::_draw(dg_DrawArgs* pDA)
 		{
 				iTabTop = pDA->yoff - pG->getFontAscent(_getFont());
 		}
-		while (cumWidth < getWidth() && i < 151)
+		while (cumWidth < getWidth() && i < 150)
 		{
 			cumWidth += wid[i++];
 		}
-		i = (i>=3) ? i - 2 : 1;
+		i = (i >= 2) ? i - 1 : 1;
 		pG->setColor(clrFG);
 		painter.drawChars(tmp, 1, i, /*pDA->xoff*/DA_xoff, iTabTop,wid);
 	}
@@ -3142,6 +3142,13 @@ void fp_HyperlinkRun::_setTargetFromAPAttribute( const gchar* pAttrName )
 	const PP_AttrProp * pAP = nullptr;
 
 	getSpanAP(pAP);
+	if (!pAP)
+	{
+		m_bIsStart = false;
+		m_pTarget = nullptr;
+		_setHyperlink(nullptr);
+		return;
+	}
 	
 	const gchar * pTarget;
 	const gchar * pName;
@@ -3178,6 +3185,11 @@ void fp_HyperlinkRun::_setTitleFromAPAttribute( const gchar* pAttrName )
 {
 	const PP_AttrProp * pAP = nullptr;
 	getSpanAP(pAP);
+	if (!pAP)
+	{
+		m_pTitle = nullptr;
+		return;
+	}
 	
 	const gchar *pTitle;
 	if (pAP->getAttribute(pAttrName, pTitle))
@@ -3876,6 +3888,9 @@ void fp_ImageRun::_draw(dg_DrawArgs* pDA)
 	// and gnome-print print images. Otherwise your commit priviliges will be revoked.
 	//
 	// Try me. -- Hub
+	FV_View* pView = _getView();
+	UT_nonnull_or_return(pView, );
+
 	std::unique_ptr<UT_Rect> pSavedRect;
 	if(pG->getClipRect())
 	{
@@ -3887,40 +3902,31 @@ void fp_ImageRun::_draw(dg_DrawArgs* pDA)
 		// Take the interesction of the applied rectangle;
 		if(pSavedRect)
 		{
-			UT_sint32 iTop,iLeft,iWidth,iHeight;
-			iTop = 0;
-			iLeft = 0;
-			iWidth = 0;
-			iHeight = 0;
-			iTop =  pClipRect.top;
+			UT_sint32 iTop = pClipRect.top;
 			if(pSavedRect->top > pClipRect.top)
 			{
 				iTop = pSavedRect->top;
 			}
 			UT_sint32 iBot = pClipRect.top + pClipRect.height;
-			if((pSavedRect->top + pSavedRect->height) < (pClipRect.top + pClipRect.height))
+			if((pSavedRect->top + pSavedRect->height) < iBot)
 			{
 				iBot = pSavedRect->top + pSavedRect->height;
 			}
-			iHeight = iBot - iTop;
-			if(iHeight < pG->tlu(1))
-			{
-				iHeight = pG->tlu(2);
-			}
-			iLeft = pClipRect.left;
-			if(pSavedRect->left  > pClipRect.left)
+			UT_sint32 iHeight = iBot - iTop;
+			UT_sint32 iLeft = pClipRect.left;
+			if(pSavedRect->left > pClipRect.left)
 			{
 				iLeft = pSavedRect->left;
 			}
 			UT_sint32 iRight = pClipRect.left + pClipRect.width;
-			if((pSavedRect->left + pSavedRect->width) < (pClipRect.left + pClipRect.width))
+			if((pSavedRect->left + pSavedRect->width) < iRight)
 			{
 				iRight = pSavedRect->left + pSavedRect->width;
 			}
-			iWidth = iRight - iLeft;
-			if(iWidth < pG->tlu(1))
+			UT_sint32 iWidth = iRight - iLeft;
+			if (iHeight <= 0 || iWidth <= 0)
 			{
-				iWidth = pG->tlu(2);
+				return;
 			}
 			pClipRect.left = iLeft;
 			pClipRect.width = iWidth;
@@ -3930,8 +3936,6 @@ void fp_ImageRun::_draw(dg_DrawArgs* pDA)
 		}
 	}
 
-	FV_View* pView = _getView();
-	UT_nonnull_or_return(pView, );
 	GR_Painter painter(pG);
 
 	if (m_pImage)
@@ -4526,7 +4530,6 @@ void fp_FieldRun::_defaultDraw(dg_DrawArgs* pDA)
 		iYdraw +=  getDescent(); // * 3/2
 	}
 
-	//if (pG->queryProperties(GR_Graphics::DGP_SCREEN))
 	{
 		UT_uint32 iRunBase = getBlock()->getPosition() + getBlockOffset();
 
@@ -4537,30 +4540,31 @@ void fp_FieldRun::_defaultDraw(dg_DrawArgs* pDA)
 		UT_sint32 iFillHeight = getAscent() + getDescent();
 
 		FV_View* pView = _getView();
-		UT_uint32 iSelAnchor = pView->getSelectionAnchor();
-		UT_uint32 iPoint = pView->getPoint();
+		const bool bScreen = pG->queryProperties(GR_Graphics::DGP_SCREEN);
+		UT_uint32 iSelAnchor = pView ? pView->getSelectionAnchor() : 0;
+		UT_uint32 iPoint = pView ? pView->getPoint() : 0;
 
 		UT_uint32 iSel1 = UT_MIN(iSelAnchor, iPoint);
 		UT_uint32 iSel2 = UT_MAX(iSelAnchor, iPoint);
 
 		UT_ASSERT(iSel1 <= iSel2);
 		bool bIsInTOC = getBlock()->isContainedByTOC();
-		if (
+		if (bScreen && pView && (
 			isInSelectedTOC() || (!bIsInTOC && (
 		    /* pView->getFocus()!=AV_FOCUS_NONE && */
 			(iSel1 <= iRunBase)
 			&& (iSel2 > iRunBase)))
-			)
+			))
 		{
-			UT_RGBColor color(_getView()->getColorSelBackground());			
-			pG->setColor(_getView()->getColorSelForeground());
+			UT_RGBColor color(pView->getColorSelBackground());			
+			pG->setColor(pView->getColorSelForeground());
 			painter.fillRect(color, pDA->xoff, iFillTop, getWidth(), iFillHeight);
 
 		}
 		else
 		{
 			if (m_iFieldType != FPFIELD_list_label)
-				Fill(getGraphics(),pDA->xoff, iFillTop, getWidth(), iFillHeight);
+				Fill(pG, pDA->xoff, iFillTop, getWidth(), iFillHeight);
 			pG->setColor(_getColorFG());
 		}
 	}
@@ -4694,54 +4698,6 @@ bool fp_FieldWordCountRun::calculateValue(void)
 	return _setValue(szFieldValue.ucs4_str().ucs4_str());
 }
 
-// mm/dd/yy notation
-fp_FieldMMDDYYRun::fp_FieldMMDDYYRun(fl_BlockLayout* pBL,UT_uint32 iOffsetFirst, UT_uint32 iLen) : fp_FieldRun(pBL, iOffsetFirst, iLen)
-{
-}
-
-bool fp_FieldMMDDYYRun::calculateValue(void)
-{
-	UT_UCS4Char sz_ucs_FieldValue[FPFIELD_MAX_LENGTH + 1];
-	sz_ucs_FieldValue[0] = 0;
-
-	char szFieldValue[FPFIELD_MAX_LENGTH + 1];
-
-	time_t	tim = time(nullptr);
-	struct tm *pTime = localtime(&tim);
-
-	strftime(szFieldValue, FPFIELD_MAX_LENGTH, "%m/%d/%y", pTime);
-	if (getField())
-		getField()->setValue(static_cast<const gchar*>(szFieldValue));
-
-	UT_UCS4_strcpy_char(sz_ucs_FieldValue, szFieldValue);
-
-	return _setValue(sz_ucs_FieldValue);
-}
-
-// dd/mm/yy time
-fp_FieldDDMMYYRun::fp_FieldDDMMYYRun(fl_BlockLayout* pBL,UT_uint32 iOffsetFirst, UT_uint32 iLen) : fp_FieldRun(pBL, iOffsetFirst, iLen)
-{
-}
-
-bool fp_FieldDDMMYYRun::calculateValue(void)
-{
-	UT_UCS4Char sz_ucs_FieldValue[FPFIELD_MAX_LENGTH + 1];
-	sz_ucs_FieldValue[0] = 0;
-
-	char szFieldValue[FPFIELD_MAX_LENGTH + 1];
-
-	time_t	tim = time(nullptr);
-	struct tm *pTime = localtime(&tim);
-
-	strftime(szFieldValue, FPFIELD_MAX_LENGTH, "%d/%m/%y", pTime);
-	if (getField())
-	  getField()->setValue(static_cast<const gchar*>(szFieldValue));
-
-	UT_UCS4_strcpy_char(sz_ucs_FieldValue, szFieldValue);
-
-	return _setValue(sz_ucs_FieldValue);
-}
-
 static void setFieldFromUtf8(fd_Field * pField, UT_UCS4Char * szOut, size_t outCap, const char * utf8)
 {
 	const char * szSafe = utf8 ? utf8 : "";
@@ -4775,6 +4731,42 @@ static void setFieldFromStrftime(fd_Field * pField, UT_UCS4Char * szOut, size_t 
 	{
 		setFieldFromUtf8(pField, szOut, outCap, "");
 	}
+}
+
+// mm/dd/yy notation
+fp_FieldMMDDYYRun::fp_FieldMMDDYYRun(fl_BlockLayout* pBL,UT_uint32 iOffsetFirst, UT_uint32 iLen) : fp_FieldRun(pBL, iOffsetFirst, iLen)
+{
+}
+
+bool fp_FieldMMDDYYRun::calculateValue(void)
+{
+	UT_UCS4Char sz_ucs_FieldValue[FPFIELD_MAX_LENGTH + 1];
+	sz_ucs_FieldValue[0] = 0;
+
+	time_t	tim = time(nullptr);
+	struct tm *pTime = localtime(&tim);
+
+	setFieldFromStrftime(getField(), sz_ucs_FieldValue, G_N_ELEMENTS(sz_ucs_FieldValue), "%m/%d/%y", pTime);
+
+	return _setValue(sz_ucs_FieldValue);
+}
+
+// dd/mm/yy time
+fp_FieldDDMMYYRun::fp_FieldDDMMYYRun(fl_BlockLayout* pBL,UT_uint32 iOffsetFirst, UT_uint32 iLen) : fp_FieldRun(pBL, iOffsetFirst, iLen)
+{
+}
+
+bool fp_FieldDDMMYYRun::calculateValue(void)
+{
+	UT_UCS4Char sz_ucs_FieldValue[FPFIELD_MAX_LENGTH + 1];
+	sz_ucs_FieldValue[0] = 0;
+
+	time_t	tim = time(nullptr);
+	struct tm *pTime = localtime(&tim);
+
+	setFieldFromStrftime(getField(), sz_ucs_FieldValue, G_N_ELEMENTS(sz_ucs_FieldValue), "%d/%m/%y", pTime);
+
+	return _setValue(sz_ucs_FieldValue);
 }
 
 // Month Day, Year
@@ -4872,16 +4864,10 @@ bool fp_FieldDOYRun::calculateValue(void)
 	UT_UCS4Char sz_ucs_FieldValue[FPFIELD_MAX_LENGTH + 1];
 	sz_ucs_FieldValue[0] = 0;
 
-	char szFieldValue[FPFIELD_MAX_LENGTH + 1];
-
 	time_t	tim = time(nullptr);
 	struct tm *pTime = localtime(&tim);
 
-	strftime(szFieldValue, FPFIELD_MAX_LENGTH, "%j", pTime);
-	if (getField())
-		getField()->setValue(static_cast<const gchar*>(szFieldValue));
-
-	UT_UCS4_strcpy_char(sz_ucs_FieldValue, szFieldValue);
+	setFieldFromStrftime(getField(), sz_ucs_FieldValue, G_N_ELEMENTS(sz_ucs_FieldValue), "%j", pTime);
 
 	return _setValue(sz_ucs_FieldValue);
 }
@@ -4895,16 +4881,10 @@ bool fp_FieldMilTimeRun::calculateValue(void)
 	UT_UCS4Char sz_ucs_FieldValue[FPFIELD_MAX_LENGTH + 1];
 	sz_ucs_FieldValue[0] = 0;
 
-	char szFieldValue[FPFIELD_MAX_LENGTH + 1];
-
 	time_t	tim = time(nullptr);
 	struct tm *pTime = localtime(&tim);
 
-	strftime(szFieldValue, FPFIELD_MAX_LENGTH, "%H:%M:%S", pTime);
-	if (getField())
-		getField()->setValue(static_cast<const gchar*>(szFieldValue));
-
-	UT_UCS4_strcpy_char(sz_ucs_FieldValue, szFieldValue);
+	setFieldFromStrftime(getField(), sz_ucs_FieldValue, G_N_ELEMENTS(sz_ucs_FieldValue), "%H:%M:%S", pTime);
 
 	return _setValue(sz_ucs_FieldValue);
 }
@@ -4918,16 +4898,10 @@ bool fp_FieldAMPMRun::calculateValue(void)
 	UT_UCS4Char sz_ucs_FieldValue[FPFIELD_MAX_LENGTH + 1];
 	sz_ucs_FieldValue[0] = 0;
 
-	char szFieldValue[FPFIELD_MAX_LENGTH + 1];
-
 	time_t	tim = time(nullptr);
 	struct tm *pTime = localtime(&tim);
 
-	strftime(szFieldValue, FPFIELD_MAX_LENGTH, "%p", pTime);
-	if (getField())
-		getField()->setValue(static_cast<const gchar*>(szFieldValue));
-
-	UT_UCS4_strcpy_char(sz_ucs_FieldValue, szFieldValue);
+	setFieldFromStrftime(getField(), sz_ucs_FieldValue, G_N_ELEMENTS(sz_ucs_FieldValue), "%p", pTime);
 
 	return _setValue(sz_ucs_FieldValue);
 }

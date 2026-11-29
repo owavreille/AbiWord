@@ -1933,6 +1933,7 @@ bool s_RTF_ListenerWriteDoc::populate(fl_ContainerLayout* /*sfh*/,
 				_closeSpan ();
 				const PP_AttrProp * pAP = nullptr;
 				m_pDocument->getAttrProp(api,&pAP);
+				UT_return_val_if_fail(pAP, true);
 				const gchar * pName;
 				const gchar * pValue;
 				bool bFound = false;
@@ -1948,7 +1949,7 @@ bool s_RTF_ListenerWriteDoc::populate(fl_ContainerLayout* /*sfh*/,
 					//this is the start of the hyperlink
 					_writeHyperlink(pcro);
 				}
-				else
+				else if (m_bHyperLinkOpen)
 				{
 //
 // This is the end of hyperlink marker, signified by no xlink::href tag
@@ -2141,6 +2142,7 @@ void	 s_RTF_ListenerWriteDoc::_openTag(const char * szPrefix, const char * szSuf
 		 const PP_AttrProp * pSpanAP = nullptr;
 		 const gchar * pszType = nullptr;
 		 m_pDocument->getAttrProp(api, &pSpanAP);
+		 UT_return_if_fail(pSpanAP);
 		 pSpanAP->getAttribute("type", pszType);
 		 if(pszType == nullptr)
 		 {
@@ -2498,6 +2500,7 @@ void	 s_RTF_ListenerWriteDoc::_openTag(const char * szPrefix, const char * szSuf
 		 const gchar * pszDataId = nullptr;
 		 const gchar * pszLatexId = nullptr;
 		 m_pDocument->getAttrProp(api, &pSpanAP);
+		 UT_return_if_fail(pSpanAP);
 		 pSpanAP->getAttribute("dataid", pszDataId);
 		 pSpanAP->getAttribute("latexid", pszLatexId);
 		 UT_UTF8String sProps;
@@ -2634,6 +2637,7 @@ void	 s_RTF_ListenerWriteDoc::_openTag(const char * szPrefix, const char * szSuf
 		 const PP_AttrProp * pSpanAP = nullptr;
 		 const gchar * pszDataId = nullptr, * pszOrigDataId = nullptr;
 		 m_pDocument->getAttrProp(api, &pSpanAP);
+		 UT_return_if_fail(pSpanAP);
 		 pSpanAP->getAttribute("dataid", pszDataId);
 		 UT_UTF8String sProps;
 		 if(pszDataId == nullptr)
@@ -3653,8 +3657,9 @@ UT_sint32  s_RTF_ListenerWriteDoc::getRightOfCell(UT_sint32 row,UT_sint32 col)
 	{
 		return -1;
 	}
-	const char * szRight;
-	m_pDocument->getPropertyFromStrux(sdhCell,true,PD_MAX_REVISION,"right-attach",&szRight);
+	const char * szRight = nullptr;
+	if (!m_pDocument->getPropertyFromStrux(sdhCell,true,PD_MAX_REVISION,"right-attach",&szRight) || !szRight)
+		return -1;
 	UT_sint32 iRight = atoi(szRight);
 	return iRight;
 }
@@ -4466,12 +4471,12 @@ bool s_RTF_ListenerWriteDoc::populateStrux(pf_Frag_Strux* sdh,
 			else if(bHeader)
 			{
 				m_bInBlock = false;
-				m_pie->exportHdrFtr("header",pszHeaderID,"headerl");
+				m_pie->exportHdrFtr("header",pszHeaderID,"headerr");
 			}
 			if(bHeaderEven)
 			{
 				m_bInBlock = false;
-				m_pie->exportHdrFtr("header-even",pszHeaderEvenID,"headerr");
+				m_pie->exportHdrFtr("header-even",pszHeaderEvenID,"headerl");
 			}
 			if(bHeaderFirst)
 			{
@@ -4486,12 +4491,12 @@ bool s_RTF_ListenerWriteDoc::populateStrux(pf_Frag_Strux* sdh,
 			else if(bFooter)
 			{
 				m_bInBlock = false;
-				m_pie->exportHdrFtr("footer",pszFooterID,"footerl");
+				m_pie->exportHdrFtr("footer",pszFooterID,"footerr");
 			}
 			if(bFooterEven)
 			{
 				m_bInBlock = false;
-				m_pie->exportHdrFtr("footer-even",pszFooterEvenID,"footerr");
+				m_pie->exportHdrFtr("footer-even",pszFooterEvenID,"footerl");
 			}
 			if(bFooterFirst)
 			{
@@ -5059,7 +5064,7 @@ void s_RTF_ListenerWriteDoc::_rtf_open_section(PT_AttrPropIndex api)
 		if(szRestartAt)
 		{
 			UT_sint32 num = atoi(szRestartAt);
-			m_pie->_rtf_keyword("pgnx",num);
+			m_pie->_rtf_keyword("pgnstarts",num);
 		}
 	}
 	else

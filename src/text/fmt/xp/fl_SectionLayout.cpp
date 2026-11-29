@@ -1600,7 +1600,6 @@ fp_Container* fl_DocSectionLayout::getNewContainer(const fp_Container* pFirstCon
 //
 		pageHeight = pTmpPage->getFilledHeight(prevContainer);
 		UT_sint32 avail =  pTmpPage->getAvailableHeight();
-		UT_sint32 newHeight = pageHeight+ 3*iNextCtrHeight;
 
 		if(pFirstContainer != nullptr)
 		{
@@ -1614,6 +1613,7 @@ fp_Container* fl_DocSectionLayout::getNewContainer(const fp_Container* pFirstCon
 		{
 			iNextCtrHeight =12*14; // approximately one average line
 		}
+		UT_sint32 newHeight = pageHeight+ 3*iNextCtrHeight;
 		xxx_UT_DEBUGMSG(("SEVIOR: Pageheight =%d nextlineheight =%d newheight = %d availableheight =%d linepos %d \n",pageHeight,iNextCtrHeight,newHeight,avail));
 		if( (newHeight  >= avail) || (pFirstContainer == nullptr) || bColAlready)
 		{
@@ -1651,17 +1651,24 @@ fp_Container* fl_DocSectionLayout::getNewContainer(const fp_Container* pFirstCon
 		// start our section on the first page.  If there is no first
 		// page, then we need to create one.
 		fl_DocSectionLayout* pPrevSL = getPrevDocSection();
-		if (pPrevSL)
+		fp_Column * pPrevCol = nullptr;
+		while (pPrevSL && pPrevCol == nullptr)
 		{
-			fp_Column * pPrevCol = static_cast<fp_Column *>(pPrevSL->getLastContainer());
-			while(pPrevCol == nullptr)
+			pPrevCol = static_cast<fp_Column *>(pPrevSL->getLastContainer());
+			if (pPrevCol == nullptr)
 			{
 				UT_DEBUGMSG(("BUG! BUG! Prev section has no last container! Attempting to fix this \n"));
 				pPrevSL->format();
 				pPrevCol = static_cast<fp_Column *>(pPrevSL->getLastContainer());
 			}
+			if (pPrevCol == nullptr)
+				pPrevSL = pPrevSL->getPrevDocSection();
+		}
+		if (pPrevCol)
+		{
 			pPage = pPrevCol->getPage();
-			pAfterColumn = pPage->getNthColumnLeader(pPage->countColumnLeaders()-1);
+			if (pPage && pPage->countColumnLeaders() > 0)
+				pAfterColumn = pPage->getNthColumnLeader(pPage->countColumnLeaders()-1);
 		}
 		else
 		{
@@ -1701,6 +1708,8 @@ fp_Container* fl_DocSectionLayout::getNewContainer(const fp_Container* pFirstCon
 		}
 	}
 
+	UT_return_val_if_fail(pLeaderColumn, nullptr);
+
 	// Append added columns to any previous columns in this section.
 	if (m_pLastColumn)
 	{
@@ -1712,7 +1721,6 @@ fp_Container* fl_DocSectionLayout::getNewContainer(const fp_Container* pFirstCon
 	else
 	{
 		UT_ASSERT(!m_pFirstColumn);
-		UT_return_val_if_fail(pLeaderColumn, nullptr);
 		m_pFirstColumn = pLeaderColumn;
 	}
 
@@ -2108,15 +2116,16 @@ bool fl_DocSectionLayout::doclistener_changeStrux(const PX_ChangeRecord_StruxCha
 	
 	setAttrPropIndex(pcrxc->getIndexAP());
 
-	const PP_AttrProp * pAP1;
+	const PP_AttrProp * pAP1 = nullptr;
 	getDocument()->getAttrProp(IndexOld, &pAP1);
 
-	const PP_AttrProp * pAP2;
+	const PP_AttrProp * pAP2 = nullptr;
 	getDocument()->getAttrProp(pcrxc->getIndexAP(), &pAP2);
 
 	if(!pAP1 || !pAP2)
 	{
 		getDocLayout()->rebuildFromHere(this);
+		return true;
 	}
 
 	const gchar * prop = "dom-dir";
@@ -2236,7 +2245,12 @@ void fl_DocSectionLayout::_lookupProperties(const PP_AttrProp* pSectionAP)
 	pSectionAP->getProperty("columns", (const gchar *&)pszNumColumns);
 	if (pszNumColumns && pszNumColumns[0])
 	{
-		m_iNumColumns = atoi(pszNumColumns);
+		UT_sint32 nCols = atoi(pszNumColumns);
+		if (nCols < 1)
+			nCols = 1;
+		else if (nCols > 64)
+			nCols = 64;
+		m_iNumColumns = static_cast<UT_uint32>(nCols);
 	}
 	else
 	{
@@ -2721,7 +2735,8 @@ void fl_DocSectionLayout::collapse(void)
 				fp_Column * pCol = static_cast<fp_Column *>(pCon->getColumn());
 				UT_DEBUGMSG(("Got and endnote in this section!! \n"));
 				UT_DEBUGMSG(("Remove Endnote con %p from col %p \n", (void*)pCon, (void*)pCol));
-				pCol->removeContainer(pCon);
+				if (pCol)
+					pCol->removeContainer(pCon);
 			}
 		}
 		pBL->collapse();
@@ -4301,7 +4316,7 @@ bool fl_HdrFtrSectionLayout::bl_doclistener_insertSpan(fl_ContainerLayout* pBL, 
 	fl_BlockLayout * ppBL = static_cast<fl_BlockLayout *>(findMatchingContainer(pBL));
 	if(ppBL)
 	{
-		bResult = static_cast<fl_BlockLayout *>(pBL)->doclistener_insertSpan(pcrs)
+		bResult = ppBL->doclistener_insertSpan(pcrs)
 	&& bResult;
 	}
 	return bResult;
@@ -5337,7 +5352,7 @@ fl_ContainerLayout * fl_HdrFtrShadow::findBlockAtPosition(PT_DocPosition pos)
 	{
 		return pBL;
 	}
-	else
+	else if (!pBL)
 	{
 		return nullptr;
 	}
@@ -5612,10 +5627,9 @@ bool fl_ShadowListener::populateStrux(pf_Frag_Strux* sdh,
 		{
 			UT_return_val_if_fail(m_pHFSL && m_pHFSL->getDocLayout(), false);
 			FV_View* pView = m_pHFSL->getDocLayout()->getView();
-			UT_return_val_if_fail(pView, false);
 
-			UT_uint32 iId  = pView->getRevisionLevel();
-			bool bShow     = pView->isShowRevisions();
+			UT_uint32 iId  = pView ? pView->getRevisionLevel() : 0;
+			bool bShow     = pView ? pView->isShowRevisions() : false;
 
 			std::unique_ptr<PP_RevisionAttr> pRevisions; // must be nullptr
 
@@ -5689,10 +5703,9 @@ bool fl_ShadowListener::populateStrux(pf_Frag_Strux* sdh,
 		{
 			UT_return_val_if_fail(m_pHFSL && m_pHFSL->getDocLayout(), false);
 			FV_View* pView = m_pHFSL->getDocLayout()->getView();
-			UT_return_val_if_fail(pView, false);
 
-			UT_uint32 iId  = pView->getRevisionLevel();
-			bool bShow     = pView->isShowRevisions();
+			UT_uint32 iId  = pView ? pView->getRevisionLevel() : 0;
+			bool bShow     = pView ? pView->isShowRevisions() : false;
 
 			std::unique_ptr<PP_RevisionAttr> pRevisions; // must be nullptr
 

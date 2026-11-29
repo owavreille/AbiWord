@@ -802,8 +802,8 @@ void IE_Exp_HTML_Listener::_outputData(const UT_UCS4Char* pData,
             break;
 
         case UCS_TAB:
+            sBuf += "&#9;";
             m_pCurrentImpl->insertText(sBuf);
-            //m_pCurrentImpl->insertTabChar();
             sBuf.clear();
             p++;
             break;
@@ -1248,6 +1248,7 @@ void IE_Exp_HTML_Listener::_openField(const PX_ChangeRecord_Object* pcro,
     UT_return_if_fail(m_pDocument->getAttrProp(api, &pAP) && pAP);
 
     UT_UTF8String fieldValue = pField->getValue();
+    fieldValue.escapeXML();
     UT_UTF8String fieldType;
     const gchar * szValue = nullptr;
 
@@ -2447,7 +2448,9 @@ void IE_Exp_HTML_Listener::_insertTitle()
     if (m_pDocument->getMetaDataProp(PD_META_KEY_TITLE, metaProp) 
 									 && !metaProp.empty())
 	{
-        m_pCurrentImpl->insertTitle(metaProp);
+        UT_UTF8String escaped(metaProp);
+        escaped.escapeXML();
+        m_pCurrentImpl->insertTitle(escaped.utf8_str());
 	} else
 	{
 		m_pCurrentImpl->insertTitle("Abiword HTML Document");
@@ -2546,11 +2549,14 @@ void IE_Exp_HTML_Listener::_insertTOC(PT_AttrPropIndex api)
         
         
         
+        tocItem.escapeXML();
         tocItems.push_back(tocItem);
         tocItemsUri.push_back(tocItemUri);
     }
 
-    m_pCurrentImpl->insertTOC(szTOCHeading.c_str(), tocItems, tocItemsUri);
+    UT_UTF8String escapedHeading(szTOCHeading);
+    escapedHeading.escapeXML();
+    m_pCurrentImpl->insertTOC(escapedHeading.utf8_str(), tocItems, tocItemsUri);
 }
 
 /**

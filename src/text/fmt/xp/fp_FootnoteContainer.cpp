@@ -213,13 +213,13 @@ void fp_FootnoteContainer::draw(dg_DrawArgs* pDA)
 	for (UT_uint32 i = 0; i<count; i++)
 	{
 		fp_Container* pContainer = static_cast<fp_Container *>(getNthCon(i));
-		da.xoff = pDA->xoff + pContainer->getX();
-		da.yoff = pDA->yoff + pContainer->getY();
-		pContainer->draw(&da);
 		iTotHeight += pContainer->getHeight();
 		iTotHeight += pContainer->getMarginAfter();
 		if(iTotHeight > iMaxFootHeight)
 		  break;
+		da.xoff = pDA->xoff + pContainer->getX();
+		da.yoff = pDA->yoff + pContainer->getY();
+		pContainer->draw(&da);
 	}
     _drawBoundaries(pDA);
 }
@@ -817,6 +817,8 @@ void fp_AnnotationContainer::layout(void)
 		if(iY > iMaxFootHeight)
 		{
 			iY = iMaxFootHeight;
+			pPrevContainer = pContainer;
+			break;
 		}
 		pPrevContainer = pContainer;
 	}

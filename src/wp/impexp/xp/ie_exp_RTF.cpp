@@ -1124,7 +1124,7 @@ bool IE_Exp_RTF::_write_rtf_header(void)
 			// (the id guarantees us uniqueness)
 			UT_UTF8String_sprintf(s, "rev %d (%s)", rev.getId(), s4.utf8_str());
 			_rtf_open_brace();
-			_rtf_chardata(s.utf8_str(),s.byteLength());
+			_rtf_pcdata(s);
 			_rtf_semi();
 			_rtf_close_brace();
 		}
@@ -1404,25 +1404,29 @@ void IE_Exp_RTF::_write_parafmt(const PP_AttrProp * pSpanAP, const PP_AttrProp *
 	const gchar * pszCanMergeBorders = PP_evalProperty("border-merge",pSpanAP,pBlockAP,pSectionAP,getDoc(),true);
 	const gchar * pszBotBorderColor = PP_evalProperty("bot-color",pSpanAP,pBlockAP,pSectionAP,getDoc(),true);
 	const gchar * pszBotBorderStyle = nullptr;
-	pBlockAP->getProperty ("bot-style",pszBotBorderStyle );
+	if (pBlockAP)
+		pBlockAP->getProperty ("bot-style",pszBotBorderStyle );
 	const gchar * pszBotBorderWidth = PP_evalProperty("bot-thickness",pSpanAP,pBlockAP,pSectionAP,getDoc(),true);
 	const gchar * pszBotBorderSpacing = PP_evalProperty("bot-space",pSpanAP,pBlockAP,pSectionAP,getDoc(),true);
 
 	const gchar * pszLeftBorderColor = PP_evalProperty("left-color",pSpanAP,pBlockAP,pSectionAP,getDoc(),true);
 	const gchar * pszLeftBorderStyle = nullptr;
-	pBlockAP->getProperty ("left-style",pszLeftBorderStyle );
+	if (pBlockAP)
+		pBlockAP->getProperty ("left-style",pszLeftBorderStyle );
 	const gchar * pszLeftBorderWidth = PP_evalProperty("left-thickness",pSpanAP,pBlockAP,pSectionAP,getDoc(),true);
 	const gchar * pszLeftBorderSpacing = PP_evalProperty("left-space",pSpanAP,pBlockAP,pSectionAP,getDoc(),true);
 
 	const gchar * pszRightBorderColor = PP_evalProperty("right-color",pSpanAP,pBlockAP,pSectionAP,getDoc(),true);
 	const gchar * pszRightBorderStyle = nullptr;
-	pBlockAP->getProperty ("right-style",pszRightBorderStyle );
+	if (pBlockAP)
+		pBlockAP->getProperty ("right-style",pszRightBorderStyle );
 	const gchar * pszRightBorderWidth = PP_evalProperty("right-thickness",pSpanAP,pBlockAP,pSectionAP,getDoc(),true);
 	const gchar * pszRightBorderSpacing = PP_evalProperty("right-space",pSpanAP,pBlockAP,pSectionAP,getDoc(),true);
 
 	const gchar * pszTopBorderColor = PP_evalProperty("top-color",pSpanAP,pBlockAP,pSectionAP,getDoc(),true);
 	const gchar * pszTopBorderStyle = nullptr;
-	pBlockAP->getProperty ("top-style",pszTopBorderStyle );
+	if (pBlockAP)
+		pBlockAP->getProperty ("top-style",pszTopBorderStyle );
 	const gchar * pszTopBorderWidth = PP_evalProperty("top-thickness",pSpanAP,pBlockAP,pSectionAP,getDoc(),true);
 	const gchar * pszTopBorderSpacing = PP_evalProperty("top-space",pSpanAP,pBlockAP,pSectionAP,getDoc(),true);
 
@@ -1474,6 +1478,16 @@ void IE_Exp_RTF::_write_parafmt(const PP_AttrProp * pSpanAP, const PP_AttrProp *
 	UT_uint32 id = 0;
 	if(szListid != nullptr)
 		id = atoi(szListid);
+	fl_AutoNumConstPtr pListAuto;
+	if (id != 0)
+	{
+		pListAuto = getDoc()->getListByID(id);
+		if (!pListAuto)
+		{
+			UT_ASSERT_HARMLESS(pListAuto);
+			id = 0;
+		}
+	}
 	if(id == 0)
 	{
 		_rtf_keyword("pard");		// begin a new paragraph
@@ -1505,8 +1519,7 @@ void IE_Exp_RTF::_write_parafmt(const PP_AttrProp * pSpanAP, const PP_AttrProp *
 		_rtf_keyword_ifnotdefault_twips("sb",static_cast<const char*>(szTopMargin),0);
 		_rtf_keyword_ifnotdefault_twips("sa",static_cast<const char*>(szBottomMargin),0);
 
-		fl_AutoNumConstPtr pAuto = getDoc()->getListByID(id);
-		UT_return_if_fail(pAuto);
+		fl_AutoNumConstPtr pAuto = pListAuto;
 		if(pAuto->getType()==BULLETED_LIST)
 		{
 			_rtf_keyword("bullet");
@@ -1518,7 +1531,7 @@ void IE_Exp_RTF::_write_parafmt(const PP_AttrProp * pSpanAP, const PP_AttrProp *
 			if(lab != nullptr)
 			{
 				UT_UTF8String tmp = lab;
-				_rtf_chardata(tmp.utf8_str(),tmp.byteLength());
+				_rtf_pcdata(tmp);
 			}
 			else
 			{
@@ -1583,7 +1596,7 @@ void IE_Exp_RTF::_write_parafmt(const PP_AttrProp * pSpanAP, const PP_AttrProp *
 	_rtf_keyword_ifnotdefault_twips("sa",static_cast<const char*>(szBottomMargin),0);
 
 	const gchar * szStyle = nullptr;
-	if (pBlockAP->getAttribute("style", szStyle))
+	if (pBlockAP && pBlockAP->getAttribute("style", szStyle))
 	{
 	    _rtf_keyword("s", _getStyleNumber(szStyle));
 	}
@@ -1625,28 +1638,32 @@ void IE_Exp_RTF::_write_parafmt(const PP_AttrProp * pSpanAP, const PP_AttrProp *
 
 		_rtf_open_brace();
 		_rtf_keyword("abifieldfont");
-		_rtf_chardata( static_cast<const char *>(szAbiFieldFont) ,strlen(szAbiFieldFont));
+		if (szAbiFieldFont)
+			_rtf_pcdata(static_cast<const char *>(szAbiFieldFont));
 		_rtf_close_brace();
 
 		/// list decimal
 
 		_rtf_open_brace();
 		_rtf_keyword("abilistdecimal");
-		_rtf_chardata(static_cast<const char *>(szAbiListDecimal) ,strlen(szAbiListDecimal));
+		if (szAbiListDecimal)
+			_rtf_pcdata(static_cast<const char *>(szAbiListDecimal));
 		_rtf_close_brace();
 
 		/// list delim
 
 		_rtf_open_brace();
 		_rtf_keyword("abilistdelim");
-		_rtf_chardata(static_cast<const char *>(szAbiListDelim) ,strlen( szAbiListDelim));
+		if (szAbiListDelim)
+			_rtf_pcdata(static_cast<const char *>(szAbiListDelim));
 		_rtf_close_brace();
 
 		/// list style
 
 		_rtf_open_brace();
 		_rtf_keyword("abiliststyle");
-		_rtf_chardata(static_cast<const char *>(szListStyle) ,strlen( szListStyle));
+		if (szListStyle)
+			_rtf_pcdata(static_cast<const char *>(szListStyle));
 		_rtf_close_brace();
 
 		/// Finished!
@@ -1737,11 +1754,11 @@ void IE_Exp_RTF::_write_parafmt(const PP_AttrProp * pSpanAP, const PP_AttrProp *
 		{
 			_rtf_open_brace();
 			_rtf_keyword("pntxtb");
-			_rtf_chardata(static_cast<const char *>(leftDelim),strlen(static_cast<const char *>(leftDelim)));
+			_rtf_pcdata(static_cast<const char *>(leftDelim));
 			_rtf_close_brace();
 			_rtf_open_brace();
 			_rtf_keyword("pntxta");
-			_rtf_chardata(static_cast<const char *>(rightDelim),strlen(static_cast<const char *>(rightDelim)));
+			_rtf_pcdata(static_cast<const char *>(rightDelim));
 			_rtf_close_brace();
 		}
 		else if(lType >= BULLETED_LIST && lType != NOT_A_LIST)
@@ -1790,7 +1807,7 @@ void IE_Exp_RTF::_write_parafmt(const PP_AttrProp * pSpanAP, const PP_AttrProp *
 		   numbered lists */
 		if(pAuto->getType() < BULLETED_LIST)
 		{
-	        	_rtf_keyword_ifnotdefault_twips("fn",static_cast<const char*>(szFirstLineIndent),0);
+	        	_rtf_keyword_ifnotdefault_twips("fi",static_cast<const char*>(szFirstLineIndent),0);
 	        	_rtf_keyword_ifnotdefault_twips("li",static_cast<const char*>(szLeftIndent),0);
 		}
 		_rtf_keyword("ls",iOver);
@@ -1964,13 +1981,9 @@ void IE_Exp_RTF::_write_charfmt(const s_RTF_AttrPropAdapter & apa)
 	if(szColor)
 	{
 		ndxColor = _findColor((char*)szColor);
-		if( ndxColor == -1)
-		{
-			return;
-		}
-		UT_return_if_fail (ndxColor != -1);
+		UT_ASSERT_HARMLESS(ndxColor != -1);
 
-		if (ndxColor != 0) // black text, the default
+		if (ndxColor > 0) // black text (0) is the default; skip if not found (-1)
 			_rtf_keyword("cf",ndxColor);
 	}
 
@@ -2448,6 +2461,14 @@ void IE_Exp_RTF::_selectStyles()
 						if (_findFont(&fi) == -1)
 							_addFont(&fi);
 					}
+				}
+				{
+					const gchar * szColor = nullptr;
+					if (pStyle->getProperty("color", szColor) && szColor && *szColor)
+						_findOrAddColor(szColor);
+					if (pStyle->getProperty("bgcolor", szColor) && szColor && *szColor &&
+						g_ascii_strcasecmp(szColor, "transparent") != 0)
+						_findOrAddColor(szColor);
 				}
 			}
 		}
@@ -3354,13 +3375,12 @@ std::string IE_Exp_RTF::s_escapeString( const std::string& inStr, UT_uint32 iAlt
 
 std::string IE_Exp_RTF::s_escapeXMLString( const std::string& inStr )
 {
-    //
-    // &7d; is }
-    //
+    // Escape RTF control characters (\, {, }) inside {\*\rdf ...}
     std::string s = inStr;
+    s = replace_all( s, "\\", "\\\\" );
+    s = replace_all( s, "{",  "\\{" );
     s = replace_all( s, "&7d;",  "&7d;&7d;" );
     s = replace_all( s, "}",  "&7d;" );
-//    s = s_escapeString( s );
     return s;
 }
 
@@ -3512,6 +3532,50 @@ ie_exp_RTF_MsWord97ListMulti::ie_exp_RTF_MsWord97ListMulti(const fl_AutoNumConst
 	addLevel(0, (ie_exp_RTF_MsWord97List *) this);
 }
 
+ie_exp_RTF_MsWord97ListMulti::ie_exp_RTF_MsWord97ListMulti(ie_exp_RTF_MsWord97ListMulti && other) noexcept
+	: ie_exp_RTF_MsWord97List(other)
+{
+	for (UT_uint32 i = 0; i < 9; i++)
+	{
+		m_vLevels[i] = other.m_vLevels[i];
+		other.m_vLevels[i] = nullptr;
+	}
+	if (m_vLevels[0] && m_vLevels[0]->getItemCount() > 0)
+	{
+		m_vLevels[0]->setNthItem(0, (void *)this, nullptr);
+	}
+}
+
+ie_exp_RTF_MsWord97ListMulti & ie_exp_RTF_MsWord97ListMulti::operator=(ie_exp_RTF_MsWord97ListMulti && other) noexcept
+{
+	if (this != &other)
+	{
+		delete m_vLevels[0];
+		m_vLevels[0] = nullptr;
+		for (UT_uint32 i = 1; i < 9; i++)
+		{
+			if (m_vLevels[i] != nullptr)
+			{
+				UT_Vector * pV = m_vLevels[i];
+				UT_VECTOR_PURGEALL(ie_exp_RTF_MsWord97List *, (*pV));
+				delete pV;
+				m_vLevels[i] = nullptr;
+			}
+		}
+		ie_exp_RTF_MsWord97List::operator=(other);
+		for (UT_uint32 i = 0; i < 9; i++)
+		{
+			m_vLevels[i] = other.m_vLevels[i];
+			other.m_vLevels[i] = nullptr;
+		}
+		if (m_vLevels[0] && m_vLevels[0]->getItemCount() > 0)
+		{
+			m_vLevels[0]->setNthItem(0, (void *)this, nullptr);
+		}
+	}
+	return *this;
+}
+
 
 ie_exp_RTF_MsWord97ListMulti::~ie_exp_RTF_MsWord97ListMulti(void)
 {
@@ -3545,7 +3609,6 @@ void ie_exp_RTF_MsWord97ListMulti::addLevel(UT_uint32 iLevel, ie_exp_RTF_MsWord9
 		UT_Vector * pVecList97 = new UT_Vector;
 		pVecList97->addItem((void *) pList97);
 		m_vLevels[iLevel] = pVecList97;
-		pVecList97->addItem((void *) pList97);
 	}
 	else
 	{

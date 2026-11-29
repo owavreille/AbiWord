@@ -473,8 +473,10 @@ static void s_append_font_size (UT_UTF8String & style, const char * size)
 		}
 	else
 		{
-			int sz = atoi (size);
-			if (sz == 0) return;
+			char * endptr = nullptr;
+			long sz = strtol (size, &endptr, 10);
+			if (endptr == size || sz < 1) return;
+			if (sz > 1000) sz = 1000;
 
 			if (style.byteLength ())
 				{
@@ -488,7 +490,7 @@ static void s_append_font_size (UT_UTF8String & style, const char * size)
 				}
 			else
 				{
-					std::string pt_size = UT_std_string_sprintf("%2dpt", sz);
+					std::string pt_size = UT_std_string_sprintf("%2ldpt", sz);
 					style += pt_size;
 				}
 		}
@@ -790,6 +792,19 @@ void IE_Imp_XHTML::startElement(const gchar *name,
 
 		m_pMathBB->append(reinterpret_cast<const UT_Byte *>("<"), 1);
 		m_pMathBB->append(reinterpret_cast<const UT_Byte *>(name), strlen(name)); //build the mathml
+		if (atts)
+		{
+			for (const gchar ** a = atts; a[0] && a[1]; a += 2)
+			{
+				m_pMathBB->append(reinterpret_cast<const UT_Byte *>(" "), 1);
+				m_pMathBB->append(reinterpret_cast<const UT_Byte *>(a[0]), strlen(a[0]));
+				m_pMathBB->append(reinterpret_cast<const UT_Byte *>("=\""), 2);
+				UT_UTF8String escaped(a[1]);
+				escaped.escapeXML();
+				m_pMathBB->append(reinterpret_cast<const UT_Byte *>(escaped.utf8_str()), escaped.byteLength());
+				m_pMathBB->append(reinterpret_cast<const UT_Byte *>("\""), 1);
+			}
+		}
 		m_pMathBB->append(reinterpret_cast<const UT_Byte *>(">"), 1);
 		return;
 	}
@@ -1083,7 +1098,7 @@ void IE_Imp_XHTML::startElement(const gchar *name,
 			listAtts = (m_listType == L_OL ? ol_p_atts : ul_p_atts);
 
 			/* assign the appropriate list ID, parent ID, and level
-			   to this list item's attributes */
+			   to this list item's attributes without mutating static arrays */
 
 			std::string szListID, szParentID, szLevel, szMarginLeft;
 			szListID = UT_std_string_sprintf("%u", thisID);
@@ -1101,20 +1116,18 @@ void IE_Imp_XHTML::startElement(const gchar *name,
 			const int parentIDpos = 5;
 			const int propsPos = 7;
 
-			std::string props = listAtts[propsPos];
-			props += szMarginLeft;
+			PP_PropertyVector localAtts = PP_std_copyProps(listAtts);
+			if (localAtts.size() > static_cast<size_t>(propsPos))
+			{
+				localAtts[LevelPos] = szLevel;
+				localAtts[IDpos] = szListID;
+				localAtts[parentIDpos] = szParentID;
+				localAtts[propsPos] += szMarginLeft;
+			}
 
-			listAtts[LevelPos] = szLevel.c_str();
-			listAtts[IDpos] = szListID.c_str();
-			listAtts[parentIDpos] = szParentID.c_str();
-
-			const gchar* temp = static_cast<const gchar*>(listAtts[propsPos]);
-			listAtts[propsPos] = props.c_str();
-
-			X_CheckError(appendStrux(PTX_Block, PP_std_copyProps(listAtts)));
+			X_CheckError(appendStrux(PTX_Block, localAtts));
 			m_parseState = _PS_Block;
 			m_bFirstBlock = true;
-			listAtts[propsPos] = temp;
 
 			// append a field
 			const PP_PropertyVector new_atts = {
@@ -1776,7 +1789,6 @@ void IE_Imp_XHTML::endElement(const gchar *name)
 		UT_ASSERT_HARMLESS(m_lenCharDataSeen==0);
 		//UT_DEBUGMSG(("B %d\n", m_parseState));
 		X_VerifyParseState(_PS_Block);
-		X_CheckDocument(_getInlineDepth()==0);
 		//_popInlineFmt();
 		X_CheckError(appendFmt(m_vecInlineFmt));
 		return;
@@ -1829,7 +1841,12 @@ void IE_Imp_XHTML::charData (const gchar * buffer, int length)
 	if(m_bInMath)
 	{
 		UT_return_if_fail(m_pMathBB);
-		m_pMathBB->append(reinterpret_cast<const UT_Byte *>(buffer), length);
+		if (buffer && length > 0)
+		{
+			UT_UTF8String escaped(buffer, static_cast<size_t>(length));
+			escaped.escapeXML();
+			m_pMathBB->append(reinterpret_cast<const UT_Byte *>(escaped.utf8_str()), escaped.byteLength());
+		}
 		return; //don't insert mathml character data
 	}
 

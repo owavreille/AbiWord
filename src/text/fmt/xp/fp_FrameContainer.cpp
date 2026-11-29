@@ -695,9 +695,11 @@ void fp_FrameContainer::draw(dg_DrawArgs* pDA)
 				UT_sint32 iBotPrev = pPrevRect->height + pPrevRect->top;
 				UT_sint32 iBot = pRect.height + pRect.top;
 				newRect.height = UT_MIN(iBotPrev,iBot) - newRect.top;
-				newRect.width = pPrevRect->width;
-				newRect.left = pPrevRect->left;
-				if (newRect.height > 0)
+				newRect.left = UT_MAX(pPrevRect->left, pRect.left);
+				UT_sint32 iRightPrev = pPrevRect->left + pPrevRect->width;
+				UT_sint32 iRight = pRect.left + pRect.width;
+				newRect.width = UT_MIN(iRightPrev, iRight) - newRect.left;
+				if (newRect.height > 0 && newRect.width > 0)
 				{
 					pDA->pG->setClipRect(&newRect);
 					bSetOrigClip = true;
@@ -764,6 +766,8 @@ void fp_FrameContainer::layout(void)
 	_setMaxContainerHeight(0);
 	UT_sint32 iY = 0, iPrevY = 0;
 	iY= 0;
+	fl_FrameLayout * pFL = static_cast<fl_FrameLayout *>(getSectionLayout());
+	const bool bExpandHeight = pFL && pFL->expandHeight();
 	UT_uint32 iCountContainers = countCons();
 	fp_Container *pContainer, *pPrevContainer = nullptr;
 	for (UT_uint32 i=0; i < iCountContainers; i++)
@@ -779,7 +783,7 @@ void fp_FrameContainer::layout(void)
 		{
 			pContainer->clearScreen();
 		}
-		if(iY > getHeight())
+		if(!bExpandHeight && iY > getHeight())
 		{
 			pContainer->setY(-1000000);
 		}
@@ -799,22 +803,23 @@ void fp_FrameContainer::layout(void)
 			}
 		}
 
-		iY += iContainerHeight;
-		iY += iContainerMarginAfter;
-		//iY +=  0.5;
-
 		if (pPrevContainer)
 		{
 			pPrevContainer->setAssignedScreenHeight(iY - iPrevY);
 		}
-		pPrevContainer = pContainer;
 		iPrevY = iY;
+
+		iY += iContainerHeight;
+		iY += iContainerMarginAfter;
+		//iY +=  0.5;
+
+		pPrevContainer = pContainer;
 	}
 
 	// Correct height position of the last line
 	if (pPrevContainer)
 	{
-		if(iY > getHeight())
+		if(!bExpandHeight && iY > getHeight())
 		{
 			pPrevContainer->setAssignedScreenHeight(-1000000);
 		}
@@ -823,8 +828,7 @@ void fp_FrameContainer::layout(void)
 			pPrevContainer->setAssignedScreenHeight(iY - iPrevY + 1);
 		}
 	}
-	fl_FrameLayout * pFL = static_cast<fl_FrameLayout *>(getSectionLayout());
-	if(pFL->expandHeight() && (iY > pFL->minHeight()))
+	if(bExpandHeight && (iY > pFL->minHeight()))
 	{
 	     setHeight(iY+m_iYpad*2);
 	}

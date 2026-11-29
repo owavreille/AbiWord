@@ -521,14 +521,11 @@ void Text_Listener::_handleDirMarker(PT_AttrPropIndex api)
 	const PP_AttrProp * pAP = nullptr;
 	bool bHaveProp = m_pDocument->getAttrProp (api, &pAP);
 	
+	UT_UCS4Char marker = 0;
 	UT_UCS4Char * pMarker = nullptr;
 		
 	if (bHaveProp && pAP)
 	{
-		UT_UCS4Char cRLO = UCS_RLO;
-		UT_UCS4Char cLRO = UCS_LRO;
-		UT_UCS4Char cPDF = UCS_PDF;
-
 		const gchar *szValue = nullptr;
 		if(pAP->getProperty("dir-override", szValue))
 		{
@@ -537,12 +534,14 @@ void Text_Listener::_handleDirMarker(PT_AttrPropIndex api)
 				if(!g_ascii_strcasecmp(szValue, "rtl"))
 				{
 					m_eDirOverride = DO_RTL;
-					pMarker = &cRLO;
+					marker = UCS_RLO;
+					pMarker = &marker;
 				}
 				else if(!g_ascii_strcasecmp(szValue, "ltr"))
 				{
 					m_eDirOverride = DO_LTR;
-					pMarker = &cLRO;
+					marker = UCS_LRO;
+					pMarker = &marker;
 				}
 			}
 			else if(m_eDirOverride == DO_RTL)
@@ -554,7 +553,8 @@ void Text_Listener::_handleDirMarker(PT_AttrPropIndex api)
 				else if(!g_ascii_strcasecmp(szValue, "ltr"))
 				{
 					m_eDirOverride = DO_LTR;
-					pMarker = &cLRO;
+					marker = UCS_LRO;
+					pMarker = &marker;
 				}
 			}
 			else if(m_eDirOverride == DO_LTR)
@@ -566,7 +566,8 @@ void Text_Listener::_handleDirMarker(PT_AttrPropIndex api)
 				else if(!g_ascii_strcasecmp(szValue, "rtl"))
 				{
 					m_eDirOverride = DO_RTL;
-					pMarker = &cRLO;
+					marker = UCS_RLO;
+					pMarker = &marker;
 				}
 			}
 			else
@@ -581,7 +582,8 @@ void Text_Listener::_handleDirMarker(PT_AttrPropIndex api)
 			if(m_eDirOverride != DO_UNSET)
 			{
 				m_eDirOverride = DO_UNSET;
-				pMarker = &cPDF;
+				marker = UCS_PDF;
+				pMarker = &marker;
 			}
 		}
 	}

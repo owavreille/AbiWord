@@ -273,6 +273,10 @@ class ABI_EXPORT ie_exp_RTF_MsWord97ListMulti : public ie_exp_RTF_MsWord97List
 {
  public:
 	ie_exp_RTF_MsWord97ListMulti(const fl_AutoNumConstPtr & pAuto);
+	ie_exp_RTF_MsWord97ListMulti(const ie_exp_RTF_MsWord97ListMulti &) = delete;
+	ie_exp_RTF_MsWord97ListMulti & operator=(const ie_exp_RTF_MsWord97ListMulti &) = delete;
+	ie_exp_RTF_MsWord97ListMulti(ie_exp_RTF_MsWord97ListMulti && other) noexcept;
+	ie_exp_RTF_MsWord97ListMulti & operator=(ie_exp_RTF_MsWord97ListMulti && other) noexcept;
 	~ie_exp_RTF_MsWord97ListMulti(void);
 	bool isSimple(void) const { return false;}
 	bool isMulti(void) const { return true;}

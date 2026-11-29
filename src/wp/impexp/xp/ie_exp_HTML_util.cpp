@@ -458,6 +458,7 @@ UT_UTF8String IE_Exp_HTML_MultipartExporter::saveData(const gchar *szDataId,
     m_buffer += MYEOL;
     m_buffer += "--";
     m_buffer += MULTIPART_BOUNDARY;
+    m_buffer += MYEOL;
     
     return m_fileDirectory + SEPARATOR + filename;
 }
@@ -489,7 +490,9 @@ UT_UTF8String IE_Exp_HTML_MultipartExporter::saveData(const UT_UTF8String &name,
     contents.escapeMIME();
     m_buffer += contents;
     m_buffer += MYEOL;
+    m_buffer += "--";
     m_buffer += MULTIPART_BOUNDARY;
+    m_buffer += MYEOL;
 
     return filePath;
 }
@@ -669,10 +672,12 @@ void IE_Exp_HTML_TagWriter::addAttribute(const std::string& name, const std::str
         UT_ASSERT("Trying to add attribute inside comment\n");
         return;
     }
+    UT_UTF8String escaped(value);
+    escaped.escapeXML();
     m_buffer.push_back(' ');
     m_buffer.append(name);
     m_buffer.append("=\"");
-    m_buffer.append(value);
+    m_buffer.append(escaped.utf8_str());
     m_buffer.push_back('"');
 }
 
