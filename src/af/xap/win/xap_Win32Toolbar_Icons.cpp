@@ -132,6 +132,20 @@ static bool xap_FitIcon32(BYTE *& pixels, XAP_Win32BitmapInfo & info, LONG dstW,
 	const bool shrink = drawW < srcW || drawH < srcH;
 	const bool upscale = drawW > srcW || drawH > srcH;
 
+	// Detect whether the source 32-bit DIB carries a real alpha channel.
+	// Legacy key-color BMPs leave alpha == 0 on every pixel, whereas RGBA BMPs
+	// have non-zero alpha on visible pixels and alpha == 0 on transparent ones.
+	bool srcHasAlpha = false;
+	const DWORD srcBytes = srcStride * static_cast<DWORD>(srcH);
+	for (DWORD off = 0; off + 4 <= srcBytes; off += 4)
+	{
+		if (pixels[off + 3] != 0)
+		{
+			srcHasAlpha = true;
+			break;
+		}
+	}
+
 	for (int y = 0; y < drawH; ++y)
 	{
 		for (int x = 0; x < drawW; ++x)
@@ -183,7 +197,9 @@ static bool xap_FitIcon32(BYTE *& pixels, XAP_Win32BitmapInfo & info, LONG dstW,
 						const BYTE * in = pixels + static_cast<DWORD>(sourceY) * srcStride + static_cast<DWORD>(xs[i]) * 4;
 						if (xap_IsKeyPixel(in))
 							continue;
-						const double a = (in[3] == 0) ? 255.0 : static_cast<double>(in[3]);
+						const double a = srcHasAlpha ? static_cast<double>(in[3]) : 255.0;
+						if (a <= 0.0)
+							continue;
 						const double wa = w * (a / 255.0);
 						sumB += static_cast<double>(in[0]) * wa;
 						sumG += static_cast<double>(in[1]) * wa;
@@ -280,7 +296,9 @@ static bool xap_FitIcon32(BYTE *& pixels, XAP_Win32BitmapInfo & info, LONG dstW,
 					const BYTE * in = pixels + static_cast<DWORD>(sourceY) * srcStride + static_cast<DWORD>(sx) * 4;
 					if (xap_IsKeyPixel(in))
 						continue;
-					const double a = (in[3] == 0) ? 255.0 : static_cast<double>(in[3]);
+					const double a = srcHasAlpha ? static_cast<double>(in[3]) : 255.0;
+					if (a <= 0.0)
+						continue;
 					const double wa = w * (a / 255.0);
 					sumB += static_cast<double>(in[0]) * wa;
 					sumG += static_cast<double>(in[1]) * wa;
@@ -794,15 +812,43 @@ bool XAP_Win32Toolbar_Icons::getBitmapForIcon(HWND /*hwnd*/,
 
 	if (bmpInfo.header.biBitCount == 32)
 	{
+		bool hasAlpha = false;
 		for (DWORD pixel = 0; pixel + 4 <= bmpInfo.header.biSizeImage; pixel += 4)
 		{
-			if (!(buff[pixel] == TRANSPARENT_B && buff[pixel + 1] == TRANSPARENT_G && buff[pixel + 2] == TRANSPARENT_R))
-				continue;
+			if (buff[pixel + 3] != 0)
+			{
+				hasAlpha = true;
+				break;
+			}
+		}
 
-			buff[pixel] = B;
-			buff[pixel + 1] = G;
-			buff[pixel + 2] = R;
-			buff[pixel + 3] = 0;
+		for (DWORD pixel = 0; pixel + 4 <= bmpInfo.header.biSizeImage; pixel += 4)
+		{
+			if (buff[pixel] == TRANSPARENT_B && buff[pixel + 1] == TRANSPARENT_G && buff[pixel + 2] == TRANSPARENT_R)
+			{
+				buff[pixel] = B;
+				buff[pixel + 1] = G;
+				buff[pixel + 2] = R;
+				buff[pixel + 3] = 0;
+				continue;
+			}
+			if (hasAlpha)
+			{
+				const BYTE a = buff[pixel + 3];
+				if (a == 0)
+				{
+					buff[pixel] = B;
+					buff[pixel + 1] = G;
+					buff[pixel + 2] = R;
+				}
+				else if (a < 255)
+				{
+					const int inv = 255 - a;
+					buff[pixel] = static_cast<BYTE>((buff[pixel] * a + B * inv + 127) / 255);
+					buff[pixel + 1] = static_cast<BYTE>((buff[pixel + 1] * a + G * inv + 127) / 255);
+					buff[pixel + 2] = static_cast<BYTE>((buff[pixel + 2] * a + R * inv + 127) / 255);
+				}
+			}
 		}
 	}
 
@@ -975,6 +1021,16 @@ bool XAP_Win32Toolbar_Icons::getAlphaBitmapForIcon(HWND /*hwnd*/,
 		const UT_Win32ThemeColors tc = UT_Win32GetThemeColors();
 		const bool adaptDark = tc.dark && !tc.highContrast;
 
+		bool hasAlpha = false;
+		for (DWORD pixel = 0; pixel + 4 <= bmpInfo.header.biSizeImage; pixel += 4)
+		{
+			if (buff[pixel + 3] != 0)
+			{
+				hasAlpha = true;
+				break;
+			}
+		}
+
 		for (DWORD pixel = 0; pixel + 4 <= bmpInfo.header.biSizeImage; pixel += 4)
 		{
 			if (buff[pixel] == TRANSPARENT_B && buff[pixel + 1] == TRANSPARENT_G && buff[pixel + 2] == TRANSPARENT_R)
@@ -984,14 +1040,17 @@ bool XAP_Win32Toolbar_Icons::getAlphaBitmapForIcon(HWND /*hwnd*/,
 			}
 
 			// hbmpItem is blended only when each channel is already multiplied by alpha.
-			// A resource bitmap leaves alpha at 0. Coverage from the fit writes
-			// a real alpha, and 0 here still means an opaque source pixel.
+			// Legacy key-color bitmaps leave alpha at 0 on every pixel; real RGBA bitmaps
+			// use alpha == 0 for transparent pixels.
 			BYTE b = buff[pixel];
 			BYTE g = buff[pixel + 1];
 			BYTE r = buff[pixel + 2];
-			BYTE a = buff[pixel + 3];
+			BYTE a = hasAlpha ? buff[pixel + 3] : 255;
 			if (a == 0)
-				a = 255;
+			{
+				*reinterpret_cast<LPDWORD>(&buff[pixel]) = 0;
+				continue;
+			}
 
 			if (adaptDark)
 			{
