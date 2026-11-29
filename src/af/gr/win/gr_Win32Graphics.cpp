@@ -617,19 +617,6 @@ void GR_Win32Graphics::drawChar(UT_UCS4Char Char, UT_sint32 xoff, UT_sint32 yoff
 	SetTextAlign(m_hdc, TA_LEFT | TA_TOP);
 	SetBkMode(m_hdc, TRANSPARENT);		// TODO: remember and reset?
 
-	if (m_bIsPreview && m_pFont && getDeviceResolution() > 0 && getZoomPercentage() > 0)
-	{
-		const UT_sint32 layoutAscent = static_cast<UT_sint32>(m_pFont->getTextMetric().tmAscent);
-		TEXTMETRICW tm;
-		memset(&tm, 0, sizeof(tm));
-		if (GetTextMetricsW(m_hdc, &tm) && tm.tmAscent > 0)
-		{
-			const UT_sint32 drawnAscent = (UT_sint32)((double)tm.tmAscent * (double)getResolution() * 100.0
-				/ ((double)getDeviceResolution() * (double)getZoomPercentage()));
-			yoff = UT_preview_top_for_baseline(yoff, layoutAscent, drawnAscent);
-		}
-	}
-
 	yoff = _tduY(yoff);
 
 	if(Char == 0x200B || Char == 0xFEFF
