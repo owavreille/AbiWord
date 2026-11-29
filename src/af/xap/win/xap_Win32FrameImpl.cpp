@@ -1444,7 +1444,7 @@ LRESULT CALLBACK XAP_Win32FrameImpl::_FrameWndProc(HWND hwnd, UINT iMsg, WPARAM 
 	case WM_UAHDRAWMENU:
 	{
 		const UT_Win32ThemeColors tc = UT_Win32GetThemeColors();
-		if (!tc.dark || tc.highContrast)
+		if (tc.highContrast)
 			break;
 		AbiUahMenu * pUDM = reinterpret_cast<AbiUahMenu *>(lParam);
 		if (!pUDM || !pUDM->hdc)
@@ -1467,7 +1467,7 @@ LRESULT CALLBACK XAP_Win32FrameImpl::_FrameWndProc(HWND hwnd, UINT iMsg, WPARAM 
 	case WM_UAHDRAWMENUITEM:
 	{
 		const UT_Win32ThemeColors tc = UT_Win32GetThemeColors();
-		if (!tc.dark || tc.highContrast)
+		if (tc.highContrast)
 			break;
 		AbiUahDrawMenuItem * pUDMI = reinterpret_cast<AbiUahDrawMenuItem *>(lParam);
 		if (!pUDMI || !pUDMI->um.hdc)
@@ -1528,7 +1528,7 @@ LRESULT CALLBACK XAP_Win32FrameImpl::_FrameWndProc(HWND hwnd, UINT iMsg, WPARAM 
 	{
 		LRESULT res = UT_DefWindowProc(hwnd, iMsg, wParam, lParam);
 		const UT_Win32ThemeColors tc = UT_Win32GetThemeColors();
-		if (tc.dark && !tc.highContrast)
+		if (!tc.highContrast)
 			s_paintDarkMenuBottomLine(hwnd, tc.chromeBg);
 		return res;
 	}
