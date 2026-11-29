@@ -2733,13 +2733,12 @@ void GR_Win32Font::_updateFontYMetrics(HDC hdc, HDC printHDC)
 	{
 		// A failed GetTextMetrics leaves TEXTMETRIC untouched. Caching that
 		// as the printer face makes every later line use a zero height.
-		HGDIOBJ hOldFont = m_layoutFont ? SelectObject(printHDC, m_layoutFont) : nullptr;
+		// Note: the caller (e.g. GR_Win32Font ctor) has already selected the
+		// appropriately DPI-scaled HFONT into printHDC; do NOT replace it with
+		// m_layoutFont (which is sized for screen DPI, not printHDC DPI).
 		TEXTMETRICW tm;
 		memset(&tm, 0, sizeof(tm));
-		const BOOL ok = GetTextMetricsW(printHDC, &tm);
-		if (hOldFont && hOldFont != HGDI_ERROR)
-			SelectObject(printHDC, hOldFont);
-		if (!ok)
+		if (!GetTextMetricsW(printHDC, &tm))
 			return;
 		m_tm = tm;
 
