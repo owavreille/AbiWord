@@ -354,7 +354,6 @@ void ie_Table::setDoc(PD_Document * pDoc)
 	m_pDoc = pDoc;
 	m_sdhLastCell = nullptr;
 	_clearLastTables();
-	m_sLastTable.push(nullptr);
 }
 
 /*!
@@ -442,8 +441,9 @@ void ie_Table::closeCell(void)
  */
 void ie_Table::closeTable(void)
 {
-	UT_return_if_fail(m_sLastTable.size() > 1);
+	UT_return_if_fail(!m_sLastTable.empty());
 	ie_PartTable * pPT = m_sLastTable.top();
+	UT_return_if_fail(pPT != nullptr);
 	m_sLastTable.pop();
 	delete pPT;
 	m_sdhLastCell = nullptr;
