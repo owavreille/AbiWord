@@ -14,13 +14,12 @@ if ! command -v python3 >/dev/null 2>&1; then
 fi
 
 base=$(basename "$SETUP")
-read -r digest bytes < <("$py" - "$SETUP" <<'PY'
-import hashlib, pathlib, sys
+meta=$("$py" -c 'import hashlib, pathlib, sys
 path = pathlib.Path(sys.argv[1])
 data = path.read_bytes()
-print(hashlib.sha256(data).hexdigest(), len(data))
-PY
-)
+sys.stdout.write(hashlib.sha256(data).hexdigest() + " " + str(len(data)))' "$SETUP")
+digest=${meta%% *}
+bytes=${meta##* }
 {
 	cd "$(dirname "$SETUP")"
 	printf '%s  %s\n' "$digest" "$base"
