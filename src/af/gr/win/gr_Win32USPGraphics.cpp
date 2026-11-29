@@ -2661,17 +2661,18 @@ void GR_Win32USPGraphics::_drawChars(const UT_UCS4Char* pChars,
 	UT_sint32 x = (UT_sint32)((double)_tduX(xoff) * m_fXYRatio);
 	UT_sint32 y = _tduY(yoff);
 
-	// The y we receive is the top of the cell. Metafile playback re-hints the
-	// font and a top-aligned glyph drops by its new internal leading. Fonts
-	// with a different leading (bold, italic, another size) move while rules
-	// stay put. Recording the baseline keeps the ink on that line.
+	// y is the top of the cell: the line already subtracted its layout
+	// ascent. GetTextMetrics on the metafile returns the taller screen
+	// face. Adding that drops a header title onto its rule and the page
+	// number. Record the layout baseline instead, so playback rehinting
+	// cannot move the ink off that line.
 	if(isPrintPreview() && (GetTextAlign(m_hdc) & TA_BASELINE) == 0)
 	{
-		TEXTMETRICW tm;
-		memset(&tm, 0, sizeof(tm));
-		if(GetTextMetricsW(m_hdc, &tm))
+		const UT_sint32 layoutAscent = pFont
+			? static_cast<UT_sint32>(pFont->getCachedAscent()) : 0;
+		if(layoutAscent > 0)
 		{
-			y += tm.tmAscent;
+			y = _tduY(UT_preview_baseline_layout(yoff, layoutAscent));
 			SetTextAlign(m_hdc, TA_LEFT | TA_BASELINE);
 		}
 	}

@@ -58,6 +58,18 @@ inline int UT_utf16_unit_advance (int unitIndex, int cellAdvance)
 	return unitIndex == 0 ? cellAdvance : 0;
 }
 
+// Preview text is positioned by its top, and that top is already
+// baseline minus the layout ascent. The GDI face selected into the
+// metafile is taller. Adding that face ascent drops a header title
+// onto its rule and onto the page number. The recorded baseline is
+// the layout one. A missing ascent leaves the top unchanged.
+inline UT_sint32 UT_preview_baseline_layout (UT_sint32 yTop, UT_sint32 layoutAscent)
+{
+	if (layoutAscent <= 0)
+		return yTop;
+	return yTop + layoutAscent;
+}
+
 // Device Y stays page-local. Folding it with the physical page height
 // sent a picture past the paper edge back to the top.
 inline UT_sint32 UT_image_page_y (UT_sint32 yDest)

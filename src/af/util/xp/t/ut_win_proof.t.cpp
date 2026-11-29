@@ -32,6 +32,11 @@ TFTEST_MAIN("UTF-16 keeps a surrogate pair and drops an ignorable")
 	TFPASS(units[1] == 0xDE00);
 	TFPASS(UT_utf16_unit_advance(0, 12) == 12);
 	TFPASS(UT_utf16_unit_advance(1, 12) == 0);
+	// Header title at layout top 1000, layout ascent 160. A screen face
+	// ascent of 240 must not be added: that is what stacked the header.
+	TFPASS(UT_preview_baseline_layout(1000, 160) == 1160);
+	TFPASS(UT_preview_baseline_layout(1000, 0) == 1000);
+	TFPASS(UT_preview_baseline_layout(1000, -4) == 1000);
 
 	TFPASS(UT_Unicode::UCS4_to_UTF16(0x200B, units, true) == 0);
 	TFPASS(UT_Unicode::UCS4_to_UTF16(0xFEFF, units, true) == 0);
