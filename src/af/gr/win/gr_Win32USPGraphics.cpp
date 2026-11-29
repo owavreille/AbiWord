@@ -2628,6 +2628,22 @@ void GR_Win32USPGraphics::_drawChars(const UT_UCS4Char* pChars,
 	_setupFontOnDC(pFont, true);
 	UT_Win32TraceHeap("chars-font");
 
+	// yoff is the top of the run. A taller face selected into the metafile
+	// paints below that top, so a small italic subtitle lands on the bold
+	// title. Keep the layout baseline. Matching ascents leave the top alone.
+	if (isPrintPreview() && pFont && getDeviceResolution() > 0 && getZoomPercentage() > 0)
+	{
+		const UT_sint32 layoutAscent = static_cast<UT_sint32>(pFont->getTextMetric().tmAscent);
+		TEXTMETRICW tm;
+		memset(&tm, 0, sizeof(tm));
+		if (GetTextMetricsW(m_hdc, &tm) && tm.tmAscent > 0)
+		{
+			const UT_sint32 drawnAscent = (UT_sint32)((double)tm.tmAscent * (double)getResolution() * 100.0
+				/ ((double)getDeviceResolution() * (double)getZoomPercentage()));
+			yoff = UT_preview_top_for_baseline(yoff, layoutAscent, drawnAscent);
+		}
+	}
+
 	UT_sint32 x = (UT_sint32)((double)_tduX(xoff) * m_fXYRatio);
 	UT_sint32 y = _tduY(yoff);
 

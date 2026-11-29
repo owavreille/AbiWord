@@ -288,6 +288,7 @@ public:
 
 	virtual void          setPrintDC(HDC dc);
 	HDC                   getPrintDC() const {return m_printHDC;}
+	bool                  isPrintPreview() const {return m_bIsPreview;}
 	HDC                   getPrimaryDC() const {return m_hdc;}
 
 	void                  setPrintDCFontAllocNo(UT_uint32 i){m_iPrintDCFontAllocNo = i;}

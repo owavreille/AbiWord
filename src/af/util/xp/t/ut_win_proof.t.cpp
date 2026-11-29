@@ -32,6 +32,11 @@ TFTEST_MAIN("UTF-16 keeps a surrogate pair and drops an ignorable")
 	TFPASS(units[1] == 0xDE00);
 	TFPASS(UT_utf16_unit_advance(0, 12) == 12);
 	TFPASS(UT_utf16_unit_advance(1, 12) == 0);
+	// Large bold title, layout ascent 480, drawn face 560. The top moves up
+	// so the subtitle is not painted on the title. Equal ascents stay put.
+	TFPASS(UT_preview_top_for_baseline(1000, 480, 560) == 920);
+	TFPASS(UT_preview_top_for_baseline(1000, 200, 200) == 1000);
+	TFPASS(UT_preview_top_for_baseline(1000, 0, 560) == 1000);
 	// Colour button 1,2..40,28 with the arrow at x=28. Hover stays a square
 	// on the icon, and a square on the arrow when the pointer is there.
 	{

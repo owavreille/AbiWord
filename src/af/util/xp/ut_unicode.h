@@ -58,6 +58,18 @@ inline int UT_utf16_unit_advance (int unitIndex, int cellAdvance)
 	return unitIndex == 0 ? cellAdvance : 0;
 }
 
+// Preview draws the top of the run. That top is the layout baseline minus
+// the layout ascent. The face selected into the metafile can be taller, so
+// a large bold title draws down onto the small italic line under it. The
+// corrected top keeps the layout baseline. Equal ascents leave the top
+// where it is, which is why uniform body text does not move.
+inline UT_sint32 UT_preview_top_for_baseline (UT_sint32 yTop, UT_sint32 layoutAscent, UT_sint32 drawnAscent)
+{
+	if (layoutAscent <= 0 || drawnAscent <= 0)
+		return yTop;
+	return yTop + layoutAscent - drawnAscent;
+}
+
 // Device Y stays page-local. Folding it with the physical page height
 // sent a picture past the paper edge back to the top.
 inline UT_sint32 UT_image_page_y (UT_sint32 yDest)
