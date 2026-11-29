@@ -916,6 +916,8 @@ IE_Imp_MsWord_97::IE_Imp_MsWord_97(PD_Document * pDocument)
     m_bLineBreakPending(false),
 	m_bSymbolFont(false),
 	m_dim(DIM_IN),
+	m_dSectLeftMarginIn(1.25),
+	m_dSectTopMarginIn(1.0),
 	m_iLeft(0),
 	m_iRight(0),
 	m_iTextboxesStart(0xffffffff),
@@ -2141,12 +2143,35 @@ int IE_Imp_MsWord_97::_specCharProc (wvParseStruct *ps, U16 eachchar, CHP *achp)
 
 					{
 						UT_LocaleTransactor t(LC_NUMERIC, "C");
-						sProps += UT_std_string_sprintf("xpos:%fin; ", dLeft);
-						sProps += UT_std_string_sprintf("ypos:%fin; ", dTop);
+						// FSPA bx: 0 = margin, 1 = page, 2 = column.
+						// FSPA by: 0 = margin, 1 = page, 2 = paragraph.
+						// Writing the raw offsets only into the column fields
+						// put page-anchored pictures at the page origin (the
+						// page fields stayed 0) and shifted margin ones.
+						const double xPage = (fspa->bx == 1) ? dLeft : dLeft + m_dSectLeftMarginIn;
+						const double xCol = xPage - m_dSectLeftMarginIn;
+						double yPage;
+						double yCol;
+						if (fspa->by == 1)
+						{
+							yPage = dTop;
+							yCol = dTop - m_dSectTopMarginIn;
+						}
+						else
+						{
+							yPage = dTop + m_dSectTopMarginIn;
+							yCol = dTop;
+						}
+						sProps += UT_std_string_sprintf("xpos:%fin; ", xCol);
+						sProps += UT_std_string_sprintf("ypos:%fin; ", (fspa->by == 2) ? dTop : yCol);
 						sProps += UT_std_string_sprintf("frame-col-xpos:%fin; ",
-														dLeft);
+														xCol);
 						sProps += UT_std_string_sprintf("frame-col-ypos:%fin; ",
-														dTop);
+														yCol);
+						sProps += UT_std_string_sprintf("frame-page-xpos:%fin; ",
+														xPage);
+						sProps += UT_std_string_sprintf("frame-page-ypos:%fin; ",
+														yPage);
 
 						sProps += UT_std_string_sprintf("frame-width:%fin; ",
 														dRight-dLeft);
@@ -2288,6 +2313,14 @@ int IE_Imp_MsWord_97::_beginSect (wvParseStruct * /*ps*/, UT_uint32 /*tag*/,
 				  void *prop, int /*dirty*/)
 {
 	SEP * asep = static_cast <SEP *>(prop);
+
+	// Floating pictures give their position relative to the page or to the
+	// margins (FSPA bx/by); keep the margins to convert between the two.
+	if (asep)
+	{
+		m_dSectLeftMarginIn = static_cast<double>(asep->dxaLeft) / 1440.0;
+		m_dSectTopMarginIn = static_cast<double>(asep->dyaTop) / 1440.0;
+	}
 
 	const gchar * propsArray[15];  
 	UT_String propBuffer;

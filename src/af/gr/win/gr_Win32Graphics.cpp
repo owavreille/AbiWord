@@ -2747,12 +2747,53 @@ void GR_Win32Font::_updateFontYMetrics(HDC hdc, HDC printHDC)
 	{
 		// A failed GetTextMetrics leaves TEXTMETRIC untouched. Caching that
 		// as the printer face makes every later line use a zero height.
-		// Note: the caller (e.g. GR_Win32Font ctor) has already selected the
-		// appropriately DPI-scaled HFONT into printHDC; do NOT replace it with
-		// m_layoutFont (which is sized for screen DPI, not printHDC DPI).
+		//
+		// The constructor selects the face sized for printHDC before calling
+		// us. A later call from getAscent()/getHeight() on another DC (the
+		// print preview records each page on a new metafile DC) finds the
+		// face of the last drawn run selected there instead. Measuring that
+		// gave a small italic subtitle the ascent of the bold title above it.
+		// Select this font, sized for printHDC, unless it already is (a zoomed
+		// display size of ours selected for drawing would be just as wrong).
+		HGDIOBJ hOldFont = nullptr;
+		const int nDevLogPixelsY = GetDeviceCaps(printHDC, LOGPIXELSY);
+		UT_uint32 pixels = m_iHeight;
+		if (!m_bGUIFont && m_fPointSize > 0.0 && nDevLogPixelsY > 0)
+			pixels = static_cast<UT_uint32>(m_fPointSize * static_cast<double>(nDevLogPixelsY) / 72.0 + 0.5);
+		HFONT hCurrent = static_cast<HFONT>(GetCurrentObject(printHDC, OBJ_FONT));
+		bool bRightFaceSelected = false;
+		for (UT_sint32 i = 0; i < m_allocFonts.getItemCount(); ++i)
+		{
+			const allocFont *p = static_cast<const allocFont *>(m_allocFonts.getNthItem(i));
+			if (p && p->hFont && p->hFont == hCurrent)
+			{
+				const UT_sint32 diff = static_cast<UT_sint32>(p->pixelSize) - static_cast<UT_sint32>(pixels);
+				bRightFaceSelected = (diff >= -1 && diff <= 1);
+				break;
+			}
+		}
+		if (!bRightFaceSelected && m_layoutFont)
+		{
+			HFONT hFont = getFontFromCache(pixels, false, 100);
+			if (!hFont)
+			{
+				fetchFont(pixels);
+				hFont = getFontFromCache(pixels, false, 100);
+			}
+			if (hFont)
+			{
+				hOldFont = SelectObject(printHDC, hFont);
+				if (hOldFont == HGDI_ERROR)
+					hOldFont = nullptr;
+			}
+		}
+
 		TEXTMETRICW tm;
 		memset(&tm, 0, sizeof(tm));
-		if (!GetTextMetricsW(printHDC, &tm))
+		const BOOL bGotMetrics = GetTextMetricsW(printHDC, &tm);
+		if (hOldFont)
+			SelectObject(printHDC, hOldFont);
+		if (!bGotMetrics)
 			return;
 		m_tm = tm;
 
