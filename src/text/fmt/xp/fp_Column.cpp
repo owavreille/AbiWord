@@ -1644,20 +1644,12 @@ void fp_VerticalContainer::bumpContainers(fp_ContainerObject* pLastContainerToKe
 	}
 	else
 	{
-		// Avoid O(k * m) repeated insertConAt(..., 0) shifts on pNextContainer:
-		// save its existing items, clear the vector, append bumped items in
-		// forward order, then re-append the existing items in O(k + m).
-		UT_GenericVector<fp_ContainerObject *> vecExisting;
-		const UT_sint32 iExisting = pNextContainer->countCons();
-		for (i = 0; i < iExisting; i++)
-		{
-			vecExisting.addItem(pNextContainer->getNthCon(i));
-		}
-		pNextContainer->clearCons();
-
+		// Walk backwards and insert at the top of the next column. Emptying
+		// that column first to append in one pass broke deleteBrokenTables():
+		// it could no longer find the broken pieces there, deleted them, and
+		// the saved list put the freed pointers back.
 		bool bTOC = false;
-		const UT_sint32 iTotal = countCons();
-		for (i = ndx; i < iTotal; i++)
+		for (i = countCons() - 1; i >= ndx; i--)
 		{
 			bTOC = false;
 			if(i >= countCons())
@@ -1698,7 +1690,7 @@ void fp_VerticalContainer::bumpContainers(fp_ContainerObject* pLastContainerToKe
 			    pLine =  static_cast<fp_Line *>(pContainer);
 			    iOldMaxWidth = pLine->getMaxWidth();
 			}
-			pNextContainer->addContainer(pContainer);
+			pNextContainer->insertContainer(pContainer);
 			//
 			// Max Line widths can change after a bump. If so
 			// we must reformat from the start of the line
@@ -1712,16 +1704,6 @@ void fp_VerticalContainer::bumpContainers(fp_ContainerObject* pLastContainerToKe
 			{
 				//UT_sint32 iTOC = pNextContainer->findCon(pContainer);
 				xxx_UT_DEBUGMSG(("TOC insert at location %d in next Container \n",iTOC));
-			}
-		}
-
-		for (i = 0; i < vecExisting.getItemCount(); i++)
-		{
-			fp_ContainerObject * pOld = vecExisting.getNthItem(i);
-			if (pOld)
-			{
-				pNextContainer->addCon(pOld);
-				pOld->unref(); // restore refcount incremented by addCon
 			}
 		}
 	}

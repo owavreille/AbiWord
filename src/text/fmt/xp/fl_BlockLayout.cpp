@@ -4052,6 +4052,11 @@ bool fl_BlockLayout::hasTabRun(void) const
 
 void fl_BlockLayout::releaseLoadReformat(void)
 {
+	// Only while the document is being loaded. Afterwards a zero is a real
+	// reformat from the start of the block (a line bumped to a column of
+	// another width), and dropping it left stale line widths after a rebuild.
+	if (!m_pLayout || !m_pLayout->isLayoutFilling())
+		return;
 	if (m_iNeedsReformat != 0 || !getFirstContainer() || hasTabRun())
 		return;
 	m_iNeedsReformat = -1;

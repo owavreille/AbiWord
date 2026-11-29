@@ -150,12 +150,16 @@ void AP_collectUsedFonts(PD_Document * doc, std::vector<std::string> & fonts)
 		const PD_Document * doc;
 		const pf_Frag * stamp;
 		UT_sint32 cr;
+		std::string uuid;
 		std::vector<std::string> fonts;
 	};
-	static UsedFontCache cache = { nullptr, nullptr, -1, {} };
+	// A closed document's addresses can be reused by the next one, which
+	// starts at the same change count. The instance UUID tells them apart.
+	static UsedFontCache cache = { nullptr, nullptr, -1, {}, {} };
+	const std::string uuid = doc->getMyUUIDString();
 	const pf_Frag * stamp = table->getFragments().getFirst();
 	const UT_sint32 cr = doc->getCRNumber();
-	if (cache.doc == doc && cache.stamp == stamp && cache.cr == cr)
+	if (cache.doc == doc && cache.stamp == stamp && cache.cr == cr && cache.uuid == uuid)
 	{
 		fonts = cache.fonts;
 		return;
@@ -208,6 +212,7 @@ void AP_collectUsedFonts(PD_Document * doc, std::vector<std::string> & fonts)
 	cache.doc = doc;
 	cache.stamp = stamp;
 	cache.cr = cr;
+	cache.uuid = uuid;
 	cache.fonts = fonts;
 }
 

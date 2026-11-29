@@ -1183,7 +1183,8 @@ LRESULT CALLBACK XAP_Win32FrameImpl::_FrameWndProc(HWND hwnd, UINT iMsg, WPARAM 
 	}
 
 	case WM_SETTINGCHANGE:
-		if (lParam == 0 || _wcsicmp(reinterpret_cast<LPCWSTR>(lParam), L"ImmersiveColorSet") == 0)
+		if (lParam == 0 || _wcsicmp(reinterpret_cast<LPCWSTR>(lParam), L"ImmersiveColorSet") == 0 ||
+			_wcsicmp(reinterpret_cast<LPCWSTR>(lParam), L"WindowMetrics") == 0)
 		{
 			UT_Win32NoteThemeChanged();
 			fimpl->_refreshChrome();

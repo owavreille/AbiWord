@@ -146,58 +146,38 @@ void fl_SectionLayout::_purgeLayout()
 	return;
 }
 
+// Queue membership is decided by the queue itself. A per-layout flag was
+// tried as a shortcut, but a layout can sit in its own queue and in its
+// parent's, and blocks are cleared from a section they were never queued in.
+// The flag then lied: new tables were never formatted, and deleted blocks
+// stayed queued and were written to after being freed.
 void fl_SectionLayout::_clearFormatLayout(void)
 {
-	const UT_sint32 count = m_vecFormatLayout.getItemCount();
-	for (UT_sint32 i = 0; i < count; i++)
-	{
-		fl_ContainerLayout * pItem = m_vecFormatLayout.getNthItem(i);
-		if (pItem && pItem != this)
-		{
-			pItem->setInFormatQueue(false);
-		}
-	}
 	m_vecFormatLayout.clear();
 }
 
 void fl_SectionLayout::removeFromUpdate(fl_ContainerLayout * pCL)
 {
-	if (pCL == this)
-	{
-		UT_sint32 iSelf = m_vecFormatLayout.findItem(pCL);
-		if (iSelf >= 0)
-			m_vecFormatLayout.deleteNthItem(iSelf);
+	if (!pCL)
 		return;
-	}
-	if (!pCL || !pCL->isInFormatQueue())
-	{
-		return;
-	}
 	UT_sint32 i = m_vecFormatLayout.findItem(pCL);
-	if (i >= 0)
+	while (i >= 0)
 	{
 		m_vecFormatLayout.deleteNthItem(i);
+		i = m_vecFormatLayout.findItem(pCL);
 	}
-	pCL->setInFormatQueue(false);
 }
 
 
 void fl_SectionLayout::clearNeedsReformat(fl_ContainerLayout * pCL)
 {
-	if (pCL == this)
-	{
-		UT_sint32 iSelf = m_vecFormatLayout.findItem(pCL);
-		if (iSelf >= 0)
-			m_vecFormatLayout.deleteNthItem(iSelf);
-	}
-	else if (pCL && pCL->isInFormatQueue())
+	if (pCL)
 	{
 		UT_sint32 i = m_vecFormatLayout.findItem(pCL);
 		if (i >= 0)
 		{
 			m_vecFormatLayout.deleteNthItem(i);
 		}
-		pCL->setInFormatQueue(false);
 	}
 	if (m_vecFormatLayout.getItemCount() == 0)
 	{
@@ -207,17 +187,8 @@ void fl_SectionLayout::clearNeedsReformat(fl_ContainerLayout * pCL)
 
 void fl_SectionLayout::setNeedsReformat(fl_ContainerLayout * pCL, UT_uint32 /*offset*/)
 {
-	// The flag stands for a place in the parent's queue. A table or cell
-	// that queues itself set it here, and the parent then skipped it: a new
-	// table stayed unformatted and invisible until the next edit.
-	if (pCL == this)
+	if (pCL && m_vecFormatLayout.findItem(pCL) < 0)
 	{
-		if (m_vecFormatLayout.findItem(pCL) < 0)
-			m_vecFormatLayout.addItem(pCL);
-	}
-	else if (pCL && !pCL->isInFormatQueue())
-	{
-		pCL->setInFormatQueue(true);
 		m_vecFormatLayout.addItem(pCL);
 	}
 	m_bNeedsReformat = true;
@@ -1917,8 +1888,6 @@ void fl_DocSectionLayout::updateLayout(bool bDoFull)
 			fl_ContainerLayout * pItem = m_vecFormatLayout.getNthItem(i);
 			if (pItem)
 			{
-				if (pItem != this)
-					pItem->setInFormatQueue(false);
 				vecLocal.addItem(pItem);
 			}
 		}
@@ -1954,9 +1923,8 @@ void fl_DocSectionLayout::updateLayout(bool bDoFull)
 				{
 					pBL->updateLayout(false);
 				}
-				if ((bSkipped || pBL->needsReformat()) && !pBL->isInFormatQueue())
+				if ((bSkipped || pBL->needsReformat()) && m_vecFormatLayout.findItem(pBL) < 0)
 				{
-					pBL->setInFormatQueue(true);
 					m_vecFormatLayout.addItem(pBL);
 				}
 			}
