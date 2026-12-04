@@ -110,7 +110,8 @@ protected:
 											PT_DocPosition dpos2,
 											PP_AttrProp *p_AttrProp_Before,
 											bool bDeleteTableStruxes,
-											bool bDontGlob=false);
+											bool bDontGlob=false,
+											UT_uint32 * pDeletedCount=nullptr);
 
 #if 0
 	// this is for fields and so should not be needed with revisions

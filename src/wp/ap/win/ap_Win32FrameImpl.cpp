@@ -43,6 +43,34 @@
 #include <uiautomationcore.h>
 #include <atomic>
 
+// MinGW declares the provider interfaces in uiautomationcore.h, but the
+// pattern, property and control-type identifiers live in the client header
+// and are absent from the cross headers used by the Fedora toolchain.
+#ifndef UIA_ValuePatternId
+#define UIA_ValuePatternId 10002
+#endif
+#ifndef UIA_ControlTypePropertyId
+#define UIA_ControlTypePropertyId 30003
+#endif
+#ifndef UIA_NamePropertyId
+#define UIA_NamePropertyId 30005
+#endif
+#ifndef UIA_IsKeyboardFocusablePropertyId
+#define UIA_IsKeyboardFocusablePropertyId 30009
+#endif
+#ifndef UIA_IsControlElementPropertyId
+#define UIA_IsControlElementPropertyId 30016
+#endif
+#ifndef UIA_IsContentElementPropertyId
+#define UIA_IsContentElementPropertyId 30017
+#endif
+#ifndef UIA_DocumentControlTypeId
+#define UIA_DocumentControlTypeId 50030
+#endif
+#ifndef UiaRootObjectId
+#define UiaRootObjectId (-25)
+#endif
+
 #include <zmouse.h>
 #ifdef __MINGW32__
 #include "winezmouse.h"

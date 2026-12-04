@@ -15,13 +15,7 @@
 #include "fp_Page.h"
 #include "fp_TableContainer.h"
 #include "fv_View.h"
-
-#ifdef TOOLKIT_WIN
-#include <windows.h>
-#include "gr_Win32Graphics.h"
-#else
-#include "gr_CairoNullGraphics.h"
-#endif
+#include "gr_Graphics.h"
 
 #define TFSUITE "core.text.fmt.layout"
 
@@ -30,42 +24,15 @@ namespace {
 struct TestGraphicsHolder
 {
 	GR_Graphics * pG;
-#ifdef TOOLKIT_WIN
-	HDC hDC;
-#endif
 	TestGraphicsHolder()
-		: pG(nullptr)
-#ifdef TOOLKIT_WIN
-		, hDC(nullptr)
-#endif
+		: pG(GR_Graphics::newNullGraphics())
 	{
-		XAP_App * app = XAP_App::getApp();
-		if (!app)
-			return;
-#ifdef TOOLKIT_WIN
-		hDC = CreateCompatibleDC(nullptr);
-		if (hDC)
-		{
-			GR_Win32AllocInfo ai(hDC, static_cast<HWND>(nullptr));
-			pG = app->newGraphics(ai);
-		}
-#else
-		GR_CairoNullGraphicsAllocInfo ai;
-		pG = app->newGraphics(ai);
-#endif
 	}
 
 	~TestGraphicsHolder()
 	{
 		delete pG;
 		pG = nullptr;
-#ifdef TOOLKIT_WIN
-		if (hDC)
-		{
-			DeleteDC(hDC);
-			hDC = nullptr;
-		}
-#endif
 	}
 };
 

@@ -215,7 +215,11 @@ fi
 
 if test "$enable_collab_backend_tcp" = "yes" || \
    test "$enable_collab_backend_service" = "yes"; then
-	COLLAB_LIBS="$COLLAB_LIBS -lgcrypt"
+	# The TCP and service backends do not call libgcrypt. Linking it
+	# unconditionally fails on systems that only have the runtime library.
+	if test "$abi_cv_gcrypt" = "yes"; then
+		COLLAB_LIBS="$COLLAB_LIBS $LIBGCRYPT_LIBS"
+	fi
 	if test "$TOOLKIT" != "win"; then
 		COLLAB_LIBS="$COLLAB_LIBS -lpthread"
 	fi

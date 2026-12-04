@@ -64,8 +64,8 @@ jobs:
           status=$?
           set -e
           if [ "$status" -ne 0 ]; then
-            echo "----- test-suite.log (fin) -----"
-            find . -name test-suite.log -exec tail -n 250 {} + || true
+            echo "----- echecs -----"
+            find . -name test-suite.log -exec grep -n -E 'FAILED|failures' {} + || true
             exit "$status"
           fi
 
@@ -110,8 +110,8 @@ jobs:
           status=$?
           set -e
           if [ "$status" -ne 0 ]; then
-            echo "----- test-suite.log (ASan/UBSan) -----"
-            find . -name test-suite.log -exec tail -n 250 {} + || true
+            echo "----- echecs ASan/UBSan -----"
+            find . -name test-suite.log -exec grep -n -E 'FAILED|failures' {} + || true
             exit "$status"
           fi
 

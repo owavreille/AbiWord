@@ -3643,22 +3643,29 @@ void GR_CairoGraphics::setCairo(cairo_t *cr)
 
 void GR_CairoGraphics::_DeviceContext_SwitchToBuffer()
 {
-	cairo_push_group(m_cr);
+	// The null graphics context used by tests has no cairo_t.
+	if (m_cr)
+		cairo_push_group(m_cr);
 }
 
 void GR_CairoGraphics::_DeviceContext_SwitchToScreen()
 {
+	if (!m_cr)
+		return;
 	cairo_pop_group_to_source(m_cr);
 	cairo_paint(m_cr);
 }
 
 void GR_CairoGraphics::_DeviceContext_SuspendDrawing()
 {
-	cairo_push_group(m_cr);
+	if (m_cr)
+		cairo_push_group(m_cr);
 }
 
 void GR_CairoGraphics::_DeviceContext_ResumeDrawing()
 {
+	if (!m_cr)
+		return;
 	cairo_pattern_destroy (cairo_pop_group(m_cr));
 }
 

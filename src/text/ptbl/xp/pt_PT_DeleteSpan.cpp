@@ -1288,8 +1288,13 @@ bool pt_PieceTable::deleteSpan(PT_DocPosition dpos1,
 		return true;
 	}
 	else
+	{
+		// Revision mode counts each step. A normal delete removes the
+		// whole span, and callers use this count to place the caret.
+		iRealDeleteCount = 0;
 		return _realDeleteSpan(dpos1, dpos2, p_AttrProp_Before, bDeleteTableStruxes,
-							   bDontGlob);
+							   bDontGlob, &iRealDeleteCount);
+	}
 }
 
 /*!
@@ -3203,7 +3208,8 @@ bool pt_PieceTable::_realDeleteSpan(PT_DocPosition dpos1,
 									PT_DocPosition dpos2,
 									PP_AttrProp *p_AttrProp_Before,
 									bool bDeleteTableStruxes,
-									bool bDontGlob)
+									bool bDontGlob,
+									UT_uint32 * pDeletedCount)
 {
     UT_DEBUGMSG(("_realDeleteSpan() dpos1:%d dpos2:%d\n", dpos1, dpos2 ));
 	// remove (dpos2-dpos1) characters from the document at the given position.
@@ -3224,6 +3230,7 @@ bool pt_PieceTable::_realDeleteSpan(PT_DocPosition dpos1,
 	{
 		return false;
 	}
+	const UT_uint32 deletedSpan = (dpos2 > dpos1) ? static_cast<UT_uint32>(dpos2 - dpos1) : 0;
 
 	// Get the attribute properties before the delete.
 
@@ -3374,6 +3381,9 @@ bool pt_PieceTable::_realDeleteSpan(PT_DocPosition dpos1,
 	{
 		endMultiStepGlob();
 	}
+
+	if (pDeletedCount && bSuccess)
+		*pDeletedCount = deletedSpan;
 
 	return bSuccess;
 }
