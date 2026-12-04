@@ -54,8 +54,11 @@ jobs:
           printf 'Fichiers analysés (%d) :\n' "${#changed[@]}"
           printf '  %s\n' "${changed[@]}"
 
-          # Passe 1 (bloquante) : erreurs critiques uniquement (--error-exitcode=1)
+          # Passe 1 (bloquante) : erreurs critiques uniquement (--error-exitcode=1).
+          # windows.cfg définit les macros COM (STDMETHODIMP_) absentes des
+          # en-têtes système, que cette passe n'ouvre pas.
           cppcheck \
+            --library=windows \
             --std=c++17 \
             --language=c++ \
             --inline-suppr \
@@ -70,6 +73,7 @@ jobs:
 
           # Passe 2 (informative) : avertissements, performance et portabilité
           cppcheck \
+            --library=windows \
             --enable=warning,performance,portability \
             --std=c++17 \
             --language=c++ \
