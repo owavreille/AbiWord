@@ -246,6 +246,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
+      - uses: actions/checkout@v6
+
       - uses: actions/download-artifact@v8
         with:
           name: windows-dist
@@ -275,6 +277,8 @@ jobs:
 
       - name: Exécuter les tests unitaires natifs Win32
         shell: pwsh
+        env:
+          ABI_TEST_SRC_DIR: ${{ github.workspace }}
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $false

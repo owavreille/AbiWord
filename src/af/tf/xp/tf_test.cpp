@@ -326,14 +326,23 @@ const char* TF_Test::get_test_src_dir()
  */
 bool TF_Test::ensure_test_data(const char* file, std::string & path)
 {
-    path = "file://";
-    path += TF_Test::get_test_src_dir();
-    path += "/";
-    path += file;
+    std::string local(TF_Test::get_test_src_dir());
+    const char * rel = file ? file : "";
+    while (*rel == '/' || *rel == '\\')
+        ++rel;
+    if (!local.empty())
+    {
+        const char last = local.back();
+        if (last != '/' && last != '\\')
+            local.push_back('/');
+    }
+    local += rel;
 
-    bool exists = false;
-    GFile *f = g_file_new_for_uri(path.c_str());
-    exists = g_file_query_exists(f, nullptr);
+    GFile * f = g_file_new_for_path(local.c_str());
+    const bool exists = g_file_query_exists(f, nullptr);
+    char * uri = g_file_get_uri(f);
+    path = uri ? uri : local;
+    g_free(uri);
     g_object_unref(f);
 
     return exists;
