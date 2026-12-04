@@ -4,7 +4,9 @@ Portage non officiel d'AbiWord pour Windows 64 bits, y compris Windows 11.
 Le programme reste sous licence GPL-2.0-or-later. Le nom AbiWord appartient
 au projet d'origine, dont le site est [abisource.com](https://www.abisource.com/).
 
-Installateur : [AbiWord 3.1 pour Windows](https://github.com/owavreille/AbiWord/releases/tag/v3.1-windows)
+Installateur Windows : [AbiWord 3.1 pour Windows](https://github.com/owavreille/AbiWord/releases/tag/v3.1-windows)
+
+Paquet Linux (`.deb` amd64) : [AbiWord 3.1 pour Linux](https://github.com/owavreille/AbiWord/releases/tag/v3.1-linux)
 
 ## Version actuelle
 
@@ -60,6 +62,26 @@ ont une. `abiword.exe` porte le nom de produit AbiWord et la version 3.1.0.
 
 L'assistant de langage et la collaboration TCP n'ouvrent une connexion que lorsque l'utilisateur les lance.
 
+### Paquet Linux (`.deb`)
+
+Un paquet Debian/Ubuntu 64 bits (`abiword_3.1.0-1_amd64.deb`) et son condensat
+`abiword_3.1.0-1_amd64.deb.sha256` sont publiés sur la release
+[v3.1-linux](https://github.com/owavreille/AbiWord/releases/tag/v3.1-linux)
+(et joints aux publications GitHub Releases). Un push sur `main` reconstruit
+et met à jour automatiquement ce paquet.
+
+Il est compilé sur Ubuntu 24.04 LTS (`amd64`) avec les mêmes fonctionnalités
+que la version Windows : interface GTK 3, export PDF, greffons OpenDocument,
+OpenXML, StarOffice (`.sdw`), collaboration TCP, assistant LLM (`libcurl`),
+Redland et correction Enchant/Hunspell.
+
+Vérification du condensat et installation :
+
+```sh
+sha256sum -c abiword_3.1.0-1_amd64.deb.sha256
+sudo apt install ./abiword_3.1.0-1_amd64.deb
+```
+
 ## Objectifs
 
 Ce portage a quatre buts.
@@ -77,8 +99,8 @@ l'installateur.
 
 Le fichier [README](README) d'origine décrit l'arbre des sources et le
 flatpak. `docs/build/BUILD.TXT` décrit les anciennes méthodes du projet
-(GTK 2, Visual C++, NSIS 2). Le binaire de ce dépôt se construit autrement,
-de trois façons.
+(GTK 2, Visual C++, NSIS 2). Les binaires de ce dépôt se construisent autrement,
+de quatre façons.
 
 ### Installateur Windows
 
@@ -112,6 +134,16 @@ les bibliothèques MinGW. L'installateur est produit sur Ubuntu par NSIS
 3.13 (`packaging/windows/abiword.nsi`). Ses pages sont en français et en
 anglais. La licence des icônes Colibre (CC0) et des dessins originaux est
 affichée à part de la GPL.
+
+### Paquet Linux (`.deb`)
+
+C'est le chemin de [`.github/workflows/linux-deb.yml`](.github/workflows/linux-deb.yml).
+Il compile AbiWord sur Ubuntu 24.04 (`--prefix=/usr` avec les cinq greffons
+`opendocument`, `openxml`, `sdw`, `collab` TCP et `llm`, plus Redland), lance
+la suite `make check` sous Xvfb, assemble le paquet via
+`packaging/linux/build-deb.sh` puis vérifie son installation (`apt-get install`)
+et la conversion CLI en DOCX/ODT. Un push sur `main` publie le `.deb` et son
+`.sha256` sur la release `v3.1-linux`.
 
 ### Suite native
 

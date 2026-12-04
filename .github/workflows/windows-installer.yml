@@ -72,7 +72,6 @@ jobs:
     runs-on: ubuntu-latest
     container: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
     timeout-minutes: 120
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v6
 
@@ -389,7 +388,7 @@ jobs:
 
   installer:
     name: Installateur NSIS
-    needs: [tests, compile, tests-windows]
+    needs: [tests, sanitizers, compile, tests-windows]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
