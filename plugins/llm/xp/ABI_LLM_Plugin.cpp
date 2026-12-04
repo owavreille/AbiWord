@@ -61,8 +61,11 @@ ABI_PLUGIN_DECLARE("LLM")
 
 namespace {
 
-const char * MENU_LABEL = "Assistant &LLM";
-const char * MENU_TOOLTIP = "Configurer le fournisseur, le mod\xc3\xa8le et la cl\xc3\xa9";
+const char * MENU_LABEL_FR = "Assistant &LLM";
+const char * MENU_LABEL_EN = "&LLM Assistant";
+const char * MENU_TOOLTIP_FR = "Configurer le fournisseur, le mod\xc3\xa8le et la cl\xc3\xa9";
+const char * MENU_TOOLTIP_EN = "Configure the provider, model, and API key";
+const char * g_registered_menu_label = nullptr;
 const char * CONFIG_METHOD = "llmConfigureAction";
 const char * ASK_METHOD = "llmAskAction";
 const char * STANDARD_TOOLBAR = "FileEditOps";
@@ -456,15 +459,20 @@ void apply_pending(PendingInsert * pending)
 		{
 			insert_proposal_page(view, pending->text);
 			if (frame)
-				frame->setStatusMessage("Proposition ajoutee sur une nouvelle page.");
+				frame->setStatusMessage(tr_utf8(
+					"Proposal inserted on a new page.",
+					"Proposition ajout\xc3\xa9""e sur une nouvelle page."));
 		}
 		else if (frame)
-			frame->setStatusMessage("Proposition refusee.");
+			frame->setStatusMessage(tr_utf8("Proposal declined.", "Proposition refus\xc3\xa9""e."));
 	}
 	else if (frame)
 	{
 		frame->setStatusMessage("");
-		tell(frame, pending->error.empty() ? "Le document a change pendant la requete." : pending->error);
+		tell(frame, pending->error.empty()
+			? tr_utf8("The document changed during the request.",
+					  "Le document a chang\xc3\xa9 pendant la requ\xc3\xaate.")
+			: pending->error);
 	}
 	delete pending;
 	g_busy.store(false);
@@ -507,11 +515,11 @@ std::string gtk_entry_text(GtkWidget * entry)
 bool ask_settings(XAP_Frame * /*frame*/, ABI_LLM_Settings & settings)
 {
 	GtkWidget * dialog = gtk_dialog_new_with_buttons(
-		"Assistant LLM",
+		tr_utf8("LLM Assistant", "Assistant LLM"),
 		nullptr,
 		static_cast<GtkDialogFlags>(GTK_DIALOG_MODAL),
-		"Annuler", GTK_RESPONSE_CANCEL,
-		"Enregistrer", GTK_RESPONSE_ACCEPT,
+		tr_utf8("Cancel", "Annuler"), GTK_RESPONSE_CANCEL,
+		tr_utf8("Save", "Enregistrer"), GTK_RESPONSE_ACCEPT,
 		nullptr);
 	GtkWidget * content = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
 	GtkWidget * grid = gtk_grid_new();
@@ -523,7 +531,13 @@ bool ask_settings(XAP_Frame * /*frame*/, ABI_LLM_Settings & settings)
 	gtk_widget_set_margin_bottom(grid, 8);
 	gtk_container_add(GTK_CONTAINER(content), grid);
 
-	const char * labels[] = {"Fournisseur", "Adresse", "Modele", "Cle API", "Consigne"};
+	const char * labels[] = {
+		tr_utf8("Provider", "Fournisseur"),
+		tr_utf8("Endpoint", "Adresse"),
+		tr_utf8("Model", "Mod\xc3\xa8le"),
+		tr_utf8("API Key", "Cl\xc3\xa9 API"),
+		tr_utf8("Prompt", "Consigne")
+	};
 	GtkWidget * entries[4];
 	const std::string values[] = {settings.provider, settings.endpoint, settings.model, settings.apiKey};
 	for (int i = 0; i < 4; ++i)
@@ -566,11 +580,11 @@ bool ask_settings(XAP_Frame * /*frame*/, ABI_LLM_Settings & settings)
 bool ask_request(XAP_Frame * /*frame*/, std::string & question)
 {
 	GtkWidget * dialog = gtk_dialog_new_with_buttons(
-		"Demande a l'assistant",
+		tr_utf8("Ask the assistant", "Demande \xc3\xa0 l'assistant"),
 		nullptr,
 		static_cast<GtkDialogFlags>(GTK_DIALOG_MODAL),
-		"Annuler", GTK_RESPONSE_CANCEL,
-		"Envoyer", GTK_RESPONSE_ACCEPT,
+		tr_utf8("Cancel", "Annuler"), GTK_RESPONSE_CANCEL,
+		tr_utf8("Send", "Envoyer"), GTK_RESPONSE_ACCEPT,
 		nullptr);
 	GtkWidget * content = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
 	GtkWidget * box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
@@ -579,7 +593,7 @@ bool ask_request(XAP_Frame * /*frame*/, std::string & question)
 	gtk_widget_set_margin_top(box, 8);
 	gtk_widget_set_margin_bottom(box, 8);
 	gtk_container_add(GTK_CONTAINER(content), box);
-	gtk_box_pack_start(GTK_BOX(box), gtk_label_new("Demande"), FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(box), gtk_label_new(tr_utf8("Request", "Demande")), FALSE, FALSE, 0);
 	GtkWidget * promptView = gtk_text_view_new();
 	GtkTextBuffer * buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(promptView));
 	gtk_text_buffer_set_text(buffer, question.c_str(), -1);
@@ -605,11 +619,11 @@ bool ask_request(XAP_Frame * /*frame*/, std::string & question)
 bool review_proposal(XAP_Frame * /*frame*/, const std::string & proposal)
 {
 	GtkWidget * dialog = gtk_dialog_new_with_buttons(
-		"Proposition de l'assistant",
+		tr_utf8("Assistant proposal", "Proposition de l'assistant"),
 		nullptr,
 		static_cast<GtkDialogFlags>(GTK_DIALOG_MODAL),
-		"Refuser", GTK_RESPONSE_CANCEL,
-		"Accepter", GTK_RESPONSE_ACCEPT,
+		tr_utf8("Decline", "Refuser"), GTK_RESPONSE_CANCEL,
+		tr_utf8("Accept", "Accepter"), GTK_RESPONSE_ACCEPT,
 		nullptr);
 	gtk_window_set_default_size(GTK_WINDOW(dialog), 680, 860);
 	GtkWidget * content = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
@@ -1074,7 +1088,7 @@ bool start_request(FV_View * document, XAP_Frame * frame, const ABI_LLM_Settings
 {
 	if (g_busy.load())
 	{
-		tell(frame, "Une requete est deja en cours.");
+		tell(frame, tr_utf8("A request is already in progress.", "Une requ\xc3\xaate est d\xc3\xa9j\xc3\xa0 en cours."));
 		return true;
 	}
 	if (g_worker.joinable())
@@ -1090,12 +1104,12 @@ bool start_request(FV_View * document, XAP_Frame * frame, const ABI_LLM_Settings
 	if (!g_timer || g_timer->set(200) != 0)
 	{
 		delete pending;
-		tell(frame, "Le minuteur de l'interface n'a pas pu demarrer.");
+		tell(frame, tr_utf8("The UI timer could not start.", "Le minuteur de l'interface n'a pas pu d\xc3\xa9marrer."));
 		return true;
 	}
 	abi_llm_stop_requested.store(false);
 	g_busy.store(true);
-	frame->setStatusMessage("Assistant LLM : envoi...");
+	frame->setStatusMessage(tr_utf8("LLM Assistant: sending...", "Assistant LLM : envoi..."));
 	try
 	{
 		g_worker = std::thread(request_thread, settings, payload, pending);
@@ -1107,7 +1121,7 @@ bool start_request(FV_View * document, XAP_Frame * frame, const ABI_LLM_Settings
 		if (g_timer)
 			g_timer->stop();
 		frame->setStatusMessage("");
-		tell(frame, "Le thread de la requete n'a pas pu demarrer.");
+		tell(frame, tr_utf8("The request thread could not start.", "Le thread de la requ\xc3\xaate n'a pas pu d\xc3\xa9marrer."));
 	}
 	return true;
 }
@@ -1134,7 +1148,7 @@ bool llm_ask(AV_View * view, EV_EditMethodCallData *)
 		return false;
 	if (question.empty())
 	{
-		tell(frame, "Ecrivez la demande a envoyer.");
+		tell(frame, tr_utf8("Enter a request to send.", "\xc3\x89""crivez la demande \xc3\xa0 envoyer."));
 		return true;
 	}
 	ABI_LLM_Settings settings = load_settings();
@@ -1163,8 +1177,9 @@ void add_to_menus()
 	methods->addEditMethod(new EV_EditMethod(ASK_METHOD, llm_ask, 0, ""));
 
 	XAP_Menu_Factory * factory = app->getMenuFactory();
+	g_registered_menu_label = tr_utf8(MENU_LABEL_EN, MENU_LABEL_FR);
 	XAP_Menu_Id identifier = factory->addNewMenuAfter("Main", nullptr, "&Word Count", EV_MLF_Normal);
-	factory->addNewLabel(nullptr, identifier, MENU_LABEL, MENU_TOOLTIP);
+	factory->addNewLabel(nullptr, identifier, g_registered_menu_label, tr_utf8(MENU_TOOLTIP_EN, MENU_TOOLTIP_FR));
 	EV_Menu_Action * configure = new EV_Menu_Action(
 		identifier, 0, 1, 0, 0, CONFIG_METHOD, nullptr, nullptr);
 	configure->setIconName("Menu_AbiWord_Help");
@@ -1187,7 +1202,8 @@ void remove_from_menus()
 	remove_method(ASK_METHOD);
 	XAP_App * app = XAP_App::getApp();
 	XAP_Menu_Factory * factory = app->getMenuFactory();
-	factory->removeMenuItem("Main", nullptr, MENU_LABEL);
+	factory->removeMenuItem("Main", nullptr, g_registered_menu_label ? g_registered_menu_label : MENU_LABEL_FR);
+	g_registered_menu_label = nullptr;
 	app->getToolbarFactory()->removeSpacerBefore(STANDARD_TOOLBAR, AP_TOOLBAR_ID_LLM);
 	app->getToolbarFactory()->removeIcon(STANDARD_TOOLBAR, AP_TOOLBAR_ID_LLM);
 	const int frames = app->getFrameCount();

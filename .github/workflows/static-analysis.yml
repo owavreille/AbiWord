@@ -1,0 +1,67 @@
+# Analyse statique incrémentale (cppcheck) sur les fichiers C/C++ modifiés.
+
+name: Analyse statique
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: static-analysis-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cppcheck:
+    name: cppcheck (diff)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Installer cppcheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cppcheck
+
+      - name: Analyser les fichiers C/C++ modifiés
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+            head="${{ github.event.pull_request.head.sha }}"
+          else
+            base="HEAD~1"
+            head="HEAD"
+          fi
+
+          mapfile -t changed < <(
+            git diff --name-only --diff-filter=ACMR "$base" "$head" -- \
+              '*.c' '*.cpp' '*.h' '*.hpp' || true
+          )
+
+          if [ "${#changed[@]}" -eq 0 ]; then
+            echo "Aucun fichier C/C++ modifié dans ce diff ; vérification de plugins/llm/xp."
+            changed=(plugins/llm/xp/ABI_LLM_Client.cpp plugins/llm/xp/ABI_LLM_Plugin.cpp)
+          fi
+
+          printf 'Fichiers analysés (%d) :\n' "${#changed[@]}"
+          printf '  %s\n' "${changed[@]}"
+
+          cppcheck \
+            --enable=warning,performance,portability \
+            --std=c++17 \
+            --language=c++ \
+            --inline-suppr \
+            --suppress=missingIncludeSystem \
+            --suppress=unmatchedSuppression \
+            --force \
+            --quiet \
+            --template='{file}:{line}: [{severity}] ({id}) {message}' \
+            "${changed[@]}"

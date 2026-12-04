@@ -57,6 +57,8 @@
 #undef TFSUITE
 #include "src/text/fmt/xp/t/fl_AutoNum.t.cpp"
 #undef TFSUITE
+#include "src/text/fmt/xp/t/fl_Layout.t.cpp"
+#undef TFSUITE
 #include "src/wp/impexp/xp/t/ie_Table.t.cpp"
 #undef TFSUITE
 #include "src/wp/impexp/xp/t/ie_mailmerge.t.cpp"

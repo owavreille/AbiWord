@@ -261,8 +261,8 @@ HWND AP_Win32FrameImpl::_createDocumentWindow(XAP_Frame *pFrame, HWND hwndParent
 	}
 
 	// create a child window for us.
-	m_hwndDocument = UT_CreateWindowEx(0, s_DocumentWndClassName, nullptr,
-									   WS_CHILD | WS_VISIBLE,
+	m_hwndDocument = UT_CreateWindowEx(0, s_DocumentWndClassName, L"Document",
+									   WS_CHILD | WS_VISIBLE | WS_TABSTOP,
 									   xLeftRulerWidth, yTopRulerHeight,
 									   r.right - xLeftRulerWidth - cxVScroll,
 									   r.bottom - yTopRulerHeight - cyHScroll,
@@ -1296,7 +1296,8 @@ LRESULT CALLBACK AP_Win32FrameImpl::_DocumentWndProc(HWND hwnd, UINT iMsg, WPARA
 			break;
 		}
 
-		case WM_SETFOCUS:			
+		case WM_SETFOCUS:
+			NotifyWinEvent(EVENT_OBJECT_FOCUS, hwnd, OBJID_CLIENT, CHILDID_SELF);
 			if (pView)
 			{					
 				pView->focusChange(AV_FOCUS_HERE);

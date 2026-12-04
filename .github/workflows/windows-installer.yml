@@ -32,7 +32,7 @@ jobs:
   tests:
     name: Tests natifs
     runs-on: ubuntu-latest
-    container: fedora:45
+    container: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v6
@@ -72,7 +72,7 @@ jobs:
   sanitizers:
     name: Tests ASan / UBSan
     runs-on: ubuntu-latest
-    container: fedora:45
+    container: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
     timeout-minutes: 120
     continue-on-error: true
     steps:
@@ -118,7 +118,7 @@ jobs:
   compile:
     name: Compilation MinGW
     runs-on: ubuntu-latest
-    container: fedora:45
+    container: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v6

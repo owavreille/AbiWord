@@ -204,7 +204,10 @@ static void s_updateToolbarControls(PrintPreviewState & st)
 		static_cast<unsigned>(total));
 	pageBuf[G_N_ELEMENTS(pageBuf) - 1] = 0;
 	if (st.lblPage)
+	{
 		SetWindowTextW(st.lblPage, pageBuf);
+		NotifyWinEvent(EVENT_OBJECT_NAMECHANGE, st.lblPage, OBJID_CLIENT, CHILDID_SELF);
+	}
 
 	if (st.btnPrev)
 		EnableWindow(st.btnPrev, st.currentPage > 0 ? TRUE : FALSE);
@@ -222,7 +225,10 @@ static void s_updateToolbarControls(PrintPreviewState & st)
 	_snwprintf(zoomBuf, G_N_ELEMENTS(zoomBuf), L"%d %%", effZoom);
 	zoomBuf[G_N_ELEMENTS(zoomBuf) - 1] = 0;
 	if (st.lblZoom)
+	{
 		SetWindowTextW(st.lblZoom, zoomBuf);
+		NotifyWinEvent(EVENT_OBJECT_NAMECHANGE, st.lblZoom, OBJID_CLIENT, CHILDID_SELF);
+	}
 }
 
 static void s_updateScrollbars(PrintPreviewState & st)
@@ -774,7 +780,7 @@ static bool s_runPrintPreviewWindow(XAP_Frame * pFrame, const std::wstring & doc
 	pWin32App->enableAllTopLevelWindows(FALSE);
 
 	HWND hwnd = CreateWindowExW(
-		0,
+		WS_EX_CONTROLPARENT,
 		kClassName,
 		title.c_str(),
 		WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
@@ -875,6 +881,14 @@ static bool s_runPrintPreviewWindow(XAP_Frame * pFrame, const std::wstring & doc
 			st.done = true;
 			continue;
 		}
+		// Let keyboard/screen-reader users Tab through toolbar buttons while
+		// preserving arrow/PageUp/PageDown navigation on the preview canvas.
+		const bool isPreviewNavKey = (msg.message == WM_KEYDOWN &&
+			(msg.wParam == VK_PRIOR || msg.wParam == VK_NEXT ||
+			 msg.wParam == VK_LEFT || msg.wParam == VK_RIGHT ||
+			 msg.wParam == VK_HOME || msg.wParam == VK_END));
+		if (!isPreviewNavKey && IsDialogMessageW(hwnd, &msg))
+			continue;
 		TranslateMessage(&msg);
 		DispatchMessageW(&msg);
 	}
