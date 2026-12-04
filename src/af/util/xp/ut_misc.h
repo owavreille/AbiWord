@@ -84,7 +84,7 @@ ABI_EXPORT bool isTrue( const char* s );
 UT_sint32 signedHiWord(UT_uint32 dw);
 UT_sint32 signedLoWord(UT_uint32 dw);
 
-UT_uint32 UT_HeadingDepth(const char * szHeadName);
+ABI_EXPORT UT_uint32 UT_HeadingDepth(const char * szHeadName);
 
 /*
    The purpose of this class is to generate document-unique

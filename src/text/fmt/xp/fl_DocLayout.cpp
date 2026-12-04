@@ -189,6 +189,14 @@ FL_DocLayout::~FL_DocLayout()
         UT_DEBUGMSG(("Deleting DocLayout %p DocListener %p lid %d\n", (void*)this, (void*)m_pDocListener, m_lid));
 
 	m_bDeletingLayout = true;
+	// Frames destroyed below ask the view whether it still edits them.
+	// Detach first so that pointer is not used after the view is gone,
+	// and so the view does not call back into this layout.
+	if (m_pView)
+	{
+		m_pView->m_pLayout = nullptr;
+		setView(nullptr);
+	}
 	if (m_pPrefs)
 	{
 		m_pPrefs->removeListener ( _prefsListener, this );

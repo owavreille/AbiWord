@@ -705,6 +705,14 @@ void FV_View::_applyMarginColor(const std::string & spec)
 
 FV_View::~FV_View()
 {
+	// The layout outlives this view in several shutdown paths. Clear its
+	// back-pointer before the view memory is released.
+	if (m_pLayout)
+	{
+		m_pLayout->setView(nullptr);
+		m_pLayout = nullptr;
+	}
+
 	// remove prefs listener
 	m_pApp->getPrefs()->removeListener( _prefsListener, this );
 

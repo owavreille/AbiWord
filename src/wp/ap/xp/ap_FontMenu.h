@@ -11,21 +11,23 @@
 #include <string>
 #include <vector>
 
+#include "ut_types.h"
+
 class PD_Document;
 class XAP_Frame;
 
 // Not a font name. The toolbar draws this row as a separator.
 #define AP_FONT_MENU_SEPARATOR "\x1e"
 
-bool AP_fontMenuIsSeparator(const char * name);
+ABI_EXPORT bool AP_fontMenuIsSeparator(const char * name);
 
 PD_Document * AP_documentFromFrame(XAP_Frame * frame);
 
 // Fonts actually used by the document, in collation order.
-void AP_collectUsedFonts(PD_Document * doc, std::vector<std::string> & fonts);
+ABI_EXPORT void AP_collectUsedFonts(PD_Document * doc, std::vector<std::string> & fonts);
 
 // Used fonts, then a separator, then every installed face in collation order.
 // The installed faces stay in the lower part even when they are also used.
-void AP_buildFontMenu(PD_Document * doc,
+ABI_EXPORT void AP_buildFontMenu(PD_Document * doc,
 		      const std::vector<std::string> & installed,
 		      std::vector<std::string> & menu);

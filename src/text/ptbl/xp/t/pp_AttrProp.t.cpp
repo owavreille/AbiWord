@@ -25,9 +25,6 @@
 
 #define TFSUITE "core.text.ptbl.attrprop"
 
-// because this function isn't public.
-extern void ascii_strdown(char *p, size_t len);
-
 TFTEST_MAIN("ascii_strdown")
 {
     const char* t1 = "aBd*87T";
@@ -293,8 +290,6 @@ TFTEST_MAIN("PP_makePropString")
     result = PP_makePropString(props);
     TFPASS(result == "font:Comic Sans; size:42pt");
 }
-
-extern UT_uint32 hashcodeBytesAP(UT_uint32 init, const char * pv, UT_uint32 cb);
 
 TFTEST_MAIN("PP_AttrProp checksum")
 {

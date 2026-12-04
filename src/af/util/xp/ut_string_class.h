@@ -375,14 +375,14 @@ private:
 };
 
 // helpers
-bool operator==(const UT_UCS4String& s1, const UT_UCS4String& s2);
-bool operator==(const UT_UCS4String& s1, const UT_UCS4Char *  s2);
-bool operator==(const UT_UCS4Char *  s1, const UT_UCS4String& s2);
-bool operator!=(const UT_UCS4String& s1, const UT_UCS4String& s2);
-bool operator!=(const UT_UCS4String& s1, const UT_UCS4Char *  s2);
-bool operator!=(const UT_UCS4Char *  s1, const UT_UCS4String& s2);
+ABI_EXPORT bool operator==(const UT_UCS4String& s1, const UT_UCS4String& s2);
+ABI_EXPORT bool operator==(const UT_UCS4String& s1, const UT_UCS4Char *  s2);
+ABI_EXPORT bool operator==(const UT_UCS4Char *  s1, const UT_UCS4String& s2);
+ABI_EXPORT bool operator!=(const UT_UCS4String& s1, const UT_UCS4String& s2);
+ABI_EXPORT bool operator!=(const UT_UCS4String& s1, const UT_UCS4Char *  s2);
+ABI_EXPORT bool operator!=(const UT_UCS4Char *  s1, const UT_UCS4String& s2);
 
 // strcmp ordering
-bool operator<(const UT_UCS4String& s1, const UT_UCS4String& s2);
+ABI_EXPORT bool operator<(const UT_UCS4String& s1, const UT_UCS4String& s2);
 
-UT_UCS4String operator+(const UT_UCS4String& s1, const UT_UCS4String& s2);
+ABI_EXPORT UT_UCS4String operator+(const UT_UCS4String& s1, const UT_UCS4String& s2);
