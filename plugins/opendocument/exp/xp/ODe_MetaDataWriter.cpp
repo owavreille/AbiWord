@@ -43,6 +43,22 @@
  * FV_View::_updateDatesBeforeSave) to strict ODF 1.3 xsd:dateTime
  * (YYYY-MM-DDThh:mm:ss). Returns empty string if the input is not a valid date.
  */
+static std::string ode_join_date(int year, int month, int day, int hour, int min, int sec)
+{
+	auto part = [](int value, int width) {
+		std::string digits(static_cast<size_t>(width), '0');
+		unsigned v = value > 0 ? static_cast<unsigned>(value) : 0u;
+		for (int i = width - 1; i >= 0; --i)
+		{
+			digits[static_cast<size_t>(i)] = static_cast<char>('0' + (v % 10u));
+			v /= 10u;
+		}
+		return digits;
+	};
+	return part(year, 4) + "-" + part(month, 2) + "-" + part(day, 2) + "T"
+		+ part(hour, 2) + ":" + part(min, 2) + ":" + part(sec, 2);
+}
+
 static std::string ode_formatIsoDateTime(const std::string& raw) {
     std::string s = raw;
     while (!s.empty() && isspace(static_cast<unsigned char>(s.back()))) {
@@ -71,10 +87,7 @@ static std::string ode_formatIsoDateTime(const std::string& raw) {
                &year, &month, &day, &hour, &min, &sec) == 6 &&
         year >= 1 && year <= 9999 && month >= 1 && month <= 12 && day >= 1 && day <= 31 &&
         hour >= 0 && hour <= 23 && min >= 0 && min <= 59 && sec >= 0 && sec <= 60) {
-        char buf[64];
-        snprintf(buf, sizeof(buf), "%04d-%02d-%02dT%02d:%02d:%02d",
-                 year, month, day, hour, min, sec);
-        return buf;
+        return ode_join_date(year, month, day, hour, min, sec);
     }
 
     if (s.size() == 10 &&
@@ -103,10 +116,7 @@ static std::string ode_formatIsoDateTime(const std::string& raw) {
         }
         if (month >= 1 && year >= 1 && year <= 9999 && day >= 1 && day <= 31 &&
             hour >= 0 && hour <= 23 && min >= 0 && min <= 59 && sec >= 0 && sec <= 60) {
-            char buf[64];
-            snprintf(buf, sizeof(buf), "%04d-%02d-%02dT%02d:%02d:%02d",
-                     year, month, day, hour, min, sec);
-            return buf;
+            return ode_join_date(year, month, day, hour, min, sec);
         }
     }
 

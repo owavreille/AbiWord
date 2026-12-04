@@ -359,7 +359,10 @@ static void abi_copy_bounded(char * dest, size_t destsz, const char * src)
 		dest[0] = 0;
 		return;
 	}
-	snprintf(dest, destsz, "%s", src);
+	size_t i = 0;
+	for (; i + 1 < destsz && src[i] != '\0'; ++i)
+		dest[i] = src[i];
+	dest[i] = '\0';
 }
 
 /*!

@@ -2046,6 +2046,26 @@ static bool oxmlValidDateTime(const std::string& value)
 		&& hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59 && second >= 0 && second <= 60;
 }
 
+static std::string oxmlFixedDate(int year, int month, int day)
+{
+	auto part = [](int value, int width) {
+		std::string digits(static_cast<size_t>(width), '0');
+		unsigned v = value > 0 ? static_cast<unsigned>(value) : 0u;
+		for (int i = width - 1; i >= 0; --i)
+		{
+			digits[static_cast<size_t>(i)] = static_cast<char>('0' + (v % 10u));
+			v /= 10u;
+		}
+		return digits;
+	};
+	return part(year, 4) + "-" + part(month, 2) + "-" + part(day, 2) + "T00:00:00Z";
+}
+
+static bool oxmlYmd(int year, int month, int day)
+{
+	return year > 1900 && year <= 9999 && month >= 1 && month <= 12 && day >= 1 && day <= 31;
+}
+
 static std::string oxmlCommentDate(const char* text)
 {
 	const char* fallback = "1970-01-01T00:00:00Z";
@@ -2055,20 +2075,10 @@ static std::string oxmlCommentDate(const char* text)
 	if (oxmlValidDateTime(value))
 		return value;
 	int year = 0, month = 0, day = 0;
-	if (sscanf(value.c_str(), "%d-%d-%d", &year, &month, &day) == 3 && year > 1900
-		&& month >= 1 && month <= 12 && day >= 1 && day <= 31)
-	{
-		char buf[40];
-		snprintf(buf, sizeof(buf), "%04d-%02d-%02dT00:00:00Z", year, month, day);
-		return buf;
-	}
-	if (sscanf(value.c_str(), "%d-%d-%d", &month, &day, &year) == 3 && year > 1900
-		&& month >= 1 && month <= 12 && day >= 1 && day <= 31)
-	{
-		char buf[40];
-		snprintf(buf, sizeof(buf), "%04d-%02d-%02dT00:00:00Z", year, month, day);
-		return buf;
-	}
+	if (sscanf(value.c_str(), "%d-%d-%d", &year, &month, &day) == 3 && oxmlYmd(year, month, day))
+		return oxmlFixedDate(year, month, day);
+	if (sscanf(value.c_str(), "%d-%d-%d", &month, &day, &year) == 3 && oxmlYmd(year, month, day))
+		return oxmlFixedDate(year, month, day);
 	return fallback;
 }
 

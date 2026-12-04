@@ -67,6 +67,22 @@ ie_exp_cairo_write_func (void *closure, const unsigned char *data, unsigned int 
 }
 
 #if CAIRO_VERSION >= CAIRO_VERSION_ENCODE(1, 16, 0)
+static std::string ie_exp_pdf_join_date(int year, int month, int day, int hour, int min, int sec)
+{
+	auto part = [](int value, int width) {
+		std::string digits(static_cast<size_t>(width), '0');
+		unsigned v = value > 0 ? static_cast<unsigned>(value) : 0u;
+		for (int i = width - 1; i >= 0; --i)
+		{
+			digits[static_cast<size_t>(i)] = static_cast<char>('0' + (v % 10u));
+			v /= 10u;
+		}
+		return digits;
+	};
+	return part(year, 4) + "-" + part(month, 2) + "-" + part(day, 2) + "T"
+		+ part(hour, 2) + ":" + part(min, 2) + ":" + part(sec, 2);
+}
+
 static std::string ie_exp_pdf_iso_date(const std::string & raw)
 {
 	std::string s = raw;
@@ -92,9 +108,7 @@ static std::string ie_exp_pdf_iso_date(const std::string & raw)
 		year >= 1 && year <= 9999 && month >= 1 && month <= 12 && day >= 1 && day <= 31 &&
 		hour >= 0 && hour <= 23 && min >= 0 && min <= 59 && sec >= 0 && sec <= 60)
 	{
-		char buf[64];
-		snprintf(buf, sizeof(buf), "%04d-%02d-%02dT%02d:%02d:%02d", year, month, day, hour, min, sec);
-		return buf;
+		return ie_exp_pdf_join_date(year, month, day, hour, min, sec);
 	}
 	if (s.size() == 10 && sscanf(s.c_str(), "%4d-%2d-%2d", &year, &month, &day) == 3 &&
 		year >= 1 && year <= 9999 && month >= 1 && month <= 12 && day >= 1 && day <= 31)
@@ -124,9 +138,7 @@ static std::string ie_exp_pdf_iso_date(const std::string & raw)
 		if (month >= 1 && year >= 1 && year <= 9999 && day >= 1 && day <= 31 &&
 			hour >= 0 && hour <= 23 && min >= 0 && min <= 59 && sec >= 0 && sec <= 60)
 		{
-			char buf[64];
-			snprintf(buf, sizeof(buf), "%04d-%02d-%02dT%02d:%02d:%02d", year, month, day, hour, min, sec);
-			return buf;
+			return ie_exp_pdf_join_date(year, month, day, hour, min, sec);
 		}
 	}
 	return std::string();
