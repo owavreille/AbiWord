@@ -330,8 +330,32 @@ jobs:
 
           foreach ($fmt in @('docx', 'odt', 'rtf', 'html')) {
             $out = Join-Path $workDir "sample.$fmt"
-            & "$binDir\AbiWord.exe" "--to=$fmt" "--to-name=$out" "$abw"
-            if ($LASTEXITCODE -ne 0) { throw "Conversion --to=$fmt a échoué (code $LASTEXITCODE)" }
+            # AbiWord.exe est un sous-système Windows. L'opérateur d'appel
+            # rend la main tout de suite et laisse $LASTEXITCODE vide.
+            $psi = [System.Diagnostics.ProcessStartInfo]::new((Join-Path $binDir 'AbiWord.exe'))
+            $psi.WorkingDirectory = $binDir
+            $psi.UseShellExecute = $false
+            $psi.CreateNoWindow = $true
+            $psi.RedirectStandardOutput = $true
+            $psi.RedirectStandardError = $true
+            $psi.ArgumentList.Add("--to=$fmt")
+            $psi.ArgumentList.Add("--to-name=$out")
+            $psi.ArgumentList.Add($abw)
+            $proc = [System.Diagnostics.Process]::Start($psi)
+            $stdOutTask = $proc.StandardOutput.ReadToEndAsync()
+            $stdErrTask = $proc.StandardError.ReadToEndAsync()
+            if (-not $proc.WaitForExit(120000)) {
+              $proc.Kill($true)
+              throw "Conversion --to=$fmt n'a pas terminé en 120 s"
+            }
+            $proc.WaitForExit()
+            $stdOutText = $stdOutTask.GetAwaiter().GetResult()
+            $stdErrText = $stdErrTask.GetAwaiter().GetResult()
+            if ($stdOutText) { Write-Host $stdOutText }
+            if ($stdErrText) { Write-Host $stdErrText }
+            if ($proc.ExitCode -ne 0) {
+              throw "Conversion --to=$fmt a échoué (code $($proc.ExitCode))"
+            }
             if (-not (Test-Path $out) -or (Get-Item $out).Length -eq 0) {
               throw "Fichier converti absent ou vide: $out"
             }
