@@ -13,6 +13,7 @@
 
 #include "tf_test.h"
 #include "xap_App.h"
+#include "gr_Painter.h"
 #include "gr_Win32Graphics.h"
 #include "gr_Win32Image.h"
 #include "ut_bytebuf.h"
@@ -152,7 +153,10 @@ TFTEST_MAIN("GR_Win32Image PNG RGBA decode and alpha detection")
 			{
 				UT_Rect target(0, 0, pG->tlu(32), pG->tlu(32));
 				img.scaleImageTo(pG, target);
-				pG->drawImage(&img, pG->tlu(8), pG->tlu(8));
+				{
+					GR_Painter painter(pG);
+					painter.drawImage(&img, pG->tlu(8), pG->tlu(8));
+				}
 				delete pG;
 			}
 			SelectObject(memDC, oldBmp);
@@ -209,9 +213,12 @@ TFTEST_MAIN("GR_Win32Graphics zoom, clip, draw primitives and metafile ref DC")
 					TFPASS(pG->getZoomPercentage() == z);
 					UT_Rect clip(0, 0, pG->tlu(200), pG->tlu(200));
 					pG->setClipRect(&clip);
-					pG->fillRect(UT_RGBColor(255, 255, 255), 0, 0, pG->tlu(100), pG->tlu(50));
-					pG->drawLine(0, 0, pG->tlu(80), pG->tlu(40));
-					pG->drawChars(sample, 0, 4, pG->tlu(4), pG->tlu(4), nullptr);
+					{
+						GR_Painter painter(pG);
+						painter.fillRect(UT_RGBColor(255, 255, 255), 0, 0, pG->tlu(100), pG->tlu(50));
+						painter.drawLine(0, 0, pG->tlu(80), pG->tlu(40));
+						painter.drawChars(sample, 0, 4, pG->tlu(4), pG->tlu(4), nullptr);
+					}
 					pG->setClipRect(nullptr);
 				}
 			}

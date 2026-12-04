@@ -69,7 +69,7 @@ jobs:
           set -e
           if [ "$status" -ne 0 ]; then
             echo "----- echecs -----"
-            find . -name test-suite.log -exec grep -n -E 'FAILED|failures' {} + || true
+            find . -name test-suite.log -print -exec tail -n 100 {} + || true
             exit "$status"
           fi
 
