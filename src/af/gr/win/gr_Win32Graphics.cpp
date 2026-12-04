@@ -627,37 +627,8 @@ void GR_Win32Graphics::drawChar(UT_UCS4Char Char, UT_sint32 xoff, UT_sint32 yoff
 	const int nUnits = s_utf16Units(Char, units);
 	if (nUnits <= 0)
 		return;
-	// Windows NT and Windows 95 support the Unicode Font file.
-	// All of the Unicode glyphs can be rendered if the glyph is found in
-	// the font file. However, Windows 95 does  not support the Unicode
-	// characters other than the characters for which the particular codepage
-	// of the font file is defined.
-	// Reference Microsoft knowledge base:
-	// Q145754 - PRB ExtTextOutW or TextOutW Unicode Text Output Is Blank
-	bool bWin9xSymbol = false;
-	if (!UT_IsWinNT())
-	{
-		LOGFONTW lf;
-		memset(&lf, 0, sizeof(lf));
-		bWin9xSymbol = (GetObjectW(m_pFont->getFontHandle(), sizeof(lf), &lf) == sizeof(lf)
-			&& lf.lfCharSet == SYMBOL_CHARSET);
-	}
-	if (bWin9xSymbol && nUnits == 1)
-	{
-		// Symbol character handling for Win9x
-		char str[sizeof(UT_UCS2Char)];
-
-		int iConverted = WideCharToMultiByte(CP_ACP, 0,
-			(LPCWSTR) units, 1,
-			str, sizeof(str), nullptr, nullptr);
-		if (iConverted > 0)
-			ExtTextOutA(m_hdc, xoff, yoff, 0, nullptr, str, iConverted, nullptr);
-	}
-	else
-	{
-		// ExtTextOutW takes UTF-16. A character above U+FFFF is a surrogate pair.
-		ExtTextOutW(m_hdc, xoff, yoff, 0/*ETO_GLYPH_INDEX*/, nullptr, (LPCWSTR) units, nUnits, nullptr);
-	}
+	// ExtTextOutW takes UTF-16. A character above U+FFFF is a surrogate pair.
+	ExtTextOutW(m_hdc, xoff, yoff, 0/*ETO_GLYPH_INDEX*/, nullptr, (LPCWSTR) units, nUnits, nullptr);
 }
 
 UT_uint16*	GR_Win32Graphics::_remapGlyphs(const UT_UCS4Char* pChars, int iCharOffset, int &iLength)
@@ -724,37 +695,6 @@ void GR_Win32Graphics::drawChars(const UT_UCS4Char* pChars,
 
 	UT_uint16* currentChars = _remapGlyphs(pChars, iCharOffset, iLength);
 
-	// Windows NT and Windows 95 support the Unicode Font file.
-	// All of the Unicode glyphs can be rendered if the glyph is found in
-	// the font file. However, Windows 95 does  not support the Unicode
-	// characters other than the characters for which the particular codepage
-	// of the font file is defined.
-	// Reference Microsoft knowledge base:
-	// Q145754 - PRB ExtTextOutW or TextOutW Unicode Text Output Is Blank
-	bool bWin9xSymbol = false;
-	if (iLength > 0 && !UT_IsWinNT())
-	{
-		LOGFONTW lf;
-		memset(&lf, 0, sizeof(lf));
-		bWin9xSymbol = (GetObjectW(hFont, sizeof(lf), &lf) == sizeof(lf)
-			&& lf.lfCharSet == SYMBOL_CHARSET);
-	}
-
-	if (bWin9xSymbol)
-	{
-		// Symbol character handling for Win9x. cbMultiByte is the
-		// allocated byte count, not a wider guess.
-		const int bytes = iLength * static_cast<int>(sizeof(UT_UCS2Char));
-		char* str = new char[bytes];
-		int iConverted = WideCharToMultiByte(CP_ACP, 0,
-			(LPCWSTR) currentChars, iLength,
-			str, bytes, nullptr, nullptr);
-
-		if (iConverted > 0)
-			ExtTextOutA(m_hdc, xoff, yoff, 0, nullptr, str, iConverted, nullptr);
-		delete [] str;
-	}
-	else
 	{
 		int duCharWidths [256];
 

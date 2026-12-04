@@ -38,6 +38,24 @@ AbiWord_test_SOURCES = unix/test_main.cpp \
 testwrap.sh-stamp: unix/testwrap.sh
 	chmod a+x unix/testwrap.sh
 	touch $@
+else
+if PLATFORM_WIN
+check_PROGRAMS = AbiWord-test
+
+AbiWord_test_CPPFLAGS = $(WP_CPPFLAGS) \
+	-DABIWORD_DATADIR="\"$(ABIWORD_DATADIR)\"" \
+	-I$(top_srcdir)/src/af/tf/xp/
+
+AbiWord_test_LDFLAGS = -mconsole
+
+AbiWord_test_LDADD = \
+	$(top_builddir)/src/libabiword-@ABIWORD_SERIES@.la \
+	$(top_builddir)/src/af/tf/libabiword-@ABIWORD_SERIES@-test.la \
+	$(DEPS_LIBS) -lgdi32 -luser32
+
+AbiWord_test_SOURCES = win/test_main.cpp \
+	win/all_test_win.h
+endif
 endif
 
 CLEANFILES = vgcore.* \
@@ -49,4 +67,5 @@ EXTRA_DIST = \
 	xp/main.cpp \
 	xp/all_test.h \
 	win/test_main.cpp \
+	win/all_test_win.h \
 	cocoa/test_main.cpp

@@ -18,12 +18,34 @@
  */
 
 
+#ifdef HAVE_CONFIG_H
+#include "config.h"
+#endif
+
+#ifndef _WIN32_WINNT
+#define _WIN32_WINNT 0x0A00
+#endif
+#include <windows.h>
+
 #include "../xp/main.cpp"
+
+#include "all_test_win.h"
+#include "ap_Win32App.h"
+
+static AP_Win32App * app = nullptr;
 
 void init_platform(void)
 {
+	app = new AP_Win32App(GetModuleHandleW(nullptr), "AbiWord");
+	app->initialize();
 }
 
 void terminate_platform(void)
 {
+	if (app)
+	{
+		app->shutdown();
+		delete app;
+		app = nullptr;
+	}
 }

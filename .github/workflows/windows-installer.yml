@@ -201,6 +201,8 @@ jobs:
           # Libtool croit alors que les archives .la ont été déplacées.
           sed -i 's|/lib/\.\./lib|/lib|g' libtool
           make -j"$(nproc)"
+          make -C src/wp/test AbiWord-test.exe
+          make -C plugins/llm test_llm.exe
 
       - name: Assembler les fichiers à installer
         run: |
@@ -208,6 +210,17 @@ jobs:
           packaging/windows/stage-dist.sh \
             "$PWD/build" \
             "$PWD/dist/windows-x86_64"
+          mkdir -p "$PWD/dist/windows-tests"
+          for bin in \
+            build/src/wp/test/.libs/AbiWord-test.exe \
+            build/src/wp/test/AbiWord-test.exe \
+            build/plugins/llm/.libs/test_llm.exe \
+            build/plugins/llm/test_llm.exe; do
+            if [ -f "$bin" ]; then
+              cp "$bin" "$PWD/dist/windows-tests/"
+            fi
+          done
+          find build/src/af/tf -name 'libabiword-*test*.dll' -exec cp {} "$PWD/dist/windows-tests/" \;
 
       - uses: actions/upload-artifact@v7
         with:
@@ -215,9 +228,129 @@ jobs:
           path: dist/windows-x86_64
           retention-days: 1
 
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-tests
+          path: dist/windows-tests
+          retention-days: 1
+
+  tests-windows:
+    name: Tests Win32 (Windows)
+    needs: [compile]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-dist
+          path: dist/windows-x86_64
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-tests
+          path: dist/windows-tests
+
+      - name: Vérifier le durcissement PE (DEP / ASLR 64 bits)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($file in @('dist/windows-x86_64/bin/AbiWord.exe', 'dist/windows-x86_64/bin/libabiword-3.1.dll')) {
+            $bytes = [System.IO.File]::ReadAllBytes($file)
+            $peOffset = [System.BitConverter]::ToInt32($bytes, 0x3C)
+            $dllChars = [System.BitConverter]::ToUInt16($bytes, $peOffset + 24 + 70)
+            $hasHighEntropy = ($dllChars -band 0x0020) -ne 0
+            $hasDynamicBase = ($dllChars -band 0x0040) -ne 0
+            $hasNxCompat    = ($dllChars -band 0x0100) -ne 0
+            Write-Host ("{0}: DllCharacteristics=0x{1:X4} (HighEntropyVA={2}, DynamicBase={3}, NxCompat={4})" -f $file, $dllChars, $hasHighEntropy, $hasDynamicBase, $hasNxCompat)
+            if (-not ($hasHighEntropy -and $hasDynamicBase -and $hasNxCompat)) {
+              throw "Flags de durcissement PE manquants sur $file"
+            }
+          }
+
+      - name: Exécuter les tests unitaires natifs Win32
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Copy-Item -Path 'dist/windows-tests/*' -Destination 'dist/windows-x86_64/bin/' -Force
+          $binDir = (Resolve-Path 'dist/windows-x86_64/bin').Path
+          $pluginDir = (Resolve-Path 'dist/windows-x86_64/lib/abiword-3.1/plugins').Path
+          $env:PATH = "$binDir;$env:PATH"
+          $env:ABI_TEST_PLUGIN_DIR = $pluginDir
+
+          Write-Host '=== test_llm.exe ==='
+          & "$binDir\test_llm.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          Write-Host '=== AbiWord-test.exe (XP + Win32 GDI/DPAPI/Locale/Theme) ==='
+          & "$binDir\AbiWord-test.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Test de fumée CLI AbiWord.exe (conversions DOCX/ODT/RTF/HTML)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $binDir = (Resolve-Path 'dist/windows-x86_64/bin').Path
+          $workDir = Join-Path $env:RUNNER_TEMP 'abiword-win-smoke'
+          New-Item -ItemType Directory -Path $workDir -Force | Out-Null
+
+          $abw = Join-Path $workDir 'sample.abw'
+          @'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <abiword template="false" styles="unlocked" xmlns:fo="http://www.w3.org/1999/XSL/Format" fileformat="1.1" version="3.1.90" xml:space="preserve" props="dom-dir:ltr; document-footnote-restart-section:0; document-endnote-type:numeric; document-endnote-place-enddoc:1; document-endnote-initial:1; lang:fr-FR; document-endnote-restart-section:0; document-footnote-restart-page:0; document-footnote-type:numeric; document-footnote-initial:1; document-endnote-place-endsection:0">
+          <pagesize pagetype="A4" orientation="portrait" width="210.000000" height="297.000000" units="mm" page-scale="1.000000"/>
+          <section id="0" header="1" footer="2" props="page-margin-footer:0.5in; page-margin-header:0.5in; page-margin-right:1.0in; page-margin-left:1.0in; page-margin-top:1.0in; page-margin-bottom:1.0in">
+          <p><c props="font-weight:bold; font-size:16pt">Titre principal</c> et <c props="font-style:italic; font-size:10pt">sous-titre</c></p>
+          <table>
+          <cell props="left-attach:0; right-attach:1; top-attach:0; bot-attach:1"><p>A1</p></cell>
+          <cell props="left-attach:1; right-attach:2; top-attach:0; bot-attach:1"><p>B1</p></cell>
+          <cell props="left-attach:0; right-attach:1; top-attach:1; bot-attach:2"><p>A2</p></cell>
+          <cell props="left-attach:1; right-attach:2; top-attach:1; bot-attach:2"><p>B2</p></cell>
+          </table>
+          <p>Fin du document.</p>
+          </section>
+          <section id="1" type="header"><p>En-tête de test</p></section>
+          <section id="2" type="footer"><p>Pied de page de test</p></section>
+          </abiword>
+          '@ | Set-Content -Path $abw -Encoding UTF8
+
+          foreach ($fmt in @('docx', 'odt', 'rtf', 'html')) {
+            $out = Join-Path $workDir "sample.$fmt"
+            & "$binDir\AbiWord.exe" "--to=$fmt" "--to-name=$out" "$abw"
+            if ($LASTEXITCODE -ne 0) { throw "Conversion --to=$fmt a échoué (code $LASTEXITCODE)" }
+            if (-not (Test-Path $out) -or (Get-Item $out).Length -eq 0) {
+              throw "Fichier converti absent ou vide: $out"
+            }
+          }
+
+          python -c @"
+          import zipfile, xml.etree.ElementTree as ET, sys
+
+          docx = r'$workDir\sample.docx'
+          with zipfile.ZipFile(docx) as z:
+              for name in z.namelist():
+                  if name.endswith('.xml') or name.endswith('.rels'):
+                      root = ET.fromstring(z.read(name))
+                      if name.endswith('.rels'):
+                          ids = [el.attrib.get('Id') for el in root]
+                          assert len(ids) == len(set(ids)), f'Duplicate rel Id in {name}: {ids}'
+              doc_xml = z.read('word/document.xml').decode('utf-8')
+              assert 'Titre principal' in doc_xml and 'A1' in doc_xml
+          print('DOCX OK')
+
+          odt = r'$workDir\sample.odt'
+          with zipfile.ZipFile(odt) as z:
+              for name in z.namelist():
+                  if name.endswith('.xml'):
+                      ET.fromstring(z.read(name))
+              styles_xml = z.read('styles.xml').decode('utf-8')
+              assert 'style:dynamic-spacing="false"' in styles_xml, 'Footer dynamic-spacing should be false'
+          print('ODT OK')
+          "@
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
   installer:
     name: Installateur NSIS
-    needs: [tests, compile]
+    needs: [tests, compile, tests-windows]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -334,7 +467,7 @@ jobs:
 
   sign:
     name: Signature SignPath
-    needs: [tests, compile, installer]
+    needs: [tests, compile, tests-windows, installer]
     if: ${{ (github.ref == 'refs/heads/main' || github.event_name == 'release') && vars.SIGNPATH_ORGANIZATION_ID != '' && vars.SIGNPATH_PROJECT_SLUG != '' && vars.SIGNPATH_POLICY_SLUG != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45

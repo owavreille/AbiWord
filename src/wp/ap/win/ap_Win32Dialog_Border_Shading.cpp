@@ -545,7 +545,7 @@ void AP_Win32Dialog_Border_Shading::setBorderThicknessInGUI(const std::string & 
 	xxx_UT_DEBUGMSG(("Maleesh =============== Setup the border thickness in the GUI: %s \n", sThick.c_str()));
 
 	guint closest = _findClosestThickness(sThick.c_str());
-	SendMessageA(GetDlgItem(m_hDlg, AP_RID_DIALOG_BORDERSHADING_COMBO_BORDER_THICKNESS), CB_SETCURSEL, WPARAM(closest), 0);
+	SendMessageW(GetDlgItem(m_hDlg, AP_RID_DIALOG_BORDERSHADING_COMBO_BORDER_THICKNESS), CB_SETCURSEL, WPARAM(closest), 0);
 }
 
 void AP_Win32Dialog_Border_Shading::setBorderStyleInGUI(const std::string & sStyle)
@@ -556,7 +556,7 @@ void AP_Win32Dialog_Border_Shading::setBorderStyleInGUI(const std::string & sSty
 	gint index = (guint)style - 1;
 
 	if (index >= 0)
-		SendMessageA(GetDlgItem(m_hDlg, AP_RID_DIALOG_BORDERSHADING_COMBO_BORDER_STYLE), CB_SETCURSEL, WPARAM(index), 0);
+		SendMessageW(GetDlgItem(m_hDlg, AP_RID_DIALOG_BORDERSHADING_COMBO_BORDER_STYLE), CB_SETCURSEL, WPARAM(index), 0);
 }
 
 void AP_Win32Dialog_Border_Shading::setShadingEnable(bool enable)
