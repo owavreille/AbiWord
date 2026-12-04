@@ -1,0 +1,125 @@
+# Compile le paquet Debian/Ubuntu (.deb amd64) d'AbiWord sur GitHub Actions.
+# Un push sur main publie/met à jour le paquet sur la release v3.1-linux.
+# La publication d'une GitHub Release y joint également le .deb et son SHA-256.
+
+name: Paquet Linux (.deb)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-deb-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.event_name != 'release' }}
+
+jobs:
+  build-deb:
+    name: Compilation et paquet .deb (Ubuntu 24.04)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Installer les dépendances de compilation
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            autoconf automake libtool gettext autoconf-archive \
+            pkg-config make g++ dpkg-dev file \
+            libboost-dev libfribidi-dev libglib2.0-dev libgsf-1-dev \
+            libwv-dev libxslt1-dev libxml2-dev \
+            libgtk-3-dev libcairo2-dev libpango1.0-dev librsvg2-dev \
+            libgoffice-0.10-dev libenchant-2-dev \
+            libjpeg-turbo8-dev libpng-dev zlib1g-dev libpcre2-dev \
+            libcurl4-openssl-dev librdf0-dev \
+            xvfb
+
+      - name: Configurer, compiler et tester AbiWord
+        env:
+          CFLAGS: -O2 -g -fstack-protector-strong -D_FORTIFY_SOURCE=2
+          CXXFLAGS: -O2 -g -fstack-protector-strong -D_FORTIFY_SOURCE=2
+          LDFLAGS: -Wl,-z,relro,-z,now
+        run: |
+          NOCONFIGURE=1 ./autogen.sh
+          mkdir -p build-linux
+          cd build-linux
+          ../configure \
+            --prefix=/usr \
+            --enable-plugins="opendocument openxml sdw collab llm" \
+            --enable-collab-backend-tcp \
+            --disable-collab-backend-service \
+            --disable-collab-backend-telepathy \
+            --disable-collab-backend-xmpp \
+            --disable-collab-backend-sugar \
+            --disable-collab-backend-sip \
+            --with-redland
+          make -j"$(nproc)"
+          set +e
+          xvfb-run -a make check
+          status=$?
+          set -e
+          if [ "$status" -ne 0 ]; then
+            echo "----- test-suite.log (fin) -----"
+            find . -name test-suite.log -exec tail -n 250 {} + || true
+            exit "$status"
+          fi
+
+      - name: Construire le paquet .deb
+        run: |
+          major=$(sed -n 's/^m4_define(\[abi_version_major\], \[\([0-9]*\)\]).*/\1/p' configure.ac)
+          minor=$(sed -n 's/^m4_define(\[abi_version_minor\], \[\([0-9]*\)\]).*/\1/p' configure.ac)
+          micro=$(sed -n 's/^m4_define(\[abi_version_micro\], \[\([0-9]*\)\]).*/\1/p' configure.ac)
+          version="${major}.${minor}.${micro}"
+          deb="dist/abiword_${version}-1_amd64.deb"
+          chmod +x packaging/linux/build-deb.sh packaging/linux/publish-deb.sh
+          packaging/linux/build-deb.sh build-linux "$version" "$deb"
+          echo "DEB=$deb" >> "$GITHUB_ENV"
+
+      - name: Vérifier l'installation du .deb et la conversion CLI
+        run: |
+          sudo apt-get install -y "./$DEB"
+          which abiword
+          work=$(mktemp -d)
+          cat > "$work/sample.abw" <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <abiword template="false" styles="unlocked" fileformat="1.1" version="3.1.90" xml:space="preserve" props="lang:fr-FR">
+          <pagesize pagetype="A4" orientation="portrait" width="210.000000" height="297.000000" units="mm" page-scale="1.000000"/>
+          <section id="0"><p>Test paquet Debian AbiWord.</p></section>
+          </abiword>
+          EOF
+          xvfb-run -a abiword --to=docx --to-name="$work/sample.docx" "$work/sample.abw"
+          xvfb-run -a abiword --to=odt --to-name="$work/sample.odt" "$work/sample.abw"
+          python3 - "$work/sample.docx" "$work/sample.odt" <<'PY'
+          import sys, zipfile, xml.etree.ElementTree as ET
+          for path in sys.argv[1:]:
+              with zipfile.ZipFile(path) as z:
+                  for name in z.namelist():
+                      if name.endswith('.xml') or name.endswith('.rels'):
+                          ET.fromstring(z.read(name))
+              print("OK:", path)
+          PY
+          rm -rf "$work"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: AbiWord-linux-amd64-deb
+          path: dist/abiword_*.deb
+          retention-days: 30
+
+      - name: Publier le .deb sur GitHub Releases
+        if: github.ref == 'refs/heads/main' || github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ github.sha }}
+          RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || 'v3.1-linux' }}
+          UPDATE_NOTES: ${{ github.ref == 'refs/heads/main' && 'yes' || 'no' }}
+        run: bash packaging/linux/publish-deb.sh
