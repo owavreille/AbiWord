@@ -52,7 +52,7 @@ void TCPUnixAccountHandler::embedDialogWidgets(void* pEmbeddingParent)
 	UT_return_if_fail(pEmbeddingParent);
 
 	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
-	GtkVBox* parent = (GtkVBox*)pEmbeddingParent;
+	GtkBox* parent = static_cast<GtkBox*>(pEmbeddingParent);
 
 	// host a session (we should really use a GtkAction for this)
 	server_button = gtk_radio_button_new_with_label(NULL, "Accept incoming connections");

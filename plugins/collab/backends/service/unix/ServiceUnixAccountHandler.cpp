@@ -54,7 +54,7 @@ void ServiceUnixAccountHandler::embedDialogWidgets(void* pEmbeddingParent)
 	             "column-spacing", 12,
 	             "hexpand", true,
 	             NULL);
-	GtkVBox* parent = (GtkVBox*)pEmbeddingParent;
+	GtkBox* parent = static_cast<GtkBox*>(pEmbeddingParent);
 
 	// username
 	GtkWidget* username_label = gtk_label_new("E-mail address:");
