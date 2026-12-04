@@ -20,6 +20,11 @@
 
 #include "ap_Win32FrameImpl.h"
 #include "fv_View.h"
+#include "pd_Document.h"
+#include "pt_PieceTable.h"
+#include "pf_Frag.h"
+#include "pf_Frag_Strux.h"
+#include "pf_Frag_Text.h"
 
 #include "ap_Win32Frame.h"
 #include "ut_Win32Timer.h"
@@ -34,6 +39,9 @@
 
 #include <winuser.h>
 #include <imm.h>
+#include <oleauto.h>
+#include <uiautomationcore.h>
+#include <atomic>
 
 #include <zmouse.h>
 #ifdef __MINGW32__
@@ -1267,6 +1275,212 @@ static void s_placeImeWindow(HWND hwnd, AV_View * pView)
 	relCtx(hwnd, himc);
 }
 
+namespace {
+
+typedef HRESULT (WINAPI * UiaHostProviderFromHwndFn)(HWND, IRawElementProviderSimple **);
+typedef LRESULT (WINAPI * UiaReturnRawElementProviderFn)(HWND, WPARAM, LPARAM, IRawElementProviderSimple *);
+
+static HMODULE s_uiaModule()
+{
+	static HMODULE mod = LoadLibraryW(L"uiautomationcore.dll");
+	return mod;
+}
+
+class DocumentUiaProvider final : public IRawElementProviderSimple, public IValueProvider
+{
+public:
+	explicit DocumentUiaProvider(HWND hwnd)
+		: m_refCount(1)
+		, m_hwnd(hwnd)
+	{
+	}
+
+	// IUnknown
+	HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void ** ppvObject) override
+	{
+		if (!ppvObject)
+			return E_POINTER;
+		if (riid == __uuidof(IUnknown) || riid == __uuidof(IRawElementProviderSimple))
+		{
+			*ppvObject = static_cast<IRawElementProviderSimple *>(this);
+			AddRef();
+			return S_OK;
+		}
+		if (riid == __uuidof(IValueProvider))
+		{
+			*ppvObject = static_cast<IValueProvider *>(this);
+			AddRef();
+			return S_OK;
+		}
+		*ppvObject = nullptr;
+		return E_NOINTERFACE;
+	}
+
+	ULONG STDMETHODCALLTYPE AddRef() override
+	{
+		return static_cast<ULONG>(m_refCount.fetch_add(1) + 1);
+	}
+
+	ULONG STDMETHODCALLTYPE Release() override
+	{
+		const LONG next = m_refCount.fetch_sub(1) - 1;
+		if (next <= 0)
+		{
+			delete this;
+			return 0;
+		}
+		return static_cast<ULONG>(next);
+	}
+
+	// IRawElementProviderSimple
+	HRESULT STDMETHODCALLTYPE get_ProviderOptions(ProviderOptions * pRetVal) override
+	{
+		if (!pRetVal)
+			return E_POINTER;
+		*pRetVal = static_cast<ProviderOptions>(ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading);
+		return S_OK;
+	}
+
+	HRESULT STDMETHODCALLTYPE GetPatternProvider(PATTERNID patternId, IUnknown ** pRetVal) override
+	{
+		if (!pRetVal)
+			return E_POINTER;
+		if (patternId == UIA_ValuePatternId)
+		{
+			*pRetVal = static_cast<IValueProvider *>(this);
+			AddRef();
+			return S_OK;
+		}
+		*pRetVal = nullptr;
+		return S_OK;
+	}
+
+	HRESULT STDMETHODCALLTYPE GetPropertyValue(PROPERTYID propertyId, VARIANT * pRetVal) override
+	{
+		if (!pRetVal)
+			return E_POINTER;
+		VariantInit(pRetVal);
+		if (propertyId == UIA_ControlTypePropertyId)
+		{
+			pRetVal->vt = VT_I4;
+			pRetVal->lVal = UIA_DocumentControlTypeId;
+		}
+		else if (propertyId == UIA_NamePropertyId)
+		{
+			std::wstring name = L"Document";
+			if (IsWindow(m_hwnd))
+			{
+				AP_Win32Frame * f = reinterpret_cast<AP_Win32Frame *>(GetWindowLongPtrW(m_hwnd, GWLP_USERDATA));
+				if (f && f->getNonDecoratedTitle() && f->getNonDecoratedTitle()[0])
+				{
+					UT_Win32LocaleString ws;
+					ws.fromUTF8(f->getNonDecoratedTitle());
+					if (ws.c_str() && ws.c_str()[0])
+						name = ws.c_str();
+				}
+			}
+			pRetVal->vt = VT_BSTR;
+			pRetVal->bstrVal = SysAllocString(name.c_str());
+		}
+		else if (propertyId == UIA_IsContentElementPropertyId ||
+		         propertyId == UIA_IsControlElementPropertyId ||
+		         propertyId == UIA_IsKeyboardFocusablePropertyId)
+		{
+			pRetVal->vt = VT_BOOL;
+			pRetVal->boolVal = VARIANT_TRUE;
+		}
+		return S_OK;
+	}
+
+	HRESULT STDMETHODCALLTYPE get_HostRawElementProvider(IRawElementProviderSimple ** pRetVal) override
+	{
+		if (!pRetVal)
+			return E_POINTER;
+		*pRetVal = nullptr;
+		if (!IsWindow(m_hwnd))
+			return S_OK;
+		HMODULE mod = s_uiaModule();
+		if (!mod)
+			return S_OK;
+		UiaHostProviderFromHwndFn fn = reinterpret_cast<UiaHostProviderFromHwndFn>(
+			reinterpret_cast<void *>(GetProcAddress(mod, "UiaHostProviderFromHwnd")));
+		return fn ? fn(m_hwnd, pRetVal) : S_OK;
+	}
+
+	// IValueProvider (exposes live document text to screen readers)
+	HRESULT STDMETHODCALLTYPE SetValue(LPCWSTR /*val*/) override
+	{
+		return E_NOTIMPL;
+	}
+
+	HRESULT STDMETHODCALLTYPE get_Value(BSTR * pRetVal) override
+	{
+		if (!pRetVal)
+			return E_POINTER;
+		std::string utf8;
+		if (IsWindow(m_hwnd))
+		{
+			AP_Win32Frame * f = reinterpret_cast<AP_Win32Frame *>(GetWindowLongPtrW(m_hwnd, GWLP_USERDATA));
+			FV_View * view = f ? static_cast<FV_View *>(f->getCurrentView()) : nullptr;
+			PD_Document * doc = view ? view->getDocument() : nullptr;
+			pt_PieceTable * pt = doc ? doc->getPieceTable() : nullptr;
+			if (pt)
+			{
+				const size_t kMaxBytes = 65536;
+				bool started = false;
+				for (pf_Frag * frag = pt->getFragments().getFirst(); frag && utf8.size() < kMaxBytes; frag = frag->getNext())
+				{
+					if (frag->getType() == pf_Frag::PFT_Strux)
+					{
+						const PTStruxType kind = static_cast<const pf_Frag_Strux *>(frag)->getStruxType();
+						if (started && kind == PTX_Block)
+							utf8.push_back('\n');
+					}
+					else if (frag->getType() == pf_Frag::PFT_Text)
+					{
+						utf8 += static_cast<const pf_Frag_Text *>(frag)->toString();
+						started = true;
+					}
+				}
+			}
+		}
+		UT_Win32LocaleString ws;
+		ws.fromUTF8(utf8.c_str());
+		*pRetVal = SysAllocString(ws.c_str() ? ws.c_str() : L"");
+		return S_OK;
+	}
+
+	HRESULT STDMETHODCALLTYPE get_IsReadOnly(BOOL * pRetVal) override
+	{
+		if (!pRetVal)
+			return E_POINTER;
+		*pRetVal = FALSE;
+		return S_OK;
+	}
+
+private:
+	~DocumentUiaProvider() = default;
+	std::atomic<LONG> m_refCount;
+	HWND m_hwnd;
+};
+
+static LRESULT s_returnDocumentUiaProvider(HWND hwnd, WPARAM wParam, LPARAM lParam)
+{
+	HMODULE mod = s_uiaModule();
+	if (!mod)
+		return 0;
+	UiaReturnRawElementProviderFn fn = reinterpret_cast<UiaReturnRawElementProviderFn>(
+		reinterpret_cast<void *>(GetProcAddress(mod, "UiaReturnRawElementProvider")));
+	if (!fn)
+		return 0;
+	DocumentUiaProvider * provider = new DocumentUiaProvider(hwnd);
+	LRESULT res = fn(hwnd, wParam, lParam, static_cast<IRawElementProviderSimple *>(provider));
+	provider->Release();
+	return res;
+}
+
+} // namespace
+
 LRESULT CALLBACK AP_Win32FrameImpl::_DocumentWndProc(HWND hwnd, UINT iMsg, WPARAM wParam, LPARAM lParam)
 {
 	AP_Win32Frame * f = reinterpret_cast<AP_Win32Frame *>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
@@ -1283,6 +1497,11 @@ LRESULT CALLBACK AP_Win32FrameImpl::_DocumentWndProc(HWND hwnd, UINT iMsg, WPARA
 
 	switch (iMsg)
 	{
+		case WM_GETOBJECT:
+			if (static_cast<long>(lParam) == UiaRootObjectId)
+				return s_returnDocumentUiaProvider(hwnd, wParam, lParam);
+			return UT_DefWindowProc(hwnd, iMsg, wParam, lParam);
+
 		case WM_MOUSEACTIVATE:
 			fImpl->m_bMouseActivateReceived = true;
 			return MA_ACTIVATE;

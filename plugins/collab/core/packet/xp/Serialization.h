@@ -26,8 +26,13 @@
 #include <vector>
 #include <string>
 #include <string.h>
+#if defined(SERIALIZATION_TEST)
+#include <cstdint>
+typedef uint64_t UT_uint64;
+#else
 #include <ut_types.h>
 #include <ut_string_class.h>
+#endif
 
 //
 // Quick n' compact serialization implementation

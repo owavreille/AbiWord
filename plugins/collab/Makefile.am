@@ -27,6 +27,19 @@ collab_la_LDFLAGS = \
 collab_la_SOURCES = 
 nodist_EXTRA_collab_la_SOURCES = dummy.cpp
 
+check_PROGRAMS = test_collab
+TESTS = test_collab
+
+test_collab_CPPFLAGS = \
+	-DSERIALIZATION_TEST=1 \
+	-I$(srcdir)/core/packet/xp \
+	-I$(top_srcdir)/src/af/util/xp
+
+test_collab_SOURCES = \
+	core/packet/xp/Serialization.cpp \
+	core/packet/xp/Serialization.h \
+	core/t/test_Collab.cpp
+
 EXTRA_DIST = \
 	plugin.m4
 

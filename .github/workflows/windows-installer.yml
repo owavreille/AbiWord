@@ -203,6 +203,7 @@ jobs:
           make -j"$(nproc)"
           make -C src/wp/test AbiWord-test.exe
           make -C plugins/llm test_llm.exe
+          make -C plugins/collab test_collab.exe
 
       - name: Assembler les fichiers à installer
         run: |
@@ -215,7 +216,9 @@ jobs:
             build/src/wp/test/.libs/AbiWord-test.exe \
             build/src/wp/test/AbiWord-test.exe \
             build/plugins/llm/.libs/test_llm.exe \
-            build/plugins/llm/test_llm.exe; do
+            build/plugins/llm/test_llm.exe \
+            build/plugins/collab/.libs/test_collab.exe \
+            build/plugins/collab/test_collab.exe; do
             if [ -f "$bin" ]; then
               cp "$bin" "$PWD/dist/windows-tests/"
             fi
@@ -279,6 +282,10 @@ jobs:
 
           Write-Host '=== test_llm.exe ==='
           & "$binDir\test_llm.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          Write-Host '=== test_collab.exe ==='
+          & "$binDir\test_collab.exe"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           Write-Host '=== AbiWord-test.exe (XP + Win32 GDI/DPAPI/Locale/Theme) ==='
