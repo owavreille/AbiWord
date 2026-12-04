@@ -136,5 +136,93 @@ TFTEST_MAIN("GR_Win32Image PNG RGBA decode and alpha detection")
 		TFPASS(img.hasAlpha());
 		TFPASS(img.getDisplayWidth() == 64);
 		TFPASS(img.getDisplayHeight() == 64);
+
+		// Exercise premultiplied HBITMAP cache + AlphaBlend drawImage path on a real DC.
+		XAP_App * app = XAP_App::getApp();
+		HDC screenDC = GetDC(nullptr);
+		HDC memDC = CreateCompatibleDC(screenDC);
+		HBITMAP bmp = screenDC ? CreateCompatibleBitmap(screenDC, 128, 128) : nullptr;
+		if (app && memDC && bmp)
+		{
+			HGDIOBJ oldBmp = SelectObject(memDC, bmp);
+			GR_Win32AllocInfo ai(memDC, static_cast<HWND>(nullptr));
+			GR_Graphics * pG = app->newGraphics(ai);
+			TFPASS(pG != nullptr);
+			if (pG)
+			{
+				UT_Rect target(0, 0, pG->tlu(32), pG->tlu(32));
+				img.scaleImageTo(pG, target);
+				pG->drawImage(&img, pG->tlu(8), pG->tlu(8));
+				delete pG;
+			}
+			SelectObject(memDC, oldBmp);
+		}
+		if (bmp)
+			DeleteObject(bmp);
+		if (memDC)
+			DeleteDC(memDC);
+		if (screenDC)
+			ReleaseDC(nullptr, screenDC);
 	}
+}
+
+TFTEST_MAIN("GR_Win32Graphics zoom, clip, draw primitives and metafile ref DC")
+{
+	XAP_App * app = XAP_App::getApp();
+	TFPASS(app != nullptr);
+	if (!app)
+		return;
+
+	HDC bestDC = GR_Win32Graphics::createbestmetafilehdc();
+	TFPASS(bestDC != nullptr);
+	if (bestDC)
+	{
+		TFPASS(GetDeviceCaps(bestDC, LOGPIXELSY) > 0);
+		DeleteDC(bestDC);
+	}
+
+	HDC screenDC = GetDC(nullptr);
+	HDC memDC = CreateCompatibleDC(screenDC);
+	HBITMAP bmp = screenDC ? CreateCompatibleBitmap(screenDC, 256, 256) : nullptr;
+	TFPASS(memDC != nullptr && bmp != nullptr);
+	if (memDC && bmp)
+	{
+		HGDIOBJ oldBmp = SelectObject(memDC, bmp);
+		GR_Win32AllocInfo ai(memDC, static_cast<HWND>(nullptr));
+		GR_Graphics * pG = app->newGraphics(ai);
+		TFPASS(pG != nullptr);
+		if (pG)
+		{
+			TFPASS(pG->queryProperties(GR_Graphics::DGP_SCREEN));
+			TFPASS(!pG->queryProperties(GR_Graphics::DGP_PAPER));
+
+			GR_Font * font = pG->findFont("Arial", "normal", "", "normal", "", "12pt", "fr-FR");
+			TFPASS(font != nullptr);
+			if (font)
+			{
+				pG->setFont(font);
+				const UT_UCS4Char sample[] = { 'A', 0x00E9, 0x1F600, 'Z' };
+				const UT_uint32 zooms[] = { 50, 100, 150, 200, 100 };
+				for (UT_uint32 z : zooms)
+				{
+					pG->setZoomPercentage(z);
+					TFPASS(pG->getZoomPercentage() == z);
+					UT_Rect clip(0, 0, pG->tlu(200), pG->tlu(200));
+					pG->setClipRect(&clip);
+					pG->fillRect(UT_RGBColor(255, 255, 255), 0, 0, pG->tlu(100), pG->tlu(50));
+					pG->drawLine(0, 0, pG->tlu(80), pG->tlu(40));
+					pG->drawChars(sample, 0, 4, pG->tlu(4), pG->tlu(4), nullptr);
+					pG->setClipRect(nullptr);
+				}
+			}
+			delete pG;
+		}
+		SelectObject(memDC, oldBmp);
+	}
+	if (bmp)
+		DeleteObject(bmp);
+	if (memDC)
+		DeleteDC(memDC);
+	if (screenDC)
+		ReleaseDC(nullptr, screenDC);
 }
