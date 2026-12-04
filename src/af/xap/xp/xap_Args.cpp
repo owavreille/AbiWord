@@ -48,7 +48,7 @@ char *XX_encode(const char *str)
 	result=(char*)g_malloc(l);
 	for (c=str,d=result; *c; c++) {
 		if (*c<0 || *c=='%') {
-			sprintf(d,"%%%02X",(unsigned char)*c);
+			snprintf(d, static_cast<size_t>(l - (d - result)), "%%%02X", (unsigned char)*c);
 			d+=3;
 		} else {
 			*d++=*c;

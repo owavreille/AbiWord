@@ -182,7 +182,7 @@ wchar_t * UT_GetDefaultPrinterName()
 						}
 						else
 						{
-							wcscpy(pPrinterName,pPrinterInfo->pPrinterName);
+							memcpy(pPrinterName, pPrinterInfo->pPrinterName, (wcslen(pPrinterInfo->pPrinterName) + 1) * sizeof(WCHAR));
 							rc = ERROR_SUCCESS;
 						}
 					}

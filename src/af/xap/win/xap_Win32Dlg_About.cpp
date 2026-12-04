@@ -191,7 +191,7 @@ void XAP_Win32Dialog_About::runModal(XAP_Frame * pFrame)
 
 	LOGFONTW lf;
 	memset(&lf, 0, sizeof(lf));
-	wcscpy(lf.lfFaceName, L"Segoe UI");
+	wcsncpy(lf.lfFaceName, L"Segoe UI", LF_FACESIZE - 1); lf.lfFaceName[LF_FACESIZE - 1] = L'\0';
 	lf.lfQuality = CLEARTYPE_QUALITY;
 
 	// A point size is a negative character height. 9 pt is the Windows UI size.

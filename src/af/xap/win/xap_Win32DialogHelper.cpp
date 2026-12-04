@@ -284,7 +284,7 @@ void XAP_Win32DialogHelper::getListText(UT_sint32 controlId, int index, char *p_
 	{
 		UT_Win32LocaleString str;
 		str.fromLocale(buf);
-		strcpy(p_str, str.utf8_str().utf8_str());
+		const UT_UTF8String utf8 = str.utf8_str(); memcpy(p_str, utf8.utf8_str(), utf8.byteLength() + 1);
 	}
 	g_free(buf);
 }

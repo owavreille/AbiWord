@@ -1688,10 +1688,10 @@ const char* std_size_string(float f)
   static char string[24];
   int i=static_cast<int>(f);
   if(f-i<0.1) {
-    sprintf(string, "%d", i);
+    snprintf(string, sizeof(string), "%d", i);
   } else {
     int fr = int(10*(f-i));
-    sprintf(string,"%d.%d", i, fr);
+    snprintf(string, sizeof(string), "%d.%d", i, fr);
   }
   return string;
 }

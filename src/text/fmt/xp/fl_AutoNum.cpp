@@ -1058,7 +1058,7 @@ void fl_AutoNum::_setParent(const fl_AutoNumPtr & pParent)
 			m_iParentID  = 0;
 		}
 
-		sprintf(szParent,"%d",m_iParentID);
+		snprintf(szParent, sizeof(szParent), "%d", m_iParentID);
 		m_bDirty = true;
 		for (ItemStorage::size_type i = 0; i < m_items.size(); i++)
 		{
@@ -1394,22 +1394,22 @@ void fl_AutoNum::getAttributes (std::vector<std::string> & v,
 {
 	char szID[15], szPid[15], szType[12], szStart[12];
 
-	sprintf(szID, "%i", m_iID);
+	snprintf(szID, sizeof(szID), "%i", m_iID);
 	v.push_back("id");
 	v.push_back(szID);
 
 	if (m_pParent)
-		sprintf(szPid, "%i", m_pParent->getID());
+		snprintf(szPid, sizeof(szPid), "%i", m_pParent->getID());
 	else
-		sprintf(szPid, "0");
+		snprintf(szPid, sizeof(szPid), "0");
 	v.push_back("parentid");
 	v.push_back(szPid);
 
-	sprintf(szType, "%i", m_List_Type);
+	snprintf(szType, sizeof(szType), "%i", m_List_Type);
 	v.push_back("type");
 	v.push_back(szType);
 
-	sprintf(szStart, "%i", m_iStartValue);
+	snprintf(szStart, sizeof(szStart), "%i", m_iStartValue);
 	v.push_back("start-value");
 	v.push_back(szStart);
 

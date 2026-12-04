@@ -88,7 +88,7 @@ bool fd_Field::update(void)
        {
               UT_UCS4Char testUCSFieldText[256];
 	      char testChars[256];
-	      sprintf(testChars,
+	      snprintf(testChars, sizeof(testChars),
 		      "test field text (%d updates)",
 		      m_updateCount);
 
@@ -124,12 +124,12 @@ bool fd_Field::update(void)
 
               UT_UCS4Char testUCSFieldText[1024];
 	      char testChars[256];
-	      sprintf(testChars,
+	      snprintf(testChars, sizeof(testChars),
 		      "test field text (%d updates)",
 		      m_updateCount);
 
 	      char martintestChar[256];
-	      sprintf(martintestChar,
+	      snprintf(martintestChar, sizeof(martintestChar),
 		      "Martin field text (%d updates)",
 		      m_updateCount);
 
@@ -145,7 +145,7 @@ bool fd_Field::update(void)
               UT_uint32 i;
 	      for(i=1; i<=5; i++)
 	      {
-		      sprintf(lineno," line number %d ",i);
+		      snprintf(lineno, sizeof(lineno), " line number %d ", i);
 		      UT_UCS4_strcpy_char( &testUCSFieldText[len],
 				 lineno);
 		      len =  UT_UCS4_strlen(testUCSFieldText);

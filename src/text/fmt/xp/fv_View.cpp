@@ -6082,7 +6082,7 @@ void FV_View::changeListStyle(const fl_AutoNumPtr & pAuto,
 	const gchar * style = getCurrentBlock()->getListStyleString(lType);
 
 	pAuto->setListType(lType);
-	sprintf(pszStart, "%i" , startv);
+	snprintf(pszStart, sizeof(pszStart), "%i", startv);
 	strncpy( pszAlign,
 					UT_convertInchesToDimensionString(DIM_IN, Align, nullptr),
 					sizeof(pszAlign) - 1);
@@ -7468,10 +7468,11 @@ void FV_View::endDrag(UT_sint32 xPos, UT_sint32 yPos)
 // ---------------- start goto ---------------
 bool FV_View::gotoTarget(AP_JumpTarget type, const UT_UCS4Char *data)
 {
-	char * numberString = static_cast<char *>(UT_calloc(UT_UCS4_strlen(data)*6 + 1, sizeof(char)));
+	const size_t numBufSize = UT_UCS4_strlen(data) * 6 + 1;
+	char * numberString = static_cast<char *>(UT_calloc(numBufSize, sizeof(char)));
 	UT_return_val_if_fail(numberString, false);
 	UT_UCS4String s(data,0);
-	strcpy(numberString,s.utf8_str());
+	g_strlcpy(numberString, s.utf8_str(), numBufSize);
 	
 	bool result = gotoTarget(type, numberString);
 	FREEP(numberString);

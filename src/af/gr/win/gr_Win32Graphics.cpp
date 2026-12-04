@@ -574,7 +574,7 @@ GR_Font* GR_Win32Graphics::_findFont(const char* pszFontFamily,
 	memset(&enumlf, 0, sizeof(enumlf));
 
 	enumlf.lfCharSet = DEFAULT_CHARSET;
-	wcscpy(enumlf.lfFaceName, lf.lfFaceName);
+	wcsncpy(enumlf.lfFaceName, lf.lfFaceName, LF_FACESIZE - 1); enumlf.lfFaceName[LF_FACESIZE - 1] = L'\0';
 	win32FontCharset charset = { DEFAULT_CHARSET, 0 };
 	EnumFontFamiliesExW(m_hdc, &enumlf,
 		(FONTENUMPROCW)win32Internal_fontEnumProcedure, (LPARAM)&charset, 0);

@@ -80,10 +80,10 @@ char * AP_Dialog_MarkRevisions::getRadio1Label()
 	const char * pLabel = m_pSS->getValue(AP_STRING_ID_DLG_MarkRevisions_Check1Label);
 
 	UT_return_val_if_fail(pLabel,nullptr);
-	char * pBuff = (char*)UT_calloc(strlen(pLabel) + 35, sizeof(char));
-
-	
-	sprintf(pBuff, pLabel, m_pRev->getId());
+	const size_t buffSize = strlen(pLabel) + 35;
+	char * pBuff = (char*)UT_calloc(buffSize, sizeof(char));
+	UT_return_val_if_fail(pBuff, nullptr);
+	snprintf(pBuff, buffSize, pLabel, m_pRev->getId());
 
 	return pBuff;
 }
@@ -132,7 +132,7 @@ char * AP_Dialog_MarkRevisions::getComment1(bool utf8)
 		UT_UTF8String comment(pC);
 		pComment = (char *)UT_calloc(comment.byteLength() + 1, sizeof(char));
 		UT_return_val_if_fail(pComment,nullptr);
-		pComment = strcpy(pComment, comment.utf8_str());
+		memcpy(pComment, comment.utf8_str(), comment.byteLength() + 1);
 	}
 	else
 	{

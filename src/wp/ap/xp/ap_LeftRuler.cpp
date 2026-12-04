@@ -1815,7 +1815,7 @@ void AP_LeftRuler::drawImmediateLU(const UT_Rect *clip)
 				UT_UCS4Char span[12];
 				UT_ASSERT(n < 10000);
 
-				sprintf(buf, "%d", n);
+				snprintf(buf, sizeof(buf), "%d", n);
 				UT_UCS4_strcpy_char(span, buf);
 				UT_uint32 len = strlen(buf);
 				UT_uint32 w = m_pG->measureString(span, 0, len,
@@ -1856,7 +1856,7 @@ void AP_LeftRuler::drawImmediateLU(const UT_Rect *clip)
 				UT_UCS4Char span[12];
 				UT_ASSERT(n < 10000);
 
-				sprintf(buf, "%d", n);
+				snprintf(buf, sizeof(buf), "%d", n);
 				UT_UCS4_strcpy_char(span, buf);
 				UT_uint32 len = strlen(buf);
 
@@ -1989,7 +1989,7 @@ void AP_LeftRuler::_displayStatusMessage(XAP_String_Id messageID, const ap_Ruler
 	const gchar * pText = m_pG->invertDimension(tick.dimType, dValue);
 	char temp[100];
 	const gchar *pzMessageFormat = XAP_App::getApp()->getStringSet()->getValue(messageID);
-	sprintf(temp, pzMessageFormat, pText);
+	snprintf(temp, sizeof(temp), pzMessageFormat, pText);
 
 	AP_FrameData * pFrameData = static_cast<AP_FrameData *>(m_pFrame->getFrameData());
 	if(m_pFrame->getFrameMode() == XAP_NormalFrame)

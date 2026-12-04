@@ -1948,7 +1948,7 @@ void ODi_TextContent_ListenerState::_startParagraphElement (const gchar* /*pName
                 pListLevelStyle = m_pCurrentListStyle->getLevelStyle(m_listLevel);
             }
 
-            sprintf(listLevel, "%u", m_listLevel);
+            snprintf(listLevel, sizeof(listLevel), "%u", m_listLevel);
 
             PP_PropertyVector ppAtts;
             ppAtts.push_back("level");

@@ -178,7 +178,7 @@ char * AP_Dialog_ListRevisions::getNthItemText(UT_uint32 n, bool utf8) const
 			UT_UTF8String comment(pC);
 			pComment = (char *)UT_calloc(comment.byteLength() + 1, sizeof(char));
 			UT_return_val_if_fail(pComment,nullptr);
-			pComment = strcpy(pComment, comment.utf8_str());
+			memcpy(pComment, comment.utf8_str(), comment.byteLength() + 1);
 		}
 		else
 		{

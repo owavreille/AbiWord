@@ -521,9 +521,10 @@ simplify_host_path (const char *uri, size_t hstart)
 
 	pstart = slash + 1 - uri;
 	psimp = simplify_path (slash + 1);
-	simp = g_new (char, pstart + strlen (psimp) + 1);
+	const size_t psimp_len = strlen (psimp);
+	simp = g_new (char, pstart + psimp_len + 1);
 	memcpy (simp, uri, pstart);
-	strcpy (simp + pstart, psimp);
+	memcpy (simp + pstart, psimp, psimp_len + 1);
 	g_free (psimp);
 	return simp;
 }
@@ -668,8 +669,9 @@ make_full_uri_from_relative (const char *base_uri, const char *uri)
 	 * (such as help:)
 	 */
 
-	mutable_base_uri = (char *)g_malloc(strlen(base_uri)+2);
-	strcpy (mutable_base_uri, base_uri);
+	const size_t base_len = strlen(base_uri);
+	mutable_base_uri = (char *)g_malloc(base_len + 2);
+	memcpy (mutable_base_uri, base_uri, base_len + 1);
 		
 	uri_current = mutable_uri = g_strdup (uri);
 

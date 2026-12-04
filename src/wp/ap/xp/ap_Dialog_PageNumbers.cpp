@@ -86,7 +86,7 @@ AP_Preview_PageNumbers::AP_Preview_PageNumbers (GR_Graphics * gc)
   : XAP_Preview (gc)
 {
 	char fontString [10];
-	sprintf(fontString, "%dpt", 8);
+	snprintf(fontString, sizeof(fontString), "%dpt", 8);
 	
 	GR_Font * found =  m_gc->findFont("Times New Roman", "normal",
 									  "", "normal", "", fontString,

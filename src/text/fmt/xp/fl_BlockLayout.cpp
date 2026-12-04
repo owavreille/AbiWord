@@ -10365,11 +10365,11 @@ void	fl_BlockLayout::StartList( FL_ListType lType, UT_uint32 start,const gchar *
 	UT_return_if_fail(m_pDoc);
 	id = m_pDoc->getUID(UT_UniqueId::List);
 	
-	sprintf(lid, "%i", id);
+	snprintf(lid, sizeof(lid), "%i", id);
 
-	sprintf(pid, "%i", iParentID);
-	sprintf(buf, "%i", curlevel);
-	sprintf(pszStart,"%i",start);
+	snprintf(pid, sizeof(pid), "%i", iParentID);
+	snprintf(buf, sizeof(buf), "%i", curlevel);
+	snprintf(pszStart, sizeof(pszStart), "%i", start);
 
 	strncpy(pszAlign, UT_convertInchesToDimensionString(DIM_IN, Align, nullptr), sizeof(pszAlign) - 1);
 	pszAlign[sizeof(pszAlign) - 1] = 0;
@@ -10443,7 +10443,7 @@ void	fl_BlockLayout::StopListInBlock(void)
 		level = 0;
 	}
 
-	sprintf(lid, "%i", id);
+	snprintf(lid, sizeof(lid), "%i", id);
 
 	setStopping(false);
 	//
@@ -10586,7 +10586,7 @@ void	fl_BlockLayout::StopListInBlock(void)
 		props.push_back("text-indent");
 		props.push_back(szIndent);
 	}
-	sprintf(pszlevel, "%i", level);
+	snprintf(pszlevel, sizeof(pszlevel), "%i", level);
 
 	if (id == 0)
 	{

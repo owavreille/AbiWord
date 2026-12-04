@@ -262,9 +262,7 @@ const char ** EV_Menu::getLabelName(XAP_App * pApp,
 
 	// append "..." to menu item if it raises a dialog
 	static char buf[128];
-	memset(buf,0,G_N_ELEMENTS(buf));
-	strncpy(buf,szLabelName,G_N_ELEMENTS(buf)-4);
-	strcat(buf,"...");
+	snprintf(buf, sizeof(buf), "%.*s...", static_cast<int>(sizeof(buf) - 4), szLabelName);
 
 	data[0] = buf;
 

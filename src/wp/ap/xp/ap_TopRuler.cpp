@@ -588,7 +588,7 @@ void AP_TopRuler::_drawTickMark(const UT_Rect * pClipRect,
 		UT_UCS4Char span[12];
 		UT_ASSERT_HARMLESS(n < 10000);
 
-		sprintf(buf, "%d", n);
+		snprintf(buf, sizeof(buf), "%d", n);
 		UT_UCS4_strcpy_char(span, buf);
 		UT_uint32 len = strlen(buf);
 #ifdef TOOLKIT_WIN
@@ -4896,7 +4896,7 @@ void AP_TopRuler::_displayStatusMessage(XAP_String_Id messageID, const ap_RulerT
 #ifdef ENABLE_STATUSBAR
 	const gchar * pText = m_pG->invertDimension(tick.dimType, dValue1);
 	char buf1[100];
-	strcpy(buf1, pText);
+	g_strlcpy(buf1, pText, sizeof(buf1));
 	pText = m_pG->invertDimension(tick.dimType, dValue2);
 
 	std::string pzMessageFormat;

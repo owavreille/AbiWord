@@ -400,7 +400,7 @@ const char * XAP_Win32App::getUserPrivateDirectory(void) const
 #else
 	str.fromLocale(wbuf);
 	utf8=str.utf8_str();
-	strcpy(buf,utf8.utf8_str());
+	g_strlcpy(buf, utf8.utf8_str(), sizeof(buf));
 #endif
 
 	return buf;

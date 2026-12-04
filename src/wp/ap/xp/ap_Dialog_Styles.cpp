@@ -305,7 +305,7 @@ void AP_Dialog_Styles::ModifyFont(void)
 //
 	static gchar  background[8];
 	const UT_RGBColor * bgCol = getView()->getCurrentPage()->getFillType().getColor();
-	sprintf(background, "%02x%02x%02x",bgCol->m_red,
+	snprintf(background, sizeof(background), "%02x%02x%02x", bgCol->m_red,
 			bgCol->m_grn,bgCol->m_blu);
 	pDialog->setBackGroundColor( (const gchar *) background);
 
@@ -904,7 +904,7 @@ void AP_Dialog_Styles::_createCharPreviewFromGC(GR_Graphics * gc,
 //
 	static gchar  background[8];
 	const UT_RGBColor * bgCol = getView()->getCurrentPage()->getFillType().getColor();
-	sprintf(background, "%02x%02x%02x",bgCol->m_red,bgCol->m_grn,bgCol->m_blu);
+	snprintf(background, sizeof(background), "%02x%02x%02x", bgCol->m_red,bgCol->m_grn,bgCol->m_blu);
 
 	m_pCharPreview = new XAP_Preview_FontPreview(gc,background);
 	UT_return_if_fail (m_pCharPreview);

@@ -516,7 +516,7 @@ const char * XAP_App::getApplicationTitleForTitleBar() const
 	// can copy to the title bar of a window.
 
 	//sprintf(_title, "%s (www.abisource.com)", m_szAppName);
-	sprintf(_title, "%s", m_szAppName);
+	snprintf(_title, sizeof(_title), "%s", m_szAppName);
 
 	return _title;
 }

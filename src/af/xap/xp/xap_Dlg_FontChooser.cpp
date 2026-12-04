@@ -302,7 +302,6 @@ void XAP_Dialog_FontChooser::setFontDecoration(bool bUnderline, bool bOverline, 
 	m_bTopline = bTopline;
 	m_bBottomline = bBottomline;
 
-	static gchar s[50];
 	UT_String decors;
 	decors.clear();
 	if(bUnderline)
@@ -317,8 +316,7 @@ void XAP_Dialog_FontChooser::setFontDecoration(bool bUnderline, bool bOverline, 
 		decors += "bottomline ";
 	if(!bUnderline && !bStrikeOut && !bOverline && !bTopline && !bBottomline)
 		decors = "none";
-	sprintf(s,"%s",decors.c_str());
-	addOrReplaceVecProp("text-decoration",(const gchar *) s);
+	addOrReplaceVecProp("text-decoration", decors.c_str());
 }
 
 XAP_Dialog_FontChooser::tAnswer XAP_Dialog_FontChooser::getAnswer(void) const

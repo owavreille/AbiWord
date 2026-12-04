@@ -303,7 +303,7 @@ void AP_Dialog_Lists::Apply(void)
 //
 		if(m_OutProps.getItemCount() > 0)
 			m_OutProps.clear();
-		sprintf(szStart,"%d",m_iStartValue);
+		snprintf(szStart, sizeof(szStart), "%d", m_iStartValue);
 		m_OutProps.addItem((void *) "start-value");
 		m_Output[0] = (gchar *) szStart;
 		m_OutProps.addItem((void *) m_Output[0].c_str());

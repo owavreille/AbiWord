@@ -67,10 +67,11 @@ public:
 			return false;
 		}
 		m_pszErr = nullptr;
-		m_pszModuleName = new char[strlen(name) + 1];
+		const size_t modNameLen = strlen(name) + 1;
+		m_pszModuleName = new char[modNameLen];
 		if (m_pszModuleName)
 		{
-			strcpy(m_pszModuleName, name);
+			memcpy(m_pszModuleName, name, modNameLen);
 		}
 		return true;
 	}

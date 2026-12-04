@@ -127,7 +127,7 @@ void ev_Win32Keyboard::remapKeyboard(HKL hKeyboardLayout)
 	}
 	if( hKeyboardLayout != nullptr )
 	{
-		strcpy( szCodePage, "CP" );
+		g_strlcpy(szCodePage, "CP", sizeof(szCodePage));
 		if( GetLocaleInfoA( LOWORD( hKeyboardLayout ),
 						   LOCALE_IDEFAULTANSICODEPAGE,
 						   &szCodePage[2],
@@ -147,7 +147,7 @@ void ev_Win32Keyboard::remapKeyboard(HKL hKeyboardLayout)
 				
 				UT_ASSERT(szUCS2Name);
 				m_bIsUnicodeInput = true;
-				strcpy( szCodePage, szUCS2Name );
+				g_strlcpy(szCodePage, szUCS2Name, sizeof(szCodePage));
 			}
 			else
 				m_bIsUnicodeInput = false;

@@ -1358,13 +1358,13 @@ void XAP_EncodingManager::initialize()
 #define SEARCH_PARAMS  fulllocname, langandterr, isocode
 	char fulllocname[40],langandterr[40];
 	if (terrname) {
-		sprintf(langandterr,"%s_%s",isocode,terrname);
-		sprintf(fulllocname,"%s_%s.%s",isocode,terrname,enc);		
+		snprintf(langandterr, sizeof(langandterr), "%s_%s", isocode, terrname);
+		snprintf(fulllocname, sizeof(fulllocname), "%s_%s.%s", isocode, terrname, enc);		
 	}
 	else {
 		strncpy(langandterr,isocode,sizeof(langandterr)-1);
 		langandterr[sizeof(langandterr)-1] = '\0';
-		sprintf(fulllocname,"%s.%s",isocode,enc);
+		snprintf(fulllocname, sizeof(fulllocname), "%s.%s", isocode, enc);
 	}
 	const char* NativeTexEncodingName = search_rmap_with_opt_suffix(native_tex_enc_map,enc);
 	const char* NativeBabelArgument = search_map_with_opt_suffix(langcode_to_babelarg,SEARCH_PARAMS);
@@ -1400,10 +1400,14 @@ void XAP_EncodingManager::initialize()
 	    } else {
 		char buf[500];
 		int len = 0;
-		if (NativeTexEncodingName)
-		    len += sprintf(buf+len,"\\usepackage[%s]{inputenc}\n",NativeTexEncodingName);
-		if (NativeBabelArgument)
-		    len += sprintf(buf+len,"\\usepackage[%s]{babel}\n",NativeBabelArgument);
+		if (NativeTexEncodingName) {
+		    int n = snprintf(buf + len, sizeof(buf) - len, "\\usepackage[%s]{inputenc}\n", NativeTexEncodingName);
+		    if (n > 0) len += (static_cast<size_t>(n) < sizeof(buf) - len) ? n : static_cast<int>(sizeof(buf) - 1 - len);
+		}
+		if (NativeBabelArgument) {
+		    int n = snprintf(buf + len, sizeof(buf) - len, "\\usepackage[%s]{babel}\n", NativeBabelArgument);
+		    if (n > 0) len += (static_cast<size_t>(n) < sizeof(buf) - len) ? n : static_cast<int>(sizeof(buf) - 1 - len);
+		}
 		TexPrologue = len ? g_strdup(buf)  : " ";
 	    };
 	}
@@ -1494,7 +1498,7 @@ const char* XAP_EncodingManager::getTexPrologue() const
 const char* XAP_EncodingManager::charsetFromCodepage(int lid) const
 {
     static char buf[100];
-    sprintf(buf,"CP%d",lid);    
+    snprintf(buf, sizeof(buf), "CP%d", lid);    
     char* cpname = buf;
     bool is_default;
     const char* ret = search_map(MSCodepagename_to_charset_name_map,cpname,&is_default);

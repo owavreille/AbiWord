@@ -93,7 +93,7 @@ void  XAP_Win32EncodingManager::initialize()
 		{
 			szCodepage[0] = 'C';
 			szCodepage[1] = 'P';
-			strcpy(szCodepage+2,szLocaleInfo);
+			g_strlcpy(szCodepage + 2, szLocaleInfo, sizeof(szCodepage) - 2);
 			NativeNonUnicodeEncodingName = Native8BitEncodingName = NativeEncodingName = szCodepage;
 			m_bIsUnicodeLocale = false;
 		}
@@ -111,7 +111,7 @@ void  XAP_Win32EncodingManager::initialize()
 		{
 			szSystemCodepage[0] = 'C';
 			szSystemCodepage[1] = 'P';
-			strcpy(szSystemCodepage+2,szLocaleInfo);
+			g_strlcpy(szSystemCodepage + 2, szLocaleInfo, sizeof(szSystemCodepage) - 2);
 			NativeSystemEncodingName = szSystemCodepage;
 			//m_bIsUnicodeLocale = false;
 		}

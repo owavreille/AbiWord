@@ -51,7 +51,7 @@ UT_UCS4Char UT_AdobeEncoding::adobeToUcs(const char * str) const
 	if(!strncmp(str,"uni",3) && isxdigit(*(str+3)) && isxdigit(*(str+4)) && isxdigit(*(str+5)) && isxdigit(*(str+6)))
 	{
 		char buff[7] = "0x";
-		strcpy(buff + 2, str + 3);
+		memcpy(buff + 2, str + 3, 4); buff[6] = '\0';
 		UT_uint32 i;
 		sscanf(buff,"%x",&i);
 		//printf("%x ", i);
@@ -82,6 +82,6 @@ const char * UT_AdobeEncoding::ucsToAdobe(const UT_UCS4Char c)
 	/*	if we got this far, this char is not in our table, so we will
 		produce a name in the uniXXXX format
 	*/
-	sprintf(m_buff, "uni%04x", static_cast<UT_uint32>(c));
+	snprintf(m_buff, sizeof(m_buff), "uni%04x", static_cast<UT_uint32>(c));
 	return static_cast<const char *>(m_buff);
 }

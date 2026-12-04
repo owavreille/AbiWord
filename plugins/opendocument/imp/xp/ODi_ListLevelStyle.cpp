@@ -168,7 +168,7 @@ bool  ODi_ListLevelStyle::isVisible(void) const
 void ODi_ListLevelStyle::setAbiListID(UT_uint32 abiListID) {
     gchar buffer[100];
     
-    sprintf(buffer, "%u", abiListID);
+    snprintf(buffer, sizeof(buffer), "%u", abiListID);
     m_abiListID.assign(buffer);
 }
 
@@ -288,7 +288,7 @@ void ODi_ListLevelStyle::getAbiProperties(std::string& rProps,
     textIndent_cm = UT_convertToDimension(odTextIndent.c_str(), DIM_CM);
    
     double abiMarginLeft = marginLeft_cm + spaceBefore_cm + minLabelWidth_cm;
-    sprintf(buffer, "%fcm", abiMarginLeft);
+    snprintf(buffer, sizeof(buffer), "%fcm", abiMarginLeft);
                             
     if (!rProps.empty()) {
         rProps += "; ";
@@ -296,7 +296,7 @@ void ODi_ListLevelStyle::getAbiProperties(std::string& rProps,
     rProps += "margin-left:";
     rProps.append(buffer);
     
-    sprintf(buffer, "%fcm", marginLeft_cm + textIndent_cm + spaceBefore_cm - abiMarginLeft);
+    snprintf(buffer, sizeof(buffer), "%fcm", marginLeft_cm + textIndent_cm + spaceBefore_cm - abiMarginLeft);
     rProps += "; text-indent:";
     rProps.append(buffer);
 }

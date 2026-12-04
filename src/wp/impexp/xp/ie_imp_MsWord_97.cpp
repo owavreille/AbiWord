@@ -1515,7 +1515,7 @@ gchar * IE_Imp_MsWord_97::_getBookmarkName(const wvParseStruct * ps, UT_uint32 p
 		  sUTF8.appendUCS2(p, len);
 		  
 		  str = new gchar[sUTF8.byteLength()+1];
-		  strcpy(str, sUTF8.utf8_str());
+		  memcpy(str, sUTF8.utf8_str(), sUTF8.byteLength() + 1);
 		} else
 		  str = nullptr;
 	}

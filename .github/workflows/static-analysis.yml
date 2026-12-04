@@ -54,6 +54,21 @@ jobs:
           printf 'Fichiers analysés (%d) :\n' "${#changed[@]}"
           printf '  %s\n' "${changed[@]}"
 
+          # Passe 1 (bloquante) : erreurs critiques uniquement (--error-exitcode=1)
+          cppcheck \
+            --std=c++17 \
+            --language=c++ \
+            --inline-suppr \
+            --suppress=missingIncludeSystem \
+            --suppress=unmatchedSuppression \
+            --suppress=syntaxError \
+            --force \
+            --quiet \
+            --error-exitcode=1 \
+            --template='{file}:{line}: [{severity}] ({id}) {message}' \
+            "${changed[@]}"
+
+          # Passe 2 (informative) : avertissements, performance et portabilité
           cppcheck \
             --enable=warning,performance,portability \
             --std=c++17 \

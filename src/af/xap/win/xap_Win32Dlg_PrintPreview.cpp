@@ -802,7 +802,7 @@ static bool s_runPrintPreviewWindow(XAP_Frame * pFrame, const std::wstring & doc
 
 	LOGFONTW lf;
 	memset(&lf, 0, sizeof(lf));
-	wcscpy(lf.lfFaceName, L"Segoe UI");
+	wcsncpy(lf.lfFaceName, L"Segoe UI", LF_FACESIZE - 1); lf.lfFaceName[LF_FACESIZE - 1] = L'\0';
 	lf.lfHeight = -MulDiv(9, st.dpi, 72);
 	lf.lfWeight = FW_NORMAL;
 	lf.lfQuality = CLEARTYPE_QUALITY;

@@ -217,10 +217,11 @@ bool AP_Win32App::initialize(void)
 			getPrefsValueDirectory(true, AP_PREF_KEY_StringSetDirectory, directory);
 			UT_return_val_if_fail(!directory.empty(), false);
 
-			char * szPathname = (char *)UT_calloc(sizeof(char), directory.size() + stringSet.size() + 100);
+			const size_t pathBufSize = directory.size() + stringSet.size() + 100;
+			char * szPathname = (char *)UT_calloc(sizeof(char), pathBufSize);
 			UT_return_val_if_fail (szPathname, false);
 
-			sprintf(szPathname,"%s%s%s.strings",
+			snprintf(szPathname, pathBufSize, "%s%s%s.strings",
 					directory.c_str(),
 					((directory[directory.size() - 1] == '\\') ? "" : "\\"),
 					stringSet.c_str());
@@ -1903,7 +1904,7 @@ bool	AP_Win32App::doesStringSetExist(const char* pLocale)
 	UT_return_val_if_fail(szPathname, false);
 
 	char *szDest = szPathname;
-	strcpy(szDest, szDirectory.c_str());
+	memcpy(szDest, szDirectory.c_str(), szDirectory.size() + 1);
 	szDest += strlen(szDest);
 	if ((szDest > szPathname) && (szDest[-1]!='\\'))
 		*szDest++='\\';

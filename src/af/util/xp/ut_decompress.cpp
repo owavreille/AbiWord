@@ -149,7 +149,7 @@ UT_untgz(const char *szFName, const char *szWantedFile, const char *szDestPath, 
 			}
 
 			// tartime = static_cast<time_t>(getoct(buffer.header.mtime,12));
-			strcpy(fname, buffer.header.name);
+			g_strlcpy(fname, buffer.header.name, sizeof(fname));
 			strippath(fname);
 	  
 			if ((buffer.header.typeflag == '\0')	||	// [A]REGTYPE, ie regular files

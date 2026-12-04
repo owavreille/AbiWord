@@ -600,7 +600,7 @@ const char * XAP_Frame::getViewKey(void) const
 	// Why "+3"?  For the "0x" and the null. 
 	static char buf[(sizeof(void *) * 2) + 3];
 
-	sprintf(buf, "%p", static_cast<void *>(m_pDoc));
+	snprintf(buf, sizeof(buf), "%p", static_cast<void *>(m_pDoc));
 
 	return buf;
 }

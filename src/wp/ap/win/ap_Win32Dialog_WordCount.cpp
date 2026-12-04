@@ -200,9 +200,9 @@ void AP_Win32Dialog_WordCount::_setDlgItemInt(UINT nCtrl, int nValue)
 		// GetLocaleInfoW leaves the buffer unchanged when it fails.
 		// https://learn.microsoft.com/en-us/windows/win32/api/winnls/nf-winnls-getlocaleinfow
 		if (!GetLocaleInfoW(LOCALE_USER_DEFAULT, LOCALE_SDECIMAL, gszDecSep, G_N_ELEMENTS(gszDecSep)))
-			wcscpy(gszDecSep, L".");
+			wcsncpy(gszDecSep, L".", G_N_ELEMENTS(gszDecSep) - 1); gszDecSep[G_N_ELEMENTS(gszDecSep) - 1] = L'\0';
 		if (!GetLocaleInfoW(LOCALE_USER_DEFAULT, LOCALE_STHOUSAND, gszThSep, G_N_ELEMENTS(gszThSep)))
-			wcscpy(gszThSep, L",");
+			wcsncpy(gszThSep, L",", G_N_ELEMENTS(gszThSep) - 1); gszThSep[G_N_ELEMENTS(gszThSep) - 1] = L'\0';
 
 		numberfmt.NumDigits = 0;
 		numberfmt.LeadingZero = GetLocaleInfoW(LOCALE_USER_DEFAULT, LOCALE_ILZERO, szBuffer, G_N_ELEMENTS(szBuffer))

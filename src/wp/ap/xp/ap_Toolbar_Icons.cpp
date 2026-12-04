@@ -143,8 +143,8 @@ XAP_Toolbar_Icons::XAP_Toolbar_Icons(void)
 	char szIDlow[1024];
 
 	for (i = 0; i < range; i++)	{
-		strcpy (szID, s_imTable[i].m_id);
-		strcpy (szIDlow, s_imTable[i].m_id);
+		g_strlcpy(szID, s_imTable[i].m_id, sizeof(szID));
+		g_strlcpy(szIDlow, s_imTable[i].m_id, sizeof(szIDlow));
 		strlwr (szIDlow);
 		
 		if (XAP_Win32Toolbar_Icons::saveBitmap (s_imTable[i].m_id)) {
@@ -203,7 +203,7 @@ bool XAP_Toolbar_Icons::_findIconNameForID(const char * szID, const char ** pNam
 	{
 		//	Format: ICONNAME_LANGCODE where LANGCODE code can be _XX (_yi) or _XXXA (_caES)
 		char szBaseID[300];
-		strcpy(szBaseID,szID);
+		g_strlcpy(szBaseID, szID, sizeof(szBaseID));
 		char *pLast = strrchr(szBaseID, '_');
 
 		if (pLast)

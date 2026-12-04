@@ -208,7 +208,7 @@ UT_StringImpl<char_type>::UT_StringImpl(const std::basic_string<char_type> &s)
 	m_utf8string(nullptr)
 {
 	// string is terminated here, so we know
-	strcpy(m_psz, s.c_str());
+	memcpy(m_psz, s.c_str(), s.size() + 1);
 }
 
 

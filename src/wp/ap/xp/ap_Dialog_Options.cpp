@@ -243,7 +243,7 @@ void AP_Dialog_Options::_storeWindowData(void)
 	// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	// TODO: change to snprintf
 	gchar szBuffer[40];
-	sprintf( szBuffer, "%i", _gatherNotebookPageNum() );
+	snprintf(szBuffer, sizeof(szBuffer), "%i", _gatherNotebookPageNum());
 	pPrefsScheme->setValue((gchar*)AP_PREF_KEY_OptionsTabNumber,
 				   (gchar*)szBuffer );
 
@@ -420,7 +420,7 @@ void AP_Dialog_Options::_storeDataForControl (tControl id)
 
 		case id_NOTEBOOK:
 			gchar szBuffer[40];
-			sprintf( szBuffer, "%i", _gatherNotebookPageNum() );
+			snprintf(szBuffer, sizeof(szBuffer), "%i", _gatherNotebookPageNum());
 			pPrefsScheme->setValue ((gchar*)AP_PREF_KEY_OptionsTabNumber,
 						(gchar*)szBuffer );
 			break;

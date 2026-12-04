@@ -176,7 +176,7 @@ bool UT_UUID::toStringFromBinary(char * s, UT_uint32 len, const struct uuid &uu)
 	if(len < 37)
 		return false;
 
-    sprintf(s,"%08x-%04x-%04x-%02x%02x-%02x%02x%02x%02x%02x%02x",
+    snprintf(s, len, "%08x-%04x-%04x-%02x%02x-%02x%02x%02x%02x%02x%02x",
         uu.time_low, uu.time_mid, uu.time_high_and_version,
         uu.clock_seq >> 8, uu.clock_seq & 0xFF,
         uu.node[0], uu.node[1], uu.node[2],

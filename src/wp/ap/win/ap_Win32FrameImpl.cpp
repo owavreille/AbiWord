@@ -765,7 +765,7 @@ bool AP_Win32FrameImpl::_RegisterClass(XAP_Win32App * app)
 
 	// register class for the actual document window
 	//_snprintf(s_DocumentWndClassName, MAXDOCWNDCLSNMSIZE, "%sDocument", app->getApplicationName());
-  	wcscpy (s_DocumentWndClassName, L"Document");
+  	wcsncpy(s_DocumentWndClassName, L"Document", MAXDOCWNDCLSNMSIZE - 1); s_DocumentWndClassName[MAXDOCWNDCLSNMSIZE - 1] = L'\0';
 	a = UT_RegisterClassEx(CS_DBLCLKS | CS_OWNDC, AP_Win32FrameImpl::_DocumentWndProc, app->getInstance(),
 						   nullptr, nullptr, nullptr, nullptr,
 						   nullptr, s_DocumentWndClassName);

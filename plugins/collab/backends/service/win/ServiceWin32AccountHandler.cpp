@@ -83,7 +83,7 @@ void ServiceWin32AccountHandler::embedDialogWidgets(void* pEmbeddingParent)
 
 	// Font setting code borrowed from XAP_Win32Dlg_About
 	LOGFONTW lf = { 0 };
-	wcscpy(lf.lfFaceName, L"MS Sans Serif");
+	wcsncpy(lf.lfFaceName, L"MS Sans Serif", LF_FACESIZE - 1); lf.lfFaceName[LF_FACESIZE - 1] = L'\0';
 	lf.lfHeight = 12;
 	lf.lfWeight = 0;
 	HFONT hfontPrimary = CreateFontIndirectW(&lf);

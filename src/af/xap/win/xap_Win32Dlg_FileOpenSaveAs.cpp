@@ -129,7 +129,7 @@ const wchar_t * XAP_Win32Dialog_FileOpenSaveAs::_getDefaultExtension(UT_uint32 i
 		*semicolon = 0;
 	UT_DEBUGMSG(("Default sfx [%s], (from [%s]\n", m_szDefaultExtension,m_szSuffixes[indx]));
     def_ext.fromASCII (defaultExtension);
-	wcscpy (m_szDefaultExtension, def_ext.c_str());
+	wcsncpy(m_szDefaultExtension, def_ext.c_str(), DEFAULT_EXT_SIZE); m_szDefaultExtension[DEFAULT_EXT_SIZE] = L'\0';
 	return m_szDefaultExtension;
 }
 

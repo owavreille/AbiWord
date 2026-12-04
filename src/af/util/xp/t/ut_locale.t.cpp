@@ -36,7 +36,7 @@ TFTEST_MAIN("UT_LocaleTransactor")
 		return;
 	}
 
-	sprintf(msg, "%f", 1.0f);
+	snprintf(msg, sizeof(msg), "%f", 1.0f);
 	TFPASS(strstr(msg, "1,0") == msg);
 
 	TFPASS(strcmp(setlocale(LC_NUMERIC, nullptr), "fr_FR") == 0);
@@ -44,11 +44,11 @@ TFTEST_MAIN("UT_LocaleTransactor")
 	{
 		UT_LocaleTransactor t(LC_NUMERIC, "C");
 		TFFAIL(strcmp(setlocale(LC_NUMERIC, nullptr), "fr_FR") == 0);
-		sprintf(msg, "%f", 1.0f);
+		snprintf(msg, sizeof(msg), "%f", 1.0f);
 		TFPASS(strstr(msg, "1.0") == msg);
 		TFPASS(strcmp(setlocale(LC_NUMERIC, nullptr), "C") == 0);
 	}
 	TFPASS(strcmp(setlocale(LC_NUMERIC, nullptr), "fr_FR") == 0);
-	sprintf(msg, "%f", 1.0f);
+	snprintf(msg, sizeof(msg), "%f", 1.0f);
 	TFPASS(strstr(msg, "1,0") == msg);
 }

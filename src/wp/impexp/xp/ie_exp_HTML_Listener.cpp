@@ -937,7 +937,7 @@ void IE_Exp_HTML_Listener::_openSpan(PT_AttrPropIndex api)
 
 		{
 			UT_LocaleTransactor t(LC_NUMERIC, "C");
-			sprintf(buf, "%g", UT_convertToPoints(szP_FontSize));
+			snprintf(buf, sizeof(buf), "%g", UT_convertToPoints(szP_FontSize));
 		}
 
 		tmp = buf;

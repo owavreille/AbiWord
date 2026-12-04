@@ -39,7 +39,7 @@ void GR_Image::getName(char* p) const
 {
 	UT_ASSERT(p);
 	
-	strcpy(p, m_szName.c_str());
+	memcpy(p, m_szName.c_str(), m_szName.size() + 1);
 }
 
 void GR_Image::getName ( std::string & name) const

@@ -43,8 +43,9 @@ void ODi_XMLRecorder::startElement (const gchar* pName,
     
     pCall = new StartElementCall();
     
-    pCall->m_pName = new gchar[strlen(pName)+1];
-    strcpy(pCall->m_pName, pName);
+    const size_t nameLen = strlen(pName) + 1;
+    pCall->m_pName = new gchar[nameLen];
+    memcpy(pCall->m_pName, pName, nameLen);
     
     count=0;
     while (ppAtts[count] != nullptr) {
@@ -55,8 +56,9 @@ void ODi_XMLRecorder::startElement (const gchar* pName,
     pCall->m_ppAtts[count] = nullptr;
    
     for (i=0; i<count; i++) {
-        pCall->m_ppAtts[i] = new gchar[strlen(ppAtts[i])+1];
-        strcpy(pCall->m_ppAtts[i], ppAtts[i]);
+        const size_t attLen = strlen(ppAtts[i]) + 1;
+        pCall->m_ppAtts[i] = new gchar[attLen];
+        memcpy(pCall->m_ppAtts[i], ppAtts[i], attLen);
     }
 
     m_XMLCalls.addItem(pCall);
@@ -72,8 +74,9 @@ void ODi_XMLRecorder::endElement (const gchar* pName) {
     
     pCall = new EndElementCall();
 
-    pCall->m_pName = new gchar[strlen(pName)+1];
-    strcpy(pCall->m_pName, pName);
+    const size_t nameLen = strlen(pName) + 1;
+    pCall->m_pName = new gchar[nameLen];
+    memcpy(pCall->m_pName, pName, nameLen);
     
     m_XMLCalls.addItem(pCall);
 }

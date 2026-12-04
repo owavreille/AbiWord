@@ -87,7 +87,7 @@ void ODi_Style_MasterPage::startElement(const gchar* pName,
             char buffer[500];
 
             id = m_pAbiDocument->getUID(UT_UniqueId::HeaderFtr);
-            sprintf(buffer, "%u", id);
+            snprintf(buffer, sizeof(buffer), "%u", id);
 
             if (m_AW_headerSectionID.empty()) {
                 m_AW_headerSectionID = buffer;
@@ -123,7 +123,7 @@ void ODi_Style_MasterPage::startElement(const gchar* pName,
             char buffer[500];
             
             id = m_pAbiDocument->getUID(UT_UniqueId::HeaderFtr);
-            sprintf(buffer, "%u", id);
+            snprintf(buffer, sizeof(buffer), "%u", id);
             
             if (m_AW_footerSectionID.empty()) {
                 m_AW_footerSectionID = buffer;
@@ -159,7 +159,7 @@ void ODi_Style_MasterPage::startElement(const gchar* pName,
             char buffer[500];
             
             id = m_pAbiDocument->getUID(UT_UniqueId::HeaderFtr);
-            sprintf(buffer, "%u", id);
+            snprintf(buffer, sizeof(buffer), "%u", id);
             
             if (!m_AW_headerSectionID.empty()) {
                 m_AW_evenHeaderSectionID = m_AW_headerSectionID;
@@ -187,7 +187,7 @@ void ODi_Style_MasterPage::startElement(const gchar* pName,
             char buffer[500];
             
             id = m_pAbiDocument->getUID(UT_UniqueId::HeaderFtr);
-            sprintf(buffer, "%u", id);
+            snprintf(buffer, sizeof(buffer), "%u", id);
             
             if (!m_AW_footerSectionID.empty()) {
                 m_AW_evenFooterSectionID = m_AW_footerSectionID;

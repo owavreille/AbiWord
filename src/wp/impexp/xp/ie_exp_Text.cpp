@@ -378,19 +378,19 @@ void Text_Listener::_genBOM(void)
 		// This code should cover UCS-2 and UTF-16, both endians
 		if (m_bBigEndian)
 		{
-			strcpy(m_mbBOM,"\xfe\xff");
+			memcpy(m_mbBOM, "\xfe\xff", 3);
 			m_iBOMLen = 2;
 		}
 		else
 		{
-			strcpy(m_mbBOM,"\xff\xfe");
+			memcpy(m_mbBOM, "\xff\xfe", 3);
 			m_iBOMLen = 2;
 		}
 	}
 	else
 	{
 		// This code covers UTF-8 only
-		strcpy(m_mbBOM,"\xef\xbb\xbf");
+		memcpy(m_mbBOM, "\xef\xbb\xbf", 4);
 		m_iBOMLen = 3;
 	}
 	// TODO UTF-7, UCS-4, UTF-32

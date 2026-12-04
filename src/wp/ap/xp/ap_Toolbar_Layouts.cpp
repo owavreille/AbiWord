@@ -585,7 +585,7 @@ bool  XAP_Toolbar_Factory::saveToolbarsInCurrentScheme(void)
 		sTBBase +=szCurName;
 		UT_uint32 NrEntries = pVec->getNrEntries();
 		UT_DEBUGMSG(("SEVIOR: Number of entries in TB %d \n",NrEntries));
-		sprintf(buf,"%d",NrEntries);
+		snprintf(buf, sizeof(buf), "%d", NrEntries);
 		pScheme->setValue((const gchar *)sTBBase.c_str(),(const gchar *) buf );
 //
 // Loop through this toolbar definition and save it in the preferences
@@ -600,18 +600,18 @@ bool  XAP_Toolbar_Factory::saveToolbarsInCurrentScheme(void)
 //
 			XAP_Toolbar_Id curId = plt->m_id;
 			EV_Toolbar_LayoutFlags curFlag = plt->m_flags;
-			sprintf(buf,"%d",iLay);
+			snprintf(buf, sizeof(buf), "%d", iLay);
 			sTBBase += buf;
-			sprintf(buf,"%d",curId);
+			snprintf(buf, sizeof(buf), "%d", curId);
 			pScheme->setValue((const gchar *) sTBBase.c_str(),(const gchar *) buf );
 //
 // Save flags in contructed key
 //
 			sTBBase = XAP_PREF_KEY_ToolbarFlag;
 			sTBBase += szCurName;
-			sprintf(buf,"%d",iLay);
+			snprintf(buf, sizeof(buf), "%d", iLay);
 			sTBBase += buf;
-			sprintf(buf,"%d",curFlag);
+			snprintf(buf, sizeof(buf), "%d", curFlag);
 			pScheme->setValue((const gchar *) sTBBase.c_str(),(const gchar *) buf );
 		}
 	}
@@ -670,7 +670,7 @@ bool  XAP_Toolbar_Factory::restoreToolbarsFromCurrentScheme(void)
 //
 				sTBBase = XAP_PREF_KEY_ToolbarID;
 				sTBBase += szCurName;
-				sprintf(buf,"%d",iLay);
+				snprintf(buf, sizeof(buf), "%d", iLay);
 				sTBBase += buf;
 				std::string sCurId;
 				if (!pScheme->getValue(sTBBase, sCurId) || sCurId.empty()) {
@@ -690,7 +690,7 @@ bool  XAP_Toolbar_Factory::restoreToolbarsFromCurrentScheme(void)
 //
 				sTBBase = XAP_PREF_KEY_ToolbarFlag;
 				sTBBase += szCurName;
-				sprintf(buf,"%d",iLay);
+				snprintf(buf, sizeof(buf), "%d", iLay);
 				sTBBase += buf;
 				std::string sCurFlag;
 				pScheme->getValue(sTBBase, sCurFlag);
