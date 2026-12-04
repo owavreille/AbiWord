@@ -91,6 +91,9 @@ void UT_Win32NoteThemeChanged(void);
 void UT_Win32ApplyCaptionTheme(HWND hwnd);
 // DarkMode_Explorer in dark mode, default Visual Styles in light / high-contrast mode.
 void UT_Win32ApplyWindowTheme(HWND hwnd);
+// Disable visual styles on custom-painted chrome containers (e.g. ReBarWindow32)
+// so DarkMode_Explorer does not paint pure-black band/background strips.
+void UT_Win32ApplyFlatChromeTheme(HWND hwnd);
 // NONCLIENTMETRICS for one window DPI. SystemParametersInfo itself is not
 // per-monitor; the fonts are scaled when ForDpi is absent.
 // https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-systemparametersinfofordpi

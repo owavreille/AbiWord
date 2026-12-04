@@ -594,20 +594,30 @@ void UT_Win32ApplyCaptionTheme(HWND hwnd)
 	const DWORD round = 2;
 	setAttr(hwnd, 33, &round, sizeof(round));
 
-	// High contrast keeps the system caption. Mica and the dark caption
-	// would replace those colors.
+	// High contrast keeps the system caption. Custom caption colors and
+	// dark mode attributes would replace those system colors.
 	const bool contrast = s_highContrast();
-	const BOOL dark = (!contrast && UT_Win32AppsUseDarkTheme()) ? TRUE : FALSE;
+	const UT_Win32ThemeColors tc = UT_Win32GetThemeColors();
+	const BOOL dark = (!contrast && tc.dark) ? TRUE : FALSE;
 	// 20 is DWMWA_USE_IMMERSIVE_DARK_MODE. 19 is the same attribute
 	// on builds that predate the renumbering.
 	setAttr(hwnd, 20, &dark, sizeof(dark));
 	setAttr(hwnd, 19, &dark, sizeof(dark));
 
-	// DWMWA_SYSTEMBACKDROP_TYPE is 38. 2 is Mica on the window frame,
-	// 1 turns it off. Windows 10 rejects the attribute.
-	// https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ne-dwmapi-dwm_systembackdrop_type
-	const DWORD backdrop = contrast ? 1 : 2;
+	// Disable Mica (DWMSBT_NONE = 1) on classic GDI Win32 frames and set
+	// explicit caption/text/border colors so Windows 11 does not paint pure
+	// black bars on the title bar or window frame in dark mode.
+	// DWMWA_BORDER_COLOR = 34, DWMWA_CAPTION_COLOR = 35, DWMWA_TEXT_COLOR = 36,
+	// DWMWA_SYSTEMBACKDROP_TYPE = 38, DWMWA_COLOR_DEFAULT = 0xFFFFFFFF.
+	const DWORD dwmDefault = 0xFFFFFFFFu;
+	const DWORD backdrop = 1;
 	setAttr(hwnd, 38, &backdrop, sizeof(backdrop));
+	const COLORREF captionColor = contrast ? dwmDefault : tc.chromeBg;
+	const COLORREF textColor = contrast ? dwmDefault : tc.text;
+	const COLORREF borderColor = (contrast || !tc.dark) ? dwmDefault : tc.border;
+	setAttr(hwnd, 35, &captionColor, sizeof(captionColor));
+	setAttr(hwnd, 36, &textColor, sizeof(textColor));
+	setAttr(hwnd, 34, &borderColor, sizeof(borderColor));
 }
 
 void UT_Win32ApplyWindowTheme(HWND hwnd)
@@ -633,6 +643,32 @@ void UT_Win32ApplyWindowTheme(HWND hwnd)
 			setTheme(hwnd, L"DarkMode_Explorer", nullptr);
 		else
 			setTheme(hwnd, nullptr, nullptr);
+	}
+}
+
+void UT_Win32ApplyFlatChromeTheme(HWND hwnd)
+{
+	if (!hwnd)
+		return;
+	typedef HRESULT (WINAPI *ThemeFn)(HWND, LPCWSTR, LPCWSTR);
+	static bool s_resolved = false;
+	static ThemeFn setTheme = nullptr;
+	if (!s_resolved)
+	{
+		s_resolved = true;
+		HMODULE ux = GetModuleHandleW(L"uxtheme.dll");
+		if (!ux)
+			ux = LoadLibraryW(L"uxtheme.dll");
+		if (ux)
+			setTheme = reinterpret_cast<ThemeFn>(
+				reinterpret_cast<void *>(GetProcAddress(ux, "SetWindowTheme")));
+	}
+	if (setTheme)
+	{
+		if (s_highContrast())
+			setTheme(hwnd, nullptr, nullptr);
+		else
+			setTheme(hwnd, L"", L"");
 	}
 }
 

@@ -185,7 +185,18 @@ static void s_paintDarkMenuBottomLine(HWND hwnd, COLORREF color)
 	OffsetRect(&rcClient, -rcWindow.left, -rcWindow.top);
 	RECT rcLine = rcClient;
 	rcLine.bottom = rcLine.top;
-	rcLine.top = rcLine.bottom - 1;
+	const int dpi = UT_Win32WindowDpi(hwnd);
+	int lineHeight = UT_ui_px_at_dpi(1, dpi);
+	MENUBARINFO mbi;
+	memset(&mbi, 0, sizeof(mbi));
+	mbi.cbSize = sizeof(mbi);
+	if (GetMenuBarInfo(hwnd, OBJID_MENU, 0, &mbi))
+	{
+		const int mbiBottom = mbi.rcBar.bottom - rcWindow.top;
+		if (mbiBottom < rcClient.top && (rcClient.top - mbiBottom) <= UT_ui_px_at_dpi(6, dpi))
+			lineHeight = rcClient.top - mbiBottom;
+	}
+	rcLine.top = rcLine.bottom - lineHeight;
 	if (rcLine.right <= rcLine.left || rcLine.top < 0)
 		return;
 	HDC hdc = GetWindowDC(hwnd);
@@ -216,6 +227,25 @@ LRESULT CALLBACK s_rebarWndProc( HWND hWnd, UINT uMessage, WPARAM wParam, LPARAM
 {
 	switch (uMessage)
 	{		
+		case WM_ERASEBKGND:
+		{
+			const UT_Win32ThemeColors tc = UT_Win32GetThemeColors();
+			if (!tc.highContrast && wParam)
+			{
+				HDC hdc = reinterpret_cast<HDC>(wParam);
+				RECT rc = {};
+				if (GetClientRect(hWnd, &rc))
+				{
+					HBRUSH dcBrush = static_cast<HBRUSH>(GetStockObject(DC_BRUSH));
+					COLORREF prevBrush = SetDCBrushColor(hdc, tc.chromeBg);
+					FillRect(hdc, &rc, dcBrush);
+					SetDCBrushColor(hdc, prevBrush);
+					return 1;
+				}
+			}
+			break;
+		}
+
 		case WM_DRAWITEM:
 		{
 			 DRAWITEMSTRUCT* pDrawItem = (DRAWITEMSTRUCT*)lParam;
@@ -496,7 +526,12 @@ void XAP_Win32FrameImpl::_createTopLevelWindow(void)
 									0, 0, 0, 0,
 									m_hwndFrame, nullptr, pWin32App->getInstance(), nullptr);
 	UT_ASSERT(m_hwndRebar);
-	UT_Win32ApplyWindowTheme(m_hwndRebar);
+	UT_Win32ApplyFlatChromeTheme(m_hwndRebar);
+	{
+		const UT_Win32ThemeColors tc = UT_Win32GetThemeColors();
+		SendMessageW(m_hwndRebar, RB_SETBKCOLOR, 0, static_cast<LPARAM>(tc.chromeBg));
+		SendMessageW(m_hwndRebar, RB_SETTEXTCOLOR, 0, static_cast<LPARAM>(tc.text));
+	}
 	
 	/* override the window procedure*/
 	s_oldRedBar = (WHICHPROC)GetWindowLongPtrW(m_hwndRebar, GWLP_WNDPROC);
@@ -708,7 +743,12 @@ void XAP_Win32FrameImpl::_refreshChrome(void)
 {
 	UT_Win32ApplyCaptionTheme(m_hwndFrame);
 	if (m_hwndRebar)
-		UT_Win32ApplyWindowTheme(m_hwndRebar);
+	{
+		UT_Win32ApplyFlatChromeTheme(m_hwndRebar);
+		const UT_Win32ThemeColors tc = UT_Win32GetThemeColors();
+		SendMessageW(m_hwndRebar, RB_SETBKCOLOR, 0, static_cast<LPARAM>(tc.chromeBg));
+		SendMessageW(m_hwndRebar, RB_SETTEXTCOLOR, 0, static_cast<LPARAM>(tc.text));
+	}
 	if (m_hwndStatusBar)
 	{
 		UT_Win32ApplyWindowTheme(m_hwndStatusBar);
@@ -1142,6 +1182,22 @@ LRESULT CALLBACK XAP_Win32FrameImpl::_FrameWndProc(HWND hwnd, UINT iMsg, WPARAM 
 		case NM_CUSTOMDRAW:
 			{
 				LPNMCUSTOMDRAW pNMcd = (LPNMCUSTOMDRAW)lParam;
+				if (fimpl->m_hwndRebar && pNMcd->hdr.hwndFrom == fimpl->m_hwndRebar)
+				{
+					const UT_Win32ThemeColors tc = UT_Win32GetThemeColors();
+					if (!tc.highContrast && pNMcd->dwDrawStage == CDDS_PREERASE && pNMcd->hdc)
+					{
+						RECT rc = {};
+						if (!GetClientRect(fimpl->m_hwndRebar, &rc) || rc.right <= rc.left || rc.bottom <= rc.top)
+							rc = pNMcd->rc;
+						HBRUSH dcBrush = static_cast<HBRUSH>(GetStockObject(DC_BRUSH));
+						COLORREF prevBrush = SetDCBrushColor(pNMcd->hdc, tc.chromeBg);
+						FillRect(pNMcd->hdc, &rc, dcBrush);
+						SetDCBrushColor(pNMcd->hdc, prevBrush);
+						return CDRF_SKIPDEFAULT;
+					}
+					break;
+				}
 				UT_uint32 nrToolbars, k;
 				nrToolbars = fimpl->m_vecToolbars.getItemCount();
 				for (k=0; k < nrToolbars; k++)

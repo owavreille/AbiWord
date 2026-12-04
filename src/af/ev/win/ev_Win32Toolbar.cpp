@@ -393,6 +393,24 @@ LRESULT CALLBACK EV_Win32Toolbar::_ToolBarWndProc (HWND hWnd, UINT uMessage, WPA
 	// Windows delivers TTN_NEEDTEXT to the toolbar, the tooltip's parent.
 	// Linux stores the tip on the widget. Leaving lpszText null crashes
 	// comctl32 on Windows 11 a moment after the window appears.
+	if (uMessage == WM_ERASEBKGND)
+	{
+		const UT_Win32ThemeColors tc = UT_Win32GetThemeColors();
+		if (!tc.highContrast && wParam)
+		{
+			HDC hdc = reinterpret_cast<HDC>(wParam);
+			RECT rc = {};
+			if (GetClientRect(hWnd, &rc))
+			{
+				HBRUSH dcBrush = static_cast<HBRUSH>(GetStockObject(DC_BRUSH));
+				COLORREF prevBrush = SetDCBrushColor(hdc, tc.chromeBg);
+				FillRect(hdc, &rc, dcBrush);
+				SetDCBrushColor(hdc, prevBrush);
+				return 1;
+			}
+		}
+	}
+
 	if (uMessage == WM_PAINT)
 	{
 		UT_Win32Trace("toolbar-paint");
@@ -1575,9 +1593,9 @@ LRESULT EV_Win32Toolbar::onCustomDraw(LPNMTBCUSTOMDRAW lpcd)
 	{
 	case CDDS_PREPAINT:
 	{
-		RECT rc = lpcd->nmcd.rc;
-		if (rc.right <= rc.left || rc.bottom <= rc.top)
-			GetClientRect(m_hwnd, &rc);
+		RECT rc = {};
+		if (!GetClientRect(m_hwnd, &rc) || rc.right <= rc.left || rc.bottom <= rc.top)
+			rc = lpcd->nmcd.rc;
 		HBRUSH dcBrush = static_cast<HBRUSH>(GetStockObject(DC_BRUSH));
 		COLORREF prevBrush = SetDCBrushColor(hdc, tc.chromeBg);
 		FillRect(hdc, &rc, dcBrush);

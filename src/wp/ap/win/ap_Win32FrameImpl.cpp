@@ -1056,6 +1056,21 @@ LRESULT CALLBACK AP_Win32FrameImpl::_ContainerWndProc(HWND hwnd, UINT iMsg, WPAR
 
 	switch (iMsg)
 	{
+		case WM_ERASEBKGND:
+		{
+			HDC hdc = reinterpret_cast<HDC>(wParam);
+			RECT rc = {};
+			if (hdc && GetClientRect(hwnd, &rc))
+			{
+				HBRUSH dcBrush = static_cast<HBRUSH>(GetStockObject(DC_BRUSH));
+				COLORREF prevBrush = SetDCBrushColor(hdc, UT_Win32WorkspaceColor());
+				FillRect(hdc, &rc, dcBrush);
+				SetDCBrushColor(hdc, prevBrush);
+				return 1;
+			}
+			break;
+		}
+
 		case WM_SETFOCUS:
 		{
 			SetFocus(fImpl->getHwndDocument());
