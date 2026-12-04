@@ -609,9 +609,8 @@ bool XAP_Win32Toolbar_Icons::saveBitmap (const char *szFilename)
 		255, 255, &color, szFilename, &hBitmap))
 		return false;
 
-	strcpy (szName, szFilename);
+	snprintf(szName, sizeof(szName), "%s.bmp", szFilename);
 	strlwr (szName);
-	strcat (szName, ".bmp");
 
 	HDC        hdc=nullptr;
 	FILE*      fp=nullptr;

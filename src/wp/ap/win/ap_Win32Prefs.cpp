@@ -104,11 +104,9 @@ const char * AP_Win32Prefs::_getPrefsPathname(void) const
 	if (strlen(szDirectory) + strlen(szFile) + 2 >= PATH_MAX*6)
 		return nullptr;
 
-	strcpy(buf,szDirectory);
-	int len = strlen(buf);
-	if ( (len == 0) || (buf[len-1] != '\\') )
-		strcat(buf,"\\");
-	strcat(buf,szFile);
+	const size_t dirLen = strlen(szDirectory);
+	const char * sep = (dirLen == 0 || szDirectory[dirLen - 1] != '\\') ? "\\" : "";
+	snprintf(buf, sizeof(buf), "%s%s%s", szDirectory, sep, szFile);
 
 	UT_DEBUGMSG(("Constructed preference file name [%s]\n",buf));
 	

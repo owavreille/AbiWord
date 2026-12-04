@@ -1332,12 +1332,12 @@ RTFProps_ParaProps& RTFProps_ParaProps::operator=(const RTFProps_ParaProps& othe
 
 		m_isList = other.m_isList;
 		m_level = other.m_level;
-		strcpy(static_cast<char *>(m_pszStyle), static_cast<const char *>(other.m_pszStyle));
+		g_strlcpy(static_cast<char *>(m_pszStyle), static_cast<const char *>(other.m_pszStyle), sizeof(m_pszStyle));
 		m_rawID = other.m_rawID;
 		m_rawParentID = other.m_rawParentID;
-		strcpy(static_cast<char *>(m_pszListDecimal), static_cast<const char *>(other.m_pszListDecimal));
-		strcpy(static_cast<char *>(m_pszListDelim), static_cast<const char *>(other.m_pszListDelim));
-		strcpy(static_cast<char *>(m_pszFieldFont), static_cast<const char *>(other.m_pszFieldFont));
+		g_strlcpy(static_cast<char *>(m_pszListDecimal), static_cast<const char *>(other.m_pszListDecimal), sizeof(m_pszListDecimal));
+		g_strlcpy(static_cast<char *>(m_pszListDelim), static_cast<const char *>(other.m_pszListDelim), sizeof(m_pszListDelim));
+		g_strlcpy(static_cast<char *>(m_pszFieldFont), static_cast<const char *>(other.m_pszFieldFont), sizeof(m_pszFieldFont));
 		m_startValue = other.m_startValue;
 		m_iOverride = other.m_iOverride;
 		m_iOverrideLevel = other.m_iOverrideLevel;
@@ -3301,7 +3301,7 @@ bool IE_Imp_RTF::ReadKeyword(unsigned char* pKeyword, UT_sint32* pParam, bool* p
 		SkipBackChar(ch);
 	}
 
-	strcpy(g_dbgLastKeyword, (const char *)savedKeyword);
+	g_strlcpy(g_dbgLastKeyword, (const char *)savedKeyword, sizeof(g_dbgLastKeyword));
 	g_dbgLastParam = *pParam;
 	xxx_UT_DEBUGMSG(("Valid Keyword %s Here \n",savedKeyword));
 	return true;

@@ -24,6 +24,7 @@
 
 #include <ctype.h>
 #include <stdio.h>
+#include <string>
 #include <stdlib.h>
 #include <string.h>
 
@@ -649,30 +650,29 @@ const char * EV_EditBindingMap::getShortcutFor(const EV_EditMethod * pEM) const
 
 	// translate into displayable string
 	static char buf[128];
-	memset(buf,0,G_N_ELEMENTS(buf));
+	std::string sShortcut;
 
 	if (ems&EV_EMS_CONTROL)
-		strcat(buf, "Ctrl+");
+		sShortcut += "Ctrl+";
 
 	if (ems&EV_EMS_SHIFT)
-		strcat(buf, "Shift+");
+		sShortcut += "Shift+";
 
 	if (ems&EV_EMS_ALT)
-		strcat(buf, "Alt+");
+		sShortcut += "Alt+";
 
 	if (bChar)
 	{
 		if ((shortcut >= 'A') && (shortcut <= 'Z')) {
 			/* always return an uppercase letter for the shortcut, unlike the mapper do */			
 			if (!(ems&EV_EMS_SHIFT)) {
-				strcat(buf, "Shift+");
+				sShortcut += "Shift+";
 			}
 		}
 		 else
 			shortcut = static_cast<char>(toupper(static_cast<unsigned char>(shortcut)));
 	            
-		int len = strlen(buf);
-		buf[len] = shortcut;
+		sShortcut.push_back(shortcut);
 	}
 	else
 	{
@@ -719,9 +719,10 @@ const char * EV_EditBindingMap::getShortcutFor(const EV_EditMethod * pEM) const
 			break;
 		}
 
-		strcat(buf, szNVK);
+		sShortcut += szNVK;
 	}
 
+	snprintf(buf, sizeof(buf), "%s", sShortcut.c_str());
 	return buf;
 }
 	

@@ -590,9 +590,8 @@ void XAP_Win32Slurp::stuffRegistry(const char * szSuffix,
 	WCHAR commandPathWithParam[2048];
 	if (static_cast<size_t>(lstrlenW(szExePathname)) + 8 >= G_N_ELEMENTS(commandPathWithParam))
 		goto CleanupMess;
-	wcscpy ( commandPathWithParam, L"\"" );
-	wcscat ( commandPathWithParam, szExePathname );
-	wcscat ( commandPathWithParam, L"\" \"%1\"" );
+	_snwprintf(commandPathWithParam, G_N_ELEMENTS(commandPathWithParam), L"\"%ls\" \"%%1\"", szExePathname);
+	commandPathWithParam[G_N_ELEMENTS(commandPathWithParam) - 1] = L'\0';
 
 	if (_fetchKey(hKeyFoo,"shell",&hKeyShell) == X_Error)
 		goto CleanupMess;

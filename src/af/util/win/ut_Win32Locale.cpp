@@ -68,17 +68,17 @@ bool UT_getISO639Language(char * szLanguage)
 		if (!strcmp(szISOLang,"no"))
 		{
 			if (*szWinLang && !g_ascii_strcasecmp(szWinLang,"NON"))
-				strcpy(szISOLang,"nn");
+				g_strlcpy(szISOLang, "nn", sizeof(szISOLang));
 			else if (*szWinLang && !g_ascii_strcasecmp(szWinLang,"NOR"))
-				strcpy(szISOLang,"nb");
+				g_strlcpy(szISOLang, "nb", sizeof(szISOLang));
 		}
 		// Fix Hebrew
 		else if (!g_ascii_strcasecmp(szISOLang, "iw"))
 		{
-			strcpy(szISOLang, "he");
+			g_strlcpy(szISOLang, "he", sizeof(szISOLang));
 		}
 
-		strcpy(szLanguage,szISOLang);
+		g_strlcpy(szLanguage, szISOLang, 3);
 		bSuccess = true;
 	}
 	else if (*szWinLang)
@@ -87,15 +87,15 @@ bool UT_getISO639Language(char * szLanguage)
 		// TODO Handle any other special cases
 		// Fix Norwegian
 		if (!g_ascii_strcasecmp(szWinLang,"NON"))
-			strcpy(szLanguage,"nn");
+			g_strlcpy(szLanguage, "nn", 3);
 		else if (!g_ascii_strcasecmp(szWinLang,"NOR"))
-			strcpy(szLanguage,"nb");
+			g_strlcpy(szLanguage, "nb", 3);
 		// Fix Chinese codes
 		else if (!g_ascii_strncasecmp(szWinLang,"CH",2))
-			strcpy(szLanguage,"zh");
+			g_strlcpy(szLanguage, "zh", 3);
 		// Fix Japanese code
 		else if (!g_ascii_strcasecmp(szWinLang,"JPN"))
-			strcpy(szLanguage,"ja");
+			g_strlcpy(szLanguage, "ja", 3);
 		else
 		{
 			szLanguage[0] = tolower(szWinLang[0]);
@@ -120,7 +120,7 @@ bool UT_getISO3166Country(char *szCountry)
 		// Fix Serbia
 		if (!g_ascii_strcasecmp(szCountry, "SP"))
 		{
-			strcpy(szCountry, "SR");
+			g_strlcpy(szCountry, "SR", 3);
 		}
 
 		bSuccess = true;

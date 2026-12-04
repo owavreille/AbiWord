@@ -3,6 +3,7 @@
 #endif
 
 #include <atomic>
+#include <cstring>
 #include <string>
 #include <system_error>
 #include <thread>
@@ -14,6 +15,7 @@
 #include "xap_App.h"
 #include "xap_Frame.h"
 #include "xap_Prefs.h"
+#include "xap_Strings.h"
 #include "xap_Dlg_MessageBox.h"
 #include "fv_View.h"
 #include "pd_Document.h"
@@ -92,6 +94,26 @@ struct ModalGuard
 	ModalGuard() { g_modal_depth.fetch_add(1); }
 	~ModalGuard() { g_modal_depth.fetch_sub(1); }
 };
+
+bool is_french_ui()
+{
+	XAP_App * app = XAP_App::getApp();
+	const XAP_StringSet * pSS = app ? app->getStringSet() : nullptr;
+	const char * lang = pSS ? pSS->getLanguageName() : nullptr;
+	return (lang && std::strncmp(lang, "fr", 2) == 0);
+}
+
+const char * tr_utf8(const char * en, const char * fr)
+{
+	return is_french_ui() ? fr : en;
+}
+
+#ifdef TOOLKIT_WIN
+const wchar_t * tr_w(const wchar_t * en, const wchar_t * fr)
+{
+	return is_french_ui() ? fr : en;
+}
+#endif
 
 XAP_PrefsScheme * scheme()
 {
@@ -807,24 +829,24 @@ bool ask_settings(XAP_Frame * frame, ABI_LLM_Settings & settings)
 	dialog.word(168);
 	dialog.word(0);
 	dialog.word(0);
-	dialog.wide(L"Assistant LLM");
+	dialog.wide(tr_w(L"LLM Assistant", L"Assistant LLM"));
 
 	const DWORD labelStyle = WS_CHILD | WS_VISIBLE;
 	const DWORD editStyle = WS_CHILD | WS_VISIBLE | WS_BORDER | WS_TABSTOP | ES_AUTOHSCROLL;
 	const DWORD multiEditStyle = WS_CHILD | WS_VISIBLE | WS_BORDER | WS_TABSTOP
 		| ES_MULTILINE | ES_AUTOVSCROLL | WS_VSCROLL | ES_WANTRETURN;
-	dialog.item(labelStyle, 8, 8, 60, 12, static_cast<WORD>(-1), 0x0082, L"Fournisseur");
+	dialog.item(labelStyle, 8, 8, 60, 12, static_cast<WORD>(-1), 0x0082, tr_w(L"Provider", L"Fournisseur"));
 	dialog.item(editStyle, 72, 6, 196, 14, 101, 0x0081, L"");
-	dialog.item(labelStyle, 8, 26, 60, 12, static_cast<WORD>(-1), 0x0082, L"Adresse");
+	dialog.item(labelStyle, 8, 26, 60, 12, static_cast<WORD>(-1), 0x0082, tr_w(L"Endpoint", L"Adresse"));
 	dialog.item(editStyle, 72, 24, 196, 14, 102, 0x0081, L"");
-	dialog.item(labelStyle, 8, 44, 60, 12, static_cast<WORD>(-1), 0x0082, L"Mod\u00e8le");
+	dialog.item(labelStyle, 8, 44, 60, 12, static_cast<WORD>(-1), 0x0082, tr_w(L"Model", L"Mod\u00e8le"));
 	dialog.item(editStyle, 72, 42, 196, 14, 103, 0x0081, L"");
-	dialog.item(labelStyle, 8, 62, 60, 12, static_cast<WORD>(-1), 0x0082, L"Cl\u00e9 API");
+	dialog.item(labelStyle, 8, 62, 60, 12, static_cast<WORD>(-1), 0x0082, tr_w(L"API Key", L"Cl\u00e9 API"));
 	dialog.item(editStyle | ES_PASSWORD, 72, 60, 196, 14, 104, 0x0081, L"");
-	dialog.item(labelStyle, 8, 80, 60, 12, static_cast<WORD>(-1), 0x0082, L"Consigne");
+	dialog.item(labelStyle, 8, 80, 60, 12, static_cast<WORD>(-1), 0x0082, tr_w(L"Prompt", L"Consigne"));
 	dialog.item(multiEditStyle, 72, 78, 196, 52, 105, 0x0081, L"");
-	dialog.item(WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON, 112, 142, 70, 16, IDOK, 0x0080, L"Enregistrer");
-	dialog.item(WS_CHILD | WS_VISIBLE | WS_TABSTOP, 190, 142, 70, 16, IDCANCEL, 0x0080, L"Annuler");
+	dialog.item(WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON, 112, 142, 70, 16, IDOK, 0x0080, tr_w(L"Save", L"Enregistrer"));
+	dialog.item(WS_CHILD | WS_VISIBLE | WS_TABSTOP, 190, 142, 70, 16, IDCANCEL, 0x0080, tr_w(L"Cancel", L"Annuler"));
 
 	dialog.align();
 	const INT_PTR answer = DialogBoxIndirectParamW(
@@ -882,15 +904,15 @@ bool ask_request(XAP_Frame * frame, std::string & question)
 	dialog.word(128);
 	dialog.word(0);
 	dialog.word(0);
-	dialog.wide(L"Demande \u00e0 l'assistant");
+	dialog.wide(tr_w(L"Ask the assistant", L"Demande \u00e0 l'assistant"));
 
 	const DWORD labelStyle = WS_CHILD | WS_VISIBLE;
 	const DWORD editStyle = WS_CHILD | WS_VISIBLE | WS_BORDER | WS_TABSTOP
 		| ES_MULTILINE | ES_AUTOVSCROLL | WS_VSCROLL | ES_WANTRETURN;
-	dialog.item(labelStyle, 8, 8, 80, 12, static_cast<WORD>(-1), 0x0082, L"Demande");
+	dialog.item(labelStyle, 8, 8, 80, 12, static_cast<WORD>(-1), 0x0082, tr_w(L"Request", L"Demande"));
 	dialog.item(editStyle, 8, 22, 260, 68, 201, 0x0081, L"");
-	dialog.item(WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON, 112, 100, 70, 16, IDOK, 0x0080, L"Envoyer");
-	dialog.item(WS_CHILD | WS_VISIBLE | WS_TABSTOP, 190, 100, 70, 16, IDCANCEL, 0x0080, L"Annuler");
+	dialog.item(WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON, 112, 100, 70, 16, IDOK, 0x0080, tr_w(L"Send", L"Envoyer"));
+	dialog.item(WS_CHILD | WS_VISIBLE | WS_TABSTOP, 190, 100, 70, 16, IDCANCEL, 0x0080, tr_w(L"Cancel", L"Annuler"));
 
 	dialog.align();
 	const INT_PTR answer = DialogBoxIndirectParamW(
@@ -980,13 +1002,13 @@ bool review_proposal(XAP_Frame * frame, const std::string & proposal)
 	dialog.word(420);
 	dialog.word(0);
 	dialog.word(0);
-	dialog.wide(L"Proposition de l'assistant");
+	dialog.wide(tr_w(L"Assistant proposal", L"Proposition de l'assistant"));
 
 	const DWORD pageStyle = WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | WS_TABSTOP
 		| ES_MULTILINE | ES_AUTOVSCROLL | ES_READONLY | ES_WANTRETURN;
 	dialog.item(pageStyle, 8, 8, 304, 380, 301, 0x0081, L"");
-	dialog.item(WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON, 168, 396, 70, 16, IDOK, 0x0080, L"Accepter");
-	dialog.item(WS_CHILD | WS_VISIBLE | WS_TABSTOP, 244, 396, 70, 16, IDCANCEL, 0x0080, L"Refuser");
+	dialog.item(WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON, 168, 396, 70, 16, IDOK, 0x0080, tr_w(L"Accept", L"Accepter"));
+	dialog.item(WS_CHILD | WS_VISIBLE | WS_TABSTOP, 244, 396, 70, 16, IDCANCEL, 0x0080, tr_w(L"Decline", L"Refuser"));
 
 	dialog.align();
 	const INT_PTR answer = DialogBoxIndirectParamW(

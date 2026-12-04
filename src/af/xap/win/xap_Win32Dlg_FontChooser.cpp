@@ -202,7 +202,7 @@ void XAP_Win32Dialog_FontChooser::runModal(XAP_Frame * pFrame)
 //		bool bWasSizeValid = !m_sFontSize.empty();
 		char bufSize[10];
 		if (bIsSizeValid)
-			sprintf(bufSize,"%dpt",(cf.iPointSize/10));
+			snprintf(bufSize, sizeof(bufSize), "%dpt", (cf.iPointSize/10));
 		else
 			bufSize[0] = 0;
 
@@ -245,7 +245,7 @@ void XAP_Win32Dialog_FontChooser::runModal(XAP_Frame * pFrame)
 		}
 
 		char bufColor[10];
-		sprintf(bufColor,"%02x%02x%02x",GetRValue(cf.rgbColors),
+		snprintf(bufColor, sizeof(bufColor), "%02x%02x%02x", GetRValue(cf.rgbColors),
 				GetGValue(cf.rgbColors),GetBValue(cf.rgbColors));
 		bool bWasColorValid = !m_sColor.empty();
 
