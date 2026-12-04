@@ -6,10 +6,8 @@
 # Enchant/Hunspell. NSIS 3.13 est ensuite compilé sur Ubuntu :
 # les stubs viennent de l'archive officielle, makensis est natif.
 # Un push sur main remplace l'installateur de la release v3.1-windows.
-# La signature publique passe par SignPath.io, avec le certificat de la
-# SignPath Foundation. GitHub Actions soumet l'installateur ; la clé
-# reste dans le module de SignPath. Un PKCS#12 n'est utilisé que s'il
-# est encore exportable.
+# Si WINDOWS_CERT_BASE64 et WINDOWS_CERT_PASSWORD sont définis,
+# l'exécutable et l'installateur sont signés en Authenticode (PKCS#12).
 
 name: Installateur Windows
 
@@ -362,8 +360,6 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: write
-    outputs:
-      signpath_artifact_id: ${{ steps.signpath-artifact.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v6
 
@@ -454,16 +450,8 @@ jobs:
           path: dist/AbiWord-*-windows-x64-setup.exe
           retention-days: 30
 
-      - uses: actions/upload-artifact@v7
-        id: signpath-artifact
-        with:
-          name: AbiWord-setup-for-signpath
-          path: ${{ env.SETUP }}
-          archive: false
-          retention-days: 30
-
       - name: Publier l'installateur
-        if: ${{ (github.ref == 'refs/heads/main' || github.event_name == 'release') && (vars.SIGNPATH_ORGANIZATION_ID == '' || vars.SIGNPATH_PROJECT_SLUG == '' || vars.SIGNPATH_POLICY_SLUG == '') }}
+        if: github.ref == 'refs/heads/main' || github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_SHA: ${{ github.sha }}
@@ -471,55 +459,3 @@ jobs:
           RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || 'v3.1-windows' }}
           UPDATE_NOTES: ${{ github.ref == 'refs/heads/main' && 'yes' || 'no' }}
         run: bash packaging/windows/publish-installer.sh
-
-  sign:
-    name: Signature SignPath
-    needs: [tests, compile, tests-windows, installer]
-    if: ${{ (github.ref == 'refs/heads/main' || github.event_name == 'release') && vars.SIGNPATH_ORGANIZATION_ID != '' && vars.SIGNPATH_PROJECT_SLUG != '' && vars.SIGNPATH_POLICY_SLUG != '' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      actions: read
-      contents: write
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Vérifier le jeton SignPath
-        env:
-          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
-        run: |
-          if [[ -z "${SIGNPATH_API_TOKEN:-}" ]]; then
-            echo "Le secret SIGNPATH_API_TOKEN est absent." >&2
-            exit 1
-          fi
-
-      - name: Soumettre l'installateur à SignPath
-        id: signpath
-        uses: signpath/github-action-submit-signing-request@v3
-        with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
-          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
-          github-artifact-id: ${{ needs.installer.outputs.signpath_artifact_id }}
-          wait-for-completion: true
-          wait-for-completion-timeout-in-seconds: 2400
-          output-artifact-directory: ${{ github.workspace }}/dist/signed
-
-      - name: Publier l'installateur signé
-        if: github.ref == 'refs/heads/main' || github.event_name == 'release'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SOURCE_SHA: ${{ github.sha }}
-          INSTALLER_SIGNED: yes
-          RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || 'v3.1-windows' }}
-          UPDATE_NOTES: ${{ github.ref == 'refs/heads/main' && 'yes' || 'no' }}
-        run: |
-          setup=$(find dist/signed -type f -name 'AbiWord-*-windows-x64-setup.exe' -print -quit)
-          if [[ -z "$setup" ]]; then
-            echo "installateur signé introuvable" >&2
-            find dist/signed -print >&2 || true
-            exit 1
-          fi
-          export SETUP="$setup"
-          bash packaging/windows/publish-installer.sh

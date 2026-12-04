@@ -51,12 +51,7 @@ if signed:
     notes = notes.replace(
         "L'installateur n'est pas signé.",
         "L'installateur est signé (Authenticode SHA-256, horodaté).")
-policy = (
-    "Code signing policy : Free code signing provided by SignPath.io, "
-    "certificate by SignPath Foundation."
-)
-if "Code signing policy" not in notes:
-    notes = notes.rstrip() + "\n\n" + policy + "\n"
+notes = re.sub(r"\n*Code signing policy :[^\n]*SignPath[^\n]*\n?", "\n", notes)
 if n_src != 1 or n_file != 1 or n_hash != 1:
     raise SystemExit("notes de release : lignes de l'installateur introuvables")
 open("/tmp/release-notes.md", "w", encoding="utf-8").write(notes)

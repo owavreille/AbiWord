@@ -48,29 +48,15 @@ L'import `.doc` lit ces documents par wv 1.2.9. Le plancher d'API reste celui de
 demande les droits d'administrateur parce qu'il copie les fichiers dans
 `Program Files`.
 
-La signature Authenticode demandée est celle de SignPath. Le détail est
-dans la section Code signing policy. Un ancien certificat exportable peut
-encore être fourni par `WINDOWS_CERT_BASE64` et `WINDOWS_CERT_PASSWORD`.
-
-## Code signing policy
-
-Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+La signature Authenticode de l'exécutable et de l'installateur peut être
+appliquée via un certificat PKCS#12 fourni par `WINDOWS_CERT_BASE64` et
+`WINDOWS_CERT_PASSWORD`, ou manuellement après construction.
 
 L'installateur Windows est construit depuis ce dépôt par le workflow
 public [Installateur Windows](.github/workflows/windows-installer.yml),
-sur des machines hébergées par GitHub. GitHub Actions envoie ce fichier
-à SignPath. Le certificat est délivré à SignPath Foundation, qui en est
-l'éditeur affiché. Chaque demande de signature est approuvée à la main
-par l'approbateur. Le tableau ci-dessus indique `non signée` tant que
-SignPath n'a pas ouvert l'accès. Les bibliothèques tierces voyagent dans
+sur des machines hébergées par GitHub. Les bibliothèques tierces voyagent dans
 l'installateur avec la signature de leur propre projet, lorsqu'elles en
 ont une. `abiword.exe` porte le nom de produit AbiWord et la version 3.1.0.
-
-- Auteur : [owavreille](https://github.com/owavreille), seul accès en écriture sur `main`
-- Relecteur : [owavreille](https://github.com/owavreille). Une contribution extérieure passe par une pull request
-- Approbateur : [owavreille](https://github.com/owavreille), pour chaque demande de signature
-
-This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
 
 L'assistant de langage et la collaboration TCP n'ouvrent une connexion que lorsque l'utilisateur les lance.
 
