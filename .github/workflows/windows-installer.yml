@@ -69,6 +69,52 @@ jobs:
             exit "$status"
           fi
 
+  sanitizers:
+    name: Tests ASan / UBSan
+    runs-on: ubuntu-latest
+    container: fedora:45
+    timeout-minutes: 120
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Installer les dépendances et sanitizers
+        run: |
+          dnf install -y --setopt=install_weak_deps=False \
+            autoconf automake libtool gettext-devel autoconf-archive \
+            pkgconf-pkg-config pkgconf-m4 \
+            make gcc gcc-c++ libasan libubsan \
+            boost-devel fribidi-devel glib2-devel libgsf-devel \
+            wv-devel libxslt-devel libxml2-devel \
+            gtk3-devel cairo-devel pango-devel librsvg2-devel \
+            goffice-devel enchant2-devel \
+            libjpeg-turbo-devel libpng-devel zlib-devel pcre2-devel \
+            libcurl-devel \
+            xorg-x11-server-Xvfb
+
+      - name: Compiler et lancer la suite sous ASan/UBSan
+        env:
+          CFLAGS: -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer
+          CXXFLAGS: -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer
+          LDFLAGS: -fsanitize=address,undefined
+          ASAN_OPTIONS: detect_leaks=0:halt_on_error=1:print_stats=1
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=0
+        run: |
+          NOCONFIGURE=1 ./autogen.sh
+          mkdir -p build-sanitizers
+          cd build-sanitizers
+          ../configure --enable-plugins="opendocument openxml sdw llm"
+          make -j"$(nproc)"
+          set +e
+          xvfb-run -a make check
+          status=$?
+          set -e
+          if [ "$status" -ne 0 ]; then
+            echo "----- test-suite.log (ASan/UBSan) -----"
+            find . -name test-suite.log -exec tail -n 250 {} + || true
+            exit "$status"
+          fi
+
   compile:
     name: Compilation MinGW
     runs-on: ubuntu-latest
@@ -132,6 +178,7 @@ jobs:
           WINDRES: x86_64-w64-mingw32-windres
           CFLAGS: -O2 -g -fstack-protector-strong -D_FORTIFY_SOURCE=2
           CXXFLAGS: -O2 -g -fstack-protector-strong -D_FORTIFY_SOURCE=2
+          LDFLAGS: -Wl,--nxcompat -Wl,--dynamicbase -Wl,--high-entropy-va
         run: |
           NOCONFIGURE=1 ./autogen.sh
           mkdir -p build

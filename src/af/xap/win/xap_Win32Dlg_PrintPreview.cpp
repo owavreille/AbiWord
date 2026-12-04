@@ -36,6 +36,7 @@
 #include "xap_Win32App.h"
 #include "xap_Win32FrameImpl.h"
 #include "xap_DialogFactory.h"
+#include "xap_Strings.h"
 #include "gr_Win32Graphics.h"
 #include "fp_PageSize.h"
 #include "fv_View.h"
@@ -741,7 +742,24 @@ static bool s_runPrintPreviewWindow(XAP_Frame * pFrame, const std::wstring & doc
 	const int winX = rcWork.left + (workW - winW) / 2;
 	const int winY = rcWork.top + (workH - winH) / 2;
 
-	std::wstring title = L"Aper\u00e7u avant impression";
+	const XAP_StringSet * pSS = pWin32App->getStringSet();
+	const char * lang = pSS ? pSS->getLanguageName() : nullptr;
+	const bool isFrench = (lang && strncmp(lang, "fr", 2) == 0);
+
+	auto localizeOr = [pSS](XAP_String_Id id, const wchar_t * fallback) -> std::wstring {
+		std::string utf8;
+		if (pSS && pSS->getValueUTF8(id, utf8) && !utf8.empty())
+		{
+			UT_Win32LocaleString ws;
+			ws.fromUTF8(utf8.c_str());
+			if (ws.c_str() && ws.c_str()[0])
+				return std::wstring(ws.c_str());
+		}
+		return std::wstring(fallback);
+	};
+
+	std::wstring title = localizeOr(XAP_STRING_ID_DLG_UP_PrintPreviewTitle,
+		isFrench ? L"Aper\u00e7u avant impression" : L"Print Preview");
 	if (!docTitle.empty())
 	{
 		title += L" \u2014 ";
@@ -785,13 +803,18 @@ static bool s_runPrintPreviewWindow(XAP_Frame * pFrame, const std::wstring & doc
 	st.uiFont = CreateFontIndirectW(&lf);
 
 	HINSTANCE hInst = pWin32App->getInstance();
-	st.btnPrev = CreateWindowW(L"BUTTON", L"\u25c0 Pr\u00e9c\u00e9dent",
+	const std::wstring lblPrev = isFrench ? L"\u25c0 Pr\u00e9c\u00e9dent" : L"\u25c0 Previous";
+	const std::wstring lblNext = isFrench ? L"Suivant \u25b6" : L"Next \u25b6";
+	const std::wstring lblFit = isFrench ? L"Ajuster" : L"Fit";
+	const std::wstring lblClose = localizeOr(XAP_STRING_ID_DLG_Close, isFrench ? L"Fermer" : L"Close");
+
+	st.btnPrev = CreateWindowW(L"BUTTON", lblPrev.c_str(),
 		WS_CHILD | WS_VISIBLE | WS_TABSTOP, 0, 0, 0, 0, hwnd,
 		reinterpret_cast<HMENU>(static_cast<UINT_PTR>(IDC_PREV_PAGE)), hInst, nullptr);
 	st.lblPage = CreateWindowW(L"STATIC", L"Page 1 / 1",
 		WS_CHILD | WS_VISIBLE | SS_CENTER, 0, 0, 0, 0, hwnd,
 		reinterpret_cast<HMENU>(static_cast<UINT_PTR>(IDC_PAGE_LABEL)), hInst, nullptr);
-	st.btnNext = CreateWindowW(L"BUTTON", L"Suivant \u25b6",
+	st.btnNext = CreateWindowW(L"BUTTON", lblNext.c_str(),
 		WS_CHILD | WS_VISIBLE | WS_TABSTOP, 0, 0, 0, 0, hwnd,
 		reinterpret_cast<HMENU>(static_cast<UINT_PTR>(IDC_NEXT_PAGE)), hInst, nullptr);
 	st.btnZoomOut = CreateWindowW(L"BUTTON", L"\u2212",
@@ -803,13 +826,13 @@ static bool s_runPrintPreviewWindow(XAP_Frame * pFrame, const std::wstring & doc
 	st.btnZoomIn = CreateWindowW(L"BUTTON", L"+",
 		WS_CHILD | WS_VISIBLE | WS_TABSTOP, 0, 0, 0, 0, hwnd,
 		reinterpret_cast<HMENU>(static_cast<UINT_PTR>(IDC_ZOOM_IN)), hInst, nullptr);
-	st.btnFit = CreateWindowW(L"BUTTON", L"Ajuster",
+	st.btnFit = CreateWindowW(L"BUTTON", lblFit.c_str(),
 		WS_CHILD | WS_VISIBLE | WS_TABSTOP, 0, 0, 0, 0, hwnd,
 		reinterpret_cast<HMENU>(static_cast<UINT_PTR>(IDC_ZOOM_FIT)), hInst, nullptr);
 	st.btn100 = CreateWindowW(L"BUTTON", L"100 %",
 		WS_CHILD | WS_VISIBLE | WS_TABSTOP, 0, 0, 0, 0, hwnd,
 		reinterpret_cast<HMENU>(static_cast<UINT_PTR>(IDC_ZOOM_100)), hInst, nullptr);
-	st.btnClose = CreateWindowW(L"BUTTON", L"Fermer",
+	st.btnClose = CreateWindowW(L"BUTTON", lblClose.c_str(),
 		WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON, 0, 0, 0, 0, hwnd,
 		reinterpret_cast<HMENU>(static_cast<UINT_PTR>(IDC_CLOSE_PREVIEW)), hInst, nullptr);
 

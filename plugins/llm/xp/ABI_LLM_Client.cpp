@@ -362,8 +362,8 @@ std::string abi_llm_request_url(const ABI_LLM_Settings & incoming)
 		&& url.find("generativelanguage.googleapis.com") != std::string::npos
 		&& url.find(settings.model) == std::string::npos)
 		url = default_endpoint(settings);
-	if (provider == "gemini" && !settings.apiKey.empty() && url.find("key=") == std::string::npos)
-		url += (url.find('?') == std::string::npos ? "?key=" : "&key=") + settings.apiKey;
+	// Never append ?key=... to the URL: Gemini authenticates via the
+	// x-goog-api-key header, keeping the secret out of proxy/HTTP logs.
 	return url;
 }
 

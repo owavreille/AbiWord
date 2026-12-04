@@ -76,8 +76,8 @@ int main()
 	gemini.provider = "gemini";
 	gemini.apiKey = "clef";
 	expect_eq(abi_llm_request_url(gemini),
-		  "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=clef",
-		  "Gemini place le modele et la cle dans l'adresse");
+		  "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",
+		  "Gemini place le modele dans l'adresse sans exposer la cle");
 	const std::string geminiBody = abi_llm_request_json(gemini, "Suite");
 	expect_has(geminiBody, "\"contents\":[{\"parts\":[{\"text\":", "le corps Gemini");
 	expect(geminiBody.find("clef") == std::string::npos, "la cle Gemini reste hors du corps");

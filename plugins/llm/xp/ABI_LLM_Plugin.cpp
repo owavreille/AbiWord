@@ -40,6 +40,10 @@
 
 #ifdef TOOLKIT_WIN
 #include <windows.h>
+#include <wincrypt.h>
+#ifndef CRYPTPROTECT_UI_FORBIDDEN
+#define CRYPTPROTECT_UI_FORBIDDEN 0x1
+#endif
 #include "xap_Win32FrameImpl.h"
 #endif
 
@@ -56,7 +60,7 @@ ABI_PLUGIN_DECLARE("LLM")
 namespace {
 
 const char * MENU_LABEL = "Assistant &LLM";
-const char * MENU_TOOLTIP = "Configurer le fournisseur, le modele et la cle";
+const char * MENU_TOOLTIP = "Configurer le fournisseur, le mod\xc3\xa8le et la cl\xc3\xa9";
 const char * CONFIG_METHOD = "llmConfigureAction";
 const char * ASK_METHOD = "llmAskAction";
 const char * STANDARD_TOOLBAR = "FileEditOps";
@@ -111,6 +115,134 @@ std::string pref_or_empty(XAP_PrefsScheme * prefs, const char * key)
 	return std::string();
 }
 
+#ifdef TOOLKIT_WIN
+const char * DPAPI_PREFIX = "dpapi:";
+
+std::string hex_encode(const BYTE * data, DWORD len)
+{
+	static const char kHex[] = "0123456789abcdef";
+	std::string out;
+	out.reserve(static_cast<size_t>(len) * 2);
+	for (DWORD i = 0; i < len; ++i)
+	{
+		out.push_back(kHex[(data[i] >> 4) & 0x0F]);
+		out.push_back(kHex[data[i] & 0x0F]);
+	}
+	return out;
+}
+
+bool hex_decode(const std::string & hex, std::vector<BYTE> & out)
+{
+	if ((hex.size() & 1) != 0)
+		return false;
+	out.clear();
+	out.reserve(hex.size() / 2);
+	auto nibble = [](char c) -> int {
+		if (c >= '0' && c <= '9') return c - '0';
+		if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+		if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+		return -1;
+	};
+	for (size_t i = 0; i < hex.size(); i += 2)
+	{
+		const int hi = nibble(hex[i]);
+		const int lo = nibble(hex[i + 1]);
+		if (hi < 0 || lo < 0)
+			return false;
+		out.push_back(static_cast<BYTE>((hi << 4) | lo));
+	}
+	return true;
+}
+
+std::string protect_api_key(const std::string & plain)
+{
+	if (plain.empty())
+		return std::string();
+
+	typedef BOOL (WINAPI * CryptProtectDataFn)(
+		DATA_BLOB *, LPCWSTR, DATA_BLOB *, PVOID,
+		CRYPTPROTECT_PROMPTSTRUCT *, DWORD, DATA_BLOB *);
+
+	HMODULE crypt32 = LoadLibraryW(L"crypt32.dll");
+	if (!crypt32)
+		return plain;
+	CryptProtectDataFn fn = reinterpret_cast<CryptProtectDataFn>(
+		GetProcAddress(crypt32, "CryptProtectData"));
+	if (!fn)
+	{
+		FreeLibrary(crypt32);
+		return plain;
+	}
+
+	DATA_BLOB inBlob;
+	inBlob.cbData = static_cast<DWORD>(plain.size());
+	inBlob.pbData = reinterpret_cast<BYTE *>(const_cast<char *>(plain.data()));
+	DATA_BLOB outBlob;
+	outBlob.cbData = 0;
+	outBlob.pbData = nullptr;
+
+	std::string encoded = plain;
+	if (fn(&inBlob, L"AbiWord-LLM-API-Key", nullptr, nullptr, nullptr,
+		   CRYPTPROTECT_UI_FORBIDDEN, &outBlob) && outBlob.pbData)
+	{
+		encoded = std::string(DPAPI_PREFIX) + hex_encode(outBlob.pbData, outBlob.cbData);
+		LocalFree(outBlob.pbData);
+	}
+	FreeLibrary(crypt32);
+	return encoded;
+}
+
+std::string unprotect_api_key(const std::string & stored, bool & wasPlaintext)
+{
+	wasPlaintext = false;
+	if (stored.empty())
+		return std::string();
+	const size_t prefixLen = std::char_traits<char>::length(DPAPI_PREFIX);
+	if (stored.compare(0, prefixLen, DPAPI_PREFIX) != 0)
+	{
+		wasPlaintext = true;
+		return stored;
+	}
+
+	std::vector<BYTE> cipher;
+	if (!hex_decode(stored.substr(prefixLen), cipher) || cipher.empty())
+		return std::string();
+
+	typedef BOOL (WINAPI * CryptUnprotectDataFn)(
+		DATA_BLOB *, LPWSTR *, DATA_BLOB *, PVOID,
+		CRYPTPROTECT_PROMPTSTRUCT *, DWORD, DATA_BLOB *);
+
+	HMODULE crypt32 = LoadLibraryW(L"crypt32.dll");
+	if (!crypt32)
+		return std::string();
+	CryptUnprotectDataFn fn = reinterpret_cast<CryptUnprotectDataFn>(
+		GetProcAddress(crypt32, "CryptUnprotectData"));
+	if (!fn)
+	{
+		FreeLibrary(crypt32);
+		return std::string();
+	}
+
+	DATA_BLOB inBlob;
+	inBlob.cbData = static_cast<DWORD>(cipher.size());
+	inBlob.pbData = cipher.data();
+	DATA_BLOB outBlob;
+	outBlob.cbData = 0;
+	outBlob.pbData = nullptr;
+
+	std::string plain;
+	if (fn(&inBlob, nullptr, nullptr, nullptr, nullptr,
+		   CRYPTPROTECT_UI_FORBIDDEN, &outBlob) && outBlob.pbData)
+	{
+		plain.assign(reinterpret_cast<const char *>(outBlob.pbData), outBlob.cbData);
+		SecureZeroMemory(outBlob.pbData, outBlob.cbData);
+		LocalFree(outBlob.pbData);
+	}
+	FreeLibrary(crypt32);
+	return plain;
+}
+#endif
+
 ABI_LLM_Settings load_settings()
 {
 	XAP_PrefsScheme * prefs = scheme();
@@ -118,7 +250,23 @@ ABI_LLM_Settings load_settings()
 	settings.provider = pref_or_empty(prefs, KEY_PROVIDER);
 	settings.endpoint = pref_or_empty(prefs, KEY_ENDPOINT);
 	settings.model = pref_or_empty(prefs, KEY_MODEL);
-	settings.apiKey = pref_or_empty(prefs, KEY_API);
+	const std::string storedKey = pref_or_empty(prefs, KEY_API);
+#ifdef TOOLKIT_WIN
+	bool migratePlaintext = false;
+	settings.apiKey = unprotect_api_key(storedKey, migratePlaintext);
+	if (migratePlaintext && prefs && !settings.apiKey.empty())
+	{
+		const std::string protectedKey = protect_api_key(settings.apiKey);
+		if (protectedKey != storedKey)
+		{
+			prefs->setValue(KEY_API, protectedKey);
+			if (XAP_Prefs * root = XAP_App::getApp()->getPrefs())
+				root->savePrefsFile();
+		}
+	}
+#else
+	settings.apiKey = storedKey;
+#endif
 	settings.prompt = pref_or_empty(prefs, KEY_PROMPT);
 	abi_llm_apply_defaults(settings);
 	return settings;
@@ -133,7 +281,11 @@ void save_settings(const ABI_LLM_Settings & settings)
 	prefs->setValue(KEY_PROVIDER, settings.provider);
 	prefs->setValue(KEY_ENDPOINT, settings.endpoint);
 	prefs->setValue(KEY_MODEL, settings.model);
+#ifdef TOOLKIT_WIN
+	prefs->setValue(KEY_API, protect_api_key(settings.apiKey));
+#else
 	prefs->setValue(KEY_API, settings.apiKey);
+#endif
 	prefs->setValue(KEY_PROMPT, settings.prompt);
 	root->savePrefsFile();
 }
@@ -665,9 +817,9 @@ bool ask_settings(XAP_Frame * frame, ABI_LLM_Settings & settings)
 	dialog.item(editStyle, 72, 6, 196, 14, 101, 0x0081, L"");
 	dialog.item(labelStyle, 8, 26, 60, 12, static_cast<WORD>(-1), 0x0082, L"Adresse");
 	dialog.item(editStyle, 72, 24, 196, 14, 102, 0x0081, L"");
-	dialog.item(labelStyle, 8, 44, 60, 12, static_cast<WORD>(-1), 0x0082, L"Modele");
+	dialog.item(labelStyle, 8, 44, 60, 12, static_cast<WORD>(-1), 0x0082, L"Mod\u00e8le");
 	dialog.item(editStyle, 72, 42, 196, 14, 103, 0x0081, L"");
-	dialog.item(labelStyle, 8, 62, 60, 12, static_cast<WORD>(-1), 0x0082, L"Cle API");
+	dialog.item(labelStyle, 8, 62, 60, 12, static_cast<WORD>(-1), 0x0082, L"Cl\u00e9 API");
 	dialog.item(editStyle | ES_PASSWORD, 72, 60, 196, 14, 104, 0x0081, L"");
 	dialog.item(labelStyle, 8, 80, 60, 12, static_cast<WORD>(-1), 0x0082, L"Consigne");
 	dialog.item(multiEditStyle, 72, 78, 196, 52, 105, 0x0081, L"");
@@ -730,7 +882,7 @@ bool ask_request(XAP_Frame * frame, std::string & question)
 	dialog.word(128);
 	dialog.word(0);
 	dialog.word(0);
-	dialog.wide(L"Demande a l'assistant");
+	dialog.wide(L"Demande \u00e0 l'assistant");
 
 	const DWORD labelStyle = WS_CHILD | WS_VISIBLE;
 	const DWORD editStyle = WS_CHILD | WS_VISIBLE | WS_BORDER | WS_TABSTOP
