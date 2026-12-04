@@ -1061,10 +1061,11 @@ UT_go_file_open_impl (char const *uri, GError **err)
 		*err = nullptr;
 	g_return_val_if_fail (uri != nullptr, nullptr);
 
-	if (uri[0] == G_DIR_SEPARATOR) {
-		g_warning ("Got plain filename %s in UT_go_file_open.", uri);
+	/* A local path is not a URI. On Windows it starts with a drive
+	 * letter, so a leading separator is not enough to recognize it.
+	 * Callers pass both forms; open the path directly. */
+	if (!UT_go_path_is_uri (uri))
 		return open_plain_file (uri, err);
-	}
 
 	filename = UT_go_filename_from_uri (uri);
 	if (filename) {

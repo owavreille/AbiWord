@@ -857,8 +857,7 @@ AP_Win32Dialog_Options_Document::~AP_Win32Dialog_Options_Document()
 */	
 BOOL AP_Win32Dialog_Options_Document::_onCommand(HWND hWnd, WPARAM wParam, LPARAM /*lParam*/)
 {
-	WORD wId = LOWORD(wParam);	
-	AP_Win32Dialog_Options*	 pParent=  (AP_Win32Dialog_Options*)getContainer();	
+	WORD wId = LOWORD(wParam);
 	BOOL bChecked;	
 	
 	switch (wId)

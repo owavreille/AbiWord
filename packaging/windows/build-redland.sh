@@ -16,6 +16,15 @@ fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
+# libtool avertit si « file » n'a pas le préfixe de l'hôte. libgcrypt-config
+# appelle fgrep, que GNU grep signale comme obsolète.
+hosttools="$work/hosttools"
+mkdir -p "$hosttools"
+ln -s "$(command -v file)" "$hosttools/x86_64-w64-mingw32-file"
+printf '%s\n' '#!/bin/sh' 'exec grep -F "$@"' > "$hosttools/fgrep"
+chmod +x "$hosttools/fgrep"
+export PATH="$hosttools:$PATH"
+
 fetch() {
 	local url=$1
 	local name=$2
@@ -67,6 +76,11 @@ text = text.replace(
 ).replace(
     'because gtk-doc >= 1.3 is not found." >&2;}',
     'because gtk-doc >= 1.3 is not found." >&2;}; fi',
+)
+# Autoconf 2.71 écrit l'avertissement gtk-doc avec printf et une variable.
+text = text.replace(
+    "WARNING:\n  You will not be able to create source packages with 'make dist'\n  because $gtk_doc_requires is not found.",
+    "NOTE:\n  gtk-doc is absent; this cross compile does not build source packages.",
 )
 cfg.write_text(text)
 PY

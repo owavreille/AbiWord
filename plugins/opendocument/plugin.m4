@@ -1,7 +1,7 @@
 
 #opendocument_pkgs="$gsf_req redland >= 1.0.10 rasqal >= 0.9.17"
 
-opendocument_pkgs="$gsf_req"
+opendocument_pkgs="$gsf_req gio-2.0"
 opendocument_optional_pkgs="redland >= 1.0.10 rasqal >= 0.9.17"
 opendocument_deps="no"
 

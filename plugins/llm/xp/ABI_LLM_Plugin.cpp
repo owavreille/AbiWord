@@ -192,7 +192,7 @@ std::string protect_api_key(const std::string & plain)
 	if (!crypt32)
 		return plain;
 	CryptProtectDataFn fn = reinterpret_cast<CryptProtectDataFn>(
-		GetProcAddress(crypt32, "CryptProtectData"));
+		reinterpret_cast<void *>(GetProcAddress(crypt32, "CryptProtectData")));
 	if (!fn)
 	{
 		FreeLibrary(crypt32);
@@ -241,7 +241,7 @@ std::string unprotect_api_key(const std::string & stored, bool & wasPlaintext)
 	if (!crypt32)
 		return std::string();
 	CryptUnprotectDataFn fn = reinterpret_cast<CryptUnprotectDataFn>(
-		GetProcAddress(crypt32, "CryptUnprotectData"));
+		reinterpret_cast<void *>(GetProcAddress(crypt32, "CryptUnprotectData")));
 	if (!fn)
 	{
 		FreeLibrary(crypt32);

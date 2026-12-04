@@ -48,6 +48,7 @@ jobs:
           CFLAGS: -O2 -g -fstack-protector-strong -D_FORTIFY_SOURCE=2
           CXXFLAGS: -O2 -g -fstack-protector-strong -D_FORTIFY_SOURCE=2
           LDFLAGS: -Wl,-z,relro,-z,now
+          NO_AT_BRIDGE: 1
         run: |
           NOCONFIGURE=1 ./autogen.sh
           mkdir -p build-linux
@@ -85,6 +86,8 @@ jobs:
           echo "DEB=$deb" >> "$GITHUB_ENV"
 
       - name: Vérifier l'installation du .deb et la conversion CLI
+        env:
+          NO_AT_BRIDGE: 1
         run: |
           sudo apt-get install -y "./$DEB"
           which abiword

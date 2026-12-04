@@ -117,6 +117,7 @@ PKG_CHECK_EXISTS(cairo >= 1.10, [gtk_req="$gtk_req cairo-fc"],[])
 gtk_pkgs="
   ${cairo_req}
   ${gtk_req}
+  gmodule-2.0
   ${goffice_req}
 "
 
@@ -1054,7 +1055,7 @@ if test "$PLATFORM" = "unix" && test "$cross_compiling" != "yes"; then
 	AC_CHECK_PROG(VALGRIND, valgrind, valgrind)
 	AC_CHECK_HEADERS(valgrind/memcheck.h)
 	if test "$VALGRIND" = ""; then
-		AC_MSG_WARN([Valgrind is missing. UnitTesting will run without])
+		AC_MSG_NOTICE([Valgrind is missing. UnitTesting will run without])
 	fi
 	if test "$VALGRIND" != ""; then
 dnl due to stupid m4 I had to double the [ and ] in the regexp

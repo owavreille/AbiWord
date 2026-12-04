@@ -22,7 +22,11 @@ fi
 if test "$enable_llm" = "yes" || \
    test "$llm_deps" = "yes"; then
 
-PKG_CHECK_MODULES(LLM,[libcurl])
+llm_pkgs="libcurl"
+if test "$TOOLKIT" = "gtk"; then
+	llm_pkgs="$llm_pkgs gtk+-3.0"
+fi
+PKG_CHECK_MODULES(LLM,[$llm_pkgs])
 
 test "$enable_llm" = "auto" && PLUGINS="$PLUGINS llm"
 

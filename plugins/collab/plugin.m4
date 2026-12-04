@@ -178,6 +178,9 @@ if test "$enable_collab_builtin" = "yes"; then
 AC_MSG_ERROR([collab plugin: static linking not supported])
 fi
 
+if test "$TOOLKIT" = "gtk"; then
+	collab_pkgs="$collab_pkgs gtk+-3.0"
+fi
 PKG_CHECK_MODULES(COLLAB,[ $collab_pkgs ])
 
 if test "$enable_collab_backend_fake" = "yes"; then

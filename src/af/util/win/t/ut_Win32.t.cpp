@@ -77,9 +77,9 @@ TFTEST_MAIN("Win32 DPAPI CryptProtectData round-trip")
 		return;
 
 	CryptProtectDataFn protectFn = reinterpret_cast<CryptProtectDataFn>(
-		GetProcAddress(crypt32, "CryptProtectData"));
+		reinterpret_cast<void *>(GetProcAddress(crypt32, "CryptProtectData")));
 	CryptUnprotectDataFn unprotectFn = reinterpret_cast<CryptUnprotectDataFn>(
-		GetProcAddress(crypt32, "CryptUnprotectData"));
+		reinterpret_cast<void *>(GetProcAddress(crypt32, "CryptUnprotectData")));
 	TFPASS(protectFn != nullptr);
 	TFPASS(unprotectFn != nullptr);
 
