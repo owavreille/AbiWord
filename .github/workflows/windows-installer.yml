@@ -210,17 +210,22 @@ jobs:
             "$PWD/build" \
             "$PWD/dist/windows-x86_64"
           mkdir -p "$PWD/dist/windows-tests"
-          for bin in \
-            build/src/wp/test/.libs/AbiWord-test.exe \
-            build/src/wp/test/AbiWord-test.exe \
-            build/plugins/llm/.libs/test_llm.exe \
-            build/plugins/llm/test_llm.exe \
-            build/plugins/collab/.libs/test_collab.exe \
-            build/plugins/collab/test_collab.exe; do
-            if [ -f "$bin" ]; then
-              cp "$bin" "$PWD/dist/windows-tests/"
+          # Libtool dépose le vrai binaire dans .libs/ et un lanceur du même
+          # nom à côté. Le lanceur ne retrouve plus .libs une fois copié seul.
+          copy_real_exe() {
+            local dir="$1" name="$2"
+            if [ -f "$dir/.libs/$name" ]; then
+              cp "$dir/.libs/$name" "$PWD/dist/windows-tests/"
+            elif [ -f "$dir/$name" ]; then
+              cp "$dir/$name" "$PWD/dist/windows-tests/"
+            else
+              echo "binaire de test introuvable : $dir/$name" >&2
+              exit 1
             fi
-          done
+          }
+          copy_real_exe build/src/wp/test AbiWord-test.exe
+          copy_real_exe build/plugins/llm test_llm.exe
+          copy_real_exe build/plugins/collab test_collab.exe
           find build/src/af/tf -name 'libabiword-*test*.dll' -exec cp {} "$PWD/dist/windows-tests/" \;
 
       - uses: actions/upload-artifact@v7
@@ -272,6 +277,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
           Copy-Item -Path 'dist/windows-tests/*' -Destination 'dist/windows-x86_64/bin/' -Force
           $binDir = (Resolve-Path 'dist/windows-x86_64/bin').Path
           $pluginDir = (Resolve-Path 'dist/windows-x86_64/lib/abiword-3.1/plugins').Path
@@ -303,7 +309,7 @@ jobs:
           <?xml version="1.0" encoding="UTF-8"?>
           <abiword template="false" styles="unlocked" xmlns:fo="http://www.w3.org/1999/XSL/Format" fileformat="1.1" version="3.1.90" xml:space="preserve" props="dom-dir:ltr; document-footnote-restart-section:0; document-endnote-type:numeric; document-endnote-place-enddoc:1; document-endnote-initial:1; lang:fr-FR; document-endnote-restart-section:0; document-footnote-restart-page:0; document-footnote-type:numeric; document-footnote-initial:1; document-endnote-place-endsection:0">
           <pagesize pagetype="A4" orientation="portrait" width="210.000000" height="297.000000" units="mm" page-scale="1.000000"/>
-          <section id="0" header="1" footer="2" props="page-margin-footer:0.5in; page-margin-header:0.5in; page-margin-right:1.0in; page-margin-left:1.0in; page-margin-top:1.0in; page-margin-bottom:1.0in">
+          <section header="1" footer="2" props="page-margin-footer:0.5in; page-margin-header:0.5in; page-margin-right:1.0in; page-margin-left:1.0in; page-margin-top:1.0in; page-margin-bottom:1.0in">
           <p><c props="font-weight:bold; font-size:16pt">Titre principal</c> et <c props="font-style:italic; font-size:10pt">sous-titre</c></p>
           <table>
           <cell props="left-attach:0; right-attach:1; top-attach:0; bot-attach:1"><p>A1</p></cell>
