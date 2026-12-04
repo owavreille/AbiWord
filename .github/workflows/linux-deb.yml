@@ -91,9 +91,14 @@ jobs:
           work=$(mktemp -d)
           cat > "$work/sample.abw" <<'EOF'
           <?xml version="1.0" encoding="UTF-8"?>
-          <abiword template="false" styles="unlocked" fileformat="1.1" version="3.1.90" xml:space="preserve" props="lang:fr-FR">
+          <abiword template="false" styles="unlocked" fileformat="1.1" version="3.1.90" xml:space="preserve">
+          <styles>
+          <s type="P" name="Normal" basedon="" followedby="Current Settings" props="font-family:Times New Roman; margin-top:0pt; margin-bottom:0pt; font-size:12pt"/>
+          </styles>
           <pagesize pagetype="A4" orientation="portrait" width="210.000000" height="297.000000" units="mm" page-scale="1.000000"/>
-          <section id="0"><p>Test paquet Debian AbiWord.</p></section>
+          <section>
+          <p style="Normal"><c>Test paquet Debian AbiWord.</c></p>
+          </section>
           </abiword>
           EOF
           xvfb-run -a abiword --to=docx --to-name="$work/sample.docx" "$work/sample.abw"
