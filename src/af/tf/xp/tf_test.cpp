@@ -26,16 +26,15 @@
  * Part of an automated testing framework.  See wvtest.h.
  */
 
-// XXX reenable on Windows after fixing it.
-#ifndef _WIN32
-
 #include "tf_test.h"
 
 #include <stdio.h>
 #include <string.h>
 #include <ctype.h>
+#ifndef _WIN32
 #include <unistd.h>
 #include <signal.h>
+#endif
 
 #include <cstdlib>
 
@@ -106,16 +105,20 @@ time_t& TF_Test::start_time()
 }
 
 
+#ifndef _WIN32
 void TF_Test::alarm_handler(int)
 {
     printf("\n! TF_Test  Current test took longer than %d seconds!  FAILED\n",
        MAX_TEST_TIME);
     abort();
 }
+#endif
 
 void TF_Test::pulse()
 {
+#ifndef _WIN32
     alarm(MAX_TEST_TIME);
+#endif
 }
 
 TF_Test::TF_Test(const char *_suite, const char *_descr,
@@ -144,7 +147,11 @@ static bool prefix_match(const char *s, const char * const *prefixes)
 {
     for (const char * const *prefix = prefixes; prefix && *prefix; prefix++)
     {
+#ifdef _WIN32
+        if (!_strnicmp(s, *prefix, strlen(*prefix)))
+#else
         if (!strncasecmp(s, *prefix, strlen(*prefix)))
+#endif
             return true;
     }
     return false;
@@ -156,9 +163,10 @@ int TF_Test::run(const char * const *prefixes, const char *suite)
     int old_valgrind_errs = 0, new_valgrind_errs;
     int old_valgrind_leaks = 0, new_valgrind_leaks;
 
+#ifndef _WIN32
     signal(SIGALRM, alarm_handler);
-    // signal(SIGALRM, SIG_IGN);
     alarm(MAX_TEST_TIME);
+#endif
     TF_Test::start_time() = time(nullptr);
 
     fails() = 0;
@@ -235,7 +243,9 @@ void TF_Test::start(const char *file, int line, const char *condstr)
 
 void TF_Test::check(bool cond)
 {
+#ifndef _WIN32
     alarm(MAX_TEST_TIME); // restart per-test timeout
+#endif
     if (!TF_Test::start_time()) {
         TF_Test::start_time() = time(nullptr);
     }
@@ -328,5 +338,3 @@ bool TF_Test::ensure_test_data(const char* file, std::string & path)
 
     return exists;
 }
-
-#endif /* _WIN32 */

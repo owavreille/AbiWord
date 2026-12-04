@@ -36,7 +36,19 @@
 
 #include "ut_types.h"
 
-class TF_Test
+/* The test library is its own DLL. ABI_EXPORT follows the main library,
+ * so the executable would try to export these symbols instead of importing them. */
+#ifdef _WIN32
+#  ifdef TF_TEST_BUILD
+#    define TF_EXPORT __declspec(dllexport)
+#  else
+#    define TF_EXPORT __declspec(dllimport)
+#  endif
+#else
+#  define TF_EXPORT
+#endif
+
+class TF_EXPORT TF_Test
 {
     typedef void MainFunc();
     const char *m_suite;
@@ -49,7 +61,9 @@ class TF_Test
     static int& runs();
     static time_t& start_time();
 
+#ifndef _WIN32
     static void alarm_handler(int sig) ABI_NORETURN;
+#endif
 public:
     TF_Test(const char *_suite, const char *_descr,
             const char *_idstr, MainFunc *_main);

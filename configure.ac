@@ -108,7 +108,9 @@ opt_pkgs=''
 # gtk deps
 cairo_req='cairo-pdf cairo-ps pangocairo'
 #
-gtk_req="gtk+-3.0 >= $GTK_VERSION_REQ gtk+-unix-print-3.0 librsvg-2.0 >= 2.59.0 pango >= 1.44"
+# 2.52 provides rsvg_handle_render_document and the intrinsic pixel size.
+# rsvg_handle_get_pixbuf_and_error arrives in 2.59; Ubuntu 24.04 ships 2.58.
+gtk_req="gtk+-3.0 >= $GTK_VERSION_REQ gtk+-unix-print-3.0 librsvg-2.0 >= 2.52.0 pango >= 1.44"
 dnl cairo-fc is needed but only available on cairo > 1.10
 dnl http://bugzilla.abisource.com/show_bug.cgi?id=13265
 PKG_CHECK_EXISTS(cairo >= 1.10, [gtk_req="$gtk_req cairo-fc"],[])

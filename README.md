@@ -131,7 +131,7 @@ affichée à part de la GPL.
 
 Le même workflow compile AbiWord en natif, dans Fedora 45, puis lance
 `make check` sous Xvfb. GTK 3.24 est requis (`gtk+-3.0 >= 3.24`,
-`librsvg-2.0 >= 2.59`, `pango >= 1.44`), avec GLib, libgsf, wv, libxml2,
+`librsvg-2.0 >= 2.52`, `pango >= 1.44`), avec GLib, libgsf, wv, libxml2,
 Cairo, Enchant et les bibliothèques d'image habituelles.
 
 ```sh

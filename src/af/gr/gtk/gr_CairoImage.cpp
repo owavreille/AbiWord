@@ -170,7 +170,14 @@ void GR_RSVGVectorImage::renderToSurface(cairo_surface_t* surf) {
 	UT_String name;
 	getName(name);
 	DELETEP(m_rasterImage);
-	m_rasterImage = new GR_UnixImage(name.c_str(), rsvg_handle_get_pixbuf_and_error(m_svg, NULL));
+	// librsvg 2.59 reports a GError. Ubuntu 24.04 still ships 2.58, whose
+	// rsvg_handle_get_pixbuf remains the available call.
+#if defined(LIBRSVG_CHECK_VERSION) && LIBRSVG_CHECK_VERSION(2, 59, 0)
+	GdkPixbuf *pixbuf = rsvg_handle_get_pixbuf_and_error(m_svg, nullptr);
+#else
+	GdkPixbuf *pixbuf = rsvg_handle_get_pixbuf(m_svg);
+#endif
+	m_rasterImage = new GR_UnixImage(name.c_str(), pixbuf);
 	m_rasterImage->scale(getDisplayWidth(), getDisplayHeight());
 	cairo_destroy(cr);
 }
