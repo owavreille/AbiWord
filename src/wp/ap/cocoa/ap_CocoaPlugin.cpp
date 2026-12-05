@@ -104,7 +104,7 @@ static unsigned long s_EditMethod_Number = 0;
 
 static bool s_EditMethod_CtxtFn (AV_View * /*pView*/, EV_EditMethodCallData * /*pCallData*/, void * context)
 {
-	AP_CocoaPlugin_EditMethod * editMethod = (AP_CocoaPlugin_EditMethod *) context;
+	AP_CocoaPlugin_EditMethod * editMethod = (__bridge AP_CocoaPlugin_EditMethod *) context;
 
 	[editMethod trigger];
 	return true;
@@ -126,7 +126,7 @@ static bool s_EditMethod_CtxtFn (AV_View * /*pView*/, EV_EditMethodCallData * /*
 		if (pEMC) {
 			snprintf(m_EditMethod_Name, sizeof(m_EditMethod_Name), "[%lX] CocoaPlugin EditMethod", s_EditMethod_Number++);
 
-			m_EditMethod = new EV_EditMethod(m_EditMethod_Name, s_EditMethod_CtxtFn, 0, "", self);
+			m_EditMethod = new EV_EditMethod(m_EditMethod_Name, s_EditMethod_CtxtFn, 0, "", (__bridge void *)self);
 		}
 		if (m_EditMethod) {
 			if (!pEMC->addEditMethod(m_EditMethod))	{

@@ -59,10 +59,15 @@ void UT_std_vector_freeall(V & v, F free_func = g_free)
 template <class V>
 void UT_std_vector_releaseall(V & v)
 {
+#if !defined(__has_feature) || !__has_feature(objc_arc)
     for (id elem : v) {
         if (elem) {
             [elem release];
         }
     }
+#else
+    /* vector<id> holds strong references. clear() releases them. */
+    v.clear();
+#endif
 }
 #endif

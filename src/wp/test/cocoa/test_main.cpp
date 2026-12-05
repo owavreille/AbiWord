@@ -25,6 +25,12 @@
 #import <Foundation/Foundation.h>
 #import <objc/runtime.h>
 
+/* The symbols stay in libobjc. This SDK no longer declares them. */
+extern "C" {
+void *objc_autoreleasePoolPush(void);
+void objc_autoreleasePoolPop(void *pool);
+}
+
 #include "../xp/main.cpp"
 
 #include "ap_CocoaApp.h"

@@ -183,12 +183,11 @@ void AP_CocoaDialog_Break::_storeWindowData(void)
 
 - (IBAction)insertAction:(id)sender
 {
-	if(sender == m_insertRadioBtns) {
+	id group = [sender isKindOfClass:[XAP_CocoaRadioGroup class]] ? sender : [sender superview];
+	if (group == m_insertRadioBtns)
 		[m_sectionBreakBtns deselectAllCells];
-	}
-	else if (sender == m_sectionBreakBtns) {
+	else if (group == m_sectionBreakBtns)
 		[m_insertRadioBtns deselectAllCells];
-	}
 }
 
 @end

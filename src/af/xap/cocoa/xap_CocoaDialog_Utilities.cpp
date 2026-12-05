@@ -283,23 +283,39 @@ void XAP_CocoaStopModal(void)
 	}
 }
 
+- (void)deselectAllCells
+{
+	for (NSView * sub in [self subviews]) {
+		if ([sub isKindOfClass:[NSButton class]])
+			[(NSButton *)sub setState:NSControlStateValueOff];
+	}
+}
+
 - (NSInteger)xap_selectedIndex
 {
 	NSButton * button = [self xap_selectedButton];
+	if (!button)
+		return -1;
 	NSNumber * index = objc_getAssociatedObject(button, @selector(selectedRow));
-	return index ? [index integerValue] : 0;
+	return index ? [index integerValue] : -1;
 }
 
 - (NSInteger)selectedColumn
 {
+	NSInteger index = [self xap_selectedIndex];
+	if (index < 0)
+		return -1;
 	NSInteger cols = m_cols > 0 ? m_cols : 1;
-	return [self xap_selectedIndex] % cols;
+	return index % cols;
 }
 
 - (NSInteger)selectedRow
 {
+	NSInteger index = [self xap_selectedIndex];
+	if (index < 0)
+		return -1;
 	NSInteger cols = m_cols > 0 ? m_cols : 1;
-	return [self xap_selectedIndex] / cols;
+	return index / cols;
 }
 
 - (void)setEnabled:(BOOL)enabled

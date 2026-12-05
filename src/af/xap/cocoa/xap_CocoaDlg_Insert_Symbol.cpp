@@ -249,10 +249,7 @@ static unichar s_remap[224] = {
 		UT_DEBUGMSG(("XAP_CocoaDlg_Insert_Symbol -initFromNib: no available font families?\n"));
 	}
 	if (!m_FontList)
-	{
-		[self dealloc];
 		return nil;
-	}
 	return self;
 }
 
@@ -261,19 +258,10 @@ static unichar s_remap[224] = {
 	int i;
 
 	for (i = 0; i < 14; i++)
-		{
-			if ( m_OffsetString[i])
-				m_OffsetString[i];
-			m_OffsetString[i] = nil;
-		}
+		m_OffsetString[i] = nil;
 	for (i = 0; i < 224; i++)
 		{
-			if ( m_SymbolString[i])
-				m_SymbolString[i];
 			m_SymbolString[i] = nil;
-
-			if ( m_Remap_String[i])
-				m_Remap_String[i];
 			m_Remap_String[i] = nil;
 		}
 	if (m_FontList)

@@ -154,7 +154,7 @@ static void cocoa_pdf_add_meta(NSMutableDictionary * info, CFStringRef key, cons
 		return;
 	NSString * text = [NSString stringWithUTF8String:value.c_str()];
 	if (text)
-		[info setObject:text forKey:(NSString *)key];
+		[info setObject:text forKey:(__bridge NSString *)key];
 }
 
 static std::set<UT_sint32> cocoa_pdf_pages(const std::string & pages_prop, UT_sint32 pageCount)

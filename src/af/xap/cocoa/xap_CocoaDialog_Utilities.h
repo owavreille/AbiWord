@@ -52,6 +52,7 @@ void XAP_CocoaStopModal(void);
 - (NSCell *)selectedCell;
 - (void)selectCellWithTag:(NSInteger)tag;
 - (void)selectCell:(NSCell *)cell;
+- (void)deselectAllCells;
 - (NSInteger)selectedColumn;
 - (NSInteger)selectedRow;
 - (void)setEnabled:(BOOL)enabled;

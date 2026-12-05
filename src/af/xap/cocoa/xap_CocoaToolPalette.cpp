@@ -881,13 +881,8 @@ static XAP_CocoaToolPalette * s_instance = nil;
 	{
 		m_Properties_DataSource = nil;
 	}
-	if (m_PaletteView) {
-		if (![m_PaletteView superview])
-		{
-			[m_PaletteView dealloc];
-			m_PaletteView = nil;
-		}
-	}
+	/* Strong under ARC: clearing the pointer releases the view. Its superview keeps its own reference. */
+	m_PaletteView = nil;
 	if (m_pFontFamilies)
 	{
 		m_pFontFamilies = nil;
