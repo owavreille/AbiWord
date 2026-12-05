@@ -306,8 +306,6 @@ NSButton * EV_CocoaToolbar::_makeToolbarButton (int type, EV_Toolbar_Label * pLa
 	case EV_TBIT_ToggleButton:
 	case EV_TBIT_GroupButton:
 		{
-			btnFrame.origin.y = -1;
-
 			btn = [[XAP_CocoaToolbarButton alloc] initWithFrame:btnFrame];
 
 			[btn setButtonType:NSButtonTypePushOnPushOff];
@@ -322,8 +320,15 @@ NSButton * EV_CocoaToolbar::_makeToolbarButton (int type, EV_Toolbar_Label * pLa
 		UT_ASSERT (UT_SHOULD_NOT_HAPPEN);
 	}
 	if (btn) {
-		[btn setBezelStyle:NSBezelStyleRegularSquare];
+		/* NSBezelStyleRegularSquare is NSBezelStyleFlexiblePush: its height grows
+		 * with the image and every button ends up stacked on the same point.
+		 */
+		[btn setBezelStyle:NSBezelStyleSmallSquare];
 		[btn setBordered:NO];
+		[btn setImagePosition:NSImageOnly];
+		[btn setImageScaling:NSImageScaleProportionallyDown];
+		[btn setAutoresizingMask:NSViewNotSizable];
+		[btn setFrame:btnFrame];
 		[btn setTag:(int)tlbrid];
 		[btn setTarget:m_target];
 		[btn setAction:@selector(toolbarSelected:)];
@@ -338,6 +343,7 @@ NSButton * EV_CocoaToolbar::_makeToolbarButton (int type, EV_Toolbar_Label * pLa
 			[btn setToolTip:[NSString stringWithUTF8String:szToolTip]];
 
 		[parent addSubview:btn];
+		[btn setFrame:btnFrame];
 		[btn release];
 	}
 	return btn;
@@ -416,7 +422,11 @@ void EV_CocoaToolbar::rebuildToolbar(UT_sint32 /*oldpos*/)
 }
 
 @interface EV_CocoaToolbarView : NSView
+{
+	BOOL m_lockingLayout;
+}
 - (void)drawRect:(NSRect)aRect;
+- (void)layout;
 @end
 
 @implementation EV_CocoaToolbarView
@@ -426,7 +436,36 @@ void EV_CocoaToolbar::rebuildToolbar(UT_sint32 /*oldpos*/)
 	UT_UNUSED(aRect);
 	[[NSColor systemGrayColor] set];
 
-	[NSBezierPath strokeRect:[self frame]];
+	[NSBezierPath strokeRect:[self bounds]];
+}
+
+- (void)layout
+{
+	/* Keep the frames assigned in synthesize(). The default layout pass
+	 * applies flexible button constraints and piles every control at the origin.
+	 */
+	if (m_lockingLayout)
+		return;
+	NSArray * subs = [[self subviews] copy];
+	NSUInteger n = [subs count];
+	NSRect * saved = n ? (NSRect *) malloc(sizeof(NSRect) * n) : nullptr;
+	for (NSUInteger i = 0; i < n; i++)
+		saved[i] = [[subs objectAtIndex:i] frame];
+	NSRect mine = [self frame];
+
+	m_lockingLayout = YES;
+	[super layout];
+	[self setFrame:mine];
+	for (NSUInteger i = 0; i < n; i++)
+	{
+		NSView * sub = [subs objectAtIndex:i];
+		[sub setAutoresizingMask:NSViewNotSizable];
+		[sub setFrame:saved[i]];
+	}
+	m_lockingLayout = NO;
+
+	free(saved);
+	[subs release];
 }
 
 @end
@@ -458,7 +497,8 @@ bool EV_CocoaToolbar::synthesize(void)
 
 	m_wToolbar = [[EV_CocoaToolbarView alloc] initWithFrame:viewBounds];
 
-	[m_wToolbar setAutoresizingMask:(NSViewWidthSizable | NSViewHeightSizable)];
+	[m_wToolbar setAutoresizingMask:NSViewNotSizable];
+	[m_wToolbar setAutoresizesSubviews:NO];
 
 //
 // Make the toolbar a destination for drops
@@ -695,8 +735,11 @@ bool EV_CocoaToolbar::synthesize(void)
 		}
 	}
 	viewBounds.size.width = btnX;
+	viewBounds.size.height = getToolbarHeight();
 
 	[m_wToolbar setFrame:viewBounds];
+	for (NSView * sub in [m_wToolbar subviews])
+		[sub setAutoresizingMask:NSViewNotSizable];
 
 	[pool release];
 	//TODO here we should add the toolbar
