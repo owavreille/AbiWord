@@ -368,12 +368,9 @@ bool EV_CocoaToolbar::toolbarEvent(XAP_Toolbar_Id tlbrid,
 
 		if (EV_TIS_ShouldBeToggled(tis))
 		{
-			// if this assert fires, you got a click while the button is down
-			// if your widget set won't let you prevent this, handle it here
-			
-			UT_DEBUGMSG(("TODO handle toolbar toggling\n"));
-			UT_ASSERT (UT_TODO);
-			// can safely ignore this event
+			NSButton * item = [m_wToolbar viewWithTag:tlbrid];
+			if ([item isKindOfClass:[NSButton class]])
+				[item setState:NSControlStateValueOn];
 			return true;
 		}
 	}
