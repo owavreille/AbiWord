@@ -593,12 +593,12 @@ void XAP_CocoaFrameImpl::setToolbarRect(const NSRect &r)
 	return m_frame;
 }
 
-- (void)setTextView:(NSView <NSTextInput>*)tv
+- (void)setTextView:(NSView <NSTextInputClient>*)tv
 {
 	m_textView = tv;
 }
 
-- (NSView <NSTextInput>*)textView
+- (NSView <NSTextInputClient>*)textView
 {
 	return m_textView;
 }

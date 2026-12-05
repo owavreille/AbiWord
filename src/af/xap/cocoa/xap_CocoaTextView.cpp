@@ -19,7 +19,7 @@
  * 02110-1301 USA.
  */
 /*
-	Implements the text view that supports the NSTextInput protocol
+	Implements the text view that supports the NSTextInputClient protocol
  */
  
 #include "ut_assert.h"
@@ -38,6 +38,13 @@
 #include "fv_View.h"
 
 #include "pd_Document.h"
+
+static NSRect cocoa_view_rect_on_screen(NSView* view, NSRect rect)
+{
+	if (!view || ![view window])
+		return NSZeroRect;
+	return [[view window] convertRectToScreen:[view convertRect:rect toView:nil]];
+}
 
 @implementation XAP_CocoaTextView
 
@@ -313,11 +320,12 @@
 }
 
 
-/* NSTextInput protocol */
-- (NSAttributedString *)attributedSubstringFromRange:(NSRange)theRange
+/* NSTextInputClient protocol */
+- (NSAttributedString *)attributedSubstringForProposedRange:(NSRange)range actualRange:(NSRangePointer)actualRange
 {
-	UT_UNUSED(theRange);
-	UT_ASSERT_NOT_REACHED();
+	UT_UNUSED(range);
+	if (actualRange)
+		*actualRange = NSMakeRange(NSNotFound, 0);
 	return nil;
 }
 
@@ -325,14 +333,7 @@
 - (NSUInteger)characterIndexForPoint:(NSPoint)thePoint
 {
 	UT_UNUSED(thePoint);
-	UT_ASSERT_NOT_REACHED();
 	return NSNotFound;
-}
-
-
-- (long)conversationIdentifier
-{
-	return (long)self;
 }
 
 - (void)doCommandBySelector:(SEL)aSelector
@@ -346,12 +347,21 @@
 }
 
 
-- (NSRect)firstRectForCharacterRange:(NSRange)theRange
+- (NSRect)firstRectForCharacterRange:(NSRange)range actualRange:(NSRangePointer)actualRange
 {
-	// UT_ASSERT_NOT_REACHED();
-	UT_DEBUG_ONLY_ARG(theRange);
-	UT_DEBUGMSG(("characterRange=(location=%u,length=%u)\n",theRange.location,theRange.length));
-	return NSZeroRect;
+	if (actualRange)
+		*actualRange = range;
+	return cocoa_view_rect_on_screen(self, [self visibleRect]);
+}
+
+- (NSRect)documentVisibleRect
+{
+	return cocoa_view_rect_on_screen(self, [self visibleRect]);
+}
+
+- (NSRect)unionRectInVisibleSelectedRange
+{
+	return [self documentVisibleRect];
 }
 
 
@@ -362,11 +372,10 @@
 }
 
 
-- (void)insertText:(id)aString
+- (void)insertText:(id)aString replacementRange:(NSRange)replacementRange
 {
-	 /* UT_DEBUGMSG(("insertText '%s' in window '%s'\n", [str UTF8String], [[[self window] title] UTF8String]));
-	 */
-	UT_DEBUGMSG(("insertText: length=%u\n", [(NSString *)aString length]));
+	UT_UNUSED(replacementRange);
+	UT_DEBUGMSG(("insertText: length=%u\n", (unsigned)[(NSString *)aString length]));
 //  	pFrame->setTimeOfLastEvent([theEvent timestamp]);
 	AV_View * pView = m_pFrame->getCurrentView();
 	ev_CocoaKeyboard * pCocoaKeyboard = static_cast<ev_CocoaKeyboard *>
@@ -404,8 +413,9 @@
 	return m_selectedRange;
 }
 
-- (void)setMarkedText:(id)aString selectedRange:(NSRange)selRange
+- (void)setMarkedText:(id)aString selectedRange:(NSRange)selRange replacementRange:(NSRange)replacementRange
 {
+	UT_UNUSED(replacementRange);
 	[XAP_CocoaToolPalette setPreviewText:aString];
 
 	m_selectedRange = selRange;
@@ -452,7 +462,7 @@
 	UT_DEBUGMSG(("Hub TODO: handle -[XAP_CocoaTextView unmarkText]\n"));
 }
 
-- (NSArray*)validAttributesForMarkedText
+- (NSArray<NSAttributedStringKey> *)validAttributesForMarkedText
 {
 	return [NSArray array];
 }

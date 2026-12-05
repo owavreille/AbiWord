@@ -289,19 +289,28 @@ static void cocoa_set_zoom_percent(XAP_Frame * frame, UT_uint32 next)
 
 - (void)mouseDown:(NSEvent *)theEvent
 {
-	if (NSTextInputContext * inputContext = [NSTextInputContext currentInputContext])
+	NSTextInputContext * inputContext = [self inputContext];
+	if (!inputContext)
+		inputContext = [NSTextInputContext currentInputContext];
+	if (inputContext)
 		[inputContext discardMarkedText];
 	[_eventDelegate mouseDown:theEvent from:self];
 }
 - (void)rightMouseDown:(NSEvent *)theEvent
 {
-	if (NSTextInputContext * inputContext = [NSTextInputContext currentInputContext])
+	NSTextInputContext * inputContext = [self inputContext];
+	if (!inputContext)
+		inputContext = [NSTextInputContext currentInputContext];
+	if (inputContext)
 		[inputContext discardMarkedText];
 	[_eventDelegate mouseDown:theEvent from:self];
 }
 - (void)otherMouseDown:(NSEvent *)theEvent
 {
-	if (NSTextInputContext * inputContext = [NSTextInputContext currentInputContext])
+	NSTextInputContext * inputContext = [self inputContext];
+	if (!inputContext)
+		inputContext = [NSTextInputContext currentInputContext];
+	if (inputContext)
 		[inputContext discardMarkedText];
 	[_eventDelegate mouseDown:theEvent from:self];
 }
