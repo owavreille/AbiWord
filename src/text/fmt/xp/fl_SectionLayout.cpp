@@ -4380,13 +4380,13 @@ bool fl_HdrFtrSectionLayout::bl_doclistener_changeSpan(fl_ContainerLayout* pBL, 
 bool fl_HdrFtrSectionLayout::bl_doclistener_deleteStrux(fl_ContainerLayout* pBL, const PX_ChangeRecord_Strux * pcrx)
 {
 	bool bResult = true;
-	UT_uint32 iCount = m_vecPages.getItemCount();
+	const UT_sint32 pageCount = m_vecPages.getItemCount();
 
 	// Resolve the main block and all shadow blocks BEFORE deleting any of them,
 	// because pBL may itself be one of the shadow blocks (avoiding use-after-free).
 	fl_ContainerLayout * pMainBL = findMatchingContainer(pBL);
 	UT_GenericVector<fl_BlockLayout *> vecShadows;
-	for (UT_uint32 i = 0; i < iCount; i++)
+	for (UT_sint32 i = 0; i < pageCount; i++)
 	{
 		_PageHdrFtrShadowPair* pPair = m_vecPages.getNthItem(i);
 		UT_nonnull_or_continue(pPair);
@@ -4404,7 +4404,7 @@ bool fl_HdrFtrSectionLayout::bl_doclistener_deleteStrux(fl_ContainerLayout* pBL,
 	}
 
 	m_pDoc->setDontChangeInsPoint();
-	for (UT_uint32 i = 0; i < vecShadows.getItemCount(); i++)
+	for (UT_sint32 i = 0; i < vecShadows.getItemCount(); i++)
 	{
 		fl_BlockLayout * pShadowBlock = vecShadows.getNthItem(i);
 		if (pShadowBlock)

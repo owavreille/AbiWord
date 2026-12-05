@@ -42,8 +42,9 @@ certutil -hashfile AbiWord-3.1-windows-x64-setup.exe SHA256
 Le résultat doit être exactement le SHA-256 ci-dessus.
 
 Ce binaire contient le programme, l'export PDF par Cairo, les greffons
-OpenDocument, OpenXML, StarOffice (`.sdw`) et collaboration TCP, la
-correction Enchant/Hunspell et les dictionnaires embarqués. L'enregistrement
+OpenDocument, OpenXML, StarOffice (`.sdw`), collaboration TCP et assistant
+LLM (`libcurl`), la correction Enchant/Hunspell et les dictionnaires
+embarqués. L'enregistrement
 `.doc` écrit un document Word 97 (flux OLE `WordDocument` et `1Table`).
 L'import `.doc` lit ces documents par wv 1.2.9. Le plancher d'API reste celui de Windows
 2000 : le programme n'exige pas une API réservée à Windows 11. L'installateur
@@ -134,6 +135,16 @@ les bibliothèques MinGW. L'installateur est produit sur Ubuntu par NSIS
 3.13 (`packaging/windows/abiword.nsi`). Ses pages sont en français et en
 anglais. La licence des icônes Colibre (CC0) et des dessins originaux est
 affichée à part de la GPL.
+
+Le workflow bloque aussi sur la suite native Fedora, la suite sous
+ASan et UBSan, les tests Win32 de l'exécutable croisé (unitaires et
+conversions docx, odt, rtf, html) et l'assemblage NSIS.
+L'analyse du diff C/C++ est le workflow
+[Analyse statique](.github/workflows/static-analysis.yml).
+
+Les compilations Fedora, Ubuntu et MinGW activent notamment
+`-Wformat-truncation=2`, `-Wsign-compare` et `-Wmisleading-indentation`.
+Ces diagnostics doivent rester absents du journal de compilation.
 
 ### Paquet Linux (`.deb`)
 

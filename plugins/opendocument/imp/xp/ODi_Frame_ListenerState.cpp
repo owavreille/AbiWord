@@ -779,7 +779,9 @@ bool ODi_Frame_ListenerState::_getFrameProperties(std::string& rProps,
         }
         if (frac > 0.0 && baseInches > 0.0) {
             UT_LocaleTransactor t(LC_NUMERIC, "C");
-            char buf[48];
+            /* %.4f of a double can need 318 bytes. A 48-byte buffer
+             * truncates that worst case and warns under -Wformat-truncation=2. */
+            char buf[384];
             std::snprintf(buf, sizeof(buf), "%.4fin", baseInches * frac);
             storage = buf;
             return storage.c_str();

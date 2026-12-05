@@ -29,6 +29,7 @@
 #include "ut_iconv.h"
 
 #include <stdio.h>
+#include <string>
 #include <string.h>
 
 static UT_iconv_t iconv_handle_N2U      = UT_ICONV_INVALID;
@@ -1398,17 +1399,21 @@ void XAP_EncodingManager::initialize()
 			/* CJK guys should do something similar to 'else' branch */	
 			TexPrologue = " ";
 	    } else {
-		char buf[500];
-		int len = 0;
+		/* The option names come from the static maps above. Concatenate
+		 * them so the compiler does not treat a runtime snprintf size as
+		 * a one-byte destination. */
+		std::string prologue;
 		if (NativeTexEncodingName) {
-		    int n = snprintf(buf + len, sizeof(buf) - len, "\\usepackage[%s]{inputenc}\n", NativeTexEncodingName);
-		    if (n > 0) len += (static_cast<size_t>(n) < sizeof(buf) - len) ? n : static_cast<int>(sizeof(buf) - 1 - len);
+		    prologue += "\\usepackage[";
+		    prologue += NativeTexEncodingName;
+		    prologue += "]{inputenc}\n";
 		}
 		if (NativeBabelArgument) {
-		    int n = snprintf(buf + len, sizeof(buf) - len, "\\usepackage[%s]{babel}\n", NativeBabelArgument);
-		    if (n > 0) len += (static_cast<size_t>(n) < sizeof(buf) - len) ? n : static_cast<int>(sizeof(buf) - 1 - len);
+		    prologue += "\\usepackage[";
+		    prologue += NativeBabelArgument;
+		    prologue += "]{babel}\n";
 		}
-		TexPrologue = len ? g_strdup(buf)  : " ";
+		TexPrologue = prologue.empty() ? " " : g_strdup(prologue.c_str());
 	    };
 	}
 	{
