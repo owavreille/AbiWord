@@ -1011,7 +1011,7 @@ static XAP_CocoaToolPalette * s_instance = nil;
 	}
 
 #define defn(T,X,Y)			m_ToolChest[ToolID_##T].button = T; \
-	m_ToolChest[ToolID_##T].tlbrid = X;							\
+	m_ToolChest[ToolID_##T].tlbrid = static_cast<XAP_Toolbar_Id>(X); \
 	m_ToolChest[ToolID_##T].ttipid = Y;
 #include "xap_CocoaTools.h"
 #undef defn
