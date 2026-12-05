@@ -56,9 +56,11 @@ jobs:
 
           # Passe 1 (bloquante) : erreurs critiques uniquement (--error-exitcode=1).
           # windows.cfg définit les macros COM (STDMETHODIMP_) absentes des
-          # en-têtes système, que cette passe n'ouvre pas.
+          # en-têtes système, que cette passe n'ouvre pas. ABI_PLUGIN_DECLARE
+          # vient de xap_Module.h, hors du chemin d'inclusion de ce diff.
           cppcheck \
             --library=windows \
+            '-DABI_PLUGIN_DECLARE(name)=' \
             --std=c++17 \
             --language=c++ \
             --inline-suppr \
@@ -74,6 +76,7 @@ jobs:
           # Passe 2 (informative) : avertissements, performance et portabilité
           cppcheck \
             --library=windows \
+            '-DABI_PLUGIN_DECLARE(name)=' \
             --enable=warning,performance,portability \
             --std=c++17 \
             --language=c++ \
