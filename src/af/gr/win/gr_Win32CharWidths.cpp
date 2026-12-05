@@ -137,10 +137,8 @@ void GR_Win32CharWidths::setCharWidthsOfRange(HDC hdc, UT_UCS4Char c0, UT_UCS4Ch
 				{
 					SIZE Size;
 					memset(&Size, 0, sizeof(Size));
-					char str[sizeof(UT_UCS4Char)];
-					int iConverted = WideCharToMultiByte(CP_ACP, 0, (LPCWSTR) &k, 1,
-														 str, sizeof(str), nullptr, nullptr);
-					if (iConverted > 0 && !GetTextExtentPoint32A(hdc, str, iConverted, &Size))
+					WCHAR wc = static_cast<WCHAR>(k);
+					if (!GetTextExtentPoint32W(hdc, &wc, 1, &Size))
 						Size.cx = 0;
 					setWidth(k, Size.cx);
 				}

@@ -21,6 +21,7 @@
 #include "xap_Win32App.h"
 #include "xap_Frame.h"
 #include "xap_Win32DialogHelper.h"
+#include "ut_Win32LocaleString.h"
 #include "ut_string_class.h"
 #include <session/xp/AbiCollabSessionManager.h>
 
@@ -86,7 +87,9 @@ void AP_Win32Dialog_GenericInput::runModal(XAP_Frame * pFrame)
 
 	// create the dialog
 	HWND hWndParent = pFrame ? static_cast<XAP_Win32FrameImpl*>(pFrame->getFrameImpl())->getTopLevelWindow() : NULL;
-	int result = DialogBoxParamA( m_hInstance, AP_RID_DIALOG_GENERICINPUT, hWndParent,
+	UT_Win32LocaleString dlgName;
+	dlgName.fromASCII(AP_RID_DIALOG_GENERICINPUT);
+	int result = DialogBoxParamW( m_hInstance, dlgName.c_str(), hWndParent,
 		(DLGPROC)s_dlgProc, (LPARAM)this );
 	switch (result)
 	{
@@ -119,8 +122,11 @@ BOOL AP_Win32Dialog_GenericInput::_onInitDialog(HWND hWnd, WPARAM wParam, LPARAM
 	m_pWin32Dialog->setDialogTitle(getTitle().utf8_str());
 
 	// set the question
-	SetDlgItemTextA(hWnd, AP_RID_DIALOG_GENERICINPUT_QUESTION, getQuestion().utf8_str());
-	SetDlgItemTextA(hWnd, AP_RID_DIALOG_GENERICINPUT_LABEL, getLabel().utf8_str());
+	UT_Win32LocaleString qStr, lStr;
+	qStr.fromUTF8(getQuestion().utf8_str());
+	lStr.fromUTF8(getLabel().utf8_str());
+	SetDlgItemTextW(hWnd, AP_RID_DIALOG_GENERICINPUT_QUESTION, qStr.c_str());
+	SetDlgItemTextW(hWnd, AP_RID_DIALOG_GENERICINPUT_LABEL, lStr.c_str());
 
 	// set the password char for the password field
 	if (isPassword())
@@ -131,7 +137,9 @@ BOOL AP_Win32Dialog_GenericInput::_onInitDialog(HWND hWnd, WPARAM wParam, LPARAM
 	}
 
 	// set the initial input
-	SetDlgItemTextA(hWnd, AP_RID_DIALOG_GENERICINPUT_PASSWORD_EDIT, getInput().utf8_str());
+	UT_Win32LocaleString inStr;
+	inStr.fromUTF8(getInput().utf8_str());
+	SetDlgItemTextW(hWnd, AP_RID_DIALOG_GENERICINPUT_PASSWORD_EDIT, inStr.c_str());
 
 	// force the initial sensitivy state of the buttons
 	_eventTextChanged(); 
@@ -172,11 +180,13 @@ UT_UTF8String AP_Win32Dialog_GenericInput::_getText(HWND hWnd, int nID)
 	UT_return_val_if_fail(hWnd, UT_UTF8String());
 
 	const int buflen = 4096;
-	char szBuff[buflen];
-	*szBuff=0;
-	GetDlgItemTextA(hWnd, nID, szBuff, buflen);
-	szBuff[buflen-1] = '\0';
-	return AP_Win32App::s_fromWinLocaleToUTF8(szBuff);
+	WCHAR szBuff[buflen];
+	*szBuff = 0;
+	GetDlgItemTextW(hWnd, nID, szBuff, buflen);
+	szBuff[buflen - 1] = L'\0';
+	UT_Win32LocaleString str;
+	str.fromLocale(szBuff);
+	return str.utf8_str();
 }
 
 void AP_Win32Dialog_GenericInput::_eventTextChanged()

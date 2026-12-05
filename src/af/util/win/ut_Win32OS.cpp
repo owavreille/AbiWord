@@ -332,9 +332,9 @@ static bool UT_Win32TraceEnabled(void)
 	static int enabled = -1;
 	if (enabled < 0)
 	{
-		char value[8];
-		DWORD n = GetEnvironmentVariableA("ABIWORD_TRACE", value, sizeof(value));
-		enabled = (n > 0 && n < sizeof(value) && value[0] == '1' && value[1] == 0) ? 1 : 0;
+		WCHAR value[8];
+		DWORD n = GetEnvironmentVariableW(L"ABIWORD_TRACE", value, G_N_ELEMENTS(value));
+		enabled = (n > 0 && n < G_N_ELEMENTS(value) && value[0] == L'1' && value[1] == 0) ? 1 : 0;
 	}
 	return enabled == 1;
 }

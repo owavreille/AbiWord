@@ -122,7 +122,7 @@ public:
 	{
 		if (size < 0 || (size > 0 && !data))
 			return;
-		char* store_data = reinterpret_cast<char*>(g_malloc(size ? size : 1));
+		char* store_data = reinterpret_cast<char*>(g_try_malloc(size ? size : 1));
 		if (!store_data)
 			return;
 		if (size)
@@ -223,7 +223,7 @@ private:
 
 		UT_DEBUGMSG(("going to read datablock of length: %d\n", packet_size));
 		// now continue reading the packet data
-		packet_data = reinterpret_cast<char*>(g_malloc(packet_size ? packet_size : 1));
+		packet_data = reinterpret_cast<char*>(g_try_malloc(packet_size ? packet_size : 1));
 		if (!packet_data)
 		{
 			disconnect();

@@ -273,18 +273,18 @@ void XAP_UnixApp::_setAbiSuiteLibDir()
 	const char * sz = getenv("ABIWORD_DATADIR");
 	if (sz && *sz)
 	{
-		int len = strlen(sz);
+		size_t len = strlen(sz);
 		buf = (gchar *)g_malloc(len+1);
-		strcpy(buf,sz);
+		memcpy(buf, sz, len + 1);
 		char * p = buf;
-		if ( (p[0]=='"') && (p[len-1]=='"') )
+		if (len >= 2 && (p[0]=='"') && (p[len-1]=='"') )
 		{
 			// trim leading and trailing DQUOTES
 			p[len-1]=0;
 			p++;
 			len -= 2;
 		}
-		if (p[len-1]=='/')				// trim trailing slash
+		if (len > 0 && p[len-1]=='/')				// trim trailing slash
 			p[len-1] = 0;
 		XAP_App::_setAbiSuiteLibDir(p);
 		g_free(buf);

@@ -21,6 +21,7 @@
 #include "xap_Win32App.h"
 #include "xap_Frame.h"
 #include "xap_Win32DialogHelper.h"
+#include "ut_Win32LocaleString.h"
 #include "ut_string_class.h"
 #include <session/xp/AbiCollabSessionManager.h>
 
@@ -86,7 +87,9 @@ void AP_Win32Dialog_GenericProgress::runModal(XAP_Frame * pFrame)
 	m_answer = AP_Dialog_GenericProgress::a_CANCEL;		
 
 	// create the dialog
-	int result = DialogBoxParamA( m_hInstance, AP_RID_DIALOG_GENERICPROGRESS,
+	UT_Win32LocaleString dlgName;
+	dlgName.fromASCII(AP_RID_DIALOG_GENERICPROGRESS);
+	int result = DialogBoxParamW( m_hInstance, dlgName.c_str(),
 		static_cast<XAP_Win32FrameImpl*>(pFrame->getFrameImpl())->getTopLevelWindow(),
 		(DLGPROC)s_dlgProc, (LPARAM)this );
 	switch (result)
@@ -131,7 +134,9 @@ BOOL AP_Win32Dialog_GenericProgress::_onInitDialog(HWND hWnd, WPARAM wParam, LPA
 	m_pWin32Dialog->setDialogTitle(getTitle().utf8_str());
 
 	// set the informative label
-	SetDlgItemTextA(hWnd, AP_RID_DIALOG_GENERICINPUT_INFORMATION, getInformation().utf8_str());
+	UT_Win32LocaleString infoStr;
+	infoStr.fromUTF8(getInformation().utf8_str());
+	SetDlgItemTextW(hWnd, AP_RID_DIALOG_GENERICINPUT_INFORMATION, infoStr.c_str());
 
 	// add the progress bar
 	RECT r;

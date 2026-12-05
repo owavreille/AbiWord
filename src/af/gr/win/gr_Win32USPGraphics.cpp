@@ -331,18 +331,27 @@ if(!f##name)                                            \
 {                                                                                        \
     {                                                                                    \
 	    UT_String s;                                                                     \
-		char _buff[100];                                                                 \
-        GetLocaleInfoA(MAKELCID((WORD)s_ppScriptProperties[iId]->langid, SORT_DEFAULT),  \
+		WCHAR _wbuff[100] = {};                                                          \
+		char _buff[100] = {};                                                            \
+        if (GetLocaleInfoW(MAKELCID((WORD)s_ppScriptProperties[iId]->langid, SORT_DEFAULT),  \
 				      LOCALE_SENGLANGUAGE,                                               \
-					  _buff,                                                             \
-					  100);                                                              \
-		                                                                                 \
-		s += _buff;                                                                      \
+					  _wbuff,                                                            \
+					  G_N_ELEMENTS(_wbuff)))                                             \
+		{                                                                                \
+			WideCharToMultiByte(CP_UTF8, 0, _wbuff, -1, _buff, sizeof(_buff), nullptr, nullptr); \
+			_buff[sizeof(_buff) - 1] = '\0';                                             \
+			s += _buff;                                                                  \
+		}                                                                                \
                                                                                          \
-		GetLocaleInfoA(MAKELCID((WORD)s_ppScriptProperties[iId]->langid, SORT_DEFAULT),  \
+		_buff[0] = '\0';                                                                 \
+		if (GetLocaleInfoW(MAKELCID((WORD)s_ppScriptProperties[iId]->langid, SORT_DEFAULT),  \
 				      LOCALE_SENGCOUNTRY,                                                \
-					  _buff,                                                             \
-					  100);                                                              \
+					  _wbuff,                                                            \
+					  G_N_ELEMENTS(_wbuff)))                                             \
+		{                                                                                \
+			WideCharToMultiByte(CP_UTF8, 0, _wbuff, -1, _buff, sizeof(_buff), nullptr, nullptr); \
+			_buff[sizeof(_buff) - 1] = '\0';                                             \
+		}                                                                                \
                                                                                          \
 		s += " (";                                                                       \
 		s += _buff;                                                                      \

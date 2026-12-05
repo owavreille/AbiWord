@@ -57,8 +57,17 @@ bool UT_getISO639Language(char * szLanguage)
 
 	UT_ASSERT(szLanguage);
 
-	GetLocaleInfoA(LOCALE_USER_DEFAULT,LOCALE_SABBREVLANGNAME,szWinLang,4); //!TODO Using ANSI function
-	GetLocaleInfoA(LOCALE_USER_DEFAULT,LOCALE_SISO639LANGNAME,szISOLang,3); //!TODO Using ANSI function
+	WCHAR wWinLang[16] = {}, wISOLang[16] = {};
+	if (GetLocaleInfoW(LOCALE_USER_DEFAULT, LOCALE_SABBREVLANGNAME, wWinLang, G_N_ELEMENTS(wWinLang)))
+	{
+		WideCharToMultiByte(CP_UTF8, 0, wWinLang, -1, szWinLang, sizeof(szWinLang), nullptr, nullptr);
+		szWinLang[sizeof(szWinLang) - 1] = '\0';
+	}
+	if (GetLocaleInfoW(LOCALE_USER_DEFAULT, LOCALE_SISO639LANGNAME, wISOLang, G_N_ELEMENTS(wISOLang)))
+	{
+		WideCharToMultiByte(CP_UTF8, 0, wISOLang, -1, szISOLang, sizeof(szISOLang), nullptr, nullptr);
+		szISOLang[sizeof(szISOLang) - 1] = '\0';
+	}
 
 	// TODO Even Windows 2000 returns ISO 639-1 instead of ISO 639-2
 	// TODO Make sure we return correct ISO 639-2 for at least the locales Abi supports.
@@ -115,8 +124,11 @@ bool UT_getISO3166Country(char *szCountry)
 
 	UT_ASSERT(szCountry);
 
-	if (GetLocaleInfoA(LOCALE_USER_DEFAULT,LOCALE_SISO3166CTRYNAME,szCountry,3)) //!TODO Using ANSI function
+	WCHAR wTmp[16] = {};
+	if (GetLocaleInfoW(LOCALE_USER_DEFAULT, LOCALE_SISO3166CTRYNAME, wTmp, G_N_ELEMENTS(wTmp)))
 	{
+		WideCharToMultiByte(CP_UTF8, 0, wTmp, -1, szCountry, 3, nullptr, nullptr);
+		szCountry[2] = '\0';
 		// Fix Serbia
 		if (!g_ascii_strcasecmp(szCountry, "SP"))
 		{
@@ -125,8 +137,10 @@ bool UT_getISO3166Country(char *szCountry)
 
 		bSuccess = true;
 	}
-	else if (GetLocaleInfoA(LOCALE_USER_DEFAULT,LOCALE_SABBREVCTRYNAME,szTmp,4)) //!TODO Using ANSI function
+	else if (GetLocaleInfoW(LOCALE_USER_DEFAULT, LOCALE_SABBREVCTRYNAME, wTmp, G_N_ELEMENTS(wTmp)))
 	{
+		WideCharToMultiByte(CP_UTF8, 0, wTmp, -1, szTmp, sizeof(szTmp), nullptr, nullptr);
+		szTmp[sizeof(szTmp) - 1] = '\0';
 		// Convert to ISO 3166
 		char *psz;
 

@@ -128,10 +128,13 @@ void ev_Win32Keyboard::remapKeyboard(HKL hKeyboardLayout)
 	if( hKeyboardLayout != nullptr )
 	{
 		g_strlcpy(szCodePage, "CP", sizeof(szCodePage));
-		if( GetLocaleInfoA( LOWORD( hKeyboardLayout ),
+		WCHAR wCodePage[16] = {};
+		if( GetLocaleInfoW( LOWORD( hKeyboardLayout ),
 						   LOCALE_IDEFAULTANSICODEPAGE,
-						   &szCodePage[2],
-						   sizeof( szCodePage ) / sizeof( szCodePage[0] ) - 2 ))
+						   wCodePage,
+						   G_N_ELEMENTS(wCodePage) ) &&
+		    WideCharToMultiByte(CP_UTF8, 0, wCodePage, -1, &szCodePage[2],
+						   static_cast<int>(sizeof(szCodePage) - 2), nullptr, nullptr) > 0 )
 		{
 			// Unicode locale?
 			// NT-based systems (at least XP) always produce unicode input irrespective of

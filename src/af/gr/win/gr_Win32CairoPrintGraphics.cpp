@@ -270,7 +270,7 @@ bool GR_Win32CairoImage::loadJpeg(const UT_ConstByteBufPtr & pBB)
 #ifdef CAIRO_MIME_TYPE_JPEG
 	if (pBB->getLength() > 0)
 	{
-		unsigned char* jpegCopy = static_cast<unsigned char*>(g_malloc(pBB->getLength()));
+		unsigned char* jpegCopy = static_cast<unsigned char*>(g_try_malloc(pBB->getLength()));
 		if (jpegCopy)
 		{
 			memcpy(jpegCopy, pBB->getPointer(0), pBB->getLength());

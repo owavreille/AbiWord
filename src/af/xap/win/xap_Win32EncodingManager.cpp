@@ -81,8 +81,11 @@ void  XAP_Win32EncodingManager::initialize()
 
 	// Encodings
 	// User Encoding (Set via Region/Locale; does not require reboot)
-	if (GetLocaleInfoA(LOCALE_USER_DEFAULT,LOCALE_IDEFAULTANSICODEPAGE,szLocaleInfo,sizeof(szLocaleInfo)/sizeof(szLocaleInfo[0])))
+	WCHAR wLocaleInfo[64] = {};
+	if (GetLocaleInfoW(LOCALE_USER_DEFAULT, LOCALE_IDEFAULTANSICODEPAGE, wLocaleInfo, G_N_ELEMENTS(wLocaleInfo)))
 	{
+		WideCharToMultiByte(CP_UTF8, 0, wLocaleInfo, -1, szLocaleInfo, sizeof(szLocaleInfo), nullptr, nullptr);
+		szLocaleInfo[sizeof(szLocaleInfo) - 1] = '\0';
 		// Windows Unicode locale?
 		if (!strcmp(szLocaleInfo,"0"))
 		{
@@ -99,8 +102,10 @@ void  XAP_Win32EncodingManager::initialize()
 		}
 	}
 	// System Encoding (Used by GUI,DOS; Set via Region/Default Language; requires reboot)
-	if (GetLocaleInfoA(LOCALE_SYSTEM_DEFAULT,LOCALE_IDEFAULTANSICODEPAGE,szLocaleInfo,sizeof(szLocaleInfo)/sizeof(szLocaleInfo[0])))
+	if (GetLocaleInfoW(LOCALE_SYSTEM_DEFAULT, LOCALE_IDEFAULTANSICODEPAGE, wLocaleInfo, G_N_ELEMENTS(wLocaleInfo)))
 	{
+		WideCharToMultiByte(CP_UTF8, 0, wLocaleInfo, -1, szLocaleInfo, sizeof(szLocaleInfo), nullptr, nullptr);
+		szLocaleInfo[sizeof(szLocaleInfo) - 1] = '\0';
 		// Windows Unicode locale?
 		if (!strcmp(szLocaleInfo,"0"))
 		{

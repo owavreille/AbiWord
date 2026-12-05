@@ -89,14 +89,24 @@ XAP_Win32App::XAP_Win32App(HINSTANCE hInstance, const char * szAppName)
 	// UT_LocaleTransactor to temporarily change to some other locale,
 	// this will ensure the C lib uses correct locale. Tomas Feb 5, 2004
 	UT_String s;
-	char buf[100];
+	WCHAR wbuf[100] = {};
+	char buf[100] = {};
 
-	GetLocaleInfoA(LOCALE_USER_DEFAULT,LOCALE_SENGLANGUAGE, &buf[0], 100);
-	s += buf;
+	if (GetLocaleInfoW(LOCALE_USER_DEFAULT, LOCALE_SENGLANGUAGE, wbuf, G_N_ELEMENTS(wbuf)))
+	{
+		WideCharToMultiByte(CP_UTF8, 0, wbuf, -1, buf, sizeof(buf), nullptr, nullptr);
+		buf[sizeof(buf) - 1] = '\0';
+		s += buf;
+	}
 	s += "_";
 	
-	GetLocaleInfoA(LOCALE_USER_DEFAULT,LOCALE_SENGCOUNTRY, &buf[0], 100);
-	s += buf;
+	buf[0] = '\0';
+	if (GetLocaleInfoW(LOCALE_USER_DEFAULT, LOCALE_SENGCOUNTRY, wbuf, G_N_ELEMENTS(wbuf)))
+	{
+		WideCharToMultiByte(CP_UTF8, 0, wbuf, -1, buf, sizeof(buf), nullptr, nullptr);
+		buf[sizeof(buf) - 1] = '\0';
+		s += buf;
+	}
 	setlocale(LC_ALL, s.c_str());
 
 	// register graphics allocator

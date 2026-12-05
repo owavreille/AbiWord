@@ -511,9 +511,9 @@ INT_PTR CALLBACK UT_Win32AssertDlg::s_dlgProc(HWND hWnd,UINT msg,WPARAM wParam,L
 
 UT_Win32AssertDlg::answer UT_Win32AssertDlg::runModal()
 {
-	LPSTR lpTemplate = MAKEINTRESOURCEA(UT_RID_DIALOG_ASSERT);
+	LPWSTR lpTemplate = MAKEINTRESOURCEW(UT_RID_DIALOG_ASSERT);
 	
-	UT_DebugOnly<int> result = DialogBoxParamA(GetModuleHandleA(nullptr),
+	UT_DebugOnly<int> result = DialogBoxParamW(GetModuleHandleW(nullptr),
 								lpTemplate,
 								nullptr,
 								s_dlgProc,(LPARAM)this);
@@ -596,15 +596,37 @@ BOOL UT_Win32AssertDlg::_onInitDialog(HWND hWnd, WPARAM /*wParam*/, LPARAM lPara
 	EnumThreadWindows(GetCurrentThreadId(),	s_DisableWindows, lParam);
 
 	// set initial state
-	SetDlgItemTextA(hWnd,UT_RID_DIALOG_ASSERT_FILE,m_pFile);
-	SetDlgItemTextA(hWnd,UT_RID_DIALOG_ASSERT_CONDITION,m_pCond);
+	auto setUtf8Item = [hWnd](int id, const char * text) {
+		if (!text)
+		{
+			SetDlgItemTextW(hWnd, id, L"");
+			return;
+		}
+		int needed = MultiByteToWideChar(CP_UTF8, 0, text, -1, nullptr, 0);
+		if (needed > 0)
+		{
+			WCHAR * wtmp = static_cast<WCHAR *>(g_try_malloc(static_cast<gsize>(needed) * sizeof(WCHAR)));
+			if (wtmp)
+			{
+				MultiByteToWideChar(CP_UTF8, 0, text, -1, wtmp, needed);
+				SetDlgItemTextW(hWnd, id, wtmp);
+				g_free(wtmp);
+				return;
+			}
+		}
+		SetDlgItemTextW(hWnd, id, L"");
+	};
+	setUtf8Item(UT_RID_DIALOG_ASSERT_FILE, m_pFile);
+	setUtf8Item(UT_RID_DIALOG_ASSERT_CONDITION, m_pCond);
 
-	char buff[20];
-	_snprintf(buff, 19, "%d",m_iLine);
-	SetDlgItemTextA(hWnd,UT_RID_DIALOG_ASSERT_LINE,buff);
+	WCHAR wbuff[20];
+	_snwprintf(wbuff, 19, L"%d", m_iLine);
+	wbuff[19] = L'\0';
+	SetDlgItemTextW(hWnd, UT_RID_DIALOG_ASSERT_LINE, wbuff);
 
-	_snprintf(buff, 19, "%d",m_iCount);
-	SetDlgItemTextA(hWnd,UT_RID_DIALOG_ASSERT_COUNT,buff);
+	_snwprintf(wbuff, 19, L"%d", m_iCount);
+	wbuff[19] = L'\0';
+	SetDlgItemTextW(hWnd, UT_RID_DIALOG_ASSERT_COUNT, wbuff);
 	
 	return 1;				// 1 == we did not call SetFocus()
 }

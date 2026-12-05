@@ -19,6 +19,7 @@
  * 02110-1301 USA.
  */
 
+#include <memory>
 #include <memory.h>
 #include "ut_compiler.h"
 
@@ -420,10 +421,11 @@ void readByteString(GsfInput* stream, char*& str, UT_uint16* aLength)
 	UT_uint16 length;
 	str = nullptr;
 	streamRead(stream, length);
-	str = new char[length + 1];
+	std::unique_ptr<char[]> buf(new char[length + 1]);
 	if (length)
-		streamRead(stream, str, length);
-	str[length] = 0;
+		streamRead(stream, buf.get(), length);
+	buf[length] = 0;
+	str = buf.release();
 	if (aLength)
 		*aLength = length;
 }

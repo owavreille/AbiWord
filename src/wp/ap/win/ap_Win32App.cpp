@@ -1900,23 +1900,17 @@ bool	AP_Win32App::doesStringSetExist(const char* pLocale)
 	getPrefsValueDirectory(true, AP_PREF_KEY_StringSetDirectory, szDirectory);
 	UT_return_val_if_fail(!szDirectory.empty(), false);
 
-	char *szPathname = (char*) UT_calloc(sizeof(char), szDirectory.size() + strlen(pLocale) + 100);
-	UT_return_val_if_fail(szPathname, false);
-
-	char *szDest = szPathname;
-	memcpy(szDest, szDirectory.c_str(), szDirectory.size() + 1);
-	szDest += strlen(szDest);
-	if ((szDest > szPathname) && (szDest[-1]!='\\'))
-		*szDest++='\\';
-	lstrcpyA(szDest,pLocale);
-	lstrcatA(szDest,".strings");
+	std::string fullPath = szDirectory;
+	if (!fullPath.empty() && fullPath.back() != '\\')
+		fullPath.push_back('\\');
+	fullPath += pLocale;
+	fullPath += ".strings";
 
 	UT_Win32LocaleString wsFilename;
-	wsFilename.fromUTF8(szPathname);
+	wsFilename.fromUTF8(fullPath.c_str());
 
 	in = CreateFileW(wsFilename.c_str(),0,FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,
 		OPEN_EXISTING,0,nullptr);
-	g_free (szPathname);
 	
 	if (in!=INVALID_HANDLE_VALUE)
 	{

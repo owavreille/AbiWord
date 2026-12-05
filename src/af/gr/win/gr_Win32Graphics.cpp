@@ -27,6 +27,7 @@
 #include <windows.h>
 #include <winspool.h>
 #include <climits>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <cwchar>
@@ -2978,13 +2979,11 @@ bool GR_Win32Font::glyphBox(UT_UCS4Char g, UT_Rect & rec, GR_Graphics * pG)
 
 		if(GetCharacterPlacementW(printDC, (LPCWSTR)&g, 1, 0, &gcpResult, 0))
 		{
-			iRet = GetGlyphOutlineA(printDC, iIndx, 0x0080 | GGO_METRICS, &gm, 0, nullptr, &m);
+			iRet = GetGlyphOutlineW(printDC, iIndx, 0x0080 | GGO_METRICS, &gm, 0, nullptr, &m);
 		}
 		else
 		{
-			// OK, the GetCharacterPlacementW function probably not present, we just do
-			// our best with the ANSI stuff
-			iRet = GetGlyphOutlineA(printDC, g, GGO_METRICS, &gm, 0, nullptr, &m);
+			iRet = GetGlyphOutlineW(printDC, g, GGO_METRICS, &gm, 0, nullptr, &m);
 		}
 	}
 	
@@ -3426,17 +3425,50 @@ BITMAPINFO * GR_Win32Graphics::ConvertDDBToDIB(HBITMAP bitmap, HPALETTE hPal, DW
 
 	// If the driver did not fill in the biSizeImage field, then compute it
 	// Each scan line of the image is aligned on a DWORD (32bit) boundary
-	if (bi.biSizeImage == 0) {
-		bi.biSizeImage = ((((bi.biWidth * bi.biBitCount) + 31) & ~31) / 8) * bi.biHeight;
-	
-		// If a compression scheme is used the result may infact be larger
-		// Increase the size to account for this.		
-		if (dwCompression != BI_RGB)
-			bi.biSizeImage = (bi.biSizeImage * 3) / 2;
+	uint64_t sizeImage = bi.biSizeImage;
+	if (sizeImage == 0) {
+		if (bi.biWidth <= 0 || bi.biHeight == 0 || bi.biBitCount == 0) {
+			g_free(hDIB);
+			SelectPalette(hDC, hPal, TRUE);
+			DeleteDC(hDC);
+			return nullptr;
 		}
-	
-	// Realloc the buffer so that it can hold all the bits	
-	dwLen += bi.biSizeImage;
+		const uint64_t absHeight = bi.biHeight < 0
+			? static_cast<uint64_t>(-static_cast<int64_t>(bi.biHeight))
+			: static_cast<uint64_t>(bi.biHeight);
+		const uint64_t rowBits = static_cast<uint64_t>(bi.biWidth) * static_cast<uint64_t>(bi.biBitCount);
+		const uint64_t rowBytes = ((rowBits + 31ULL) & ~31ULL) / 8ULL;
+		if (rowBytes > UINT32_MAX / absHeight) {
+			g_free(hDIB);
+			SelectPalette(hDC, hPal, TRUE);
+			DeleteDC(hDC);
+			return nullptr;
+		}
+		sizeImage = rowBytes * absHeight;
+
+		// If a compression scheme is used the result may infact be larger
+		// Increase the size to account for this.
+		if (dwCompression != BI_RGB) {
+			if (sizeImage > (UINT32_MAX / 3ULL) * 2ULL) {
+				g_free(hDIB);
+				SelectPalette(hDC, hPal, TRUE);
+				DeleteDC(hDC);
+				return nullptr;
+			}
+			sizeImage = (sizeImage * 3ULL) / 2ULL;
+		}
+		bi.biSizeImage = static_cast<DWORD>(sizeImage);
+	}
+
+	// Realloc the buffer so that it can hold all the bits
+	const uint64_t totalLen = static_cast<uint64_t>(dwLen) + sizeImage;
+	if (totalLen > UINT32_MAX) {
+		g_free(hDIB);
+		SelectPalette(hDC, hPal, TRUE);
+		DeleteDC(hDC);
+		return nullptr;
+	}
+	dwLen = static_cast<DWORD>(totalLen);
 	handle = g_try_realloc(hDIB, dwLen);
 	if (handle)
 		hDIB = handle;	

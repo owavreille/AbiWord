@@ -32,6 +32,7 @@
 #define NOMCX
 #include <windows.h>
 #include <climits>
+#include <cstdint>
 
 #include "gr_Win32Graphics.h"
 #include "gr_Win32Image.h"
@@ -659,13 +660,23 @@ GR_Image * GR_Win32Image::createImageSegment(GR_Graphics * pG,const UT_Rect & re
 	UT_return_val_if_fail( pImage, nullptr );
 	
 	// now allocate memory -- mostly copied from convertFromBuffer()
-	UT_uint32 iBytesInRow = widthDIB * bpp;
-	if (iBytesInRow % 4)
+	if (widthDIB <= 0 || heightDIB <= 0 || bpp == 0)
 	{
-		iBytesInRow += (4 - (iBytesInRow % 4));
+		delete pImage;
+		return nullptr;
 	}
+	uint64_t bytesInRow = static_cast<uint64_t>(widthDIB) * static_cast<uint64_t>(bpp);
+	if (bytesInRow % 4ULL)
+		bytesInRow += (4ULL - (bytesInRow % 4ULL));
+	if (bytesInRow > UINT32_MAX || static_cast<uint64_t>(heightDIB) > (UINT32_MAX - sizeof(BITMAPINFOHEADER)) / bytesInRow)
+	{
+		delete pImage;
+		return nullptr;
+	}
+	const UT_uint32 iBytesInRow = static_cast<UT_uint32>(bytesInRow);
+	const size_t totalBytes = sizeof(BITMAPINFOHEADER) + static_cast<size_t>(heightDIB) * static_cast<size_t>(iBytesInRow);
 
-	pImage->m_pDIB = (BITMAPINFO*) g_try_malloc(sizeof(BITMAPINFOHEADER) + heightDIB * iBytesInRow);
+	pImage->m_pDIB = (BITMAPINFO*) g_try_malloc(totalBytes);
 	if (!pImage->m_pDIB)
 	{
 		delete pImage;

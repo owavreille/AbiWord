@@ -80,18 +80,28 @@ void AP_Win32Dialog_Insert_DateTime::SetFormatsList(void)
 
 	UT_LocaleInfo localeInfo;
 	UT_String s;
-	char buf[100];
+	WCHAR wbuf[100] = {};
+	char buf[100] = {};
 
 	// 
 	// MS not recognise standard ISO language and country codes. So, here
 	// we retrieve the long language and country name for the users
 	// default locale and pass these to setlocale.
-	GetLocaleInfoA(LOCALE_USER_DEFAULT,LOCALE_SENGLANGUAGE, &buf[0], 100);
-	s += buf;
+	if (GetLocaleInfoW(LOCALE_USER_DEFAULT, LOCALE_SENGLANGUAGE, wbuf, G_N_ELEMENTS(wbuf)))
+	{
+		WideCharToMultiByte(CP_UTF8, 0, wbuf, -1, buf, sizeof(buf), nullptr, nullptr);
+		buf[sizeof(buf) - 1] = '\0';
+		s += buf;
+	}
 	s += "_";
 	
-	GetLocaleInfoA(LOCALE_USER_DEFAULT,LOCALE_SENGCOUNTRY, &buf[0], 100);
-	s += buf;
+	buf[0] = '\0';
+	if (GetLocaleInfoW(LOCALE_USER_DEFAULT, LOCALE_SENGCOUNTRY, wbuf, G_N_ELEMENTS(wbuf)))
+	{
+		WideCharToMultiByte(CP_UTF8, 0, wbuf, -1, buf, sizeof(buf), nullptr, nullptr);
+		buf[sizeof(buf) - 1] = '\0';
+		s += buf;
+	}
 	
 	UT_LocaleTransactor t(LC_ALL, s.c_str());
     UT_Win32LocaleString str;

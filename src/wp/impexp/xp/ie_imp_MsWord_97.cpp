@@ -4330,10 +4330,14 @@ UT_Error IE_Imp_MsWord_97::_handleImage (Blip * b, long width, long height, long
 	if (!pwv)
 		return UT_ERROR;
 
+	constexpr size_t kMaxImageStreamBytes = 64u * 1024u * 1024u;
 	size_t size = wvStream_size (pwv);
+	if (size == 0 || size > kMaxImageStreamBytes)
+		return UT_ERROR;
 	std::unique_ptr<char[]> data(new char[size]);
 	wvStream_rewind(pwv);
-	wvStream_read(data.get(), size, sizeof(char), pwv);
+	if (wvStream_read(data.get(), sizeof(char), size, pwv) != size)
+		return UT_ERROR;
 
 	UT_ByteBufPtr pictData(new UT_ByteBuf);
 	if (decompress)
@@ -4469,10 +4473,14 @@ UT_Error IE_Imp_MsWord_97::_handlePositionedImage (Blip * b, UT_String & sImageN
   if (!pwv)
 	return UT_ERROR;
 
+  constexpr size_t kMaxImageStreamBytes = 64u * 1024u * 1024u;
   size_t size = wvStream_size (pwv);
+  if (size == 0 || size > kMaxImageStreamBytes)
+	return UT_ERROR;
   std::unique_ptr<char[]> data(new char[size]);
   wvStream_rewind(pwv);
-  wvStream_read(data.get(), size, sizeof(char), pwv);
+  if (wvStream_read(data.get(), sizeof(char), size, pwv) != size)
+	return UT_ERROR;
 
   UT_ByteBufPtr pictData(new UT_ByteBuf);
 

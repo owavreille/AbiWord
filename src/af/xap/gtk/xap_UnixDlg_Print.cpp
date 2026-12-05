@@ -192,7 +192,7 @@ void XAP_UnixDialog_Print::PrintPage(gint page_nr)
 	const XAP_StringSet *pSS = XAP_App::getApp()->getStringSet ();
 	const gchar * msgTmpl = pSS->getValue (AP_STRING_ID_MSG_PrintStatus);
 	gchar msgBuf [1024];
-	sprintf (msgBuf, msgTmpl, page_nr+1, m_iNumberPages);
+	g_snprintf (msgBuf, sizeof(msgBuf), msgTmpl, page_nr+1, m_iNumberPages);
 	if(m_pFrame) 
 	{
 		m_pFrame->setStatusMessage ( msgBuf );

@@ -1264,7 +1264,7 @@ void EV_Win32Menu::onDrawItem(HWND /*hwnd*/, WPARAM /*wParam*/, LPARAM lParam)
 	if (hBitmap)	
 	{
 		BITMAP bitmap;		
-		GetObjectA(hBitmap, sizeof(BITMAP), &bitmap);	
+		GetObjectW(hBitmap, sizeof(BITMAP), &bitmap);	
 	}	
 
 	/*Draw the background of the item*/

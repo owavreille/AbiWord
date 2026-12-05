@@ -1122,7 +1122,7 @@ void AP_UnixDialog_Styles::new_styleName(void)
 		// TODO: do a real error dialog
 		pSS->getValueUTF8(AP_STRING_ID_DLG_Styles_ErrNotTitle1,s);
 		pSS->getValueUTF8(AP_STRING_ID_DLG_Styles_ErrNotTitle2,s1);
-		sprintf(message,"%s%s%s",s.c_str(),psz,s1.c_str());
+		g_snprintf(message, sizeof(message), "%s%s%s", s.c_str(), psz, s1.c_str());
 		messageBoxOK(static_cast<const char *>(message));
 		return;
 	}
@@ -1133,7 +1133,7 @@ void AP_UnixDialog_Styles::new_styleName(void)
 		// TODO: do a real error dialog
 		pSS->getValueUTF8(AP_STRING_ID_DLG_Styles_ErrNotTitle1,s);
 		pSS->getValueUTF8(AP_STRING_ID_DLG_Styles_ErrNotTitle2,s1);
-		sprintf(message,"%s%s%s",s.c_str(),psz,s1.c_str());
+		g_snprintf(message, sizeof(message), "%s%s%s", s.c_str(), psz, s1.c_str());
 		messageBoxOK(static_cast<const char *>(message));
 		return;
 	}

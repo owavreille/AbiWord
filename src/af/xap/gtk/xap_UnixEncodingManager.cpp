@@ -502,7 +502,7 @@ void  XAP_UnixEncodingManager::initialize()
 				char * name = static_cast<char *>(g_try_malloc (length + 3));
 				if (name)
 				{
-					strcpy (name, cs + 1);
+					g_strlcpy (name, cs + 1, static_cast<gsize>(length + 3));
 					
 					/* make the encoding name upper-case
 					 * TODO why not use the UT_islower/UT_isupper?
@@ -551,8 +551,7 @@ void  XAP_UnixEncodingManager::initialize()
 					if (!strncmp(cs+1,"ISO8859",strlen("ISO8859")))
 					{
 						char buf[40];
-						strcpy(buf,"ISO-");
-						strcat(buf,cs+1+3);
+						g_snprintf(buf, sizeof(buf), "ISO-%s", cs+1+3);
 						NativeNonUnicodeEncodingName = buf;
 					}
 					xxx_UT_DEBUGMSG(("NativeNonUnicodeEncodingName (2) %s\n", NativeNonUnicodeEncodingName));

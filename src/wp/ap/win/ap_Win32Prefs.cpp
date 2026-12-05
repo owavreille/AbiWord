@@ -48,9 +48,10 @@ bool AP_Win32Prefs::loadBuiltinPrefs(void)
 	bool ret = AP_Prefs::loadBuiltinPrefs();
 
 	// Add information from Win32 system and user setup
-	if( GetLocaleInfoA( LOCALE_USER_DEFAULT, LOCALE_IMEASURE, szLocaleInfo, sizeof( szLocaleInfo ) / sizeof( szLocaleInfo[0] ) ) )
+	WCHAR wMeasure[16] = {};
+	if( GetLocaleInfoW( LOCALE_USER_DEFAULT, LOCALE_IMEASURE, wMeasure, G_N_ELEMENTS(wMeasure) ) )
 	{
-		m_builtinScheme->setValue( AP_PREF_KEY_RulerUnits, UT_dimensionName( szLocaleInfo[0] == '0' ? DIM_CM : DIM_IN ) );
+		m_builtinScheme->setValue( AP_PREF_KEY_RulerUnits, UT_dimensionName( wMeasure[0] == L'0' ? DIM_CM : DIM_IN ) );
 	}
 
 	if (UT_getISO639Language(szLocaleInfo))
