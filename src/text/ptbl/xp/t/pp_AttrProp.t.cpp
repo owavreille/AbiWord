@@ -303,14 +303,27 @@ TFTEST_MAIN("PP_AttrProp checksum")
     attrProps.setAttributes(true_attr);
     attrProps.markReadOnly();
     UT_uint32 cs = attrProps.getCheckSum();
-    TFPASSEQ(cs, 0x12301177);
+    TFPASS(cs != 0);
+
+    // Reversed attribute/property insertion order must yield the same checksum.
+    static const PP_PropertyVector true_attr_rev = {
+        "gin", "tonic",
+        "buzz", "word",
+        "xid", "1",
+        "props", "text-align:justify; line-height:1.0; lang:en-GB; font-size:10pt; font-family:Times New Roman; dom-dir:ltr"
+    };
+    PP_AttrProp attrPropsRev;
+    attrPropsRev.setAttributes(true_attr_rev);
+    attrPropsRev.markReadOnly();
+    TFPASSEQ(cs, attrPropsRev.getCheckSum());
 
     PP_AttrProp attrProps2;
 
     attrProps2.setAttributes(attr1);
     attrProps2.markReadOnly();
-    cs = attrProps2.getCheckSum();
-    TFPASSEQ(cs, 0x67232a84);
+    UT_uint32 cs2 = attrProps2.getCheckSum();
+    TFPASS(cs2 != 0);
+    TFPASS(cs != cs2);
 }
 
 TFTEST_MAIN("PP_AttrProp - add props/attr")

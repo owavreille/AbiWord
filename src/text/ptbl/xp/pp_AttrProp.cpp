@@ -973,15 +973,20 @@ void PP_AttrProp::_computeCheckSum(void)
 	UT_uint32	cch = 0;
 	gchar	rgch[9] = { 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
+	// m_attributes and m_properties are std::unordered_map; combine per-entry
+	// hashes commutatively so equivalent APs produce the same checksum
+	// regardless of insertion order or stdlib hash table layout.
 	for (const auto & attr : m_attributes) {
 
 		cch = attr.first.size();
-		m_checkSum = hashcodeBytesAP(m_checkSum, attr.first.c_str(), cch);
+		UT_uint32 entryHash = hashcodeBytesAP(0x5a5a5a5au, attr.first.c_str(), cch);
 
 		cch = attr.second.size();
 		strncpy(rgch, attr.second.c_str(), 8);
 		ascii_strdown(rgch, 8);
-		m_checkSum = hashcodeBytesAP(m_checkSum, rgch, cch);
+		entryHash = hashcodeBytesAP(entryHash, rgch, cch);
+
+		m_checkSum += entryHash;
 	}
 
 	for (const auto & prop : m_properties) {
@@ -989,12 +994,14 @@ void PP_AttrProp::_computeCheckSum(void)
 		cch = prop.first.size();
 		strncpy(rgch, prop.first.c_str(), 8);
 		ascii_strdown(rgch, 8);
-		m_checkSum = hashcodeBytesAP(m_checkSum, rgch, cch);
+		UT_uint32 entryHash = hashcodeBytesAP(0xa5a5a5a5u, rgch, cch);
 
 		cch = prop.second.size();
 		strncpy(rgch, prop.second.c_str(), 8);
 		ascii_strdown(rgch, 8);
-		m_checkSum = hashcodeBytesAP(m_checkSum, rgch, cch);
+		entryHash = hashcodeBytesAP(entryHash, rgch, cch);
+
+		m_checkSum += entryHash;
 	}
 }
 
