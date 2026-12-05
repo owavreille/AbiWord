@@ -78,7 +78,15 @@ jobs:
           make -j"$(sysctl -n hw.ncpu)"
 
       - name: Lancer la suite Cocoa
-        run: make check
+        run: |
+          if ! make check; then
+            echo "=== src/wp/test/test-suite.log ==="
+            cat src/wp/test/test-suite.log || true
+            echo "=== Backtrace lldb ==="
+            (cd src/wp/test && ABI_TEST_SRC_DIR="$PWD/../../.." ABI_TEST_PLUGIN_DIR="$PWD/../../../plugins" \
+              ../../../libtool --mode=execute lldb --batch -o "run" -o "bt" -o "quit" -- ./AbiWord-test) || true
+            exit 1
+          fi
 
       - name: Construire AbiWord.app et le .dmg
         run: |

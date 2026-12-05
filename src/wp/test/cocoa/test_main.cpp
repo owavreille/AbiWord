@@ -22,14 +22,18 @@
 #include "config.h"
 #endif
 
+#import <Foundation/Foundation.h>
+
 #include "../xp/main.cpp"
 
 #include "ap_CocoaApp.h"
 
 static AP_CocoaApp * app = nullptr;
+static NSAutoreleasePool * s_pool = nil;
 
 void init_platform(void)
 {
+	s_pool = [[NSAutoreleasePool alloc] init];
 	app = new AP_CocoaApp(PACKAGE);
 	if (app)
 		app->initialize();
@@ -37,9 +41,11 @@ void init_platform(void)
 
 void terminate_platform(void)
 {
-	if (!app)
-		return;
-	app->shutdown();
-	delete app;
-	app = nullptr;
+	if (app) {
+		app->shutdown();
+		delete app;
+		app = nullptr;
+	}
+	[s_pool release];
+	s_pool = nil;
 }
