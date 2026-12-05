@@ -89,6 +89,9 @@
 #include "ap_LoadBindings.h"
 #include "ap_Prefs_SchemeIds.h"
 #include "ap_Strings.h"
+#include "ut_locale.h"
+
+#include <vector>
 
 #include "ie_impexp_Register.h"
 
@@ -137,6 +140,86 @@ AP_CocoaApp::~AP_CocoaApp(void)
     DELETEP(m_pClipboard);
 
     IE_ImpExp_UnRegisterXP ();
+}
+
+static std::string s_normalizeAbiLocale(const char * raw)
+{
+	if (!raw || !raw[0])
+		return std::string();
+
+	std::string lang(raw);
+	for (std::string::size_type i = 0; i < lang.size(); ++i) {
+		if (lang[i] == '_')
+			lang[i] = '-';
+	}
+	std::string::size_type dot = lang.find('.');
+	if (dot != std::string::npos)
+		lang.erase(dot);
+	if (lang == "C" || lang == "POSIX" || lang.size() < 2)
+		return std::string();
+	return lang;
+}
+
+static bool s_rememberLanguage(std::vector<std::string> & langs, const std::string & lang)
+{
+	if (lang.empty())
+		return false;
+	for (const std::string & have : langs) {
+		if (have == lang)
+			return false;
+	}
+	langs.push_back(lang);
+	return true;
+}
+
+static void s_addLanguage(std::vector<std::string> & langs, const std::string & lang)
+{
+	if (!s_rememberLanguage(langs, lang))
+		return;
+	const char * fallback = UT_getFallBackStringSetLocale(lang.c_str());
+	if (fallback)
+		s_rememberLanguage(langs, std::string(fallback));
+}
+
+static bool s_stringsFile(NSString * resources, const std::string & lang, std::string & path)
+{
+	if (lang.empty() || !resources)
+		return false;
+	NSString * file = [resources stringByAppendingPathComponent:
+		[NSString stringWithFormat:@"strings/%s.strings", lang.c_str()]];
+	if (!file || ![[NSFileManager defaultManager] fileExistsAtPath:file])
+		return false;
+	const char * fs = [file fileSystemRepresentation];
+	if (!fs || !fs[0])
+		return false;
+	path = fs;
+	return true;
+}
+
+/* The catalogs are installed in Contents/Resources/strings. A saved
+ * StringSet of "C" (from LANG=C.UTF-8) has no catalog, so the user's
+ * preferred macOS languages are tried next.
+ */
+static bool s_findStringSet(NSString * resources, const std::string & requested,
+	std::string & lang, std::string & path)
+{
+	std::vector<std::string> langs;
+	s_addLanguage(langs, requested);
+
+	NSArray * preferred = [NSLocale preferredLanguages];
+	for (NSString * tag in preferred) {
+		if (![tag isKindOfClass:[NSString class]])
+			continue;
+		s_addLanguage(langs, s_normalizeAbiLocale([tag UTF8String]));
+	}
+
+	for (const std::string & id : langs) {
+		if (s_stringsFile(resources, id, path)) {
+			lang = id;
+			return true;
+		}
+	}
+	return false;
 }
 
 /*!
@@ -274,31 +357,36 @@ bool AP_CocoaApp::initialize(void)
 		AP_BuiltinStringSet * pBuiltinStringSet = new AP_BuiltinStringSet(this,(gchar*)AP_PREF_DEFAULT_StringSet);
 		UT_ASSERT(pBuiltinStringSet);
 		m_pStringSet = pBuiltinStringSet;
-	    
-		// see if we should load an alternative set from the disk
-	    
-//		const char * szDirectory = nullptr;
-		std::string sstringSet;
 
-		if (getPrefsValue(AP_PREF_KEY_StringSet, sstringSet)
-			&& !sstringSet.empty() && (sstringSet != AP_PREF_DEFAULT_StringSet))
+		std::string requested;
+		if (getPrefsValue(AP_PREF_KEY_StringSet, requested))
+			requested = s_normalizeAbiLocale(requested.c_str());
+		else
+			requested.clear();
+
+		std::string lang;
+		std::string path;
+		if (resources && s_findStringSet(resources, requested, lang, path))
 		{
-
-			NSString* stringSet = [resources stringByAppendingPathComponent:[NSString stringWithFormat:@"AbiWord/strings/%s%@", sstringSet.c_str(), @".strings"]];
-
 			AP_DiskStringSet * pDiskStringSet = new AP_DiskStringSet(this);
 			UT_ASSERT(pDiskStringSet);
-		
-			if (pDiskStringSet->loadStringsFromDisk([stringSet UTF8String]))
+
+			if (pDiskStringSet->loadStringsFromDisk(path.c_str()))
 			{
 				pDiskStringSet->setFallbackStringSet(m_pStringSet);
 				m_pStringSet = pDiskStringSet;
-				UT_DEBUGMSG(("Using StringSet [%s]\n",[stringSet UTF8String]));
+				if (lang != requested && m_prefs)
+				{
+					XAP_PrefsScheme * scheme = m_prefs->getCurrentScheme();
+					if (scheme)
+						scheme->setValue(AP_PREF_KEY_StringSet, lang);
+				}
+				UT_DEBUGMSG(("Using StringSet [%s]\n", path.c_str()));
 			}
 			else
 			{
 				DELETEP(pDiskStringSet);
-				UT_DEBUGMSG(("Unable to load StringSet [%s] -- using builtin strings instead.\n",[stringSet UTF8String]));
+				UT_DEBUGMSG(("Unable to load StringSet [%s] -- using builtin strings instead.\n", path.c_str()));
 			}
 		}
     }

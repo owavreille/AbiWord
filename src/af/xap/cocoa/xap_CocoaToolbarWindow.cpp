@@ -28,31 +28,37 @@
 
 static XAP_CocoaToolbarWindow_Controller * s_pSharedToolbar = nil;
 
-@interface XAP_CocoaToolbarWindow : NSPanel
+/* One toolbar row inside the document window's titlebar. The row spans the
+ * window; the controls stay at their own width on the left.
+ */
+@interface XAP_CocoaToolbarShelf : NSView
 {
+	BOOL m_separator;
 }
-- (id)initWithContentRect:(NSRect)frame;
-- (BOOL)canBecomeKeyWindow;
+- (void)setDrawsSeparator:(BOOL)draws;
 @end
 
-@implementation XAP_CocoaToolbarWindow
+@implementation XAP_CocoaToolbarShelf
 
-- (id)initWithContentRect:(NSRect)windowFrame
+- (BOOL)isOpaque
 {
-	if (![super initWithContentRect:windowFrame styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:YES])
-		return nil;
-	[self setBecomesKeyOnlyIfNeeded:YES];
-	[self setHidesOnDeactivate:YES];
-	/* The controller owns the panel. Releasing it on close would free it twice under ARC. */
-	[self setReleasedWhenClosed:NO];
-	[self setExcludedFromWindowsMenu:YES];
-	[self setCanHide:YES];
-	return self;
+	return NO;
 }
 
-- (BOOL)canBecomeKeyWindow
+- (void)setDrawsSeparator:(BOOL)draws
 {
-	return YES;
+	m_separator = draws;
+	[self setNeedsDisplay:YES];
+}
+
+- (void)drawRect:(NSRect)dirty
+{
+	UT_UNUSED(dirty);
+	if (!m_separator)
+		return;
+	[[NSColor separatorColor] setFill];
+	NSRect bounds = [self bounds];
+	NSRectFill(NSMakeRect(NSMinX(bounds), NSMinY(bounds), NSWidth(bounds), 1.0));
 }
 
 @end
@@ -74,9 +80,10 @@ static XAP_CocoaToolbarWindow_Controller * s_pSharedToolbar = nil;
 {
 	if (![super initWithWindow:window])
 		return nil;
-	m_windows = [[NSMutableArray alloc] initWithCapacity:4];
+	m_accessories = [[NSMutableArray alloc] initWithCapacity:4];
 	m_SummaryID = @"";
 	m_bounds.size.height = 0;
+	m_host = nil;
 	NSNotificationCenter * NC = [NSNotificationCenter defaultCenter];
 	[NC addObserver:self selector:@selector(showToolbarNotification:) name:(XAP_CocoaFrameImpl::XAP_FrameNeedToolbar)    object:nil];
 	[NC addObserver:self selector:@selector(hideToolbarNotification:) name:(XAP_CocoaFrameImpl::XAP_FrameReleaseToolbar) object:nil];
@@ -91,20 +98,47 @@ static XAP_CocoaToolbarWindow_Controller * s_pSharedToolbar = nil;
 	[[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
+- (void)_detachAccessories
+{
+	/* Pull the toolbar views out first. The shelf must not be the only owner. */
+	for (NSTitlebarAccessoryViewController * accessory in m_accessories)
+	{
+		for (NSView * sub in [[[accessory view] subviews] copy])
+			[sub removeFromSuperview];
+	}
+	NSWindow * host = m_host;
+	if (host)
+	{
+		/* Setting the accessory array from a menu action throws and AppKit
+		 * then drops the action. Remove by index instead.
+		 */
+		for (;;)
+		{
+			NSArray * current = [host titlebarAccessoryViewControllers];
+			NSInteger found = NSNotFound;
+			NSInteger n = (NSInteger)[current count];
+			for (NSInteger i = 0; i < n; i++)
+			{
+				if ([m_accessories containsObject:[current objectAtIndex:i]])
+				{
+					found = i;
+					break;
+				}
+			}
+			if (found == NSNotFound)
+				break;
+			[host removeTitlebarAccessoryViewControllerAtIndex:found];
+		}
+	}
+	[m_accessories removeAllObjects];
+	m_host = nil;
+}
+
 - (void)removeAllToolbars
 {
 	m_SummaryID = @"";
 	m_bounds.size.height = 0;
-
-	for (NSWindowController * controller in [m_windows copy])
-	{
-		NSWindow * toolbarWindow = [controller window];
-		NSWindow * parent = [toolbarWindow parentWindow];
-		if (parent)
-			[parent removeChildWindow:toolbarWindow];
-		[controller close];
-	}
-	[m_windows removeAllObjects];
+	[self _detachAccessories];
 }
 
 - (void)autoResize
@@ -136,126 +170,96 @@ static XAP_CocoaToolbarWindow_Controller * s_pSharedToolbar = nil;
 
 	NSString * SummaryID = [wframe getToolbarSummaryID];
 	bool bNewConfiguration = ![m_SummaryID isEqualToString:SummaryID];
-	if (bNewConfiguration)
-	{
-		[self removeAllToolbars];
-		m_SummaryID = SummaryID ? SummaryID : @"";
-	}
 
 	NSArray * toolbars = [wframe getToolbars];
 	NSUInteger count = [toolbars count];
 	NSWindow * docWindow = [wframe window];
-	/* A toolbar attached to the document window draws over the page and the rulers. */
+	/* NSToolbar draws over the page. The rows live in the titlebar instead. */
 	if ([docWindow toolbar])
 		[docWindow setToolbar:nil];
+	[docWindow setTitlebarSeparatorStyle:NSTitlebarSeparatorStyleNone];
 
-	if (!count)
+	if (!bNewConfiguration && m_host == docWindow && [m_accessories count] == count && count > 0)
 	{
 		m_showing = NO;
 		return;
 	}
 
-	NSScreen * screen = [docWindow screen];
-	if (!screen)
-		screen = [NSScreen mainScreen];
-	NSRect visible = [screen visibleFrame];
-	NSRect docFrame = docWindow ? [docWindow frame] : visible;
+	[self _detachAccessories];
+	m_SummaryID = SummaryID ? SummaryID : @"";
 
-	CGFloat totalH = 0;
-	for (NSUInteger i = 0; i < count; i++)
-		totalH += NSHeight([[toolbars objectAtIndex:i] frame]);
-
-	/* Keep the stacked bars on screen, directly above the document window. */
-	CGFloat overflow = NSMaxY(docFrame) + totalH - NSMaxY(visible);
-	if (docWindow && overflow > 0.5)
+	if (!docWindow || !count)
 	{
-		CGFloat newH = docFrame.size.height - overflow;
-		if (newH < 240.0)
-			newH = 240.0;
-		docFrame.size.height = newH;
-		if (NSMaxY(docFrame) + totalH > NSMaxY(visible))
-			docFrame.origin.y = NSMaxY(visible) - totalH - docFrame.size.height;
-		if (docFrame.origin.y < visible.origin.y)
-			docFrame.origin.y = visible.origin.y;
-		if (!NSEqualRects(docFrame, [docWindow frame]))
-			[docWindow setFrame:docFrame display:YES];
-		docFrame = [docWindow frame];
+		m_bounds.size.height = 0;
+		m_showing = NO;
+		return;
 	}
 
-	CGFloat y = NSMaxY(docFrame) + totalH;
-	CGFloat maxW = 0;
+	static const CGFloat kInsetX = 10.0;
+	static const CGFloat kInsetY = 4.0;
+	CGFloat shelfWidth = NSWidth([[docWindow contentView] bounds]);
+	if (shelfWidth < 1.0)
+		shelfWidth = NSWidth([docWindow frame]);
 
+	CGFloat totalH = 0;
 	for (NSUInteger i = 0; i < count; i++)
 	{
 		NSView * view = [toolbars objectAtIndex:i];
 		NSRect viewFrame = [view frame];
-		y -= NSHeight(viewFrame);
-		if (NSWidth(viewFrame) > maxW)
-			maxW = NSWidth(viewFrame);
+		const CGFloat rowH = NSHeight(viewFrame) + (kInsetY * 2.0);
+		totalH += rowH;
 
-		NSRect windowFrame;
-		windowFrame.size = viewFrame.size;
-		windowFrame.origin.x = docFrame.origin.x;
-		windowFrame.origin.y = y;
-		if (NSMaxX(windowFrame) > NSMaxX(visible))
-			windowFrame.origin.x = NSMaxX(visible) - NSWidth(windowFrame);
-		if (windowFrame.origin.x < visible.origin.x)
-			windowFrame.origin.x = visible.origin.x;
+		XAP_CocoaToolbarShelf * shelf = [[XAP_CocoaToolbarShelf alloc] initWithFrame:NSMakeRect(0, 0, shelfWidth, rowH)];
+		[shelf setTranslatesAutoresizingMaskIntoConstraints:NO];
+		[shelf setClipsToBounds:YES];
+		[shelf setDrawsSeparator:YES];
+		[[shelf heightAnchor] constraintEqualToConstant:rowH].active = YES;
 
-		NSWindow * window = nil;
-		if (!bNewConfiguration && i < [m_windows count])
-		{
-			NSWindowController * controller = (NSWindowController *) [m_windows objectAtIndex:i];
-			window = [controller window];
-			NSView * contentView = [window contentView];
-			NSArray * current = [contentView subviews];
-			if (!([current count] == 1 && [current objectAtIndex:0] == view))
-				[contentView setSubviews:[NSArray arrayWithObject:view]];
-		}
-		else if (bNewConfiguration)
-		{
-			window = [[XAP_CocoaToolbarWindow alloc] initWithContentRect:windowFrame];
-			if (window)
-			{
-				NSWindowController * controller = [[NSWindowController alloc] initWithWindow:window];
-				[m_windows addObject:controller];
-			}
-		}
-		if (!window)
-			continue;
-
-		[window setContentSize:viewFrame.size];
-		[window setContentMinSize:viewFrame.size];
-		[window setContentMaxSize:viewFrame.size];
-		[window setFrame:windowFrame display:YES];
-
-		NSRect local = NSMakeRect(0, 0, NSWidth(viewFrame), NSHeight(viewFrame));
 		[view setAutoresizingMask:NSViewNotSizable];
 		[view setAutoresizesSubviews:NO];
-		[view setFrame:local];
-		if ([view superview] != [window contentView])
-			[[window contentView] addSubview:view];
+		[view setFrame:NSMakeRect(kInsetX, kInsetY, NSWidth(viewFrame), NSHeight(viewFrame))];
+		[shelf addSubview:view];
 
-		if (docWindow && [window parentWindow] != docWindow)
-		{
-			if ([window parentWindow])
-				[[window parentWindow] removeChildWindow:window];
-			[docWindow addChildWindow:window ordered:NSWindowAbove];
-		}
-		[window orderFront:self];
+		NSTitlebarAccessoryViewController * accessory = [[NSTitlebarAccessoryViewController alloc] init];
+		[accessory setLayoutAttribute:NSLayoutAttributeBottom];
+		[accessory setFullScreenMinHeight:rowH];
+		[accessory setView:shelf];
+		[docWindow addTitlebarAccessoryViewController:accessory];
+		[m_accessories addObject:accessory];
 	}
 
-	m_bounds = NSMakeRect(docFrame.origin.x, NSMaxY(docFrame), maxW, totalH);
+	m_host = docWindow;
+	m_bounds.size.height = totalH;
 	m_showing = NO;
+}
+
+- (void)_anchorQueuedToolbars
+{
+	m_anchorQueued = NO;
+	if (m_showing)
+		return;
+	XAP_CocoaFrameController * frame = m_current;
+	if (!frame || ![frame window])
+		return;
+	[self _showAllToolbars:frame];
 }
 
 - (void)_anchorCurrentToolbars:(NSNotification *)notif
 {
-	if (!m_current || m_showing)
+	if (m_showing || m_anchorQueued)
 		return;
-	if ([notif object] != [m_current window])
+	XAP_CocoaFrameController * frame = m_current;
+	NSWindow * doc = [frame window];
+	if (!doc || [notif object] != doc)
 		return;
-	[self _showAllToolbars:m_current];
+	/* AppKit posts this from inside setFrame:, including while it restores
+	 * the saved window frame. Repositioning the document there re-enters
+	 * setFrame: and aborts.
+	 */
+	m_anchorQueued = YES;
+	dispatch_async(dispatch_get_main_queue(), ^{
+		[self _anchorQueuedToolbars];
+	});
 }
 
 - (float)height
@@ -298,9 +302,7 @@ static XAP_CocoaToolbarWindow_Controller * s_pSharedToolbar = nil;
 		return;
 	}
 	m_current = nil;
-
-	for (NSWindowController * controller in m_windows)
-		[[controller window] orderOut:self];
+	[self _detachAccessories];
 }
 
 @end

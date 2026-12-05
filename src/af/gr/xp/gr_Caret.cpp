@@ -174,9 +174,12 @@ void GR_Caret::s_work(UT_Worker * _w)
 	xxx_UT_DEBUGMSG((" Caret timer called Disable Count = %d \n",c->m_nDisableCount));
 	if (c->m_nDisableCount == 0)
 	{
-#ifdef TOOLKIT_GTK_ALL
+#if defined(TOOLKIT_GTK_ALL) || defined(TOOLKIT_COCOA)
+		/* Draw the caret during the view's own paint. A direct stroke
+		 * outside that paint never reaches the bitmap AppKit presents.
+		 */
 		c->setPendingBlink();
-		c->m_pG->flush(); // set redraw for wayland
+		c->m_pG->flush();
 #else
 		// _blink() returns immediately unless a blink is pending, then clears
 		// that flag. The timer has to request the next blink itself, otherwise
@@ -193,6 +196,11 @@ void GR_Caret::s_enable(UT_Worker * _w)
 	GR_Caret * c = static_cast<GR_Caret *>(_w->getInstanceData());
 
 	c->m_worker->stop();
+#ifdef TOOLKIT_COCOA
+	c->m_bCursorIsOn = false;
+	c->setPendingBlink();
+	c->m_pG->flush();
+#else
 	c->_blink(true);
 	if (!c->m_bCursorIsOn)
 		c->_blink(true); // blink again
@@ -201,6 +209,7 @@ void GR_Caret::s_enable(UT_Worker * _w)
 		c->_blink(true); // ?? - MARCM
 		c->_blink(true);
 	}
+#endif
 	c->m_worker->start();
 	c->m_enabler->stop();
 }
@@ -452,6 +461,7 @@ void GR_Caret::_blink(bool bExplicit)
 		if (m_bCursorIsOn)
 		{
 			xxx_UT_DEBUGMSG(("Clear Caret reTry %d \n",m_iRetry));
+#ifndef TOOLKIT_COCOA
 			m_pG->restoreRectangle(m_iCaretNumber*3+0);
 
 			if(m_bSplitCaret)
@@ -468,6 +478,15 @@ void GR_Caret::_blink(bool bExplicit)
 				}
 				m_bSplitCaret = false;
 			}
+#else
+			/* The Cocoa paint redraws the page before this blink, so the
+			 * previous caret is already gone. Restoring a cached rect would
+			 * re-enter drawRect and paste that cache over the new page.
+			 */
+			m_bR1Saved = false;
+			m_bR2Saved = false;
+			m_bSplitCaret = false;
+#endif
 			m_bCursorIsOn = false;
 		}
 		else
@@ -499,7 +518,11 @@ void GR_Caret::_blink(bool bExplicit)
 			m_bRecursiveDraw = false;
 			m_pG->allCarets()->JustErase(m_xPoint,m_yPoint);
 			m_bRecursiveDraw = true;
+#ifndef TOOLKIT_COCOA
 			m_pG->saveRectangle(r0,m_iCaretNumber*3+0);
+#else
+			UT_UNUSED(r0);
+#endif
 
 			if((m_xPoint != m_xPoint2) || (m_yPoint != m_yPoint2))
 			{
@@ -518,12 +541,17 @@ void GR_Caret::_blink(bool bExplicit)
 				UT_sint32 joinHeight = ymax - ymin + m_pG->tlu(1);
 				if (joinWidth > 0 && joinHeight > 0)
 				{
+#ifndef TOOLKIT_COCOA
 					UT_Rect r2(xmin-m_pG->tlu(1),
 							   ymin + m_iPointHeight,
 							   joinWidth,
 							   joinHeight);
 					m_pG->saveRectangle(r2,m_iCaretNumber*3+2);
 					m_bR2Saved = true;
+#else
+					UT_UNUSED(xmin);
+					UT_UNUSED(ymin);
+#endif
 				}
 			}
 			else
@@ -604,14 +632,16 @@ void GR_Caret::_blink(bool bExplicit)
 				// Now we deal with the secondary caret needed on ltr-rtl boundary
 				if(m_bCaret2OnScreen)
 				{
+#ifndef TOOLKIT_COCOA
 					// first of all, save the area it will cover
 					UT_Rect r1(m_xPoint2 - m_pG->tlu(2),
 							   m_yPoint2 + m_pG->tlu(1),
 							   m_pG->tlu(5),
 							   m_iPointHeight + m_pG->tlu(2));
-					
-					m_pG->saveRectangle(r1,m_iCaretNumber*3+1);				
+
+					m_pG->saveRectangle(r1,m_iCaretNumber*3+1);
 					m_bR1Saved = true;
+#endif
 
 					// draw the caret
 

@@ -56,7 +56,19 @@ static NSRect cocoa_view_rect_on_screen(NSView* view, NSRect rect)
 	m_hasMarkedText = NO;
 	[self setAccessibilityRole:NSAccessibilityTextAreaRole];
 	[self setAccessibilityLabel:@"Document"];
+	[self setCursor:[NSCursor IBeamCursor]];
+	NSTrackingArea * tracking = [[NSTrackingArea alloc] initWithRect:NSZeroRect
+		options:(NSTrackingMouseMoved | NSTrackingActiveInKeyWindow | NSTrackingInVisibleRect)
+		owner:self userInfo:nil];
+	[self addTrackingArea:tracking];
 	return self;
+}
+
+- (void)mouseMoved:(NSEvent *)theEvent
+{
+	/* Hover selects the I-beam. A pressed drag still arrives as mouseDragged:. */
+	if ([self eventDelegate])
+		[[self eventDelegate] mouseDragged:theEvent from:self];
 }
 
 /* standard methods */

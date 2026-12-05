@@ -106,9 +106,9 @@ bool EV_CocoaMenuPopup::refreshMenu(AV_View * /*pView*/)
 	if ([sender isKindOfClass:[NSMenuItem class]])
 	{
 		XAP_Menu_Id menuid = static_cast<XAP_Menu_Id>([sender tag]);
-		
+
 		UT_DEBUGMSG(("[EV_CocoaMenuTarget -menuSelected:] (menu-id=%d)\n", (int) menuid));
-		
+
 		if (!m_menu->menuEvent(menuid))
 		{
 			UT_DEBUGMSG(("[EV_CocoaMenuTarget -menuSelected:] (menu-id=%d) - failed!\n", (int) menuid));
@@ -423,8 +423,12 @@ void EV_CocoaMenu::buildAppMenu()
 				break;
 			}
 		}
-		if ((!m_AppMenuCurrent && !m_bContextMenu) 
-			|| (m_AppMenuCurrent == XAP_CocoaAppMenu_Window)) // I want to skip window-menu entries
+		/* Skip the stock window-menu entries. The menu title itself is translated. */
+		if (m_AppMenuCurrent == XAP_CocoaAppMenu_Window && !bNewAppMenuItem)
+		{
+			continue;
+		}
+		if (!m_AppMenuCurrent && !m_bContextMenu)
 		{
 			continue;
 		}
@@ -449,6 +453,15 @@ void EV_CocoaMenu::buildAppMenu()
 	}
 	MenuStack_clear(); // shouldn't be anything in it, but maybe
 	m_menuStack = nullptr;
+
+	if (!m_bContextMenu && m_pMenuLabelSet)
+	{
+		const EV_Menu_Label * quitLabel = m_pMenuLabelSet->getLabel(AP_MENU_ID_FILE_EXIT);
+		const EV_Menu_Label * helpLabel = m_pMenuLabelSet->getLabel(AP_MENU_ID_HELP_CONTENTS);
+		NSString * quitTitle = (quitLabel && quitLabel->getMenuLabel()) ? convertToString(quitLabel->getMenuLabel()) : nil;
+		NSString * helpTitle = (helpLabel && helpLabel->getMenuLabel()) ? convertToString(helpLabel->getMenuLabel()) : nil;
+		[pController localizeApplicationMenuQuit:quitTitle help:helpTitle];
+	}
 }
 
 void EV_CocoaMenu::addToAppMenu(XAP_Menu_Id menuid, const EV_Menu_Action * pAction, 

@@ -61,9 +61,11 @@ AP_CocoaFrameImpl::AP_CocoaFrameImpl(AP_CocoaFrame *pCocoaFrame)
 		m_HMinScroll(0),
 		m_HMaxScroll(0),
 		m_HCurrentScroll(0),
+		m_HVisible(0),
 		m_VMinScroll(0),
 		m_VMaxScroll(0),
-		m_VCurrentScroll(0)
+		m_VCurrentScroll(0),
+		m_VVisible(0)
 {
 }
 
@@ -175,11 +177,13 @@ void AP_CocoaFrameImpl::_setHScrollbarValues()
 	} else {
 		value = ((double)m_HCurrentScroll / (double)m_HMaxScroll);
 	}
-	if (m_HMaxScroll == 0) {
+	if (m_HMaxScroll <= 0 || m_HVisible <= 0) {
 		knob = 1.0;
 	} else {
 		knob = ((CGFloat)m_HVisible / (CGFloat)(m_HVisible + m_HMaxScroll));
 	}
+	if (!(knob > 0.0 && knob < 1.0))
+		knob = 1.0;
 	UT_DEBUGMSG(("_setHScrollbarValues(), max = %d, current = %d, visible = %d\n", m_HMaxScroll, m_HCurrentScroll, m_HVisible));
 	UT_DEBUGMSG(("_setHScrollbarValues(), value = %f, knob = %f\n", value, knob));
 	if (knob >= 1.0) {
@@ -190,7 +194,6 @@ void AP_CocoaFrameImpl::_setHScrollbarValues()
 		[m_hScrollbar setDoubleValue:value];
 	}
 	[m_hScrollbar setNeedsDisplay:YES];
-	[[(AP_CocoaFrameController*)_getController() getHRuler] setNeedsDisplay:YES];
 }
 
 
@@ -203,19 +206,21 @@ void AP_CocoaFrameImpl::_setVScrollbarValues()
 	} else {
 		value = ((double)m_VCurrentScroll / (double)m_VMaxScroll);
 	}
-	if (m_VMaxScroll == 0) {
+	if (m_VMaxScroll <= 0 || m_VVisible <= 0) {
 		knob = 1.0;
 	} else {
 		knob = ((CGFloat)m_VVisible / (CGFloat)(m_VVisible + m_VMaxScroll));
 	}
+	if (!(knob > 0.0 && knob < 1.0))
+		knob = 1.0;
 	UT_DEBUGMSG(("_setVScrollbarValues(), max = %d, current = %d, visible = %d\n", m_VMaxScroll, m_VCurrentScroll, m_VVisible));
 	UT_DEBUGMSG(("_setVScrollbarValues(), value = %f, knob = %f\n", value, knob));
 	if (knob >= 1.0) {
 		[m_vScrollbar setEnabled:NO];
 	} else {
 		[m_vScrollbar setEnabled:YES];
-		[m_hScrollbar setKnobProportion:knob];
-		[m_hScrollbar setDoubleValue:value];
+		[m_vScrollbar setKnobProportion:knob];
+		[m_vScrollbar setDoubleValue:value];
 	}
 	[m_vScrollbar setNeedsDisplay:YES];
 	// [[(_getController()) getVRuler] setNeedsDisplay:YES]; // ??

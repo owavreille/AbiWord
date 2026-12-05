@@ -31,13 +31,15 @@
 
 @interface XAP_CocoaToolbarWindow_Controller : NSWindowController
 {
-	__unsafe_unretained XAP_CocoaFrameController *	m_current;
-	NSMutableArray *			m_windows;
+	__weak XAP_CocoaFrameController *	m_current;
+	__weak NSWindow *			m_host;
+	NSMutableArray *			m_accessories;
 	NSString *					m_SummaryID;
 	NSRect						m_bounds;
 
 	BOOL	m_lock;
 	BOOL	m_showing;
+	BOOL	m_anchorQueued;
 }
 + (XAP_CocoaToolbarWindow_Controller *)sharedToolbar;
 

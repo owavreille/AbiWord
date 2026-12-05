@@ -71,6 +71,28 @@ zip:
 	rm -rf $(PACKAGE)-$(VERSION) ./zip
 endif
 
+if TOOLKIT_COCOA
+# nobase_resources_DATA keeps the source directory. NSBundle only
+# finds MainMenu.nib and the dialog nibs in Contents/Resources/.
+install-data-hook:
+	res="$(DESTDIR)$(ABIWORD_DATADIR)"; \
+	if test -d "$$res/wp/main/cocoa/MainMenu.nib"; then \
+		rm -rf "$$res/MainMenu.nib"; \
+		mv "$$res/wp/main/cocoa/MainMenu.nib" "$$res/MainMenu.nib"; \
+		rm -rf "$$res/wp"; \
+	fi; \
+	if test -d "$$res/cocoa"; then \
+		for nib in "$$res/cocoa"/*.nib; do \
+			if test -d "$$nib"; then \
+				base=`basename "$$nib"`; \
+				rm -rf "$$res/$$base"; \
+				mv "$$nib" "$$res/$$base"; \
+			fi; \
+		done; \
+		rmdir "$$res/cocoa" 2>/dev/null || true; \
+	fi
+endif
+
 # needed to make sure we don't include .svn directories.
 dist-hook:
 	rm -rf `find $(distdir) -name .svn`

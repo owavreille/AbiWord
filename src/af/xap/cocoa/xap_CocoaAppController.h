@@ -61,7 +61,7 @@ enum XAP_CocoaAppMenu_Id
 	XAP_CocoaAppMenu_count__
 };
 
-@interface XAP_CocoaAppController : NSObject
+@interface XAP_CocoaAppController : NSObject <NSMenuDelegate>
 {
 	IBOutlet NSMenu *		oMenu_AbiWord;
 
@@ -116,6 +116,11 @@ enum XAP_CocoaAppMenu_Id
 
 	BOOL			m_bApplicationLaunching;
 	BOOL			m_bAutoLoadPluginsAfterLaunch;
+	BOOL			m_appMenuObserver;
+	BOOL			m_localizingMenu;
+
+	NSString *		m_localizedQuit;
+	NSString *		m_localizedHelp;
 
 	AV_View *		m_pViewCurrent;
 	XAP_Frame *		m_pFrameCurrent;
@@ -155,6 +160,8 @@ enum XAP_CocoaAppMenu_Id
 - (void)setAboutTitle:(NSString *)title;
 - (void)setPrefsTitle:(NSString *)title;
 - (void)setCHelpTitle:(NSString *)title; // context-help
+- (void)localizeApplicationMenuQuit:(NSString *)quitTitle help:(NSString *)helpTitle;
+- (void)localizeWindowMenu;
 
 - (void)setTitle:(NSString *)title forMenu:(XAP_CocoaAppMenu_Id)appMenu;
 

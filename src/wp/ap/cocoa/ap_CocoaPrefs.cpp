@@ -20,15 +20,36 @@
 
 #include <stdlib.h>
 #include <string.h>
-#include <locale.h>
-#include <ctype.h>
 
 #include <string>
 
+#import <Cocoa/Cocoa.h>
+
 #include "ut_string.h"
 #include "ut_debugmsg.h"
+#include "ut_locale.h"
+#include "ut_units.h"
 #include "xap_App.h"
 #include "ap_CocoaPrefs.h"
+#include "ap_Prefs_SchemeIds.h"
+
+static std::string s_normalizeAbiLocale(const char * raw)
+{
+	if (!raw || !raw[0])
+		return std::string();
+
+	std::string lang(raw);
+	for (std::string::size_type i = 0; i < lang.size(); ++i) {
+		if (lang[i] == '_')
+			lang[i] = '-';
+	}
+	std::string::size_type dot = lang.find('.');
+	if (dot != std::string::npos)
+		lang.erase(dot);
+	if (lang == "C" || lang == "POSIX" || lang.size() < 2)
+		return std::string();
+	return lang;
+}
 
 /*****************************************************************/
 
@@ -65,72 +86,34 @@ void AP_CocoaPrefs::overlayEnvironmentPrefs(void)
 	if (!m_bUseEnvLocale)
 		return;							// nothing to do...
 
-#if 1
-	// TODO use various POSIX env variables
-	// TODO (such as LANG and LC_*) to compute
-	// TODO a name in our locale namespace
-	// TODO (see .../src/wp/ap/xp/ap_*_Languages.h)
-
-        // make a copy of the current locale so we can set it back
-	char *old_locale = g_strdup(setlocale(LC_ALL, nullptr));
-
-	// this will set our current locale information
-	// according to the user's env variables
-	setlocale(LC_ALL, "");
-
-	// locale categories:
-	// LC_COLLATE - collation of strings (functions strcoll and strxfrm)
-	// LC_CTYPE - classification and conversion of characters
-	// LC_MONETARY - formatting monetary values
-	// LC_NUMERIC - formatting numeric values that are not monetary
-	// LC_TIME - formatting date and time values
-	// LC_MESSAGES - language of messages and look of affirmative/negative answer
-
-	// now, which of the categories should we use?
-	// we used to use LC_CTYPE, but decided that LC_MESSAGES was a better idea
-	// (most likely, all of LC_* are the same)
-	
-	const char * szNewLang = "en-US"; // default to US English
-#if defined (LC_MESSAGES)
-	char * lc_ctype = g_strdup(setlocale(LC_MESSAGES, nullptr));
-#else
-	char * lc_ctype = g_strdup(setlocale(LC_CTYPE, nullptr));
-#endif
-	// locale categories seem to always look like this:
-	// two letter for language (lowcase) _ two letter country code (upcase)
-	// ie. en_US, es_ES, pt_PT
-	// which goes to the Abiword format:
-	// en-US, es-ES, pt-PT
-
-	// we'll try this quick conversion
-	if (lc_ctype != nullptr && strlen(lc_ctype) >= 5)
-	{
-		lc_ctype[2] = '-';
-		char* dot = strrchr(lc_ctype,'.');
-
-		/*
-                  remove charset field. It's a right thing since expat
-  		  already converts data in stringset from ANY encoding to
-		  current one (if iconv knows this encoding).
-		 */
-		if (dot)
-			*dot = '\0'; 
-		szNewLang = lc_ctype;	
+	/* LANG is often C.UTF-8 for an app launched by Launch Services, which
+	 * the old setlocale path stored as the string set "C". The language
+	 * the user actually chose is the one AppKit reports.
+	 */
+	std::string lang = AP_PREF_DEFAULT_StringSet;
+	NSArray * preferred = [NSLocale preferredLanguages];
+	for (NSString * tag in preferred) {
+		if (![tag isKindOfClass:[NSString class]])
+			continue;
+		std::string candidate = s_normalizeAbiLocale([tag UTF8String]);
+		if (candidate.empty())
+			continue;
+		lang = candidate;
+		if (candidate.find('-') == std::string::npos) {
+			const char * fallback = UT_getFallBackStringSetLocale(candidate.c_str());
+			if (fallback)
+				lang = fallback;
+		}
+		break;
 	}
 
-	UT_DEBUGMSG(("Prefs: Using LOCALE info from environment [%s]\n",szNewLang));
-	m_builtinScheme->setValue((gchar*)AP_PREF_KEY_StringSet,
-				  (gchar*)szNewLang);
+	UT_DEBUGMSG(("Prefs: Using macOS language [%s]\n", lang.c_str()));
+	m_builtinScheme->setValue(AP_PREF_KEY_StringSet, lang);
 
-	// g_free the language id, if it was allocated
-	if (lc_ctype != nullptr) g_free(lc_ctype);
-
-	// change back to the previous locale setting
-	// although, we might want to leave it in the user's preferred locale?
-	if (old_locale != nullptr) {
-	   setlocale(LC_ALL, old_locale);
-	   g_free(old_locale);
-	}
-#endif
-	return;
+	/* The factory ruler is in inches. A metric system uses centimeters,
+	 * the same way the Windows port reads the locale measurement.
+	 */
+	NSString * system = [[NSLocale currentLocale] objectForKey:NSLocaleMeasurementSystem];
+	UT_Dimension dim = [system isEqualToString:@"Metric"] ? DIM_CM : DIM_IN;
+	m_builtinScheme->setValue(AP_PREF_KEY_RulerUnits, UT_dimensionName(dim));
 }

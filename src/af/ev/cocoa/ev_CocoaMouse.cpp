@@ -71,7 +71,10 @@ void EV_CocoaMouse::mouseUp(AV_View* pView, NSEvent* e, NSView* hitView)
 			NSPoint pt = [e locationInWindow];
 			pt = [hitView convertPoint:pt fromView:nil];
 			GR_CocoaGraphics* pG = dynamic_cast<GR_CocoaGraphics*>(pView->getGraphics());
-			if (!pG->_isFlipped()) {
+			/* The document view keeps a bottom-left origin. Layout Y grows
+			 * downward, so a click has to be measured from the top.
+			 */
+			if (![hitView isFlipped]) {
 				pt.y = [hitView bounds].size.height - pt.y;
 			}
 			invokeMouseMethod(pView, pEM, static_cast<UT_sint32>(pG->tluD(pt.x)), 
@@ -128,7 +131,7 @@ void EV_CocoaMouse::mouseClick(AV_View* pView, NSEvent* e, NSView *hitView)
 	pt = [e locationInWindow];
 	pt = [hitView convertPoint:pt fromView:nil];
 	GR_CocoaGraphics* pG = dynamic_cast<GR_CocoaGraphics*>(pView->getGraphics());
-	if (!pG->_isFlipped()) {
+	if (![hitView isFlipped]) {
 		pt.y = [hitView bounds].size.height - pt.y;
 	}
 	UT_DEBUGMSG(("Mouse click at x=%f y=%f\n", pt.x, pt.y));
@@ -176,14 +179,20 @@ void EV_CocoaMouse::mouseMotion(AV_View* pView, NSEvent *e, NSView *hitView)
 	
 	xxx_UT_DEBUGMSG (("Received mouse motion...\n"));
 	ems = _convertModifierState ([e modifierFlags], rightBtn);
-	emb = _convertMouseButton ([e buttonNumber], rightBtn);
+	/* No button is the hover that selects the I-beam. AppKit numbers the
+	 * left button 0, which is the pressed-button mapping, not hover.
+	 */
+	if ([NSEvent pressedMouseButtons] == 0)
+		emb = EV_EMB_BUTTON0;
+	else
+		emb = _convertMouseButton ([e buttonNumber], rightBtn);
 
 	// TODO confirm that we report movements under the
 	// TODO mouse button that we did the capture on.
 	pt = [e locationInWindow];
 	pt = [hitView convertPoint:pt fromView:nil];
 	GR_CocoaGraphics* pG = dynamic_cast<GR_CocoaGraphics*>(pView->getGraphics());
-	if (!pG->_isFlipped()) {
+	if (![hitView isFlipped]) {
 		pt.y = [hitView bounds].size.height - pt.y;
 	}
 

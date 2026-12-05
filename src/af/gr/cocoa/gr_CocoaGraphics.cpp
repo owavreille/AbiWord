@@ -1017,13 +1017,21 @@ void GR_CocoaGraphics::invertRect(const UT_Rect* pRect)
 
 void GR_CocoaGraphics::queueDraw(const UT_Rect* pRect)
 {
-    CGRect clip;
-    if (pRect) {
-        clip = ::CGRectMake(TDUX(pRect->left), _tduY(pRect->top), _tduR(pRect->width), _tduR(pRect->height));
-    } else {
-        clip = m_view.bounds;
+    if (!m_view)
+        return;
+    if (!pRect) {
+        [m_view setNeedsDisplay:YES];
+        return;
     }
-    [m_view setNeedsDisplayInRect:clip];
+    /* Layout Y grows downward. The view origin is at the bottom. */
+    const CGFloat x = TDUX(pRect->left);
+    const CGFloat yTop = _tduY(pRect->top);
+    const CGFloat w = _tduR(pRect->width);
+    const CGFloat h = _tduR(pRect->height);
+    CGFloat y = yTop;
+    if (![m_view isFlipped])
+        y = m_view.bounds.size.height - (yTop + h);
+    [m_view setNeedsDisplayInRect:CGRectMake(x, y, w, h)];
 }
 
 void GR_CocoaGraphics::setClipRect(const UT_Rect* pRect)
@@ -1036,16 +1044,36 @@ void GR_CocoaGraphics::setClipRect(const UT_Rect* pRect)
     }
 }
 
+/* ClipToRect drops the clip when the CTM has a negative Y scale, which
+ * is the flipped page context. Convert the rectangle to device space first. */
+static void s_clipRect(CGContextRef ctx, CGRect rect)
+{
+    if (!ctx || CGRectIsEmpty(rect))
+        return;
+    CGAffineTransform t = ::CGContextGetCTM(ctx);
+    const CGFloat det = t.a * t.d - t.b * t.c;
+    if (det == 0.0 || t.d >= 0.0) {
+        ::CGContextClipToRect(ctx, rect);
+        return;
+    }
+    CGPoint a = ::CGPointApplyAffineTransform(CGPointMake(CGRectGetMinX(rect), CGRectGetMinY(rect)), t);
+    CGPoint b = ::CGPointApplyAffineTransform(CGPointMake(CGRectGetMaxX(rect), CGRectGetMaxY(rect)), t);
+    CGRect dev = CGRectMake(fmin(a.x, b.x), fmin(a.y, b.y), fabs(a.x - b.x), fabs(a.y - b.y));
+    ::CGContextConcatCTM(ctx, ::CGAffineTransformInvert(t));
+    ::CGContextClipToRect(ctx, dev);
+    ::CGContextConcatCTM(ctx, t);
+}
+
 void GR_CocoaGraphics::_setClipRectImpl(const UT_Rect*)
 {
     _ASSERT_CG_CONTEXT;
     if (m_pRect) {
         UT_DEBUGMSG(("ClipRect set\n"));
-        ::CGContextClipToRect(m_CGContext,
+        s_clipRect(m_CGContext,
             ::CGRectMake(TDUX(m_pRect->left), _tduY(m_pRect->top), _tduR(m_pRect->width), _tduR(m_pRect->height)));
     } else {
         UT_DEBUGMSG(("ClipRect reset!!\n"));
-        ::CGContextClipToRect(m_CGContext, m_view.bounds); // ??
+        s_clipRect(m_CGContext, m_view.bounds);
     }
 }
 
@@ -1117,114 +1145,21 @@ void GR_CocoaGraphics::scroll(UT_sint32 dx, UT_sint32 dy)
     if (!dx && !dy)
         return;
 
-    UT_sint32 oldDY = tdu(getPrevYOffset());
-    UT_sint32 oldDX = tdu(getPrevXOffset());
-    UT_sint32 newY = getPrevYOffset() + dy;
-    UT_sint32 newX = getPrevXOffset() + dx;
-    UT_sint32 ddx = -(tdu(newX) - oldDX);
-    UT_sint32 ddy = -(tdu(newY) - oldDY);
-    setPrevYOffset(newY);
-    setPrevXOffset(newX);
-
-    [m_view displayIfNeeded];
-
-    NSRect bounds = m_view.bounds;
-    NSSize offset = NSMakeSize(ddx, ddy);
-    [m_view translateRectsNeedingDisplayInRect:bounds by:offset];
-
-    if (offset.width > 0) {
-        if (offset.width < bounds.size.width) {
-            if (offset.height > 0) {
-                if (offset.height < bounds.size.height) {
-                    NSRect tmp;
-                    tmp.origin.x = bounds.origin.x + offset.width;
-                    tmp.origin.y = bounds.origin.y;
-                    tmp.size.width = bounds.size.width - offset.width;
-                    tmp.size.height = offset.height;
-                    [m_view setNeedsDisplayInRect:tmp];
-
-                    bounds.size.width = offset.width;
-                }
-            } else if (offset.height < 0) {
-                if ((-offset.height) < bounds.size.height) {
-                    NSRect tmp;
-                    tmp.origin.x = bounds.origin.x + offset.width;
-                    tmp.origin.y = bounds.origin.y + bounds.size.height + offset.height;
-                    tmp.size.width = bounds.size.width - offset.width;
-                    tmp.size.height = -offset.height;
-                    [m_view setNeedsDisplayInRect:tmp];
-
-                    bounds.size.width = offset.width;
-                }
-            } else {
-                bounds.size.width = offset.width;
-            }
-        }
-    } else if (offset.width < 0) {
-        if ((-offset.width) < bounds.size.width) {
-            if (offset.height > 0) {
-                if (offset.height < bounds.size.height) {
-                    NSRect tmp;
-                    tmp.origin = bounds.origin;
-                    tmp.size.width = bounds.size.width - offset.width;
-                    tmp.size.height = offset.height;
-                    [m_view setNeedsDisplayInRect:tmp];
-
-                    bounds.origin.x += bounds.size.width + offset.width;
-                    bounds.size.width = -offset.width;
-                }
-            } else if (offset.height < 0) {
-                if ((-offset.height) < bounds.size.height) {
-                    NSRect tmp;
-                    tmp.origin.x = bounds.origin.x;
-                    tmp.origin.y = bounds.origin.y + bounds.size.height + offset.height;
-                    tmp.size.width = bounds.size.width + offset.width;
-                    tmp.size.height = -offset.height;
-                    [m_view setNeedsDisplayInRect:tmp];
-
-                    bounds.origin.x += bounds.size.width + offset.width;
-                    bounds.size.width = -offset.width;
-                }
-            } else {
-                bounds.origin.x += bounds.size.width + offset.width;
-                bounds.size.width = -offset.width;
-            }
-        }
-    } else {
-        if (offset.height > 0) {
-            if (offset.height < bounds.size.height) {
-                bounds.size.height = offset.height;
-            }
-        } else if (offset.height < 0) {
-            if ((-offset.height) < bounds.size.height) {
-                bounds.origin.y += bounds.size.height + offset.height;
-                bounds.size.height = -offset.height;
-            }
-        }
-    }
-    [m_view setNeedsDisplayInRect:bounds];
+    /* The page is painted into a bitmap and copied whole. Shifting only
+     * the uncovered strip leaves the rest of that bitmap where it was,
+     * or fills it with white when the copy happens under a clip.
+     */
+    setPrevXOffset(getPrevXOffset() + dx);
+    setPrevYOffset(getPrevYOffset() + dy);
+    if (m_view)
+        [m_view setNeedsDisplay:YES];
 }
 
 void GR_CocoaGraphics::scroll(UT_sint32 x_dest, UT_sint32 y_dest,
     UT_sint32 x_src, UT_sint32 y_src,
-    UT_sint32 width, UT_sint32 height)
+    UT_sint32 /*width*/, UT_sint32 /*height*/)
 {
-    UT_sint32 dx = x_src - x_dest;
-    UT_sint32 dy = y_src - y_dest;
-
-    UT_sint32 oldDX = tdu(getPrevXOffset());
-    UT_sint32 oldDY = tdu(getPrevYOffset());
-
-    UT_sint32 newX = getPrevXOffset() + dx;
-    UT_sint32 newY = getPrevYOffset() + dy;
-
-    UT_sint32 ddx = oldDX - tdu(newX);
-    UT_sint32 ddy = oldDY - tdu(newY);
-
-    [m_view translateRectsNeedingDisplayInRect:NSMakeRect(tdu(x_dest) - ddx, tdu(y_dest) - ddy, _tduR(width), _tduR(height)) by:NSMakeSize(ddx, ddy)];
-
-    setPrevXOffset(newX);
-    setPrevYOffset(newY);
+    scroll(x_src - x_dest, y_src - y_dest);
 }
 
 void GR_CocoaGraphics::clearArea(UT_sint32 x, UT_sint32 y,
@@ -1350,19 +1285,59 @@ void GR_CocoaGraphics::drawImage(GR_Image* pImg, UT_sint32 xDest, UT_sint32 yDes
 
     _ASSERT_CG_CONTEXT;
 
-    GR_CGStateSave state(m_CGContext);
-    //	::CGContextTranslateCTM (m_CGContext, -0.5, -0.5);
-    [image drawInRect:NSMakeRect(TDUX(xDest), _tduY(yDest), pCocoaImage->getDisplayWidth(), iImageHeight)
+    /* NSImage drawing follows the AppKit context, which does not track
+     * the page's flipped CoreGraphics transform. A signature is black
+     * ink on a transparent PNG; composite it onto white first, then
+     * draw that opaque image in the flipped context. */
+    CGFloat destX = TDUX(xDest);
+    CGFloat destY = _tduY(yDest);
+    CGFloat destW = pCocoaImage->getDisplayWidth();
+    CGFloat destH = iImageHeight;
+    if (destW < 1.0 || destH < 1.0)
+        return;
+
+    size_t pw = (size_t)ceil(destW);
+    size_t ph = (size_t)ceil(destH);
+    CGColorSpaceRef cs = ::CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGContextRef flat = ::CGBitmapContextCreate(nullptr, pw, ph, 8, 0, cs, kCGImageAlphaPremultipliedLast);
+    ::CGColorSpaceRelease(cs);
+    if (!flat)
+        return;
+    ::CGContextSetRGBFillColor(flat, 1.0, 1.0, 1.0, 1.0);
+    ::CGContextFillRect(flat, CGRectMake(0, 0, destW, destH));
+    NSGraphicsContext *saved = [NSGraphicsContext currentContext];
+    NSGraphicsContext *flatNS = [NSGraphicsContext graphicsContextWithCGContext:flat flipped:NO];
+    [NSGraphicsContext setCurrentContext:flatNS];
+    [image drawInRect:NSMakeRect(0, 0, destW, destH)
              fromRect:NSMakeRect(0, 0, size.width, size.height)
-            operation:NSCompositingOperationCopy
+            operation:NSCompositingOperationSourceOver
              fraction:1.0f];
+    [NSGraphicsContext setCurrentContext:saved];
+    CGImageRef cgImage = ::CGBitmapContextCreateImage(flat);
+    ::CGContextRelease(flat);
+    if (!cgImage)
+        return;
+
+    GR_CGStateSave state(m_CGContext);
+    ::CGContextTranslateCTM(m_CGContext, destX, destY + destH);
+    ::CGContextScaleCTM(m_CGContext, 1.0, -1.0);
+    ::CGContextDrawImage(m_CGContext, CGRectMake(0, 0, destW, destH), cgImage);
+    ::CGImageRelease(cgImage);
 }
 
 void GR_CocoaGraphics::flush(void)
 {
-    if (!m_bIsDrawing) {
-        [m_view displayIfNeeded];
-    }
+    if (m_bIsDrawing || !m_view)
+        return;
+    /* displayIfNeeded does nothing unless the view is dirty. The caret
+     * blink asks for a paint so it can stroke during drawRect.
+     * A scroll is still clipped to the strip it uncovered. Presenting
+     * that paint would copy white over the rest of the page.
+     */
+    [m_view setNeedsDisplay:YES];
+    if (m_pRect)
+        return;
+    [m_view displayIfNeeded];
 }
 
 void GR_CocoaGraphics::setColorSpace(GR_Graphics::ColorSpace /* c */)
@@ -1794,8 +1769,14 @@ void GR_CocoaGraphics::_resetContext()
     if (m_CGContext == nullptr) {
         GR_CGContextIsNull(@"Attempted to reset nullptr context");
     }
-    ::CGContextScaleCTM(m_CGContext, 1.0, -1.0);
-    ::CGContextTranslateCTM(m_CGContext, 0, -m_view.bounds.size.height);
+    /* The page paint flips Y once. The caret paints again inside that
+     * paint; flipping a second time would put the caret off the text.
+     */
+    CGAffineTransform t = ::CGContextGetCTM(m_CGContext);
+    if (t.d >= 0.0) {
+        ::CGContextScaleCTM(m_CGContext, 1.0, -1.0);
+        ::CGContextTranslateCTM(m_CGContext, 0, -m_view.bounds.size.height);
+    }
     // TODO check that we properly reset parameters according to what has been saved.
     ::CGContextSetLineWidth(m_CGContext, m_fLineWidth);
     _setCapStyle(m_capStyle);

@@ -390,6 +390,7 @@ static XAP_CocoaAppController * XAP_AppController_Instance = nil;
 			[item setSubmenu:m_PanelMenu];
 		}
 	}
+	[self localizeWindowMenu];
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)aNotification
@@ -473,6 +474,7 @@ static XAP_CocoaAppController * XAP_AppController_Instance = nil;
 		UT_DEBUGMSG(("[...FinishLaunching] No file opened during launch, so opening untitled document:\n"));
 		[self applicationOpenUntitledFile:NSApp];
 	}
+	[self localizeWindowMenu];
 }
 
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender // probably unused now that NSApp's terminate is overridden
@@ -695,6 +697,127 @@ static XAP_CocoaAppController * XAP_AppController_Instance = nil;
 	[oMenuItem_AbiWordHelp setTitle:title];
 }
 
+- (void)_applicationMenuDidAddItem:(NSNotification *)notif
+{
+	UT_UNUSED(notif);
+	[self localizeApplicationMenuQuit:m_localizedQuit help:m_localizedHelp];
+}
+
+- (void)localizeApplicationMenuQuit:(NSString *)quitTitle help:(NSString *)helpTitle
+{
+	if (m_localizingMenu)
+		return;
+	m_localizingMenu = YES;
+	if (quitTitle)
+		m_localizedQuit = quitTitle;
+	if (helpTitle)
+		m_localizedHelp = helpTitle;
+	if (m_localizedHelp && [m_localizedHelp length])
+		[oMenuItem_AbiWordHelp setTitle:m_localizedHelp];
+
+	NSString * appName = [[NSProcessInfo processInfo] processName];
+	if (!appName || [appName length] == 0)
+		appName = @"AbiWord";
+
+	NSMenu * menu = oMenu_AbiWord;
+	if (!menu)
+	{
+		m_localizingMenu = NO;
+		return;
+	}
+	if (!m_appMenuObserver)
+	{
+		m_appMenuObserver = YES;
+		[[NSNotificationCenter defaultCenter] addObserver:self
+			selector:@selector(_applicationMenuDidAddItem:)
+			name:NSMenuDidAddItemNotification
+			object:menu];
+		if ([menu delegate] == nil)
+			[menu setDelegate:self];
+	}
+
+	NSString * language = [[NSLocale preferredLanguages] firstObject];
+	BOOL french = [language hasPrefix:@"fr"];
+	NSString * quit = (m_localizedQuit && [m_localizedQuit length]) ? [NSString stringWithFormat:@"%@ %@", m_localizedQuit, appName] : nil;
+
+	for (NSMenuItem * item in [menu itemArray])
+	{
+		SEL action = [item action];
+		NSString * title = [item title] ?: @"";
+		NSString * actionName = action ? NSStringFromSelector(action) : @"";
+		BOOL keepWindows = [actionName rangeOfString:@"eepWindow"].location != NSNotFound
+			|| [title hasPrefix:@"Quit and Keep"];
+		if (keepWindows && french)
+			[item setTitle:@"Quitter et garder les fenêtres"];
+		else if (action == @selector(terminate:) && quit)
+			[item setTitle:quit];
+		else if (french && (action == @selector(hideOtherApplications:) || [title isEqualToString:@"Hide Others"]))
+			[item setTitle:@"Masquer les autres"];
+		else if (french && (action == @selector(hide:) || [title hasPrefix:@"Hide "]))
+			[item setTitle:[NSString stringWithFormat:@"Masquer %@", appName]];
+		else if (french && (action == @selector(unhideAllApplications:) || [title isEqualToString:@"Show All"]))
+			[item setTitle:@"Tout afficher"];
+	}
+	/* Changing Quit makes AppKit insert this item after the loop has started. */
+	if (french)
+	{
+		for (NSMenuItem * item in [menu itemArray])
+		{
+			if ([[item title] hasPrefix:@"Quit and Keep"])
+				[item setTitle:@"Quitter et garder les fenêtres"];
+		}
+	}
+	m_localizingMenu = NO;
+}
+
+- (void)menuNeedsUpdate:(NSMenu *)menu
+{
+	if (menu == oMenu_AbiWord)
+		[self localizeApplicationMenuQuit:m_localizedQuit help:m_localizedHelp];
+	else if (menu == oMenu_Window || menu == [NSApp windowsMenu])
+		[self localizeWindowMenu];
+}
+
+- (void)menuWillOpen:(NSMenu *)menu
+{
+	if (menu == oMenu_AbiWord)
+		[self localizeApplicationMenuQuit:m_localizedQuit help:m_localizedHelp];
+	else if (menu == oMenu_Window || menu == [NSApp windowsMenu])
+		[self localizeWindowMenu];
+}
+
+- (void)localizeWindowMenu
+{
+	NSString * language = [[NSLocale preferredLanguages] firstObject];
+	if (![language hasPrefix:@"fr"])
+		return;
+
+	NSMenu * menu = oMenu_Window ? oMenu_Window : [NSApp windowsMenu];
+	if (menu && [menu delegate] == nil)
+		[menu setDelegate:self];
+
+	for (NSMenuItem * item in [menu itemArray])
+	{
+		SEL action = [item action];
+		NSString * title = [item title] ?: @"";
+		if (action == @selector(performMiniaturize:) || [title isEqualToString:@"Minimize"])
+			[item setTitle:@"Minimiser"];
+		else if (action == @selector(arrangeInFront:) || [title isEqualToString:@"Bring All to Front"])
+			[item setTitle:@"Tout ramener au premier plan"];
+		else if ([title isEqualToString:@"Panels"])
+			[item setTitle:@"Panneaux"];
+	}
+	[m_PanelMenu setTitle:@"Panneaux"];
+	for (NSMenuItem * item in [m_PanelMenu itemArray])
+	{
+		NSString * title = [item title] ?: @"";
+		if ([title isEqualToString:@"Preview Panel"])
+			[item setTitle:@"Panneau d'aperçu"];
+		else if ([title isEqualToString:@"Tool Palette"])
+			[item setTitle:@"Palette d'outils"];
+	}
+}
+
 - (void)setTitle:(NSString *)title forMenu:(XAP_CocoaAppMenu_Id)appMenu
 {
 	switch (appMenu)
@@ -708,7 +831,10 @@ static XAP_CocoaAppController * XAP_AppController_Instance = nil;
 	case XAP_CocoaAppMenu_Table:
 	case XAP_CocoaAppMenu_Window: // ??
 	case XAP_CocoaAppMenu_Help:
+		/* The menu bar shows the submenu title stored in the nib. */
 		[m_AppItem[appMenu] setTitle:title];
+		[[m_AppItem[appMenu] submenu] setTitle:title];
+		[m_AppMenu[appMenu] setTitle:title];
 		break;
 
 	case XAP_CocoaAppMenu_AbiWord: // disallow
@@ -751,6 +877,15 @@ static XAP_CocoaAppController * XAP_AppController_Instance = nil;
 
 - (void)appendPanelItem:(NSMenuItem *)item
 {
+	NSString * language = [[NSLocale preferredLanguages] firstObject];
+	if ([language hasPrefix:@"fr"])
+	{
+		NSString * title = [item title] ?: @"";
+		if ([title isEqualToString:@"Preview Panel"])
+			[item setTitle:@"Panneau d'aperçu"];
+		else if ([title isEqualToString:@"Tool Palette"])
+			[item setTitle:@"Palette d'outils"];
+	}
 	[m_PanelMenu addItem:item];
 }
 

@@ -191,6 +191,10 @@ resources_DATA = \
 	wp/main/cocoa/bundle/abiword_48.tif
 contents_DATA = wp/main/cocoa/bundle/Info.plist \
 	wp/main/cocoa/bundle/PkgInfo
+frlprojdir = $(resourcesdir)/fr.lproj
+frlproj_DATA = wp/main/cocoa/bundle/fr.lproj/Localizable.strings
+enlprojdir = $(resourcesdir)/en.lproj
+enlproj_DATA = wp/main/cocoa/bundle/en.lproj/Localizable.strings
 
 else
 # not MacOS

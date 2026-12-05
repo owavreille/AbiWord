@@ -43,7 +43,6 @@
 #import "xap_CocoaFrameImpl.h"
 #import "xap_CocoaTextView.h"
 #import "xap_CocoaTimer.h"
-#import "xap_CocoaToolbarWindow.h"
 #import "xap_CocoaToolPalette.h"
 #import "xap_FrameImpl.h"
 #import "xap_Frame.h"
@@ -171,8 +170,18 @@ XAP_DialogFactory * XAP_CocoaFrameImpl::_getDialogFactory(void)
 
 void XAP_CocoaFrameImpl::_nullUpdate() const
 {
-	/* FIXME: do this more propperly if there is any chance...*/
-	[[m_frameController window] displayIfNeeded];
+	/* Loading the nib from a menu action throws, and AppKit then drops the action. */
+	id controller = m_frameController;
+	if (![controller isKindOfClass:[NSWindowController class]])
+		return;
+	if (![(NSWindowController *)controller isWindowLoaded])
+		return;
+	@try {
+		NSWindow * window = [(NSWindowController *)controller window];
+		[window displayIfNeeded];
+	} @catch (NSException * exception) {
+		UT_UNUSED(exception);
+	}
 }
 
 static UT_uint32	s_iNewFrameOffsetX = 0;
@@ -221,8 +230,6 @@ void XAP_CocoaFrameImpl::_createTopLevelWindow(void)
 	if (f & XAP_CocoaApp::GEOMETRY_FLAG_SIZE)
 	{
 		NSRect screenFrame = [[NSScreen mainScreen] visibleFrame];
-
-		screenFrame.size.height -= [[XAP_CocoaToolbarWindow_Controller sharedToolbar] height];
 
 		if ([XAP_CocoaToolPalette instantiated])
 		{
@@ -364,15 +371,27 @@ bool XAP_CocoaFrameImpl::_updateTitle()
 		return false;
 	}
 
-	NSWindow * theWindow = [m_frameController window];
-	UT_ASSERT (theWindow);
+	id controller = m_frameController;
+	if (![controller isKindOfClass:[NSWindowController class]])
+		return true;
+	if (![(NSWindowController *)controller isWindowLoaded])
+		return true;
+
+	NSWindow * theWindow = nil;
+	@try {
+		theWindow = [(NSWindowController *)controller window];
+	} @catch (NSException * exception) {
+		UT_UNUSED(exception);
+		return true;
+	}
 	if (theWindow)
 		{
 			const char * szTitle    = getFrame()->getNonDecoratedTitle();
 			const char * szFilename = getFrame()->getFilename();
 
-			[theWindow setTitle:[NSString stringWithUTF8String:szTitle]];
-			if (szFilename)
+			if (szTitle)
+				[theWindow setTitle:[NSString stringWithUTF8String:szTitle]];
+			if (szFilename && szFilename[0])
 				[theWindow setRepresentedFilename:[NSString stringWithUTF8String:szFilename]];
 
 			[theWindow setDocumentEdited:(getFrame()->isDirty() ? YES : NO)];

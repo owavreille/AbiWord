@@ -75,6 +75,8 @@ static void cocoa_set_zoom_percent(XAP_Frame * frame, UT_uint32 next)
 	m_drawable = nullptr;
 	m_layer = nullptr;
 	m_layer_needs_resize = false;
+	m_drawDepth = 0;
+	_cursor = [NSCursor arrowCursor];
 	if (frame) {
 		[[NSNotificationCenter defaultCenter] addObserver:self
 						selector:@selector(hasBeenResized:)
@@ -184,32 +186,80 @@ static void cocoa_set_zoom_percent(XAP_Frame * frame, UT_uint32 next)
 	}
 }
 
+- (void)_finishDrawRect
+{
+	if (m_drawDepth > 0)
+		m_drawDepth--;
+	_in_draw_rect = m_drawDepth > 0;
+}
+
 - (void)drawRect:(NSRect)aRect
 {
+	UT_UNUSED(aRect);
+	m_drawDepth++;
 	_in_draw_rect = true;
-	if (!m_layer) {
-		[self makeDrawingLayer];
-	}
-	if (m_pGR) {
-		[[NSColor windowBackgroundColor] setFill];
-		NSRectFill(aRect);
-
-		/*  Because of the way we convert from local to display units for scrolling and back again for expose
-		 *  events, there can be a sizeable discrepancy (in local units) between internal events and the
-		 *  reported exposed area. I am therefore marking an extra 1-pixel border around the exposed display area.
-		 */
-		aRect.origin.x    += -1.0;
-		aRect.origin.y    += -1.0;
-		aRect.size.width  +=  2.0;
-		aRect.size.height +=  2.0;
-
-		if (m_drawable) {
-			m_drawable->drawImmediate();
-		} else {
-			m_pGR->_callUpdateCallback(&aRect);
+	/* The first paint often arrives before any resize notification.
+	 * A zero window size makes the layout skip every page, so the
+	 * view stays the window background. */
+	NSRect bounds = self.bounds;
+	if (m_pFrame) {
+		AV_View * pView = m_pFrame->getCurrentView();
+		if (pView && !pView->isLayoutFilling()
+			&& pView->getWindowWidth() <= 0
+			&& bounds.size.width >= 1.0 && bounds.size.height >= 1.0) {
+			pView->setWindowSize((UT_sint32)rint(bounds.size.width),
+					     (UT_sint32)rint(bounds.size.height));
 		}
 	}
-	_in_draw_rect = false;
+	if (!m_pGR || bounds.size.width < 1.0 || bounds.size.height < 1.0) {
+		[self _finishDrawRect];
+		return;
+	}
+
+	/* CoreGraphics fills issued on the view's own context never reach
+	 * the bitmap AppKit presents. Draw the page into a bitmap we own,
+	 * then hand that image to AppKit. */
+	CGFloat scale = self.window ? self.window.backingScaleFactor : 1.0;
+	if (scale < 1.0)
+		scale = 1.0;
+	size_t pw = (size_t)ceil(bounds.size.width * scale);
+	size_t ph = (size_t)ceil(bounds.size.height * scale);
+	CGColorSpaceRef cs = ::CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+	CGContextRef bitmap = ::CGBitmapContextCreate(nullptr, pw, ph, 8, 0, cs,
+			kCGImageAlphaPremultipliedLast);
+	::CGColorSpaceRelease(cs);
+	if (!bitmap) {
+		[self _finishDrawRect];
+		return;
+	}
+	::CGContextScaleCTM(bitmap, scale, scale);
+	::CGContextSetRGBFillColor(bitmap, 1.0, 1.0, 1.0, 1.0);
+	::CGContextFillRect(bitmap, CGRectMake(0, 0, bounds.size.width, bounds.size.height));
+
+	NSGraphicsContext *saved = [NSGraphicsContext currentContext];
+	NSGraphicsContext *offscreen = [NSGraphicsContext graphicsContextWithCGContext:bitmap flipped:NO];
+	[NSGraphicsContext setCurrentContext:offscreen];
+
+	/* The bitmap is the whole page. A clip left by the scrollbar's
+	 * strip would leave the rest of that bitmap white.
+	 */
+	m_pGR->setClipRect(nullptr);
+	NSRect full = bounds;
+	if (m_drawable)
+		m_drawable->drawImmediate();
+	else
+		m_pGR->_callUpdateCallback(&full);
+
+	[NSGraphicsContext setCurrentContext:saved];
+
+	CGImageRef page = ::CGBitmapContextCreateImage(bitmap);
+	::CGContextRelease(bitmap);
+	if (page) {
+		NSImage *image = [[NSImage alloc] initWithCGImage:page size:bounds.size];
+		::CGImageRelease(page);
+		[image drawInRect:bounds fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1.0];
+	}
+	[self _finishDrawRect];
 }
 
 /*!

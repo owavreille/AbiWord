@@ -113,7 +113,7 @@ public:
 	void                        _setController (XAP_CocoaFrameController * ctrl);
 	XAP_CocoaFrameController *	_getController () { return m_frameController; };
 	virtual NSString *			_getNibName () = 0;
-	virtual XAP_CocoaFrameController *_createController() NS_RETURNS_RETAINED = 0;
+	virtual XAP_CocoaFrameController *_createController() = 0;
 	static void				setToolbarRect(const NSRect &r);
 protected:
 	virtual void				_createDocumentWindow() = 0;

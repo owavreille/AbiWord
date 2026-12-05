@@ -425,20 +425,11 @@ void EV_CocoaToolbar::rebuildToolbar(UT_sint32 /*oldpos*/)
 {
 	BOOL m_lockingLayout;
 }
-- (void)drawRect:(NSRect)aRect;
 - (void)layout;
 - (NSSize)intrinsicContentSize;
 @end
 
 @implementation EV_CocoaToolbarView
-
-- (void)drawRect:(NSRect)aRect
-{
-	UT_UNUSED(aRect);
-	[[NSColor systemGrayColor] set];
-
-	[NSBezierPath strokeRect:[self bounds]];
-}
 
 - (void)layout
 {

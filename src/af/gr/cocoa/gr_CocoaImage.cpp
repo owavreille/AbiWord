@@ -162,20 +162,24 @@ bool GR_CocoaImage::convertFromBuffer(const UT_ConstByteBufPtr& pBB, const std::
     // So simply remember the display size for drawing later.
     setDisplaySize(iDisplayWidth, iDisplayHeight);
 
-    if (mimetype == "image/png") {
-
-        if (buflen < 6) {
+    const bool png = (mimetype == "image/png");
+    const bool jpeg = (mimetype == "image/jpeg" || mimetype == "image/jpg");
+    const bool otherRaster = (mimetype == "image/gif" || mimetype == "image/tiff"
+        || mimetype == "image/bmp" || mimetype == "image/x-ms-bmp");
+    if (png || jpeg || otherRaster) {
+        if (buflen < 4)
             return false;
-        }
+        if (png && strncmp(buffer, "\211PNG", 4) != 0
+            && (buflen < 6 || strncmp(buffer, "<89>PNG", 6) != 0))
+            return false;
+        if (jpeg && (unsigned char)buffer[0] != 0xff)
+            return false;
 
-        char str1[10] = "\211PNG";
-        char str2[10] = "<89>PNG";
-
-        if (!(strncmp(buffer, str1, 4)) || !(strncmp(buffer, str2, 6))) {
+        NSData* data = [NSData dataWithBytesNoCopy:(void*)pBB->getPointer(0) length:pBB->getLength() freeWhenDone:NO];
+        NSImage* image = [[NSImage alloc] initWithData:data];
+        if (image && [image isValid]) {
             m_grtype = GRT_Raster;
-
-            NSData* data = [NSData dataWithBytesNoCopy:(void*)pBB->getPointer(0) length:pBB->getLength() freeWhenDone:NO];
-            m_image = [[NSImage alloc] initWithData:data];
+            m_image = image;
         }
     } else {
         m_grtype = GRT_Vector;
