@@ -87,7 +87,6 @@ class XAP_CocoaDialog_Insert_Symbol;
 
 /* NSTableView delegate methods
  */
-- (void)tableView:(NSTableView *)aTableView willDisplayCell:(id)aCell forTableColumn:(NSTableColumn *)aTableColumn row:(NSInteger)rowIndex;
 - (BOOL)tableView:(NSTableView *)aTableView shouldSelectRow:(NSInteger)rowIndex;
 @end
 

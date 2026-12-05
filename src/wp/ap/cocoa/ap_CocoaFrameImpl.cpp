@@ -303,7 +303,6 @@ void AP_CocoaFrameImpl::_showTopRulerNSView(void)
 		[vRuler setFrame:vRulerFrame];
 	}
 	[[mainView superview] addSubview:ruler];
-	[ruler release];	/* when we hide the ruler we retain the object before the removeFromSuperview */
 }
 
 
@@ -335,7 +334,6 @@ void AP_CocoaFrameImpl::_hideTopRulerNSView(void)
 	}
 //	rulerFrame.origin.y = mainFrame.origin.y + mainFrame.size.height + rulerFrame.size.height;
 //	[ruler setFrame:rulerFrame];
-	[ruler retain];	
 	[ruler removeFromSuperview];
 }
 
@@ -366,7 +364,6 @@ void AP_CocoaFrameImpl::_showLeftRulerNSView(void)
 	rulerFrame.size.height = mainFrame.size.height;
 	[ruler setFrame:rulerFrame];
 	[[mainView superview] addSubview:ruler];
-	[ruler release];	/* when we hide the ruler we retain the object before the removeFromSuperview */
 }
 
 
@@ -390,7 +387,6 @@ void AP_CocoaFrameImpl::_hideLeftRulerNSView(void)
 	mainFrame.size.width += mainFrame.origin.x;
 	mainFrame.origin.x = 0;
 	[mainView setFrame:mainFrame];
-	[ruler retain];	
 	[ruler removeFromSuperview];
 }
 
@@ -406,7 +402,6 @@ void AP_CocoaFrameImpl::_createDocView(GR_Graphics* &pG)
         m_vScrollbar = nullptr;
         m_docAreaGRView = nullptr;
     }
-	[docAreaSubviews release];
 
 	NSRect frame = [docArea bounds];
 	NSRect controlFrame;
@@ -420,7 +415,6 @@ void AP_CocoaFrameImpl::_createDocView(GR_Graphics* &pG)
 						vertical:YES];
 	[docArea addSubview:m_vScrollbar];
 	[m_vScrollbar setEnabled:YES];
-	[m_vScrollbar release];
 	
 	/* horizontal scrollbar */
 	controlFrame.origin.x = 0;
@@ -431,7 +425,6 @@ void AP_CocoaFrameImpl::_createDocView(GR_Graphics* &pG)
 						vertical:NO];
 	[docArea addSubview:m_hScrollbar];
 	[m_hScrollbar setEnabled:YES];
-	[m_hScrollbar release];
 
 	/* doc view */
 	controlFrame.origin.x = 0;
@@ -441,10 +434,9 @@ void AP_CocoaFrameImpl::_createDocView(GR_Graphics* &pG)
 	m_docAreaGRView = [[XAP_CocoaTextView alloc] initWith:pFrame andFrame:controlFrame andName:@"document view"];
 	[docArea addSubview:m_docAreaGRView];
 	[m_docAreaGRView setAutoresizingMask:(NSViewHeightSizable | NSViewWidthSizable)];
-	[m_docAreaGRView setEventDelegate:[[[AP_DocViewDelegate alloc] init] autorelease]];
+	[m_docAreaGRView setEventDelegate:[[AP_DocViewDelegate alloc] init]];
 	[_getController() setTextView:m_docAreaGRView];
 	[[_getController() window] makeFirstResponder:m_docAreaGRView];
-	[m_docAreaGRView release];
 	
 	GR_CocoaAllocInfo ai(m_docAreaGRView);
 	pG = (GR_CocoaGraphics*)XAP_App::getApp()->newGraphics(ai);
@@ -587,7 +579,7 @@ NSString *	AP_CocoaFrameImpl::_getNibName ()
 XAP_CocoaFrameController *AP_CocoaFrameImpl::_createController()
 {
 	UT_DEBUGMSG (("AP_CocoaFrame::_createController()\n"));
-	return [[AP_CocoaFrameController createFrom:this] retain];
+	return [AP_CocoaFrameController createFrom:this];
 }
 
 
@@ -627,7 +619,7 @@ void AP_CocoaFrameImpl::giveFocus()
 {
 	UT_DEBUGMSG (("Cocoa: @AP_CocoaFrameController createFrom:frame\n"));
 	AP_CocoaFrameController *obj = [[AP_CocoaFrameController alloc] initWith:frame];
-	return [obj autorelease];
+	return obj;
 }
 
 - (id)initWith:(XAP_CocoaFrameImpl *)frame

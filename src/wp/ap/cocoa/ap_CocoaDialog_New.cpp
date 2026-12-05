@@ -74,7 +74,6 @@ void AP_CocoaDialog_New::runModal(XAP_Frame * pFrame)
 
 //	_storeWindowData();
 	[m_dlg close];
-	[m_dlg release];
 	m_dlg = nil;
 	m_pFrame = nullptr;
 }
@@ -174,9 +173,6 @@ void AP_CocoaDialog_New::event_ToggleStartNew ()
 
 - (void)dealloc
 {
-	[m_templates release];
-	[_dataSource release];
-	[super dealloc];
 }
 
 
@@ -232,7 +228,6 @@ void AP_CocoaDialog_New::event_ToggleStartNew ()
         }
     }
 
-	[templateDirs release];
 	
 	[_templateList setDataSource:_dataSource];
 	[_templateList setDelegate:self];

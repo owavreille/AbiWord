@@ -105,7 +105,6 @@ void AP_CocoaDialog_Insert_DateTime::runModal(XAP_Frame * /*pFrame*/)
 	XAP_CocoaRunModal(window);
 	[m_dlg close];
 
-	[m_dataSource release];
 
 	m_dlg = nil;	
 }

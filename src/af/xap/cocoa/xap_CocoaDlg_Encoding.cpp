@@ -103,7 +103,6 @@ void XAP_CocoaDialog_Encoding::runModal(XAP_Frame * /*pFrame*/)
 	XAP_CocoaRunModal(window);
 	[m_dlg close];
 
-	[m_dataSource release];
 
 	m_dlg = nil;	
 }

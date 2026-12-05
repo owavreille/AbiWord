@@ -1529,6 +1529,22 @@ GR_Graphics::Cursor GR_CocoaGraphics::getCursor(void) const
 {
     return m_cursor;
 }
+
+GR_CocoaPatternImpl::GR_CocoaPatternImpl(NSImage* img)
+    : m_pattern([img copy])
+{
+}
+
+GR_CocoaPatternImpl::~GR_CocoaPatternImpl()
+{
+    [m_pattern release];
+}
+
+UT_ColorPatImpl* GR_CocoaPatternImpl::clone() const
+{
+    return new GR_CocoaPatternImpl(m_pattern);
+}
+
 /*!
     Convert a NSColor to an UT_RGBColor
     \param c NSColor to convert

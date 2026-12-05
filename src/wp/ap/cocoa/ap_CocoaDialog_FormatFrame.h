@@ -105,14 +105,11 @@ private:
 	IBOutlet XAP_CocoaFormRow *		_topBorderNumber;
 	IBOutlet XAP_CocoaFormRow *		_bottomBorderNumber;
 
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
 	IBOutlet XAP_CocoaFormRow *			_borderNumberForm;
 	IBOutlet XAP_CocoaFormRow *			_rightBorderNumberForm;
 	IBOutlet XAP_CocoaFormRow *			_leftBorderNumberForm;
 	IBOutlet XAP_CocoaFormRow *			_topBorderNumberForm;
 	IBOutlet XAP_CocoaFormRow *			_bottomBorderNumberForm;
-#pragma clang diagnostic pop
 
 	IBOutlet NSStepper *		_borderStepper;
 	IBOutlet NSStepper *		_rightBorderStepper;

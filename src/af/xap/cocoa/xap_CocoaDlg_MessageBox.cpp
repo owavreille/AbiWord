@@ -49,7 +49,6 @@ NSModalResponse s_runAlert(NSString * title, const std::string & secondary,
 	if (thirdBtn)
 		[alert addButtonWithTitle:thirdBtn];
 	NSModalResponse res = [alert runModal];
-	[alert release];
 	return res;
 }
 

@@ -291,7 +291,6 @@ void XAP_CocoaDialog_FontChooser::runModal(XAP_Frame * /*pFrame*/)
 
 	[m_dlg discardXAP];
 	[m_dlg close];
-	[m_dlg release];
 	m_dlg = nil;
 
 	UT_DEBUGMSG(("FontChooserEnd: Family[%s%s] Size[%s%s] Weight[%s%s] Style[%s%s] Color[%s%s] Underline[%d%s] StrikeOut[%d%s]\n",
@@ -382,10 +381,6 @@ void XAP_CocoaDialog_FontChooser::_deleteGC(void)
 
 -(void)dealloc
 {
-	[m_sizeDataSource release];
-	[m_stylesDataSource release];
-	[m_fontDataSource release];
-	[super dealloc];
 }
 
 - (void)setXAPOwner:(XAP_Dialog *)owner

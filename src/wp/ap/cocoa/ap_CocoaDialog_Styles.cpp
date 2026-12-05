@@ -209,7 +209,6 @@ void AP_CocoaDialog_Styles::runModal(XAP_Frame * pFrame)
 	
 	[m_dlg discardXAP];
 	[m_dlg close];
-	[m_dlg release];
 	DELETEP (m_pParaPreviewWidget);
 	DELETEP (m_pCharPreviewWidget);
 	m_dlg = nil;
@@ -438,7 +437,6 @@ void AP_CocoaDialog_Styles::rebuildDeleteProps(void)
 		const std::string & value = *iter;
 		NSString *str =  [[NSString alloc] initWithUTF8String:value.c_str()];
 		[delCombo addItemWithObjectValue:str];
-		[str release];
 		++iter;
 		if (iter == m_vecAllProps.cend()) {
 			break;
@@ -549,7 +547,6 @@ void AP_CocoaDialog_Styles::event_modifySheetDidEnd(int /*code*/)
 	DELETEP(m_pAbiPreviewWidget);
 	
 	[m_modifyDlg close];
-	[m_modifyDlg release];
 }
 
 void AP_CocoaDialog_Styles::event_ModifyPreviewExposed(void)
@@ -827,8 +824,6 @@ void   AP_CocoaDialog_Styles::event_ModifyTabs()
 
 -(void)dealloc
 {
-	[m_stylesDataSource release];
-	[super dealloc];
 }
 
 - (void)setXAPOwner:(XAP_Dialog *)owner
@@ -944,7 +939,6 @@ void   AP_CocoaDialog_Styles::event_ModifyTabs()
 
 -(void)dealloc
 {
-	[super dealloc];
 }
 
 - (void)setXAPOwner:(XAP_Dialog *)owner

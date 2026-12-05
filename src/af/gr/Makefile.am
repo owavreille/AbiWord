@@ -84,3 +84,6 @@ libgr_la_SOURCES += \
 	qt/gr_QtGraphics.cpp \
 	qt/gr_QtGraphics.h
 endif
+
+cocoa/gr_CocoaFont.lo: AM_CXXFLAGS += -fobjc-arc
+cocoa/gr_CocoaImage.lo: AM_CXXFLAGS += -fobjc-arc

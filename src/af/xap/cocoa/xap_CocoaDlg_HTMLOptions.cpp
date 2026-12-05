@@ -58,7 +58,6 @@ void XAP_CocoaDialog_HTMLOptions::runModal (XAP_Frame * /*pFrame*/)
 	XAP_CocoaRunModal(window);
 
 	[m_dlg close];
-	[m_dlg release];
 	m_dlg = nil;
 }
 
@@ -178,7 +177,6 @@ void XAP_CocoaDialog_HTMLOptions::event_Cancel ()
 
 -(void)dealloc
 {
-	[super dealloc];
 }
 
 - (void)setXAPOwner:(XAP_Dialog *)owner

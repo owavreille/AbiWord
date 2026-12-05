@@ -97,7 +97,6 @@ void AP_CocoaDialog_MailMerge::destroy(void)
 	if (m_dlg)
 	{
 		[m_dlg close];
-		[m_dlg release];
 
 		modeless_cleanup();
 	}
@@ -130,7 +129,6 @@ void AP_CocoaDialog_MailMerge::setFieldList()
 		m_AvailableFields = [[NSMutableArray alloc] initWithCapacity:32];
 		if (!m_AvailableFields)
 		{
-			[self release];
 			return nil;
 		}
 	}
@@ -150,10 +148,8 @@ void AP_CocoaDialog_MailMerge::setFieldList()
 {
 	if (m_AvailableFields)
 		{
-			[m_AvailableFields release];
 			m_AvailableFields = nil;
 		}
-	[super dealloc];
 }
 
 - (void)setXAPOwner:(XAP_Dialog *)owner
@@ -261,7 +257,8 @@ void AP_CocoaDialog_MailMerge::setFieldList()
 - (NSView *)tableView:(NSTableView *)aTableView viewForTableColumn:(NSTableColumn *)aTableColumn row:(NSInteger)rowIndex
 {
 	return XAP_CocoaTableTextView(aTableView, aTableColumn,
-		[self tableView:aTableView objectValueForTableColumn:aTableColumn row:rowIndex], nil, NO, nil);
+		[self tableView:aTableView objectValueForTableColumn:aTableColumn row:rowIndex],
+		[NSFont systemFontOfSize:10.0f], NO, nil);
 }
 
 /* NSTableView delegate methods
@@ -278,14 +275,6 @@ void AP_CocoaDialog_MailMerge::setFieldList()
 		{
 			[oFieldName setStringValue:@""];
 		}
-}
-
-- (void)tableView:(NSTableView *)aTableView willDisplayCell:(id)aCell forTableColumn:(NSTableColumn *)aTableColumn row:(NSInteger)rowIndex
-{
-	UT_UNUSED(aTableView);
-	UT_UNUSED(aTableColumn);
-	UT_UNUSED(rowIndex);
-	[aCell setFont:[NSFont systemFontOfSize:10.0f]];
 }
 
 @end

@@ -49,7 +49,6 @@ void _SetNSControlLabel (id control, const char *label)
 	else {
 		NSLog(@"Unknown control type to localize: %@", [control class]);
 	}
-	[str release];
 }
 
 
@@ -174,7 +173,9 @@ static NSWindow * xap_hostWindow(NSWindow * sheet)
 void XAP_CocoaRunModal(NSWindow * window)
 {
 	NSWindow * parent = xap_hostWindow(window);
-	if (!parent || [parent attachedSheet]) {
+	while (parent && [parent attachedSheet] && [parent attachedSheet] != window)
+		parent = [parent attachedSheet];
+	if (!parent) {
 		[window makeKeyAndOrderFront:nil];
 		[NSApp runModalForWindow:window];
 		return;
@@ -239,14 +240,13 @@ void XAP_CocoaStopModal(void)
 			[button setAutoresizingMask:NSViewNotSizable];
 			objc_setAssociatedObject(button, @selector(selectedRow), @(index), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 			[group addSubview:button];
-			[button release];
 			index++;
 		}
 	}
 	[parent addSubview:group positioned:NSWindowAbove relativeTo:matrix];
 	[matrix removeFromSuperview];
 #pragma clang diagnostic pop
-	return [group autorelease];
+	return group;
 }
 
 - (NSButton *)xap_selectedButton
@@ -376,9 +376,6 @@ void XAP_CocoaReplaceRadioMatricesInView(NSView * view)
 
 - (void)dealloc
 {
-	[m_label release];
-	[m_field release];
-	[super dealloc];
 }
 
 - (void)setTitle:(NSString *)title
@@ -451,7 +448,6 @@ NSArray * XAP_CocoaReplaceForm(id control)
 		[field setAutoresizingMask:[form autoresizingMask]];
 		[parent addSubview:field];
 		[rows addObject:field];
-		[field release];
 	}
 	[form removeFromSuperview];
 #pragma clang diagnostic pop
@@ -472,7 +468,6 @@ NSView * XAP_CocoaTableTextView(NSTableView * table, NSTableColumn * column, id 
 		[view setEditable:NO];
 		[view setSelectable:NO];
 		[view setLineBreakMode:NSLineBreakByTruncatingTail];
-		[view autorelease];
 	}
 	[view setDrawsBackground:drawsBackground];
 	if (drawsBackground && background)

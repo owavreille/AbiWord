@@ -156,3 +156,6 @@ EXTRA_DIST = \
 	xp/t/ie_mailmerge.t.cpp \
 	xp/t/ie_Table.t.cpp
 
+
+cocoa/ie_impexp_RegisterCocoa.lo: AM_CXXFLAGS += -fobjc-arc
+cocoa/ie_impGraphic_Cocoa.lo: AM_CXXFLAGS += -fobjc-arc

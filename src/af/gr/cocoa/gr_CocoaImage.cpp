@@ -54,7 +54,6 @@ GR_CocoaImage::GR_CocoaImage(const char* szName)
 
 GR_CocoaImage::~GR_CocoaImage()
 {
-    [m_image release];
 }
 
 bool GR_CocoaImage::convertToBuffer(UT_ConstByteBufPtr& pBB) const
@@ -73,7 +72,6 @@ bool GR_CocoaImage::convertToBuffer(UT_ConstByteBufPtr& pBB) const
 void GR_CocoaImage::setFromImageRep(NSImageRep* imageRep)
 {
     NSSize size = imageRep.size;
-    [m_image release];
     m_image = [[NSImage alloc] initWithSize:size];
     [m_image addRepresentation:imageRep];
     setDisplaySize((UT_sint32)lrintl(size.width), (UT_sint32)lrintl(size.height));
@@ -125,8 +123,7 @@ GR_Image* GR_CocoaImage::createImageSegment(GR_Graphics* pG, const UT_Rect& rec)
         [srcImage drawInRect:dstRect fromRect:srcRect operation:NSCompositingOperationCopy fraction:1.0];
         return YES;
     }];
-    [image->m_image release];
-    image->m_image = [segImage retain];
+    image->m_image = segImage;
     return image;
 }
 
@@ -176,7 +173,6 @@ bool GR_CocoaImage::convertFromBuffer(const UT_ConstByteBufPtr& pBB, const std::
 
         if (!(strncmp(buffer, str1, 4)) || !(strncmp(buffer, str2, 6))) {
             m_grtype = GRT_Raster;
-            [m_image release];
 
             NSData* data = [NSData dataWithBytesNoCopy:(void*)pBB->getPointer(0) length:pBB->getLength() freeWhenDone:NO];
             m_image = [[NSImage alloc] initWithData:data];

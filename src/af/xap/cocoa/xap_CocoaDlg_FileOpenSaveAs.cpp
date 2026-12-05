@@ -150,16 +150,14 @@ XAP_CocoaDialog_FileOpenSaveAs::XAP_CocoaDialog_FileOpenSaveAs(XAP_DialogFactory
 XAP_CocoaDialog_FileOpenSaveAs::~XAP_CocoaDialog_FileOpenSaveAs(void)
 {
     if (m_accessoryViewsController) {
-        [m_accessoryViewsController release];
     }
     if (m_fileTypes) {
-        [m_fileTypes release];
     }
 }
 
 NSSavePanel* XAP_CocoaDialog_FileOpenSaveAs::_makeOpenPanel()
 {
-    NSOpenPanel* openPanel = [[NSOpenPanel openPanel] retain];
+    NSOpenPanel* openPanel = [NSOpenPanel openPanel];
 
     [openPanel setAllowsMultipleSelection:NO];
     [openPanel setCanChooseDirectories:NO];
@@ -178,7 +176,7 @@ NSSavePanel* XAP_CocoaDialog_FileOpenSaveAs::_makeOpenPanel()
 
 NSSavePanel* XAP_CocoaDialog_FileOpenSaveAs::_makeSavePanel(const std::string& fileTypeLabel)
 {
-    NSSavePanel* savePanel = [[NSSavePanel savePanel] retain];
+    NSSavePanel* savePanel = [NSSavePanel savePanel];
 
     [savePanel setCanCreateDirectories:YES];
 

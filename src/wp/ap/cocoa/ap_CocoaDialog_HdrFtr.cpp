@@ -71,7 +71,6 @@ void AP_CocoaDialog_HdrFtr::runModal(XAP_Frame * /*pFrame*/)
 
 	[m_dlg discardXAP];
 	[m_dlg close];
-	[m_dlg release];
 	m_dlg = nil;
 }
 
@@ -120,7 +119,6 @@ void AP_CocoaDialog_HdrFtr::RestartSpinChanged(UT_sint32 RestartValue)
 
 -(void)dealloc
 {
-	[super dealloc];
 }
 
 - (void)setXAPOwner:(XAP_Dialog *)owner

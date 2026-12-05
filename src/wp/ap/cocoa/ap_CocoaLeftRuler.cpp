@@ -66,7 +66,6 @@ AP_CocoaLeftRuler::~AP_CocoaLeftRuler(void)
 	if (m_delegate) {
 		[[NSNotificationCenter defaultCenter] removeObserver:m_delegate];
 		[m_wLeftRuler setEventDelegate:nil];
-		[m_delegate release];
 	}
 }
 
@@ -123,7 +122,6 @@ void AP_CocoaLeftRuler::getWidgetPosition(int * x, int * y)
 - (void)dealloc
 {
 	[[NSNotificationCenter defaultCenter] removeObserver:self];
-	[super dealloc];
 }
 
 

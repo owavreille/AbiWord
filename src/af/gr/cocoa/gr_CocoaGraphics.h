@@ -343,19 +343,15 @@ class GR_CocoaPatternImpl
     : public UT_ColorPatImpl
 {
 public:
-    GR_CocoaPatternImpl(NSImage* img)
-        : m_pattern([img copy])
-    {
-    }
-    ~GR_CocoaPatternImpl()
-    {
-        [m_pattern release];
-    }
-    virtual UT_ColorPatImpl* clone() const override
-    {
-        return new GR_CocoaPatternImpl(this->m_pattern);
-    }
+    explicit GR_CocoaPatternImpl(NSImage* img);
+    virtual ~GR_CocoaPatternImpl();
+    virtual UT_ColorPatImpl* clone() const override;
 
 private:
+    /* Ownership stays in the MRC .cpp. A strong pointer here would make
+       every ARC translation unit emit a release. */
+#if __has_feature(objc_arc)
+    __unsafe_unretained
+#endif
     NSImage* m_pattern;
 };

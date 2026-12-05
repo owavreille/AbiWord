@@ -201,7 +201,6 @@ NSImage * XAP_CocoaToolbar_Icons::getPixmapForIcon(const char * szIconID)
 			NSString * base = [path lastPathComponent];
 			CGFloat targetSize = [base hasPrefix:@"menu_"] ? 16.0 : 24.0;
 			[pixmap setSize:NSMakeSize(targetSize, targetSize)];
-			[pixmap autorelease];
 		}
 		else
 		{

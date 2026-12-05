@@ -63,7 +63,6 @@ void AP_CocoaDialog_Annotation::runModal(XAP_Frame *)
 	XAP_CocoaRunModal(window);
 	
 	[m_dlg discardXAP];
-	[m_dlg release];
 	m_dlg = nil;
 }
 
@@ -81,7 +80,6 @@ void AP_CocoaDialog_Annotation::runModal(XAP_Frame *)
 
 -(void)dealloc
 {
-	[super dealloc];
 }
 
 - (void)setXAPOwner:(XAP_Dialog *)owner

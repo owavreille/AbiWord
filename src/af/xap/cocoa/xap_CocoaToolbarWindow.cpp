@@ -102,6 +102,8 @@ static XAP_CocoaToolbarWindow_Controller * s_pSharedToolbar = nil;
 	[m_stack setAlignment:NSLayoutAttributeLeading];
 	[m_stack setSpacing:0];
 	[m_stack setDistribution:NSStackViewDistributionGravityAreas];
+	[m_stack setContentHuggingPriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationVertical];
+	[m_stack setContentCompressionResistancePriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationVertical];
 	m_toolbar = [[NSToolbar alloc] initWithIdentifier:@"com.abisource.AbiWord.toolbars"];
 	[m_toolbar setDelegate:self];
 	[m_toolbar setAllowsUserCustomization:YES];
@@ -130,12 +132,9 @@ static XAP_CocoaToolbarWindow_Controller * s_pSharedToolbar = nil;
 	if (fit.height < 1.0)
 		fit.height = 1.0;
 	[m_stack setFrame:NSMakeRect(0, 0, fit.width, fit.height)];
+	[m_stack invalidateIntrinsicContentSize];
 	if (m_item)
-	{
-		[m_item setMinSize:fit];
-		[m_item setMaxSize:NSMakeSize(10000.0, fit.height)];
 		[m_item setVisibilityPriority:NSToolbarItemVisibilityPriorityHigh];
-	}
 }
 
 - (void)removeAllToolbars
@@ -217,13 +216,6 @@ static XAP_CocoaToolbarWindow_Controller * s_pSharedToolbar = nil;
 	[item setLabel:@"Toolbars"];
 	[item setPaletteLabel:@"Toolbars"];
 	[item setView:m_stack];
-	NSSize fit = [m_stack fittingSize];
-	if (fit.width < 1.0)
-		fit.width = 1.0;
-	if (fit.height < 1.0)
-		fit.height = 1.0;
-	[item setMinSize:fit];
-	[item setMaxSize:NSMakeSize(10000.0, fit.height)];
 	[item setVisibilityPriority:NSToolbarItemVisibilityPriorityHigh];
 	m_item = item;
 	return item;

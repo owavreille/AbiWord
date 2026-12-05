@@ -163,8 +163,19 @@ while queue:
             subprocess.run(["install_name_tool", "-change", dep, new_ref, target], check=False)
 PY
 
-# Signature durcie. Sans CODESIGN_IDENTITY, signature ad hoc.
-IDENTITY="${CODESIGN_IDENTITY:--}"
+# Signature durcie. CODESIGN_IDENTITY=- reste ad hoc. Sans variable, un
+# seul « Developer ID Application » dans le trousseau est utilisé ; sinon ad hoc.
+if [[ -z "${CODESIGN_IDENTITY+x}" ]]; then
+	identities=$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/.*"\(Developer ID Application:[^"]*\)".*/\1/p' || true)
+	count=$(printf '%s\n' "$identities" | sed '/^$/d' | wc -l | tr -d ' ')
+	if [[ "$count" == "1" ]]; then
+		IDENTITY="$identities"
+	else
+		IDENTITY="-"
+	fi
+else
+	IDENTITY="${CODESIGN_IDENTITY:--}"
+fi
 ENTITLEMENTS="$(cd "$(dirname "$0")" && pwd)/entitlements.plist"
 timestamp_args=()
 if [[ "$IDENTITY" != "-" ]]; then

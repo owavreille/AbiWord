@@ -117,3 +117,8 @@ libev_la_SOURCES += \
 endif
 
 cocoa/ev_CocoaToolbar.lo: AM_CXXFLAGS += -fobjc-arc
+
+cocoa/ev_CocoaKeyboard.lo: AM_CXXFLAGS += -fobjc-arc
+cocoa/ev_CocoaMenu.lo: AM_CXXFLAGS += -fobjc-arc
+cocoa/ev_CocoaMouse.lo: AM_CXXFLAGS += -fobjc-arc
+cocoa/ev_CocoaToolbar_ViewListener.lo: AM_CXXFLAGS += -fobjc-arc

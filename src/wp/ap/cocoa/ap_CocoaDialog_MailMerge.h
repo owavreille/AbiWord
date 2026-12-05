@@ -106,7 +106,6 @@ protected:
 /* NSTableView delegate methods
  */
 - (void)tableViewSelectionDidChange:(NSNotification *)aNotification;
-- (void)tableView:(NSTableView *)aTableView willDisplayCell:(id)aCell forTableColumn:(NSTableColumn *)aTableColumn row:(NSInteger)rowIndex;
 @end
 
 #endif /* AP_COCOADIALOG_MAILMERGE_H */
