@@ -70,13 +70,20 @@
 
 - (void)addCString:(const char *)string
 {
+	if (!string)
+		return;
 	NSString *str = [[NSString alloc] initWithUTF8String:string];
-	[_array addObject:str];		
+	if (str)
+		[_array addObject:str];
 }
 
 - (NSUInteger)rowWithCString:(const char *)cString
 {
+	if (!cString)
+		return NSNotFound;
 	NSString *string = [[NSString alloc] initWithUTF8String:cString];
+	if (!string)
+		return NSNotFound;
 	NSUInteger idx = [_array indexOfObject:string];
 	if (idx == NSNotFound) { 
 		return -1;

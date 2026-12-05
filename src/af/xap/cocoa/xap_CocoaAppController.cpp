@@ -333,6 +333,7 @@ static XAP_CocoaAppController * XAP_AppController_Instance = nil;
 	XAP_AppController_Instance = self;
 
 	m_FilesRequestedDuringLaunch = [[NSMutableArray alloc] initWithCapacity:8];
+	m_FilesToPrint = [[NSMutableArray alloc] initWithCapacity:4];
 
 	m_bApplicationLaunching   = YES;
 
@@ -460,12 +461,14 @@ static XAP_CocoaAppController * XAP_AppController_Instance = nil;
 			}
         }
 	}
+	[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+	[NSApp activate];
+	for (NSString * printPath in m_FilesToPrint)
+		[self _printDocumentAtPath:printPath];
 	if (bFileOpenedDuringLaunch == NO) {
 		UT_DEBUGMSG(("[...FinishLaunching] No file opened during launch, so opening untitled document:\n"));
 		[self applicationOpenUntitledFile:NSApp];
 	}
-	[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
-	[NSApp activate];
 }
 
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender // probably unused now that NSApp's terminate is overridden
@@ -548,13 +551,43 @@ static XAP_CocoaAppController * XAP_AppController_Instance = nil;
 	return [self application:theApplication openFile:filename];
 }
 
+- (BOOL)_printDocumentAtPath:(NSString *)filename
+{
+	const char * cpath = [filename fileSystemRepresentation];
+	if (!cpath || !cpath[0])
+		return NO;
+	XAP_App * pApp = XAP_App::getApp();
+	if (!pApp)
+		return NO;
+
+	UT_sint32 ndx = pApp->findFrame(cpath);
+	XAP_Frame * frame = (ndx >= 0) ? pApp->getFrame(ndx) : [self currentFrame];
+	if (!frame)
+		return NO;
+	frame->raise();
+	AV_View * view = frame->getCurrentView();
+	if (!view)
+		return NO;
+
+	EV_EditMethodContainer * pEMC = pApp->getEditMethodContainer();
+	EV_EditMethod * pEM = pEMC ? pEMC->findEditMethodByName("print") : nullptr;
+	if (!pEM)
+		return NO;
+	return (pEM->Fn(view, nullptr) ? YES : NO);
+}
+
 - (BOOL)application:(NSApplication *)theApplication printFile:(NSString *)filename
 {
-	/*
-	  TODO: really print the file.
-	*/
 	UT_DEBUGMSG(("Requested to print %s\n", [filename UTF8String]));
-	return [self application:theApplication openFile:filename];
+	if (m_bApplicationLaunching == YES)
+	{
+		[m_FilesRequestedDuringLaunch addObject:filename];
+		[m_FilesToPrint addObject:filename];
+		return YES;
+	}
+	if (![self application:theApplication openFile:filename])
+		return NO;
+	return [self _printDocumentAtPath:filename];
 }
 
 - (BOOL)applicationOpenUntitledFile:(NSApplication *)theApplication

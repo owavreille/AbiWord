@@ -272,7 +272,7 @@ void AP_CocoaDialog_Spell::event_Cancel()
 
 void AP_CocoaDialog_Spell::event_SuggestionSelected(int row, int /*column*/)
 {
-	if (!m_Suggestions->getItemCount()) {
+	if (row < 0 || row >= m_Suggestions->getItemCount()) {
 		return;
 	}
 	m_iSelectedRow = row;
