@@ -19,7 +19,11 @@ cleanup() {
 }
 trap cleanup EXIT
 
-make -C "$BUILDDIR" DESTDIR="$STAGE" install
+if [[ -n "$(find "$BUILDDIR" -maxdepth 4 -type d -name "AbiWord.app" -print -quit)" ]]; then
+	cp -a "$BUILDDIR"/. "$STAGE"/
+else
+	make -C "$BUILDDIR" DESTDIR="$STAGE" install
+fi
 
 APP=$(find "$STAGE" -maxdepth 4 -type d -name "AbiWord.app" | head -n 1)
 if [[ -z "$APP" || ! -d "$APP" ]]; then

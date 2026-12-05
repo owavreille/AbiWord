@@ -1,15 +1,10 @@
-# Compile l'installateur Windows x64 sur GitHub.
-# La compilation croisée reprend l'environnement Fedora 45 / MinGW
-# qui produit abiword.exe, libabiword-3.1.dll, OpenDocument, OpenXML,
-# l'export PDF, StarOffice SDW, la collaboration TCP, l'assistant LLM
-# (libcurl) et la correction
-# Enchant/Hunspell. NSIS 3.13 est ensuite compilé sur Ubuntu :
-# les stubs viennent de l'archive officielle, makensis est natif.
-# Un push sur main remplace l'installateur de la release v3.1-windows.
-# Si WINDOWS_CERT_BASE64 et WINDOWS_CERT_PASSWORD sont définis,
-# l'exécutable et l'installateur sont signés en Authenticode (PKCS#12).
+# Pipeline CI/CD unifié d'AbiWord en 3 étapes séquentielles :
+#   1. Analyse statique (cppcheck)
+#   2. Tests de chaque plateforme en parallèle (Linux, ASan/UBSan, macOS, Windows)
+#   3. Construction, vérification et publication des exécutables / paquets
+#      (Installateur Windows .exe, Paquet Linux .deb, Application macOS .dmg)
 
-name: Installateur Windows
+name: CI / Builds multiplateformes
 
 on:
   push:
@@ -23,12 +18,88 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-installer-${{ github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.event_name != 'release' }}
 
 jobs:
-  tests:
-    name: Tests natifs
+  # =========================================================================
+  # ÉTAPE 1 : ANALYSE STATIQUE (cppcheck)
+  # =========================================================================
+  cppcheck:
+    name: 1. Analyse statique (cppcheck)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Installer cppcheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cppcheck
+
+      - name: Analyser les fichiers C/C++ modifiés
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+            head="${{ github.event.pull_request.head.sha }}"
+          else
+            base="HEAD~1"
+            head="HEAD"
+          fi
+
+          mapfile -t changed < <(
+            git diff --name-only --diff-filter=ACMR "$base" "$head" -- \
+              '*.c' '*.cpp' '*.h' '*.hpp' || true
+          )
+
+          if [ "${#changed[@]}" -eq 0 ]; then
+            echo "Aucun fichier C/C++ modifié dans ce diff ; vérification de plugins/llm/xp."
+            changed=(plugins/llm/xp/ABI_LLM_Client.cpp plugins/llm/xp/ABI_LLM_Plugin.cpp)
+          fi
+
+          printf 'Fichiers analysés (%d) :\n' "${#changed[@]}"
+          printf '  %s\n' "${changed[@]}"
+
+          # Passe 1 (bloquante) : erreurs critiques uniquement (--error-exitcode=1).
+          cppcheck \
+            --library=windows \
+            '-DABI_PLUGIN_DECLARE(name)=' \
+            --std=c++17 \
+            --language=c++ \
+            --inline-suppr \
+            --suppress=missingIncludeSystem \
+            --suppress=unmatchedSuppression \
+            --suppress=syntaxError \
+            --force \
+            --quiet \
+            --error-exitcode=1 \
+            --template='{file}:{line}: [{severity}] ({id}) {message}' \
+            "${changed[@]}"
+
+          # Passe 2 (informative) : avertissements, performance et portabilité
+          cppcheck \
+            --library=windows \
+            '-DABI_PLUGIN_DECLARE(name)=' \
+            --enable=warning,performance,portability \
+            --std=c++17 \
+            --language=c++ \
+            --inline-suppr \
+            --suppress=missingIncludeSystem \
+            --suppress=unmatchedSuppression \
+            --force \
+            --quiet \
+            --template='{file}:{line}: [{severity}] ({id}) {message}' \
+            "${changed[@]}"
+
+  # =========================================================================
+  # ÉTAPE 2 : TESTS DE CHAQUE PLATEFORME (Linux, ASan/UBSan, macOS, Windows)
+  # =========================================================================
+  test-linux:
+    name: 2. Tests Linux (GTK / Valgrind)
+    needs: [cppcheck]
     runs-on: ubuntu-latest
     container: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
     timeout-minutes: 120
@@ -50,7 +121,7 @@ jobs:
             valgrind valgrind-devel \
             xorg-x11-server-Xvfb
 
-      - name: Compiler et lancer la suite
+      - name: Compiler et lancer la suite Linux
         run: |
           NOCONFIGURE=1 ./autogen.sh
           mkdir -p build-tests
@@ -67,8 +138,9 @@ jobs:
             exit "$status"
           fi
 
-  sanitizers:
-    name: Tests ASan / UBSan
+  test-sanitizers:
+    name: 2. Tests Linux (ASan / UBSan)
+    needs: [cppcheck]
     runs-on: ubuntu-latest
     container: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
     timeout-minutes: 120
@@ -112,8 +184,89 @@ jobs:
             exit "$status"
           fi
 
-  compile:
-    name: Compilation MinGW
+  test-macos:
+    name: 2. Tests macOS (Cocoa arm64)
+    needs: [cppcheck]
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Installer les dépendances Homebrew
+        run: |
+          brew update
+          brew install \
+            autoconf automake libtool pkg-config gettext autoconf-archive \
+            boost fribidi glib libgsf libxslt libxml2 enchant \
+            libpng jpeg-turbo curl
+
+      - name: Compiler wv 1.2.9
+        run: |
+          BREW_PREFIX=$(brew --prefix)
+          export PKG_CONFIG_PATH="$BREW_PREFIX/opt/libxml2/lib/pkgconfig:$BREW_PREFIX/opt/libxslt/lib/pkgconfig:$BREW_PREFIX/lib/pkgconfig"
+          export CPPFLAGS="-I$BREW_PREFIX/include -I$BREW_PREFIX/opt/libpng/include"
+          export CFLAGS="-O2 -g -w -Wno-implicit-function-declaration -Wno-implicit-int"
+          export LDFLAGS="-L$BREW_PREFIX/lib -L$BREW_PREFIX/opt/libpng/lib"
+          curl -fsSL -o /tmp/wv.tar.gz \
+            https://ftp.debian.org/debian/pool/main/w/wv/wv_1.2.9.orig.tar.gz
+          echo "4c730d3b325c0785450dd3a043eeb53e1518598c4f41f155558385dd2635c19d  /tmp/wv.tar.gz" | shasum -a 256 -c -
+          tar -xzf /tmp/wv.tar.gz -C /tmp
+          cd /tmp/wv-1.2.9
+          patch -p1 < "$GITHUB_WORKSPACE/packaging/windows/wv-1.2.9-bounds.patch"
+          patch -p1 < "$GITHUB_WORKSPACE/packaging/windows/wv-1.2.9-warnings.patch"
+          sed -i '' '1i\
+          # @datarootdir@
+          ' wv*.in
+          ./configure \
+            --prefix=/tmp/wv-prefix \
+            --enable-static \
+            --disable-shared
+          make -j"$(sysctl -n hw.ncpu)"
+          mkdir -p /tmp/wv-prefix/bin /tmp/wv-prefix/lib/pkgconfig /tmp/wv-prefix/include/wv /tmp/wv-prefix/share/wv/wingdingfont /tmp/wv-prefix/share/wv/patterns /tmp/wv-prefix/share/man/man1
+          make MKDIR_P="mkdir -p" INSTALL="/usr/bin/install -c" install
+
+      - name: Configurer et compiler AbiWord (Cocoa)
+        run: |
+          BREW_PREFIX=$(brew --prefix)
+          export PATH="$BREW_PREFIX/opt/gettext/bin:$PATH"
+          export PKG_CONFIG_PATH="/tmp/wv-prefix/lib/pkgconfig:$BREW_PREFIX/opt/libxml2/lib/pkgconfig:$BREW_PREFIX/opt/libxslt/lib/pkgconfig:$BREW_PREFIX/opt/curl/lib/pkgconfig:$BREW_PREFIX/lib/pkgconfig"
+          export CPPFLAGS="-I/tmp/wv-prefix/include -I$BREW_PREFIX/include -I$BREW_PREFIX/opt/jpeg-turbo/include"
+          export LDFLAGS="-L/tmp/wv-prefix/lib -L$BREW_PREFIX/lib -L$BREW_PREFIX/opt/jpeg-turbo/lib"
+          export CFLAGS="-O2 -g -fstack-protector-strong"
+          export CXXFLAGS="-O2 -g -fstack-protector-strong"
+          NOCONFIGURE=1 ./autogen.sh
+          ./configure \
+            --prefix=/ \
+            --with-boost="$BREW_PREFIX" \
+            --enable-plugins="opendocument openxml sdw llm"
+          make -j"$(sysctl -n hw.ncpu)"
+
+      - name: Lancer la suite Cocoa
+        run: |
+          if ! make check; then
+            echo "=== src/wp/test/test-suite.log ==="
+            cat src/wp/test/test-suite.log || true
+            echo "=== Backtrace lldb ==="
+            (cd src/wp/test && ABI_TEST_SRC_DIR="$PWD/../../.." ABI_TEST_PLUGIN_DIR="$PWD/../../../plugins" \
+              ../../../libtool --mode=execute lldb --batch -o "run" -o "bt" -o "quit" -- ./AbiWord-test) || true
+            exit 1
+          fi
+
+      - name: Préparer le bundle Cocoa pour l'empaquetage
+        run: |
+          mkdir -p stage-macos dist
+          make DESTDIR="$PWD/stage-macos" install
+          tar -cf dist/macos-stage.tar -C stage-macos .
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-stage
+          path: dist/macos-stage.tar
+          retention-days: 1
+
+  compile-windows:
+    name: 2a. Compilation croisée Win32 (MinGW)
+    needs: [cppcheck]
     runs-on: ubuntu-latest
     container: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
     timeout-minutes: 120
@@ -169,7 +322,7 @@ jobs:
           chmod +x packaging/windows/build-redland.sh
           packaging/windows/build-redland.sh
 
-      - name: Configurer et compiler AbiWord
+      - name: Configurer et compiler AbiWord (Win32)
         env:
           PKG_CONFIG: /usr/bin/x86_64-w64-mingw32-pkg-config
           WINDRES: x86_64-w64-mingw32-windres
@@ -194,8 +347,6 @@ jobs:
             --with-redland \
             lt_cv_deplibs_check_method=pass_all \
             lt_cv_to_host_file_cmd=func_convert_file_noop
-          # GCC annonce ses répertoires sous la forme lib/../lib.
-          # Libtool croit alors que les archives .la ont été déplacées.
           sed -i 's|/lib/\.\./lib|/lib|g' libtool
           make -j"$(nproc)"
           make -C src/wp/test AbiWord-test.exe
@@ -209,8 +360,6 @@ jobs:
             "$PWD/build" \
             "$PWD/dist/windows-x86_64"
           mkdir -p "$PWD/dist/windows-tests"
-          # Libtool dépose le vrai binaire dans .libs/ et un lanceur du même
-          # nom à côté. Le lanceur ne retrouve plus .libs une fois copié seul.
           copy_real_exe() {
             local dir="$1" name="$2"
             if [ -f "$dir/.libs/$name" ]; then
@@ -239,9 +388,9 @@ jobs:
           path: dist/windows-tests
           retention-days: 1
 
-  tests-windows:
-    name: Tests Win32 (Windows)
-    needs: [compile]
+  test-windows:
+    name: 2b. Tests Windows (Win32)
+    needs: [compile-windows]
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -329,8 +478,6 @@ jobs:
 
           foreach ($fmt in @('docx', 'odt', 'rtf', 'html')) {
             $out = Join-Path $workDir "sample.$fmt"
-            # AbiWord.exe est un sous-système Windows. L'opérateur d'appel
-            # rend la main tout de suite et laisse $LASTEXITCODE vide.
             $psi = [System.Diagnostics.ProcessStartInfo]::new((Join-Path $binDir 'AbiWord.exe'))
             $psi.WorkingDirectory = $binDir
             $psi.UseShellExecute = $false
@@ -361,7 +508,7 @@ jobs:
           }
 
           python -c @"
-          import zipfile, xml.etree.ElementTree as ET, sys
+          import zipfile, xml.etree.ElementTree as ET
 
           docx = r'$workDir\sample.docx'
           with zipfile.ZipFile(docx) as z:
@@ -386,9 +533,12 @@ jobs:
           "@
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-  installer:
-    name: Installateur NSIS
-    needs: [tests, sanitizers, compile, tests-windows]
+  # =========================================================================
+  # ÉTAPE 3 : EXÉCUTABLES, PAQUETS ET PUBLICATION (après tous les tests)
+  # =========================================================================
+  package-windows:
+    name: 3. Installateur Windows (.exe)
+    needs: [test-linux, test-sanitizers, test-macos, test-windows]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -492,3 +642,159 @@ jobs:
           RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || 'v3.1-windows' }}
           UPDATE_NOTES: ${{ github.ref == 'refs/heads/main' && 'yes' || 'no' }}
         run: bash packaging/windows/publish-installer.sh
+
+  package-linux:
+    name: 3. Paquet Linux (.deb)
+    needs: [test-linux, test-sanitizers, test-macos, test-windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Installer les dépendances de compilation
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            autoconf automake libtool gettext autoconf-archive \
+            pkg-config make g++ dpkg-dev file \
+            libboost-dev libfribidi-dev libglib2.0-dev libgsf-1-dev \
+            libwv-dev libxslt1-dev libxml2-dev \
+            libgtk-3-dev libcairo2-dev libpango1.0-dev librsvg2-dev \
+            libgoffice-0.10-dev libenchant-2-dev \
+            libjpeg-turbo8-dev libpng-dev zlib1g-dev libpcre2-dev \
+            libcurl4-openssl-dev librdf0-dev libsecret-1-dev \
+            xvfb
+
+      - name: Configurer et compiler AbiWord (Ubuntu 24.04)
+        env:
+          CFLAGS: -O2 -g -fstack-protector-strong -D_FORTIFY_SOURCE=2
+          CXXFLAGS: -O2 -g -fstack-protector-strong -D_FORTIFY_SOURCE=2
+          LDFLAGS: -Wl,-z,relro,-z,now
+          NO_AT_BRIDGE: 1
+        run: |
+          NOCONFIGURE=1 ./autogen.sh
+          mkdir -p build-linux
+          cd build-linux
+          ../configure \
+            --prefix=/usr \
+            --enable-plugins="opendocument openxml sdw collab llm" \
+            --enable-collab-backend-tcp \
+            --disable-collab-backend-service \
+            --disable-collab-backend-telepathy \
+            --disable-collab-backend-xmpp \
+            --disable-collab-backend-sugar \
+            --disable-collab-backend-sip \
+            --with-redland
+          make -j"$(nproc)"
+
+      - name: Construire le paquet .deb
+        run: |
+          major=$(sed -n 's/^m4_define(\[abi_version_major\], \[\([0-9]*\)\]).*/\1/p' configure.ac)
+          minor=$(sed -n 's/^m4_define(\[abi_version_minor\], \[\([0-9]*\)\]).*/\1/p' configure.ac)
+          micro=$(sed -n 's/^m4_define(\[abi_version_micro\], \[\([0-9]*\)\]).*/\1/p' configure.ac)
+          version="${major}.${minor}.${micro}"
+          deb="dist/abiword_${version}-1_amd64.deb"
+          chmod +x packaging/linux/build-deb.sh packaging/linux/publish-deb.sh
+          packaging/linux/build-deb.sh build-linux "$version" "$deb"
+          echo "DEB=$deb" >> "$GITHUB_ENV"
+
+      - name: Vérifier l'installation du .deb et la conversion CLI
+        env:
+          NO_AT_BRIDGE: 1
+        run: |
+          sudo apt-get install -y "./$DEB"
+          which abiword
+          work=$(mktemp -d)
+          cat > "$work/sample.abw" <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <abiword template="false" styles="unlocked" fileformat="1.1" version="3.1.90" xml:space="preserve">
+          <styles>
+          <s type="P" name="Normal" basedon="" followedby="Current Settings" props="font-family:Times New Roman; margin-top:0pt; margin-bottom:0pt; font-size:12pt"/>
+          </styles>
+          <pagesize pagetype="A4" orientation="portrait" width="210.000000" height="297.000000" units="mm" page-scale="1.000000"/>
+          <section>
+          <p style="Normal"><c>Test paquet Debian AbiWord.</c></p>
+          </section>
+          </abiword>
+          EOF
+          xvfb-run -a abiword --to=docx --to-name="$work/sample.docx" "$work/sample.abw"
+          xvfb-run -a abiword --to=odt --to-name="$work/sample.odt" "$work/sample.abw"
+          python3 - "$work/sample.docx" "$work/sample.odt" <<'PY'
+          import sys, zipfile, xml.etree.ElementTree as ET
+          for path in sys.argv[1:]:
+              with zipfile.ZipFile(path) as z:
+                  for name in z.namelist():
+                      if name.endswith('.xml') or name.endswith('.rels'):
+                          ET.fromstring(z.read(name))
+              print("OK:", path)
+          PY
+          rm -rf "$work"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: AbiWord-linux-amd64-deb
+          path: dist/abiword_*.deb
+          retention-days: 30
+
+      - name: Publier le .deb sur GitHub Releases
+        if: github.ref == 'refs/heads/main' || github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ github.sha }}
+          RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || 'v3.1-linux' }}
+          UPDATE_NOTES: ${{ github.ref == 'refs/heads/main' && 'yes' || 'no' }}
+        run: bash packaging/linux/publish-deb.sh
+
+  package-macos:
+    name: 3. Application macOS (.dmg)
+    needs: [test-linux, test-sanitizers, test-macos, test-windows]
+    runs-on: macos-15
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: macos-stage
+          path: dist
+
+      - name: Installer les dépendances Homebrew (pour embarquer les dylibs)
+        run: |
+          brew update
+          brew install \
+            fribidi glib libgsf libxslt libxml2 enchant \
+            libpng jpeg-turbo curl
+
+      - name: Construire AbiWord.app et le .dmg
+        run: |
+          mkdir -p stage-macos
+          tar -xf dist/macos-stage.tar -C stage-macos
+          major=$(sed -n 's/^m4_define(\[abi_version_major\], \[\([0-9]*\)\]).*/\1/p' configure.ac)
+          minor=$(sed -n 's/^m4_define(\[abi_version_minor\], \[\([0-9]*\)\]).*/\1/p' configure.ac)
+          micro=$(sed -n 's/^m4_define(\[abi_version_micro\], \[\([0-9]*\)\]).*/\1/p' configure.ac)
+          version="${major}.${minor}.${micro}"
+          dmg="dist/AbiWord-${version}-macos-arm64.dmg"
+          chmod +x packaging/macos/build-dmg.sh packaging/macos/publish-dmg.sh
+          packaging/macos/build-dmg.sh stage-macos "$version" "$dmg"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: AbiWord-macos-arm64-dmg
+          path: dist/AbiWord-*-macos-arm64.dmg
+          retention-days: 30
+
+      - name: Publier le .dmg et son SHA-256
+        if: github.ref == 'refs/heads/main' || github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ github.sha }}
+          RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || 'v3.1-macos' }}
+          UPDATE_NOTES: ${{ github.ref == 'refs/heads/main' && 'yes' || 'no' }}
+        run: |
+          DMG=$(ls dist/AbiWord-*-macos-arm64.dmg | head -n 1)
+          export DMG
+          bash packaging/macos/publish-dmg.sh

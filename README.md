@@ -57,7 +57,7 @@ appliquée via un certificat PKCS#12 fourni par `WINDOWS_CERT_BASE64` et
 `WINDOWS_CERT_PASSWORD`, ou manuellement après construction.
 
 L'installateur Windows est construit depuis ce dépôt par le workflow
-public [Installateur Windows](.github/workflows/windows-installer.yml),
+public [CI / Builds multiplateformes](.github/workflows/ci.yml),
 sur des machines hébergées par GitHub. Les bibliothèques tierces voyagent dans
 l'installateur avec la signature de leur propre projet, lorsqu'elles en
 ont une. `abiword.exe` porte le nom de produit AbiWord et la version 3.1.0.
@@ -106,7 +106,8 @@ de cinq façons.
 
 ### Installateur Windows
 
-C'est le chemin de [`.github/workflows/windows-installer.yml`](.github/workflows/windows-installer.yml).
+C'est le chemin de [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
+(pipeline en 3 étapes : `cppcheck` → tests Linux, ASan/UBSan, macOS et Windows → construction et publication des livrables `.exe`, `.deb` et `.dmg`).
 Une pull request et un push sur `main` le lancent. Seul un push sur `main`
 remplace la release `v3.1-windows`.
 
@@ -137,11 +138,11 @@ les bibliothèques MinGW. L'installateur est produit sur Ubuntu par NSIS
 anglais. La licence des icônes Colibre (CC0) et des dessins originaux est
 affichée à part de la GPL.
 
-Le workflow bloque aussi sur la suite native Fedora, la suite sous
-ASan et UBSan, les tests Win32 de l'exécutable croisé (unitaires et
-conversions docx, odt, rtf, html) et l'assemblage NSIS.
-L'analyse du diff C/C++ est le workflow
-[Analyse statique](.github/workflows/static-analysis.yml).
+Le pipeline exécute d'abord l'analyse statique `cppcheck` sur le diff C/C++,
+puis en parallèle la suite native Fedora, la suite sous ASan et UBSan, la
+suite Cocoa macOS et les tests Win32 de l'exécutable croisé (unitaires et
+conversions docx, odt, rtf, html), avant de construire l'installateur NSIS,
+le paquet Debian et l'image disque macOS.
 
 Les compilations Fedora, Ubuntu et MinGW activent notamment
 `-Wformat-truncation=2`, `-Wsign-compare` et `-Wmisleading-indentation`.
@@ -153,7 +154,7 @@ avec `-w`, pour que ses propres avertissements n'apparaissent pas.
 
 ### Paquet Linux (`.deb`)
 
-C'est le chemin de [`.github/workflows/linux-deb.yml`](.github/workflows/linux-deb.yml).
+C'est le job `package-linux` de [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 Il compile AbiWord sur Ubuntu 24.04 (`--prefix=/usr` avec les cinq greffons
 `opendocument`, `openxml`, `sdw`, `collab` TCP et `llm`, plus Redland), lance
 la suite `make check` sous Xvfb, assemble le paquet via
@@ -183,7 +184,7 @@ Le journal d'un échec est `src/wp/test/test-suite.log`.
 
 ### Application macOS (`.dmg`)
 
-C'est le chemin de [`.github/workflows/macos-dmg.yml`](.github/workflows/macos-dmg.yml).
+C'est la branche macOS (`test-macos` puis `package-macos`) de [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 Sur macOS 15 arm64, Darwin sélectionne le port Cocoa. Le workflow installe
 les dépendances avec Homebrew, puis compile wv 1.2.9. Deux correctifs
 s'appliquent, `packaging/windows/wv-1.2.9-bounds.patch` et
