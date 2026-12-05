@@ -59,21 +59,16 @@ void AP_CocoaDialog_PageSetup::runModal(XAP_Frame * pFrame)
 
 	m_ctrl = [[AP_CocoaDialog_PageSetup_Controller alloc] initWithXAP:this];
 
-	NSPrintInfo * printInfo = [NSPrintInfo sharedPrintInfo];
-
-	[printInfo setOrientation:NSPaperOrientationPortrait];
-
+	/* A private copy: the panel must not rewrite the shared print info
+	 * before the user confirms. Orientation swaps the paper size, so the
+	 * document size is applied last and stays in its real orientation.
+	 */
+	NSPrintInfo * printInfo = [[NSPrintInfo sharedPrintInfo] copy];
 	fp_PageSize fp = getPageSize();
-
-	NSSize paperSize;
-	paperSize.width = (CGFloat)fp.Width(DIM_PT);
-	paperSize.height = (CGFloat)fp.Height(DIM_PT);
-
-	[printInfo setPaperSize:paperSize];
-
-	bool bPortrait = (getPageOrientation() == PORTRAIT);
+	const bool bPortrait = fp.isPortrait();
 
 	[printInfo setOrientation:(bPortrait ? NSPaperOrientationPortrait : NSPaperOrientationLandscape)];
+	[printInfo setPaperSize:NSMakeSize((CGFloat)fp.Width(DIM_PT), (CGFloat)fp.Height(DIM_PT))];
 
 	NSPageLayout * pageLayout = [NSPageLayout pageLayout];
 
@@ -116,14 +111,19 @@ bool AP_CocoaDialog_PageSetup::_validate(AP_CocoaDialog_PageSetup_Controller * /
 	 */
 	[m_ctrl fetchData];
 
-	/* Update base class with other settings
+	/* The document stores the portrait edges and a separate orientation.
+	 * Width() then reports the edge that is horizontal on the page.
 	 */
-	bool bPortrait = ([printInfo orientation] == NSPaperOrientationPortrait);
+	const bool bPortrait = ([printInfo orientation] == NSPaperOrientationPortrait);
+	const double portraitWidth = bPortrait ? paperSize.width : paperSize.height;
+	const double portraitHeight = bPortrait ? paperSize.height : paperSize.width;
+	fp_PageSize fp(portraitWidth, portraitHeight, DIM_PT);
+	if (bPortrait)
+		fp.setPortrait();
+	else
+		fp.setLandscape();
 
 	setPageOrientation(bPortrait ? PORTRAIT : LANDSCAPE);
-
-	fp_PageSize fp(paperSize.width, paperSize.height, DIM_PT);
-
 	setPageSize(fp);
 
 	/* ...
