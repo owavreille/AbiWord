@@ -26,6 +26,9 @@
 #include "ut_debugmsg.h"
 #include "ut_null.h"
 
+#include <new>
+#include <type_traits>
+
 // ----------------------------------------------------------------
 
 #define UT_VECTOR_CLEANUP(d, v, r) \
@@ -261,7 +264,12 @@ UT_sint32 UT_GenericVector<T>::grow(UT_sint32 ndx)
 	//Is this required? We always check Count first anyways.
 	// TMN: Unfortunately it is, since the class GR_CharWidths
 	// uses UT_GenericVector<T> as a sparse array!
-	memset(&new_pEntries[m_iSpace], 0, static_cast<size_t>(new_iSpace - m_iSpace) * sizeof(T));
+	if (std::is_trivially_copyable<T>::value) {
+		memset(&new_pEntries[m_iSpace], 0, static_cast<size_t>(new_iSpace - m_iSpace) * sizeof(T));
+	} else {
+		for (UT_sint32 i = m_iSpace; i < new_iSpace; ++i)
+			new (static_cast<void *>(&new_pEntries[i])) T();
+	}
 	m_iSpace = new_iSpace;
 	m_pEntries = new_pEntries;
 

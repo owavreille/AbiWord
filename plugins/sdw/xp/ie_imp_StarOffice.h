@@ -23,7 +23,6 @@
 #define IE_IMP_STAROFFICE_H
 
 #include <stdio.h>
-#include <map>
 #include <string>
 
 #include "ut_types.h"
@@ -187,10 +186,6 @@ class IE_Imp_StarOffice : public IE_Imp
 		GsfInfile* mOle;
 		GsfInput *mDocStream;
 		DocHdr mDocHdr;
-
-		/// Map for the SWG_STRINGPOOL
-	typedef std::map<UT_uint16, std::basic_string<UT_UCS4Char> > stringpool_map;
-	stringpool_map mStringPool;
 
 		/*! Reads the record size from the stream. That is, usually
 		 * three bytes starting from the current position.

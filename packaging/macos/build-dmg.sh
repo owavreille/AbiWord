@@ -135,6 +135,9 @@ while queue:
         continue
     seen.add(target)
     os.chmod(target, os.stat(target).st_mode | 0o200)
+    # Homebrew libraries are already signed. Rewriting them otherwise
+    # prints "will invalidate the code signature" once per dependency.
+    subprocess.run(["codesign", "--remove-signature", target], check=False)
 
     if target.endswith(".dylib") and os.path.dirname(target) == fw_dir:
         new_id = f"@executable_path/../Frameworks/{os.path.basename(target)}"
@@ -177,22 +180,25 @@ else
 	IDENTITY="${CODESIGN_IDENTITY:--}"
 fi
 ENTITLEMENTS="$(cd "$(dirname "$0")" && pwd)/entitlements.plist"
-timestamp_args=()
-if [[ "$IDENTITY" != "-" ]]; then
-	timestamp_args=(--timestamp)
-fi
+# macOS /bin/bash is 3.2. With set -u, an empty array expansion
+# "${timestamp_args[@]}" is an unbound variable, and a while-read loop
+# does not stop the script. The signature then never reaches hdiutil.
 sign_item() {
-	codesign --force --sign "$IDENTITY" --options runtime --entitlements "$ENTITLEMENTS" "${timestamp_args[@]}" "$1"
+	if [[ "$IDENTITY" != "-" ]]; then
+		codesign --force --sign "$IDENTITY" --options runtime --timestamp --entitlements "$ENTITLEMENTS" "$1"
+	else
+		codesign --force --sign "$IDENTITY" --options runtime --entitlements "$ENTITLEMENTS" "$1"
+	fi
 }
 while IFS= read -r bin; do
 	[[ -n "$bin" ]] || continue
-	sign_item "$bin"
+	sign_item "$bin" || exit 1
 done < <(find "$APP/Contents" -type f \( -name '*.dylib' -o -name '*.so' \) | sort)
 while IFS= read -r bin; do
 	[[ -n "$bin" ]] || continue
-	sign_item "$bin"
+	sign_item "$bin" || exit 1
 done < <(find "$APP/Contents" -type d -name '*.framework' | sort)
-sign_item "$APP"
+sign_item "$APP" || exit 1
 codesign --verify --deep --strict "$APP"
 
 cp -R "$APP" "$DMGROOT/AbiWord.app"

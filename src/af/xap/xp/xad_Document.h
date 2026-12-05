@@ -92,11 +92,21 @@ class ABI_EXPORT AD_Revision
 {
   public:
 	AD_Revision(UT_uint32 iId, const UT_UCS4Char * pDesc, time_t start, UT_uint32 iVer = 0)
-		:m_iId(iId), m_pDescription(pDesc ? pDesc : std::basic_string<UT_UCS4Char>()), m_tStart(start), m_iVersion(iVer){};
+		:m_iId(iId), m_tStart(start), m_iVersion(iVer)
+	{
+		if (pDesc) {
+			const UT_UCS4Char * end = pDesc;
+			while (*end)
+				++end;
+			m_pDescription.assign(pDesc, end + 1);
+		} else {
+			m_pDescription.push_back(0);
+		}
+	}
 
 	UT_uint32         getId()const{return m_iId;}
 	const UT_UCS4Char * getDescription() const {
-		return m_pDescription.c_str();
+		return m_pDescription.data();
 	}
 
 	// NB: getStartTime() == 0 should be interpreted as 'unknown'
@@ -108,7 +118,8 @@ class ABI_EXPORT AD_Revision
 
   private:
 	UT_uint32     m_iId;
-	std::basic_string<UT_UCS4Char> m_pDescription;
+	/* A vector keeps this off std::char_traits<uint32_t>, which libc++ deprecates. */
+	std::vector<UT_UCS4Char> m_pDescription;
 	time_t        m_tStart;
 	UT_uint32     m_iVersion;
 };

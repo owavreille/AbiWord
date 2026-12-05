@@ -341,7 +341,10 @@ static NSRect cocoa_view_rect_on_screen(NSView* view, NSRect rect)
 - (void)doCommandBySelector:(SEL)aSelector
 {
 	if ([self respondsToSelector:aSelector]) {
-		[self performSelector:aSelector withObject:self];
+		/* The selector comes from the text system. A direct call keeps ARC quiet. */
+		IMP imp = [self methodForSelector:aSelector];
+		void (*command)(id, SEL, id) = (void (*)(id, SEL, id))imp;
+		command(self, aSelector, self);
 		return;
 	}
 	UT_DEBUGMSG(("Unrecognized selector:%s\n", [NSStringFromSelector(aSelector) UTF8String]));

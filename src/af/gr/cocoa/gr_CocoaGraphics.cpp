@@ -1733,8 +1733,7 @@ void GR_CocoaGraphics::saveRectangle(UT_Rect& rect, UT_uint32 iIndx)
     NSImage* cache = [[NSImage alloc] initWithSize:[imageRep size]];
     [cache addRepresentation:imageRep];
 
-    // update cache arrays
-    id oldObj = m_cacheArray[iIndx];
+    /* Replacing the strong id releases the previous image. */
     m_cacheArray[iIndx] = cache;
 
     NSRect* old = m_cacheRectArray[iIndx];

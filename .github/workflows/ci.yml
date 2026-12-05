@@ -791,6 +791,7 @@ jobs:
         with:
           name: AbiWord-macos-arm64-dmg
           path: dist/AbiWord-*-macos-arm64.dmg
+          if-no-files-found: error
           retention-days: 30
 
       - name: Publier le .dmg et son SHA-256

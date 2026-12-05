@@ -314,7 +314,7 @@ static XAP_CocoaAppController * XAP_AppController_Instance = nil;
 	if (!XAP_AppController_Instance)
 	{
 		UT_DEBUGMSG(("sharedAppController does not exist.\n"));
-		[[XAP_CocoaAppController alloc] init];
+		XAP_AppController_Instance = [[XAP_CocoaAppController alloc] init];
 	}
 	return XAP_AppController_Instance;
 }

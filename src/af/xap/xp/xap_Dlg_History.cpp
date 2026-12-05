@@ -120,7 +120,7 @@ std::string XAP_Dialog_History::getHeaderValue(UT_uint32 indx) const
 				if(!len)
 				{
 					FREEP(s);
-					return nullptr;
+					return "";
 				}
 				std::string value(s);
 				FREEP(s);
@@ -208,7 +208,7 @@ std::string XAP_Dialog_History::getListValue(UT_uint32 item, UT_uint32 column) c
 				tM = localtime(&tT);
 				char* s = (char*)g_try_malloc(30);
 				if(!s)
-					return nullptr;
+					return "";
 
 				size_t len = strftime(s,30,"%c",tM);
 				if(!len)
@@ -239,7 +239,7 @@ std::string XAP_Dialog_History::getListValue(UT_uint32 item, UT_uint32 column) c
 	}
 
 	UT_ASSERT(UT_SHOULD_NOT_HAPPEN);
-	return nullptr;
+	return "";
 }
 
 

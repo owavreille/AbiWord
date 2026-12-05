@@ -25,9 +25,10 @@
 //
 
 #include <stdlib.h>	// size_t
-
+#include <cstring>
 #include <string>
 #include <algorithm>
+#include <type_traits>
 
 #include "ut_types.h"
 #include "ut_assert.h"
@@ -45,7 +46,17 @@ public:
 	UT_StringImpl();
 	UT_StringImpl(const UT_StringImpl<char_type>& rhs);
 	UT_StringImpl(const char_type* sz, size_t n);
-	UT_StringImpl(const std::basic_string<char_type> &s);
+	/* std::basic_string<uint32_t> pulls in the deprecated char_traits. UCS-4 strings do not use this constructor. */
+	template <typename T = char_type,
+	          typename std::enable_if<std::is_same<T, char>::value, int>::type = 0>
+	UT_StringImpl(const std::basic_string<T>& s)
+		: m_psz(new char_type[s.size() + 1]),
+		  m_pEnd(m_psz + s.size()),
+		  m_size(s.size() + 1),
+		  m_utf8string(nullptr)
+	{
+		memcpy(m_psz, s.c_str(), s.size() + 1);
+	}
 	~UT_StringImpl();
 
 	void		operator=(const UT_StringImpl<char_type>& rhs);
@@ -199,18 +210,6 @@ UT_StringImpl<char_type>::UT_StringImpl(const char_type* sz, size_t n)
 	copy(m_psz, sz, n);
 	m_psz[n] = 0;
 }
-
-template <typename char_type>
-UT_StringImpl<char_type>::UT_StringImpl(const std::basic_string<char_type> &s)
-:	m_psz(new char_type[s.size()+1]),
-	m_pEnd(m_psz + s.size()),
-	m_size(s.size()+1),
-	m_utf8string(nullptr)
-{
-	// string is terminated here, so we know
-	memcpy(m_psz, s.c_str(), s.size() + 1);
-}
-
 
 template <typename char_type>
 UT_StringImpl<char_type>::~UT_StringImpl()
