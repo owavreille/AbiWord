@@ -104,9 +104,9 @@ void AP_CocoaTopRuler::getWidgetPosition(int * x, int * y)
 {
 	UT_ASSERT(x && y);
 	
-	NSRect theBounds = [m_wTopRuler bounds];
-	*x = (int)theBounds.size.width;
-	*y = (int)theBounds.size.height;
+	NSRect frame = [m_wTopRuler frame];
+	*x = (int)frame.origin.x;
+	*y = (int)frame.origin.y;
 }
 
 

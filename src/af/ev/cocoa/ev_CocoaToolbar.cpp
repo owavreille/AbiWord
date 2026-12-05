@@ -917,11 +917,18 @@ bool EV_CocoaToolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 									[fonts addObject:[[popupButton itemAtIndex:i] title]];
 								}
 								
-								[fonts addObject:state]; // use attributed strings? mark absent fonts in red? [TODO]
+								[fonts addObject:state];
 								[fonts sortUsingSelector:@selector(compare:)];
 
 								[popupButton removeAllItems];
 								[popupButton addItemsWithTitles:fonts];
+								if (NSMenuItem * missing = [popupButton itemWithTitle:state]) {
+									NSDictionary * attr = @{
+										NSForegroundColorAttributeName: [NSColor systemRedColor],
+										NSFontAttributeName: [NSFont menuFontOfSize:0]
+									};
+									[missing setAttributedTitle:[[NSAttributedString alloc] initWithString:state attributes:attr]];
+								}
 							}
 						}
 						if (state) {

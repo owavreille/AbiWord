@@ -451,8 +451,8 @@ bool AP_CocoaApp::getPrefsValueDirectory(bool bAppSpecific,
 */
 const char * AP_CocoaApp::getAbiSuiteAppDir(void) const
 {
-	static const char * SystemAppDir = "/Library/Application Support/AbiSuite/AbiWord"; // FIXME ??
-	return SystemAppDir;
+	/* Same contract as the Unix and Windows ports: installed files live with the resources. */
+	return getAbiSuiteLibDir();
 }
 
 /*!
