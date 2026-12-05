@@ -322,23 +322,39 @@
 
 - (void)scrollWheel:(NSEvent *)theEvent
 {
-	if(!m_pFrame) {
+	if (!m_pFrame || !m_pGR)
 		return;
+	AV_View * pAV_View = m_pFrame->getCurrentView();
+	if (!pAV_View)
+		return;
+
+	CGFloat deltaX = [theEvent scrollingDeltaX];
+	CGFloat deltaY = [theEvent scrollingDeltaY];
+	if (![theEvent hasPreciseScrollingDeltas]) {
+		deltaX *= 30.0;
+		deltaY *= 30.0;
 	}
-	AV_View *pAV_View = m_pFrame->getCurrentView ();
 
-	UT_sint32 deltaX = (UT_sint32)rint([theEvent deltaX]);
-	UT_sint32 deltaY = (UT_sint32)rint([theEvent deltaY]);
+	auto scrollBy = [&](AV_ScrollCmd cmd, CGFloat points) {
+		if (points < 0)
+			points = -points;
+		UT_sint32 device = static_cast<UT_sint32>(points + 0.5);
+		if (device <= 0)
+			return;
+		UT_sint32 layout = m_pGR->tlu(device);
+		if (layout > 0)
+			pAV_View->cmdScroll(cmd, static_cast<UT_uint32>(layout));
+	};
 
-	if (deltaX < 0)
-		pAV_View->cmdScroll(AV_SCROLLCMD_LINERIGHT, m_pGR->tlu(-30*deltaX));
 	if (deltaX > 0)
-		pAV_View->cmdScroll(AV_SCROLLCMD_LINELEFT,  m_pGR->tlu( 30*deltaX));
+		scrollBy(AV_SCROLLCMD_LINELEFT, deltaX);
+	else if (deltaX < 0)
+		scrollBy(AV_SCROLLCMD_LINERIGHT, deltaX);
 
 	if (deltaY > 0)
-		pAV_View->cmdScroll(AV_SCROLLCMD_LINEUP,    m_pGR->tlu( 30*deltaY));
-	if (deltaY < 0)
-		pAV_View->cmdScroll(AV_SCROLLCMD_LINEDOWN,  m_pGR->tlu(-30*deltaY));
+		scrollBy(AV_SCROLLCMD_LINEUP, deltaY);
+	else if (deltaY < 0)
+		scrollBy(AV_SCROLLCMD_LINEDOWN, deltaY);
 }
 
 @end

@@ -244,10 +244,25 @@ if test "x$want_boost" = "xyes"; then
         # execute ACTION-IF-NOT-FOUND (if present):
         ifelse([$3], , :, [$3])
     else
-        dnl Boost headers use 0 as a null pointer. Treat that include
-        dnl directory as a system path so -Wzero-as-null-pointer-constant
-        dnl stays on AbiWord sources.
-        BOOST_CPPFLAGS=`echo " $BOOST_CPPFLAGS" | sed 's/ -I/ -isystem /g'`
+        dnl Boost headers use 0 as a null pointer. Treat a non-default
+        dnl include directory as a system path so the warning stays on
+        dnl AbiWord sources. -isystem /usr/include makes include_next miss
+        dnl stdlib.h, so those prefixes stay ordinary -I flags.
+        boost_cppflags_rewritten=
+        for boost_flag in $BOOST_CPPFLAGS; do
+          case $boost_flag in
+            -I/usr/include|-I/usr/include/|-I/usr/local/include|-I/usr/local/include/)
+              boost_cppflags_rewritten="$boost_cppflags_rewritten $boost_flag"
+              ;;
+            -I*)
+              boost_cppflags_rewritten="$boost_cppflags_rewritten -isystem ${boost_flag#-I}"
+              ;;
+            *)
+              boost_cppflags_rewritten="$boost_cppflags_rewritten $boost_flag"
+              ;;
+          esac
+        done
+        BOOST_CPPFLAGS=$boost_cppflags_rewritten
         AC_SUBST(BOOST_CPPFLAGS)
         AC_SUBST(BOOST_LDFLAGS)
         AC_DEFINE(HAVE_BOOST,,[define if the Boost library is available])
