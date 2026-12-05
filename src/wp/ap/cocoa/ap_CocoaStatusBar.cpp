@@ -54,26 +54,22 @@ void ap_csb_TextListener::notify()
 
 	AP_StatusBarField_TextInfo * textInfo = ((AP_StatusBarField_TextInfo *)m_pStatusBarField);
 
-	NSString* str = [[NSString alloc] initWithUTF8String:textInfo->getBuf().c_str()];
+	const char * text = textInfo->getBuf().c_str();
+	NSString* str = (text && text[0]) ? [NSString stringWithUTF8String:text] : @"";
+	if (!str)
+		str = @"";
 	[m_pLabel setStringValue:str];
 
-	// we conditionally update the size request, if the representative string (or an earlier
-	// size) wasn't large enough, if the element uses the representative string method
-	// and is aligned with the center
-	if (textInfo->getFillMethod() == REPRESENTATIVE_STRING && 
-			textInfo->getAlignmentMethod() == CENTER) {
-		// TODO FIXME
-	/*
-		GtkRequisition requisition;
-		gint iOldWidthRequest, iOldHeightRequest;
-		gtk_widget_get_size_request(m_pLabel, &iOldWidthRequest, &iOldHeightRequest);
-		gtk_widget_set_size_request(m_pLabel, -1, -1);		
-		gtk_widget_size_request(m_pLabel, &requisition);
-		if (requisition.width > iOldWidthRequest)			
-			gtk_widget_set_size_request(m_pLabel, requisition.width, -1);		
-		else
-			gtk_widget_set_size_request(m_pLabel, iOldWidthRequest, -1);	
-	*/
+	if (textInfo->getFillMethod() == REPRESENTATIVE_STRING && [m_pLabel tag] > 0 && [m_pLabel font]) {
+		const CGFloat needed = ceil([str sizeWithAttributes:@{ NSFontAttributeName: [m_pLabel font] }].width) + 8.0;
+		if (needed > [m_pLabel tag]) {
+			NSRect frame = [m_pLabel frame];
+			frame.size.width = needed;
+			[m_pLabel setFrame:frame];
+			[m_pLabel setTag:lrintf(needed)];
+			if ([[m_pLabel superview] isKindOfClass:[XAP_CocoaNSStatusBar class]])
+				[(XAP_CocoaNSStatusBar *)[m_pLabel superview] repositionFields];
+		}
 	}
 }
 
@@ -157,7 +153,11 @@ XAP_CocoaNSStatusBar * AP_CocoaStatusBar::createWidget(void)
 		// size and place
 		  switch (pf_TextInfo->getFillMethod()) {
 		  case REPRESENTATIVE_STRING:
-			str = [[NSString alloc] initWithUTF8String:pf_TextInfo->getRepresentativeString()];
+		  {
+			const char * sample = pf_TextInfo->getRepresentativeString();
+			str = (sample && sample[0]) ? [NSString stringWithUTF8String:sample] : @"";
+			if (!str)
+				str = @"";
 			[pStatusBarElementLabel setStringValue:str];
 			[pStatusBarElementLabel sizeToFit];
 			[pStatusBarElementLabel setStringValue:@""];
@@ -167,6 +167,7 @@ XAP_CocoaNSStatusBar * AP_CocoaStatusBar::createWidget(void)
 			[pStatusBarElementLabel setTag:lrintf(frame.size.width)];
 			UT_DEBUGMSG(("New size is: w=%f h=%f\n", frame.size.width, frame.size.height));
 			break;
+		  }
 		  case MAX_POSSIBLE:
 			[pStatusBarElementLabel setTag:-1];
 			m_numMaxWidth++;
@@ -189,7 +190,19 @@ XAP_CocoaNSStatusBar * AP_CocoaStatusBar::createWidget(void)
 void AP_CocoaStatusBar::_repositionFields(NSArray *fields)
 {
 	float maxWidth = [m_wStatusBar bounds].size.width;
-	float freeWidth = maxWidth - m_requestedWidth;
+	float fixed = 0;
+	int flex = 0;
+	for (NSTextField * field in fields) {
+		if ([field tag] == -1)
+			flex++;
+		else
+			fixed += [field frame].size.width + FIELD_SPACING;
+	}
+	float freeWidth = maxWidth - fixed;
+	if (freeWidth < 0)
+		freeWidth = 0;
+	if (flex < 1)
+		flex = 1;
 	float prevX = 0;
 
     NSEnumerator* e = [fields objectEnumerator];
@@ -200,7 +213,9 @@ void AP_CocoaStatusBar::_repositionFields(NSArray *fields)
         frame.origin.x = prevX;
 
         if (tag == -1)
-            frame.size.width = (freeWidth / (float)m_numMaxWidth) - FIELD_SPACING;
+            frame.size.width = (freeWidth / (float)flex) - FIELD_SPACING;
+        if (frame.size.width < 0)
+            frame.size.width = 0;
         prevX += frame.size.width + FIELD_SPACING;
         [obj setFrame:frame];
         UT_DEBUGMSG(("resized status bar element. Frame = %f %f %f %f\n",
@@ -217,6 +232,7 @@ void AP_CocoaStatusBar::show(void)
 		[m_superView addSubview:m_wStatusBar];
 	}
 	m_hidden = false;
+	_repositionFields([m_wStatusBar subviews]);
 }
 
 void AP_CocoaStatusBar::hide(void)
@@ -227,7 +243,6 @@ void AP_CocoaStatusBar::hide(void)
 		UT_ASSERT (m_superView);
 		[m_wStatusBar removeFromSuperview];
 	}
-	// TODO Check about resizing / layout changes
 	m_hidden = true;
 }
 
@@ -249,10 +264,13 @@ void AP_CocoaStatusBar::hide(void)
 - (void)statusBarDidResize:(NSNotification *)notification
 {
 	UT_UNUSED(notification);
-	if (_xap) {
-		UT_DEBUGMSG(("-[XAP_CocoaNSStatusBar statusBarDidResize:]\n"));
+	[self repositionFields];
+}
+
+- (void)repositionFields
+{
+	if (_xap)
 		_xap->_repositionFields([self subviews]);
-	}
 }
 
 @end

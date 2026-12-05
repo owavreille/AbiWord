@@ -40,6 +40,7 @@
 
 #include "ap_Menu_Id.h"
 #include "ap_EditMethods.h"
+#include "xad_Document.h"
 
 struct EV_CocoaKeyEquiv
 {
@@ -334,6 +335,7 @@ static XAP_CocoaAppController * XAP_AppController_Instance = nil;
 
 	m_FilesRequestedDuringLaunch = [[NSMutableArray alloc] initWithCapacity:8];
 	m_FilesToPrint = [[NSMutableArray alloc] initWithCapacity:4];
+	m_TempFiles = [[NSMutableArray alloc] initWithCapacity:4];
 
 	m_bApplicationLaunching   = YES;
 
@@ -465,6 +467,8 @@ static XAP_CocoaAppController * XAP_AppController_Instance = nil;
 	[NSApp activate];
 	for (NSString * printPath in m_FilesToPrint)
 		[self _printDocumentAtPath:printPath];
+	for (NSString * tempPath in m_TempFiles)
+		[self _releaseTemporaryDocument:tempPath];
 	if (bFileOpenedDuringLaunch == NO) {
 		UT_DEBUGMSG(("[...FinishLaunching] No file opened during launch, so opening untitled document:\n"));
 		[self applicationOpenUntitledFile:NSApp];
@@ -542,13 +546,38 @@ static XAP_CocoaAppController * XAP_AppController_Instance = nil;
 	return (UT_IS_IE_SUCCESS(error) ? YES : NO);
 }
 
+- (void)_releaseTemporaryDocument:(NSString *)filename
+{
+	const char * cpath = [filename fileSystemRepresentation];
+	XAP_App * pApp = XAP_App::getApp();
+	if (!cpath || !cpath[0] || !pApp)
+		return;
+	const UT_sint32 ndx = pApp->findFrame(cpath);
+	if (ndx < 0)
+		return;
+	XAP_Frame * frame = pApp->getFrame(ndx);
+	AD_Document * doc = frame ? frame->getCurrentDoc() : nullptr;
+	if (!doc)
+		return;
+	/* The bytes are in the document. Drop the temp path so Save asks for a name. */
+	doc->clearFilename();
+	frame->updateTitle();
+	[[NSFileManager defaultManager] removeItemAtPath:filename error:nil];
+}
+
 - (BOOL)application:(NSApplication *)theApplication openTempFile:(NSString *)filename
 {
-	/*
-	  TODO: really open temp file. ie, delete it when done
-	*/
 	UT_DEBUGMSG(("Requested to open temp file %s\n", [filename UTF8String]));
-	return [self application:theApplication openFile:filename];
+	if (m_bApplicationLaunching == YES)
+	{
+		[m_FilesRequestedDuringLaunch addObject:filename];
+		[m_TempFiles addObject:filename];
+		return YES;
+	}
+	if (![self application:theApplication openFile:filename])
+		return NO;
+	[self _releaseTemporaryDocument:filename];
+	return YES;
 }
 
 - (BOOL)_printDocumentAtPath:(NSString *)filename

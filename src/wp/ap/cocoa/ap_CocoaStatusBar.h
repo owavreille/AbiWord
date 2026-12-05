@@ -41,6 +41,7 @@ class AP_CocoaStatusBar;
 }
 - (void)setXAPOwner:(AP_CocoaStatusBar*)owner;
 - (void)statusBarDidResize:(NSNotification *)notification;
+- (void)repositionFields;
 
 @end
 

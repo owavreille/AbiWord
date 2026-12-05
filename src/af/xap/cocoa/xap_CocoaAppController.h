@@ -110,6 +110,7 @@ enum XAP_CocoaAppMenu_Id
 
 	NSMutableArray *		m_FilesRequestedDuringLaunch;
 	NSMutableArray *		m_FilesToPrint;
+	NSMutableArray *		m_TempFiles;
 
 	NSMutableArray *		m_ToolProviders;
 

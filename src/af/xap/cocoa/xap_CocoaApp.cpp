@@ -211,25 +211,25 @@ void XAP_CocoaApp::getGeometryCocoa(UT_sint32* x, UT_sint32* y, UT_uint32* width
 
 const char* XAP_CocoaApp::getUserPrivateDirectory() const
 {
-    static const char* szAbiDir = "Library/Application Support/AbiSuite";
-
     static char upd_buffer[PATH_MAX];
-    static char* upd_cache = nullptr;
-    if (upd_cache)
-        return upd_cache; // points to the static buffer
+    static bool ready = false;
+    if (ready)
+        return upd_buffer;
 
-    const char* szHome = getenv("HOME");
-    if (!szHome || !*szHome) {
-        szHome = ".";
-    }
-
-    if (strlen(szHome) + strlen(szAbiDir) + 2 >= PATH_MAX)
+    NSString* home = NSHomeDirectory();
+    if (!home || [home length] == 0)
         return nullptr;
-
-    snprintf(upd_buffer, sizeof(upd_buffer), "%s/%s", szHome, szAbiDir);
-
-    upd_cache = upd_buffer;
-    return upd_cache;
+    NSString* dir = [home stringByAppendingPathComponent:@"Library/Application Support/AbiSuite"];
+    const char* path = dir ? [dir fileSystemRepresentation] : nullptr;
+    if (!path || !path[0] || strlen(path) >= PATH_MAX)
+        return nullptr;
+    [[NSFileManager defaultManager] createDirectoryAtPath:dir
+                              withIntermediateDirectories:YES
+                                               attributes:nil
+                                                    error:nil];
+    snprintf(upd_buffer, sizeof(upd_buffer), "%s", path);
+    ready = true;
+    return upd_buffer;
 }
 
 bool XAP_CocoaApp::findAbiSuiteBundleFile(std::string& path, const char* filename, const char* subdir) const // checks only bundle
