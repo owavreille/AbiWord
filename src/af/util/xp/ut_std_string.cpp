@@ -130,7 +130,10 @@ std::string& UT_std_string_vprintf (std::string & inStr, const char *format,
                                     va_list      args1)
 {
     char *buffer = g_strdup_vprintf(format, args1);
-    inStr = buffer;
+    if (buffer)
+        inStr.assign(buffer);
+    else
+        inStr.clear();
     g_free(buffer);
 
     return inStr;

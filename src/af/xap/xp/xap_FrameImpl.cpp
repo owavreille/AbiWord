@@ -140,7 +140,9 @@ bool XAP_FrameImpl::_updateTitle()
 	if (!szURI.empty())
 	{
 		gchar *szName = UT_go_basename_from_uri (szURI.c_str());
-		UT_UTF8String sUntruncatedString(szName);
+		if (!szName)
+			szName = g_strdup(szURI.c_str());
+		UT_UTF8String sUntruncatedString(szName ? szName : "");
 		FREEP(szName);
 
 		int lenRO = 0;
@@ -161,7 +163,8 @@ bool XAP_FrameImpl::_updateTitle()
 		iter = iter.start ();
 		for (int currentSize = sUntruncatedString.size(); currentSize > (MAX_TITLE_LENGTH - lenRO); currentSize--)
 			iter.advance();
-		m_pFrame->m_sTitle = iter.current();
+		const char * szTruncated = iter.current();
+		m_pFrame->m_sTitle = szTruncated ? szTruncated : "";
 
 		if(lenRO > 0)
 			m_pFrame->m_sTitle += " (" + s + ")";

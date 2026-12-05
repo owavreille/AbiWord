@@ -963,7 +963,13 @@ UT_go_basename_from_uri (const char *uri)
 {
 	char *res;
 
-	GFile *f = g_file_new_for_uri (uri);
+	if (!uri || !*uri)
+		return nullptr;
+
+	/* Callers pass file:// URIs and plain filesystem paths. g_file_new_for_uri()
+	 * yields a null basename for a path, which then crashes title updates.
+	 */
+	GFile *f = g_file_new_for_commandline_arg (uri);
 	char *basename = g_file_get_basename (f);
 	g_object_unref (G_OBJECT (f));
 
