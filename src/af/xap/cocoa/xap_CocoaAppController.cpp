@@ -477,6 +477,8 @@ static XAP_CocoaAppController * XAP_AppController_Instance = nil;
 		UT_DEBUGMSG(("[...FinishLaunching] No file opened during launch, so opening untitled document:\n"));
 		[self applicationOpenUntitledFile:NSApp];
 	}
+	[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+	[NSApp activateIgnoringOtherApps:YES];
 }
 
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender // probably unused now that NSApp's terminate is overridden

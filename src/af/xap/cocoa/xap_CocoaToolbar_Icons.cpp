@@ -197,6 +197,10 @@ NSImage * XAP_CocoaToolbar_Icons::getPixmapForIcon(const char * szIconID)
 
 		if (pixmap)
 		{
+			// 48x48 Colibre PNGs render at crisp 2x Retina when sized to 24pt (or 16pt for menu icons).
+			NSString * base = [path lastPathComponent];
+			CGFloat targetSize = [base hasPrefix:@"menu_"] ? 16.0 : 24.0;
+			[pixmap setSize:NSMakeSize(targetSize, targetSize)];
 			[pixmap autorelease];
 		}
 		else

@@ -122,7 +122,11 @@ toolbar_append_button (GtkBox 	*toolbar,
 					   gulong		*handler_id)
 {
 	gchar* stock_id = abi_stock_from_toolbar_id(icon_name);
-	GtkWidget* item = gtk_button_new_from_icon_name(stock_id, GTK_ICON_SIZE_LARGE_TOOLBAR);
+	GtkWidget* icon = gtk_image_new_from_icon_name(stock_id, GTK_ICON_SIZE_LARGE_TOOLBAR);
+	gtk_image_set_pixel_size(GTK_IMAGE(icon), 24);
+	GtkWidget* item = gtk_button_new();
+	gtk_button_set_relief(GTK_BUTTON(item), GTK_RELIEF_NONE);
+	gtk_button_set_image(GTK_BUTTON(item), icon);
 	g_free(stock_id);
 	stock_id = nullptr;
 	*handler_id = g_signal_connect(G_OBJECT(item), "clicked", handler, data);
@@ -144,7 +148,9 @@ toolbar_append_toggle (GtkBox 	*toolbar,
 {
 	gchar* stock_id = abi_stock_from_toolbar_id(icon_name);
 	GtkWidget* icon = gtk_image_new_from_icon_name(stock_id, GTK_ICON_SIZE_LARGE_TOOLBAR);
+	gtk_image_set_pixel_size(GTK_IMAGE(icon), 24);
 	GtkWidget* item = gtk_toggle_button_new();
+	gtk_button_set_relief(GTK_BUTTON(item), GTK_RELIEF_NONE);
 	gtk_button_set_image(GTK_BUTTON(item), icon);
 	g_free (stock_id);
 	stock_id = nullptr;

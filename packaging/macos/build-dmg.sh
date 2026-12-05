@@ -19,11 +19,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-if [[ -n "$(find "$BUILDDIR" -maxdepth 4 -type d -name "AbiWord.app" -print -quit)" ]]; then
-	cp -a "$BUILDDIR"/. "$STAGE"/
-else
-	make -C "$BUILDDIR" DESTDIR="$STAGE" install
-fi
+make -C "$BUILDDIR" DESTDIR="$STAGE" install
 
 APP=$(find "$STAGE" -maxdepth 4 -type d -name "AbiWord.app" | head -n 1)
 if [[ -z "$APP" || ! -d "$APP" ]]; then
@@ -106,10 +102,15 @@ while queue:
         subprocess.run(["install_name_tool", "-id", new_id, target], check=False)
 
     for dep in list_deps(target):
+        base = os.path.basename(dep)
+        if dep.startswith("/AbiWord.app/Contents/Frameworks/"):
+            new_ref = f"@executable_path/../Frameworks/{base}"
+            if dep != new_ref:
+                subprocess.run(["install_name_tool", "-change", dep, new_ref, target], check=False)
+            continue
         if not os.path.exists(dep):
             continue
         real_dep = os.path.realpath(dep)
-        base = os.path.basename(dep)
         dst = os.path.join(fw_dir, base)
         if base not in copied:
             if not os.path.exists(dst):

@@ -182,13 +182,8 @@
 		[self makeDrawingLayer];
 	}
 	if (m_pGR) {
-		[self drawLayer];
-
-		UT_RGBColor clr;
-		GR_Painter painter(m_pGR);
-
-		GR_CocoaGraphics::_utNSColorToRGBColor([NSColor redColor], clr);
-		m_pGR->fillRect (clr, aRect.origin.x, aRect.origin.y, aRect.size.width, aRect.size.height);
+		[[NSColor windowBackgroundColor] setFill];
+		NSRectFill(aRect);
 
 		/*  Because of the way we convert from local to display units for scrolling and back again for expose
 		 *  events, there can be a sizeable discrepancy (in local units) between internal events and the

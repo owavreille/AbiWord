@@ -543,7 +543,8 @@ abi_table_init (AbiTable* table, gpointer)
 
 	abi_table_resize(table);
 
-	table->icon = gtk_image_new_from_resource("/com/abisource/AbiWord/24x24/actions/tb_insert_table.png");
+	table->icon = gtk_image_new_from_icon_name("tb_insert_table", GTK_ICON_SIZE_LARGE_TOOLBAR);
+	gtk_image_set_pixel_size(GTK_IMAGE(table->icon), 24);
 
 	gtk_widget_show(table->icon);
 	gtk_box_pack_end(GTK_BOX(table->button_box), table->icon, FALSE, FALSE, 0);

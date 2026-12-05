@@ -462,7 +462,7 @@ void GR_CocoaGraphics::_beginPaint(void)
     if (!m_view.in_draw_rect) {
         NSLog(@"Not in drawRect. BREAK HERE if you need.");
     }
-    NSGraphicsContext* context = context = NSGraphicsContext.currentContext;
+    NSGraphicsContext* context = NSGraphicsContext.currentContext;
     m_CGContext = context.CGContext;
     if (!m_CGContext) {
         // no context, let's draw in the CGLayer
@@ -470,17 +470,11 @@ void GR_CocoaGraphics::_beginPaint(void)
     }
     _ASSERT_CG_CONTEXT;
 
-    _resetContext();
-
-#if 0
-    NSRect aRect = m_view.bounds;
-    {
-        GR_CGStateSave state(m_CGContext);
-        ::CGContextSetFillColorWithColor(m_CGContext, ::CGColorGetConstantColor(kCGColorWhite));
-        ::CGContextFillRect(m_CGContext, aRect);
+    if (m_CGContext) {
+        ::CGContextSaveGState(m_CGContext);
+        _resetContext();
+        _setClipRectImpl(nullptr);
     }
-#endif
-    _setClipRectImpl(nullptr);
 }
 
 void GR_CocoaGraphics::_endPaint(void)
@@ -489,6 +483,11 @@ void GR_CocoaGraphics::_endPaint(void)
         [NSGraphicsContext setCurrentContext:m_pdfSavedContext];
         [m_pdfSavedContext release];
         m_pdfSavedContext = nil;
+    } else if (m_CGContext) {
+        ::CGContextRestoreGState(m_CGContext);
+        if (m_view && !m_view.in_draw_rect) {
+            [m_view setNeedsDisplay:YES];
+        }
     }
     m_CGContext = nullptr;
 }
@@ -685,7 +684,8 @@ void GR_CocoaGraphics::drawChars(const UT_UCS4Char* pChars, int iCharOffset,
     } else {
         _drawSpacedTextLine(ctLine, TDUX(xoff), y, iLength, pCharWidths + iCharOffset);
     }
-    ::CGContextSetShouldAntialias(m_CGContext, false);
+    ::CGContextSetShouldAntialias(m_CGContext, true);
+    ::CGContextSetAllowsFontSmoothing(m_CGContext, true);
     ::CFRelease(ctLine);
 }
 
@@ -1272,8 +1272,6 @@ bool GR_CocoaGraphics::endPrint(void)
             ::CGContextRestoreGState(m_pdfContext);
             m_pdfGStateSaved = false;
         }
-        if (m_pdfPageOpen)
-            _showExtractableText();
         if (m_pdfPageOpen) {
             ::CGPDFContextEndPage(m_pdfContext);
             m_pdfPageOpen = false;
@@ -1293,25 +1291,10 @@ void GR_CocoaGraphics::setPdfContext(CGContextRef context)
         m_screenResolution = 72;
 }
 
-void GR_CocoaGraphics::setExtractableText(const std::string& text)
+void GR_CocoaGraphics::drawGlyph(UT_uint32 glyph_idx, UT_sint32 xoff, UT_sint32 yoff)
 {
-    m_extractableText = text;
-}
-
-void GR_CocoaGraphics::_showExtractableText(void)
-{
-    if (!m_pdfContext || m_extractableText.empty())
-        return;
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-    ::CGContextSaveGState(m_pdfContext);
-    ::CGContextSetTextMatrix(m_pdfContext, CGAffineTransformIdentity);
-    ::CGContextSelectFont(m_pdfContext, "Helvetica", 10, kCGEncodingMacRoman);
-    ::CGContextSetTextDrawingMode(m_pdfContext, kCGTextInvisible);
-    ::CGContextShowTextAtPoint(m_pdfContext, 36, 36,
-        m_extractableText.data(), m_extractableText.size());
-    ::CGContextRestoreGState(m_pdfContext);
-#pragma clang diagnostic pop
+    const UT_UCS4Char ch = static_cast<UT_UCS4Char>(glyph_idx);
+    drawChars(&ch, 0, 1, xoff, yoff, nullptr);
 }
 
 GR_CocoaGraphics* GR_CocoaGraphics::createOffscreen(UT_sint32 width, UT_sint32 height)
@@ -1585,8 +1568,6 @@ bool GR_CocoaGraphics::getColor3D(GR_Color3D c, UT_RGBColor& /*colour*/)
 {
     UT_UNUSED(c);
     UT_ASSERT(c < COUNT_3D_COLORS);
-
-    //UT_ASSERT(UT_NOT_IMPLEMENTED);
     return false;
 }
 
@@ -1748,7 +1729,8 @@ void GR_CocoaGraphics::_resetContext()
     _setCapStyle(m_capStyle);
     _setJoinStyle(m_joinStyle);
     _setLineStyle(m_lineStyle);
-    ::CGContextSetShouldAntialias(m_CGContext, false);
+    ::CGContextSetShouldAntialias(m_CGContext, true);
+    ::CGContextSetAllowsFontSmoothing(m_CGContext, true);
     CGColorRef color = m_currentColor.CGColor;
     ::CGContextSetFillColorWithColor(m_CGContext, color);
     ::CGContextSetStrokeColorWithColor(m_CGContext, color);

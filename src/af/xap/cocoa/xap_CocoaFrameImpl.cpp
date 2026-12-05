@@ -68,14 +68,6 @@ XAP_CocoaFrameImpl::XAP_CocoaFrameImpl(XAP_Frame* frame)
 {
 //	m_pView = nullptr;
 
-#if 0
-	// dirty hack to make sure the frame is compiled in as the class is only 
-	// referenced from a nib.
-	XAP_FrameNSWindow *p = nil;
-	if (0) {
-		p = [[[XAP_FrameNSWindow alloc] init] autorelease];
-	}
-#endif
 }
 
 // TODO when cloning a new frame from an existing one
@@ -252,8 +244,8 @@ void XAP_CocoaFrameImpl::_createTopLevelWindow(void)
 			}
 		}
 
-		userSize.height = screenFrame.size.height;
-		userSize.width  = rintf(screenFrame.size.height * 0.9f);
+		userSize.height = UT_MIN(screenFrame.size.height, static_cast<CGFloat>(860.0));
+		userSize.width  = UT_MIN(screenFrame.size.width, static_cast<CGFloat>(1100.0));
 
 		if (XAP_App::getApp()->getFrameCount() == 1)
 		{
@@ -261,17 +253,16 @@ void XAP_CocoaFrameImpl::_createTopLevelWindow(void)
 			s_iNewFrameOffsetY = 0;
 		}
 
-		screenFrame.origin.x    += s_iNewFrameOffsetX;
-		screenFrame.size.height -= s_iNewFrameOffsetY;
+		NSRect windowFrame;
+		windowFrame.size.width  = UT_MIN(screenFrame.size.width,  userSize.width);
+		windowFrame.size.height = UT_MIN(screenFrame.size.height, userSize.height);
+		CGFloat baseX = screenFrame.origin.x + floor((screenFrame.size.width - windowFrame.size.width) / 2.0);
+		CGFloat baseY = screenFrame.origin.y + floor((screenFrame.size.height - windowFrame.size.height) / 2.0);
+		windowFrame.origin.x = baseX + s_iNewFrameOffsetX;
+		windowFrame.origin.y = baseY - s_iNewFrameOffsetY;
 
 		s_iNewFrameOffsetX = (s_iNewFrameOffsetX <= 128) ? (s_iNewFrameOffsetX + 32) : 0;
 		s_iNewFrameOffsetY = (s_iNewFrameOffsetY <  128) ? (s_iNewFrameOffsetY + 32) : 0;
-
-		NSRect windowFrame;
-		windowFrame.size.width  = UT_MIN(screenFrame.size.width,  userSize.width ); // 813);
-		windowFrame.size.height = UT_MIN(screenFrame.size.height, userSize.height); // 836);
-		windowFrame.origin.x = screenFrame.origin.x;
-		windowFrame.origin.y = screenFrame.origin.y + screenFrame.size.height - windowFrame.size.height;
 
 		[theWindow setFrame:windowFrame display:YES];
 	}
@@ -280,20 +271,9 @@ void XAP_CocoaFrameImpl::_createTopLevelWindow(void)
 
 void XAP_CocoaFrameImpl::_rebuildMenus()
 {
-#if 0
-	// destroy old menu
-	m_pUnixMenu->destroy();
-	DELETEP(m_pUnixMenu);
-	
-	// build new one.
-	m_pUnixMenu = new EV_CocoaMenuBar(static_cast<XAP_UnixApp*>(XAP_App::getApp()), getFrame(),
-					 m_szMenuLayoutName,
-					 m_szMenuLabelSetName);
-	UT_return_if_fail(m_pUnixMenu);
-	bool bResult = m_pUnixMenu->rebuildMenuBar();
-	UT_ASSERT_HARMLESS(bResult);
-#endif
-	UT_ASSERT(UT_NOT_IMPLEMENTED);
+	EV_CocoaMenuBar * bar = dynamic_cast<XAP_CocoaApp *>(XAP_App::getApp())->getCocoaMenuBar();
+	if (bar)
+		bar->buildAppMenu();
 }
 
 
@@ -345,6 +325,7 @@ bool XAP_CocoaFrameImpl::_raise()
 {
 	UT_DEBUGMSG (("XAP_CocoaFrame::raise()\n"));
 	[[m_frameController window] makeKeyAndOrderFront:m_frameController];
+	[NSApp activateIgnoringOtherApps:YES];
 	[[NSNotificationCenter defaultCenter] postNotificationName:XAP_FrameNeedToolbar object:m_frameController];
 	return true;
 }
@@ -353,10 +334,12 @@ bool XAP_CocoaFrameImpl::_show()
 {
 	UT_DEBUGMSG (("XAP_CocoaFrame::show()\n"));
 	[[m_frameController window] makeKeyAndOrderFront:m_frameController];
+	[NSApp activateIgnoringOtherApps:YES];
 	[[NSNotificationCenter defaultCenter] postNotificationName:XAP_FrameNeedToolbar object:m_frameController];
 
 	XAP_CocoaTextView * textView = (XAP_CocoaTextView *) [m_frameController textView];
 	[textView hasBeenResized:nil];
+	[textView setNeedsDisplay:YES];
 
 	return true;
 }
@@ -433,11 +416,23 @@ EV_Toolbar * XAP_CocoaFrameImpl::_newToolbar(XAP_Frame *frame,
 								szLayout, szLanguage));
 }
 
+void XAP_CocoaFrameImpl::_setFullScreen(bool isFullScreen)
+{
+	NSWindow * window = getTopLevelWindow();
+	if (!window)
+		return;
+	const bool active = ([window styleMask] & NSWindowStyleMaskFullScreen) != 0;
+	if (active != isFullScreen)
+		[window toggleFullScreen:nil];
+}
+
 void XAP_CocoaFrameImpl::_queue_resize()
 {
-	UT_DEBUGMSG(("XAP_CocoaFrameImpl::queue_resize\n"));	
-	UT_ASSERT (UT_NOT_IMPLEMENTED);
-//	gtk_widget_queue_resize(m_wTopLevelWindow);
+	NSView * view = getVBoxWidget();
+	if (!view)
+		return;
+	[view setNeedsLayout:YES];
+	[view setNeedsDisplay:YES];
 }
 
 
@@ -522,16 +517,6 @@ void XAP_CocoaFrameImpl::setToolbarRect(const NSRect &r)
 {
 	xxx_UT_DEBUGMSG(("keyDown in window '%s'\n", [[[self window] title] UTF8String]));
 	[m_textView interpretKeyEvents:[NSArray arrayWithObject:theEvent]];
-#if 0
-	XAP_Frame * pFrame = m_frame->getFrame();
-//  	pFrame->setTimeOfLastEvent([theEvent timestamp]);
-	AV_View * pView = pFrame->getCurrentView();
-	ev_CocoaKeyboard * pCocoaKeyboard = static_cast<ev_CocoaKeyboard *>
-		(pFrame->getKeyboard());
-
-	if (pView)
-		pCocoaKeyboard->keyPressEvent(pView, theEvent);
-#endif
 }
 
 - (void)windowDidBecomeKey:(NSNotification *)aNotification
