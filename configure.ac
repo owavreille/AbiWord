@@ -695,7 +695,7 @@ if test "$TOOLKIT" = "win"; then
 elif test "$TOOLKIT" = "cocoa"; then
 	deps_pkgs="$deps_pkgs $cocoa_pkgs"
 	SYSTEM_CFLAGS="-mmacosx-version-min=11.0 $PNG_CFLAGS"
-	SYSTEM_LIBS="-framework Cocoa -framework CoreText -framework CoreGraphics -framework PDFKit $PNG_LIBS -lz -ljpeg"
+	SYSTEM_LIBS="-framework Cocoa -framework CoreText -framework CoreGraphics -framework PDFKit -framework UniformTypeIdentifiers $PNG_LIBS -lz -ljpeg"
 elif test "$TOOLKIT" = "qt"; then
         deps_pkgs="$deps_pkgs $qt_pkgs"
 else

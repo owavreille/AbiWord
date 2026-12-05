@@ -26,6 +26,9 @@
 #include <windows.h>
 #include "ut_Win32LocaleString.h"
 #endif
+#if defined(TOOLKIT_COCOA)
+#include <glib.h>
+#endif
 
 #include "xap_App.h"
 #include "xap_Frame.h"
@@ -91,6 +94,21 @@ EnchantChecker::EnchantChecker()
 	{
 #ifdef _WIN32
 		enchant_set_prefix_from_executable ();
+#endif
+#if defined(TOOLKIT_COCOA)
+		if (XAP_App::getApp())
+		{
+			const char * lib = XAP_App::getApp()->getAbiSuiteLibDir();
+			if (lib && *lib)
+			{
+				gchar * prefix = g_build_filename(lib, "enchant-root", nullptr);
+				gchar * modules = g_build_filename(prefix, "lib", "enchant-2", nullptr);
+				if (g_file_test(modules, G_FILE_TEST_IS_DIR))
+					enchant_set_prefix_dir(prefix);
+				g_free(modules);
+				g_free(prefix);
+			}
+		}
 #endif
 		s_enchant_broker = enchant_broker_init ();
 #ifdef _MSC_VER

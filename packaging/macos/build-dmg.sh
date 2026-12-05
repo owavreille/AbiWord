@@ -53,6 +53,21 @@ fi
 # Supprimer les archives libtool .la inutiles
 find "$APP" -name '*.la' -delete
 
+# Enchant charge ses greffons par dlopen. otool ne les voit pas, donc la
+# recopie des dylibs liées les laisse dehors du bundle.
+if command -v brew >/dev/null 2>&1 && [[ -d "$(brew --prefix)/lib/enchant-2" ]]; then
+	ENCHANT_MODULES="$(brew --prefix)/lib/enchant-2"
+	mkdir -p "$RES/enchant-root/lib/enchant-2"
+	while IFS= read -r -d '' item; do
+		cp -L "$item" "$RES/enchant-root/lib/enchant-2/$(basename "$item")"
+	done < <(find "$ENCHANT_MODULES" -mindepth 1 -maxdepth 1 -print0)
+	HUNSPELL="$(brew --prefix)/share/hunspell"
+	if [[ -d "$HUNSPELL" ]]; then
+		mkdir -p "$RES/enchant-root/share/hunspell"
+		cp -R "$HUNSPELL"/. "$RES/enchant-root/share/hunspell/"
+	fi
+fi
+
 # Embarquer les dylibs non-système (Homebrew / préfixes locaux) dans Contents/Frameworks et réécrire les chemins
 python3 - "$APP" <<'PY'
 import os, shutil, subprocess, sys

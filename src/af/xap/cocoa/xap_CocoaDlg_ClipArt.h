@@ -17,8 +17,8 @@
  * 02110-1301 USA.
  */
 
-#ifndef XAP_UNIXDIALOG_CLIPART_H
-#define XAP_UNIXDIALOG_CLIPART_H
+#ifndef XAP_COCOADIALOG_CLIPART_H
+#define XAP_COCOADIALOG_CLIPART_H
 
 #include "xap_Dlg_ClipArt.h"
 
@@ -40,4 +40,4 @@ protected:
 
 };
 
-#endif /* XAP_UNIXDIALOG_CLIPART_H */
+#endif /* XAP_COCOADIALOG_CLIPART_H */

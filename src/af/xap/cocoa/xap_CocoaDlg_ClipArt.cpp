@@ -18,22 +18,16 @@
  */
 
 #include <stdlib.h>
-#include <time.h>
+#include <string>
 
 #include "ut_string.h"
 #include "ut_assert.h"
-#include "ut_debugmsg.h"
 
-// This header defines some functions for Cocoa dialogs,
-// like centering them, measuring them, etc.
-// #include "xap_CocoaDialogHelper.h"
+#import <Cocoa/Cocoa.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 #include "xap_App.h"
-#include "xap_CocoaApp.h"
-#include "xap_CocoaFrame.h"
-
 #include "xap_Strings.h"
-#include "xap_Dialog_Id.h"
 #include "xap_Dlg_ClipArt.h"
 #include "xap_CocoaDlg_ClipArt.h"
 
@@ -56,32 +50,41 @@ XAP_CocoaDialog_ClipArt::~XAP_CocoaDialog_ClipArt(void)
 {
 }
 
-void XAP_CocoaDialog_ClipArt::runModal(XAP_Frame * /*pFrame*/)
+void XAP_CocoaDialog_ClipArt::runModal(XAP_Frame * pFrame)
 {
-/*
-	NOTE: This template can be used to create a working stub for a 
-	new dialog on this platform.  To do so:
-	
-	1.  Copy this file (and its associated header file) and rename 
-		them accordingly. 
+	UT_return_if_fail(pFrame);
 
-	2.  Do a case sensitive global replace on the words Stub and STUB
-		in both files. 
+	const XAP_StringSet * pSS = XAP_App::getApp()->getStringSet();
+	std::string title;
+	if (pSS)
+		pSS->getValueUTF8(XAP_STRING_ID_DLG_CLIPART_Title, title);
 
-	3.  Add stubs for any required methods expected by the XP class. 
-		If the build fails because you didn't do this step properly,
-		you've just broken the donut rule.  
+	NSOpenPanel * panel = [NSOpenPanel openPanel];
+	[panel setAllowsMultipleSelection:NO];
+	[panel setCanChooseDirectories:NO];
+	[panel setCanChooseFiles:YES];
+	[panel setAllowedContentTypes:@[UTTypePNG, UTTypeJPEG, UTTypeGIF, UTTypeTIFF, UTTypeBMP, UTTypeSVG]];
+	if (!title.empty())
+		[panel setTitle:[NSString stringWithUTF8String:title.c_str()]];
 
-	4.	Replace this useless comment with specific instructions to 
-		whoever's porting your dialog so they know what to do.
-		Skipping this step may not cost you any donuts, but it's 
-		rude.  
+	if (const char * dir = getInitialDir())
+	{
+		NSString * path = [NSString stringWithUTF8String:dir];
+		BOOL isDir = NO;
+		if (path && [[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&isDir] && isDir)
+			[panel setDirectoryURL:[NSURL fileURLWithPath:path isDirectory:YES]];
+	}
 
-	This file should *only* be used for stubbing out platforms which 
-	you don't know how to implement.  When implementing a new dialog 
-	for your platform, you're probably better off starting with code
-	from another working dialog.  
-*/	
+	if ([panel runModal] == NSModalResponseOK)
+	{
+		NSURL * url = [panel URL];
+		if (url)
+		{
+			setGraphicName([[url absoluteString] UTF8String]);
+			setAnswer(XAP_Dialog_ClipArt::a_OK);
+			return;
+		}
+	}
 
-	UT_ASSERT(UT_NOT_IMPLEMENTED);
+	setAnswer(XAP_Dialog_ClipArt::a_CANCEL);
 }
