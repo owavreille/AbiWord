@@ -395,8 +395,8 @@ AC_ARG_WITH([abisdk],
 	if test "x$withval" != "xno"; then
 		PKG_CONFIG=/opt/abi/bin/pkg-config
 		PKG_CONFIG_PATH=/usr/lib/pkgconfig ; export PKG_CONFIG_PATH
-		CPPFLAGS="$CPPFLAGS -mmacosx-version-min=10.4 -isysroot $withval -I/opt/abi/include"
-		LDFLAGS="$LDFLAGS -mmacosx-version-min=10.4 -isysroot $withval -L/opt/abi/lib"
+		CPPFLAGS="$CPPFLAGS -mmacosx-version-min=14.0 -isysroot $withval -I/opt/abi/include"
+		LDFLAGS="$LDFLAGS -mmacosx-version-min=14.0 -isysroot $withval -L/opt/abi/lib"
 	fi
 ])
 
@@ -694,7 +694,7 @@ if test "$TOOLKIT" = "win"; then
 	SYSTEM_CFLAGS="-mthreads"
 elif test "$TOOLKIT" = "cocoa"; then
 	deps_pkgs="$deps_pkgs $cocoa_pkgs"
-	SYSTEM_CFLAGS="-mmacosx-version-min=11.0 $PNG_CFLAGS"
+	SYSTEM_CFLAGS="-mmacosx-version-min=14.0 $PNG_CFLAGS"
 	SYSTEM_LIBS="-framework Cocoa -framework CoreText -framework CoreGraphics -framework PDFKit -framework UniformTypeIdentifiers $PNG_LIBS -lz -ljpeg"
 elif test "$TOOLKIT" = "qt"; then
         deps_pkgs="$deps_pkgs $qt_pkgs"

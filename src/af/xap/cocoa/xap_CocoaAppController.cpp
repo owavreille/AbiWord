@@ -478,7 +478,7 @@ static XAP_CocoaAppController * XAP_AppController_Instance = nil;
 		[self applicationOpenUntitledFile:NSApp];
 	}
 	[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
-	[NSApp activateIgnoringOtherApps:YES];
+	[NSApp activate];
 }
 
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender // probably unused now that NSApp's terminate is overridden

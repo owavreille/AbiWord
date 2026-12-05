@@ -1583,11 +1583,11 @@ bool GR_CocoaGraphics::getColor3D(GR_Color3D c, UT_RGBColor& /*colour*/)
 void GR_CocoaGraphics::init3dColors()
 {
     UT_DEBUGMSG(("init3dColors()\n"));
-    m_3dColors[CLR3D_Foreground] = NSColor.blackColor;
-    m_3dColors[CLR3D_Background] = NSColor.lightGrayColor;
-    m_3dColors[CLR3D_BevelUp] = NSColor.whiteColor;
-    m_3dColors[CLR3D_BevelDown] = NSColor.darkGrayColor;
-    m_3dColors[CLR3D_Highlight] = NSColor.whiteColor;
+    m_3dColors[CLR3D_Foreground] = NSColor.labelColor;
+    m_3dColors[CLR3D_Background] = NSColor.windowBackgroundColor;
+    m_3dColors[CLR3D_BevelUp] = NSColor.controlBackgroundColor;
+    m_3dColors[CLR3D_BevelDown] = NSColor.separatorColor;
+    m_3dColors[CLR3D_Highlight] = NSColor.selectedContentBackgroundColor;
 }
 
 void GR_CocoaGraphics::polygon(const UT_RGBColor& clr, const UT_Point* pts, UT_uint32 nPoints)

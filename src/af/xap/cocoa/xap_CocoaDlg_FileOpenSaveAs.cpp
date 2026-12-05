@@ -45,6 +45,24 @@
 #include "ie_impGraphic.h"
 #include "ie_types.h"
 
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+
+static NSArray<UTType*>* cocoa_content_types(NSArray* extensions)
+{
+    NSMutableArray<UTType*>* types = [NSMutableArray array];
+    for (id item in extensions) {
+        if (![item isKindOfClass:[NSString class]])
+            continue;
+        NSString* ext = (NSString*)item;
+        if ([ext length] == 0)
+            continue;
+        UTType* type = [UTType typeWithFilenameExtension:ext];
+        if (type && ![types containsObject:type])
+            [types addObject:type];
+    }
+    return types;
+}
+
 #define PREVIEW_WIDTH 100
 #define PREVIEW_HEIGHT 100
 
@@ -146,9 +164,7 @@ NSSavePanel* XAP_CocoaDialog_FileOpenSaveAs::_makeOpenPanel()
     [openPanel setAllowsMultipleSelection:NO];
     [openPanel setCanChooseDirectories:NO];
     [openPanel setCanChooseFiles:YES];
-    // this call is 10.3 only.
-    if ([openPanel respondsToSelector:@selector(setCanCreateDirectories:)])
-        [openPanel setCanCreateDirectories:NO];
+    [openPanel setCanCreateDirectories:NO];
 
     [openPanel setCanSelectHiddenExtension:NO];
     [openPanel setExtensionHidden:NO];
@@ -156,11 +172,7 @@ NSSavePanel* XAP_CocoaDialog_FileOpenSaveAs::_makeOpenPanel()
     for (UT_uint32 i = 0; i < m_fileTypeCount; i++) {
         addSuffixesToFileTypes(m_fileTypes, m_szSuffixes[i]);
     }
-    if ([m_fileTypes count]) {
-        [openPanel setAllowedFileTypes:m_fileTypes];
-    } else {
-        [openPanel setAllowedFileTypes:nil];
-    }
+    [openPanel setAllowedContentTypes:cocoa_content_types(m_fileTypes)];
     return openPanel;
 }
 
@@ -168,9 +180,7 @@ NSSavePanel* XAP_CocoaDialog_FileOpenSaveAs::_makeSavePanel(const std::string& f
 {
     NSSavePanel* savePanel = [[NSSavePanel savePanel] retain];
 
-    // this call is 10.3 only.
-    if ([savePanel respondsToSelector:@selector(setCanCreateDirectories:)])
-        [savePanel setCanCreateDirectories:YES];
+    [savePanel setCanCreateDirectories:YES];
 
     [savePanel setCanSelectHiddenExtension:YES];
     [savePanel setExtensionHidden:NO];
@@ -423,12 +433,7 @@ void XAP_CocoaDialog_FileOpenSaveAs::runModal(XAP_Frame* /*pFrame*/)
                 }
             }
 
-            if ([m_fileTypes count]) {
-                [openPanel setAllowedFileTypes:m_fileTypes];
-            } else {
-                // can't be empty...
-                [openPanel setAllowedFileTypes:nil];
-            }
+            [openPanel setAllowedContentTypes:cocoa_content_types(m_fileTypes)];
             if (szPersistDirectory) {
                 [openPanel setDirectoryURL:
                                [[NSURL fileURLWithPath:szPersistDirectory]
@@ -440,8 +445,7 @@ void XAP_CocoaDialog_FileOpenSaveAs::runModal(XAP_Frame* /*pFrame*/)
         } else {
             if ([m_fileTypes count]) {
                 NSString* type = (NSString*)[m_fileTypes objectAtIndex:0];
-                // XXX should we just pass m_fileTypes?
-                [m_panel setAllowedFileTypes:[NSArray arrayWithObjects:type, nil]];
+                [m_panel setAllowedContentTypes:cocoa_content_types([NSArray arrayWithObject:type])];
 
                 if (szPersistFile) {
                     NSString* extension = [szPersistFile pathExtension];
@@ -455,7 +459,7 @@ void XAP_CocoaDialog_FileOpenSaveAs::runModal(XAP_Frame* /*pFrame*/)
                     }
                 }
             } else {
-                [m_panel setAllowedFileTypes:nil];
+                [m_panel setAllowedContentTypes:@[]];
             }
 
             //			[m_panel setPanelCanOrderOut:YES];
@@ -504,11 +508,7 @@ void XAP_CocoaDialog_FileOpenSaveAs::_setSelectedFileType(UT_sint32 type)
         }
     }
 
-    if ([m_fileTypes count]) {
-        [m_panel setAllowedFileTypes:m_fileTypes];
-    } else {
-        [m_panel setAllowedFileTypes:nil];
-    }
+    [m_panel setAllowedContentTypes:cocoa_content_types(m_fileTypes)];
     [m_panel update];
     //	if (m_bPanelActive) {
     //		[m_panel setPanelCanOrderOut:NO];

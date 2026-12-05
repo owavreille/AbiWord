@@ -325,7 +325,7 @@ bool XAP_CocoaFrameImpl::_raise()
 {
 	UT_DEBUGMSG (("XAP_CocoaFrame::raise()\n"));
 	[[m_frameController window] makeKeyAndOrderFront:m_frameController];
-	[NSApp activateIgnoringOtherApps:YES];
+	[NSApp activate];
 	[[NSNotificationCenter defaultCenter] postNotificationName:XAP_FrameNeedToolbar object:m_frameController];
 	return true;
 }
@@ -334,7 +334,7 @@ bool XAP_CocoaFrameImpl::_show()
 {
 	UT_DEBUGMSG (("XAP_CocoaFrame::show()\n"));
 	[[m_frameController window] makeKeyAndOrderFront:m_frameController];
-	[NSApp activateIgnoringOtherApps:YES];
+	[NSApp activate];
 	[[NSNotificationCenter defaultCenter] postNotificationName:XAP_FrameNeedToolbar object:m_frameController];
 
 	XAP_CocoaTextView * textView = (XAP_CocoaTextView *) [m_frameController textView];
