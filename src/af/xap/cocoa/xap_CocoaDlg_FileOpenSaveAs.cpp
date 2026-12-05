@@ -216,6 +216,30 @@ NSSavePanel* XAP_CocoaDialog_FileOpenSaveAs::_makeSavePanel(const std::string& f
 
 /*****************************************************************/
 
+static NSURL * s_locationURL(NSString * location)
+{
+    if ([location length] == 0)
+        return nil;
+    if ([location hasPrefix:@"file:"]) {
+        NSURL * url = [NSURL URLWithString:location];
+        if ([url isFileURL])
+            return url;
+    }
+    return [NSURL fileURLWithPath:location];
+}
+
+static NSURL * s_panelDirectory(NSString * directory, NSString * file)
+{
+    NSURL * url = s_locationURL(directory);
+    if (!url)
+        return nil;
+    if ([file length] == 0)
+        return url;
+    return [url URLByAppendingPathComponent:file];
+}
+
+/*****************************************************************/
+
 void XAP_CocoaDialog_FileOpenSaveAs::runModal(XAP_Frame* /*pFrame*/)
 {
     if (!m_accessoryViewsController) {
@@ -352,7 +376,8 @@ void XAP_CocoaDialog_FileOpenSaveAs::runModal(XAP_Frame* /*pFrame*/)
             // extract the directory portion and start
             // the dialog there (but without a filename).
 
-            szPersistDirectory = [NSString stringWithUTF8String:m_persistPathname.c_str()];
+            NSURL * previous = s_locationURL([NSString stringWithUTF8String:m_persistPathname.c_str()]);
+            szPersistDirectory = [[previous URLByDeletingLastPathComponent] path];
         } else {
             // no initial pathname given and we don't have
             // a pathname from a previous use, so just let
@@ -365,19 +390,12 @@ void XAP_CocoaDialog_FileOpenSaveAs::runModal(XAP_Frame* /*pFrame*/)
         // pathname as is.  if not, use the directory portion of
         // it.
 
+        NSURL * initial = s_locationURL([NSString stringWithUTF8String:m_initialPathname.c_str()]);
+        szPersistDirectory = [[initial URLByDeletingLastPathComponent] path];
         if (m_bSuggestName) {
-            /* use m_initialPathname
-			 */
-            NSString* path = [NSString stringWithUTF8String:m_initialPathname.c_str()];
-
-            szPersistDirectory = [path stringByDeletingLastPathComponent];
-
-            if ([szPersistDirectory isEqualToString:path]) // shouldn't happen
-            {
+            szPersistFile = [initial lastPathComponent];
+            if ([szPersistFile length] == 0)
                 szPersistFile = [NSString string];
-            } else {
-                szPersistFile = [path lastPathComponent];
-            }
 
             /* Slightly odd case where we're saving a file whose original document type
 			 * (guessing by the suffix) is not supported for saving to.
@@ -401,11 +419,6 @@ void XAP_CocoaDialog_FileOpenSaveAs::runModal(XAP_Frame* /*pFrame*/)
                 }
             }
         } else {
-            /* use directory(m_szInitialPathname)
-			 */
-            NSString* path = [NSString stringWithUTF8String:m_initialPathname.c_str()];
-
-            szPersistDirectory = [path stringByDeletingLastPathComponent];
             szPersistFile = [NSString string];
         }
     }
@@ -432,11 +445,8 @@ void XAP_CocoaDialog_FileOpenSaveAs::runModal(XAP_Frame* /*pFrame*/)
             }
 
             [openPanel setAllowedContentTypes:cocoa_content_types(m_fileTypes)];
-            if (szPersistDirectory) {
-                [openPanel setDirectoryURL:
-                               [[NSURL fileURLWithPath:szPersistDirectory]
-                                   URLByAppendingPathComponent:szPersistFile]];
-            }
+            if (NSURL * directory = s_panelDirectory(szPersistDirectory, szPersistFile))
+                [openPanel setDirectoryURL:directory];
             result = [openPanel runModal];
 
             result = (result == NSModalResponseOK) ? NSModalResponseOK : NSModalResponseCancel;
@@ -461,30 +471,26 @@ void XAP_CocoaDialog_FileOpenSaveAs::runModal(XAP_Frame* /*pFrame*/)
             }
 
             //			[m_panel setPanelCanOrderOut:YES];
-            if (szPersistDirectory) {
-                [m_panel setDirectoryURL:
-                             [[NSURL fileURLWithPath:szPersistDirectory]
-                                 URLByAppendingPathComponent:szPersistFile]];
-            }
+            if (NSURL * directory = s_panelDirectory(szPersistDirectory, szPersistFile))
+                [m_panel setDirectoryURL:directory];
             result = [m_panel runModal];
         }
 
-        // XXX check it is a file URL
-        szPersistDirectory = [m_panel directoryURL].path;
-        szPersistFile = [m_panel URL].path;
-
-        if (szPersistFile) {
-            szPersistFile = [szPersistFile lastPathComponent];
+        NSURL * chosen = [m_panel URL];
+        if ([chosen isFileURL]) {
+            szPersistDirectory = [[chosen URLByDeletingLastPathComponent] path];
+            szPersistFile = [chosen lastPathComponent];
         }
     } while (m_bIgnoreCancel);
 
     m_bPanelActive = false;
 
-    // We expect an URL here, otherwise it fails everywhere.
-    szPersistFile = [[m_panel URL] absoluteString];
+    /* The shared open path expects a file URI. A non-file URL is ignored. */
+    NSURL * chosen = [m_panel URL];
+    NSString * chosenURI = ([chosen isFileURL] && result == NSModalResponseOK) ? [chosen absoluteString] : nil;
 
-    if ((result == NSModalResponseOK) && szPersistFile) {
-        m_finalPathname = [szPersistFile UTF8String];
+    if (chosenURI) {
+        m_finalPathname = [chosenURI UTF8String];
         m_answer = a_OK;
     }
 }
