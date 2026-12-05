@@ -24,7 +24,9 @@
 #include "config.h"
 #endif
 
+#include <cstdint>
 #include <ctype.h>
+#include <limits>
 #include <math.h>
 #include <string.h>
 
@@ -1228,7 +1230,7 @@ UT_sint32 GR_Graphics::getTextWidth(GR_RenderInfo & ri)
 	// NB: the width array is in VISUAL order, but offset is a logical offset
 	bool bReverse = (ri.m_iVisDir == UT_BIDI_RTL);
 	
-	UT_sint32 iWidth = 0;
+	int64_t iWidth = 0;
 	for (UT_sint32 i = ri.m_iOffset; i < ri.m_iLength + ri.m_iOffset; ++i)
 	{
 		UT_uint32 k = i;
@@ -1245,10 +1247,14 @@ UT_sint32 GR_Graphics::getTextWidth(GR_RenderInfo & ri)
 		}
 
 		UT_uint32 iCW = RI.m_pWidths[k] > 0 ? RI.m_pWidths[k] : 0;
-		iWidth += iCW;
+		iWidth += static_cast<int64_t>(iCW);
 	}
 
-	return iWidth;
+	const int64_t maxWidth = static_cast<int64_t>(std::numeric_limits<UT_sint32>::max());
+	if (iWidth > maxWidth)
+		iWidth = maxWidth;
+
+	return static_cast<UT_sint32>(iWidth);
 }
 
 

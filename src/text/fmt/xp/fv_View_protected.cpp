@@ -5504,7 +5504,7 @@ bool FV_View::_charMotion(bool bForward,UT_uint32 countChars, bool bSkipCannotCo
 	// run on the left of the requested position, so we just need to move
 	// to its end if the position does not fall into that run
 	xxx_UT_DEBUGMSG(("_charMotion: iRunEnd %d \n",iRunEnd));
-	if(!bForward && (iRunEnd < m_iInsPoint) && (pRun->getBlockOffset() > 0))
+	if(!bForward && pRun && (iRunEnd < m_iInsPoint) && (pRun->getBlockOffset() > 0))
 	{
 		_setPoint(iRunEnd - 1);
 	}

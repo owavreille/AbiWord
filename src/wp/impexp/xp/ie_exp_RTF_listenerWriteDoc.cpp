@@ -25,9 +25,11 @@
 ** the contents of the document to the RTF file.
 ******************************************************************/
 
+#include <algorithm>
 #include <string.h>
 #include <stdlib.h>
 #include <time.h>
+#include <vector>
 
 #include "ut_rand.h"
 #include "ut_locale.h"
@@ -66,6 +68,75 @@
 #include "ut_string_class.h"
 
 #include <pd_DocumentRDF.h>
+
+static double s_getEnclosingCellWidthInches(const ie_Table& rTable, double pageColWidthInches)
+{
+	std::stack<ie_PartTable*> st = rTable.getLastTable();
+	if (!st.empty())
+		st.pop(); // skip the innermost (current) table
+
+	std::vector<ie_PartTable*> ancestors;
+	while (!st.empty())
+	{
+		if (st.top() != nullptr)
+			ancestors.push_back(st.top());
+		st.pop();
+	}
+	std::reverse(ancestors.begin(), ancestors.end());
+
+	double availWidth = pageColWidthInches;
+	for (ie_PartTable* pParent : ancestors)
+	{
+		const UT_sint32 nCols = pParent->getNumCols();
+		if (nCols <= 0)
+			continue;
+
+		double parentColSpace = 0.05;
+		const char* pszColSpace = pParent->getTableProp("table-col-spacing");
+		if (pszColSpace && *pszColSpace)
+			parentColSpace = UT_convertToInches(pszColSpace);
+
+		const UT_sint32 left = std::max<UT_sint32>(0, pParent->getLeft());
+		const UT_sint32 right = std::max<UT_sint32>(left + 1, pParent->getRight());
+
+		double cellWidth = 0.0;
+		const char* pszColProps = pParent->getTableProp("table-column-props");
+		if (pszColProps && *pszColProps)
+		{
+			std::string sProps(pszColProps);
+			size_t pos = 0;
+			UT_sint32 colIdx = 0;
+			while (pos < sProps.size() && colIdx < right)
+			{
+				size_t slash = sProps.find('/', pos);
+				std::string token = (slash == std::string::npos)
+					? sProps.substr(pos)
+					: sProps.substr(pos, slash - pos);
+				if (colIdx >= left && !token.empty())
+				{
+					double w = UT_convertToInches(token.c_str());
+					if (w > 0.0)
+						cellWidth += w;
+				}
+				colIdx++;
+				if (slash == std::string::npos)
+					break;
+				pos = slash + 1;
+			}
+		}
+
+		if (cellWidth <= 0.0)
+		{
+			const double span = static_cast<double>(right - left);
+			const double usable = std::max(0.0, availWidth - parentColSpace * 0.5);
+			cellWidth = (usable / static_cast<double>(nCols)) * span;
+		}
+
+		if (cellWidth > 0.0)
+			availWidth = cellWidth;
+	}
+	return availWidth;
+}
 
 static UT_sint32 convertInchToTwips(double inch)
 {
@@ -3778,20 +3849,11 @@ void s_RTF_ListenerWriteDoc::_newRow(void)
 	double cellpos = cellLeftPos + dColSpace*0.5;
 	double colwidth = 0.0;
 	double dcells = static_cast<double>(m_Table.getNumCols());
-#if 0
-//
-// fixme. Write this function to determine the width of a nested cell
-//
-	if(m_Table.getNestDepth() < 2)
-	{
-		colwidth = (_getColumnWidthInches() - dColSpace*0.5)/dcells;
-	}
-	else
-	{
-		colwidth = m_Table.findThisColWidth();
-	}
-#endif
-	colwidth = (_getColumnWidthInches() - dColSpace*0.5)/dcells;
+	const double availWidth = (m_Table.getNestDepth() < 2)
+		? _getColumnWidthInches()
+		: s_getEnclosingCellWidthInches(m_Table, _getColumnWidthInches());
+	if (dcells > 0.0)
+		colwidth = std::max(0.0, (availWidth - dColSpace * 0.5) / dcells);
 
 	UT_sint32 iNext = 1;
 	std::string sTableProps;

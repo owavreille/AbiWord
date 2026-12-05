@@ -2193,12 +2193,10 @@ void fp_ShadowContainer::layout(bool /*bForceLayout*/)
 			pTOC = static_cast<fp_TOCContainer *>(pContainer);
 			UT_DEBUGMSG(("Found TOC in shadow!!!\n"));
 		}
-//
-// FIXME: Implement this one day. Tables in header/footers.
-//		if((pTab!= nullptr) && !pTab->isThisBroken())
-//		{
-//			fp_Container * pBroke = static_cast<fp_Container *>(pTab->VBreakAt(0));
-//		}
+		if((pTab != nullptr) && !pTab->isThisBroken() && (pTab->getFirstBrokenTable() == nullptr))
+		{
+			pTab->VBreakAt(0);
+		}
 		UT_sint32 iContainerHeight = pContainer->getHeight();
 		if(pTab != nullptr)
 		{

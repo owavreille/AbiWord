@@ -260,9 +260,11 @@ UT_Error OXML_Element_Table::serializeChildren(IE_Exp_OpenXML* exporter)
 
 	OXML_ElementVector::size_type i;
 	OXML_ElementVector children = getChildren();
+	int rowNumber = 0;
 	for (i = 0; i < children.size(); i++)
 	{
-		m_currentRowNumber = i;
+		if (children[i]->getTag() != BOOK_TAG && children[i]->getTag() != CMT_TAG)
+			m_currentRowNumber = rowNumber++;
 		ret = children[i]->serialize(exporter);
 		if(ret != UT_OK)
 			return ret;
@@ -277,12 +279,13 @@ UT_Error OXML_Element_Table::addChildrenToPT(PD_Document * pDocument)
 	UT_Error temp = UT_OK;
 	std::vector<OXML_Element*>::size_type i;
 	OXML_ElementVector children = getChildren();
+	int rowNumber = 0;
 	
 	for (i = 0; i < children.size(); i++)
 	{
-		m_currentRowNumber = i;
 		if(children[i]->getTag() != BOOK_TAG && children[i]->getTag() != CMT_TAG)
 		{
+			m_currentRowNumber = rowNumber++;
 			temp = children[i]->addToPT(pDocument);
 			if (temp != UT_OK)
 				ret = temp;

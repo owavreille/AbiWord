@@ -23,6 +23,8 @@
 #include "config.h"
 #endif
 
+#include <cstdint>
+#include <limits>
 #include <string>
 
 #include "gr_CairoGraphics.h"
@@ -1041,8 +1043,10 @@ UT_sint32 GR_CairoGraphics::getTextWidth(GR_RenderInfo & ri)
 	UT_sint32 iStart = RI.m_iOffset;
 	UT_sint32 iEnd   = RI.m_iOffset + RI.m_iLength;
 	
-	UT_sint32 iWidth =  _measureExtent (RI.m_pGlyphs, pf, RI.m_iVisDir, nullptr,
+	const UT_uint32 rawWidth = _measureExtent (RI.m_pGlyphs, pf, RI.m_iVisDir, nullptr,
 						   RI.m_pLogOffsets, iStart, iEnd);
+	const UT_uint32 maxSint = static_cast<UT_uint32>(std::numeric_limits<UT_sint32>::max());
+	UT_sint32 iWidth = static_cast<UT_sint32>(rawWidth > maxSint ? maxSint : rawWidth);
 	xxx_UT_DEBUGMSG(("TextWidths Pango Font %x height %d text width %d \n",
 					 pFont, pFont->getAscent(), iWidth));
 	return iWidth;
@@ -1149,7 +1153,14 @@ UT_uint32 GR_CairoGraphics::_measureExtent (PangoGlyphString * pg,
 	xxx_UT_DEBUGMSG(("::getTextWidth start %d, end %d, w %d, x %d\n",
 				 iOffsetStart, iOffsetEnd, LR.width, LR.x));
 
-	return ptlunz(LR.width + LR.x);
+	const int64_t totalPango = static_cast<int64_t>(LR.width) + static_cast<int64_t>(LR.x);
+	if (totalPango <= 0)
+		return 0;
+	const int64_t layoutUnits = (totalPango + (PANGO_SCALE / 2)) / PANGO_SCALE;
+	const int64_t maxSint = static_cast<int64_t>(std::numeric_limits<UT_sint32>::max());
+	if (layoutUnits > maxSint)
+		return static_cast<UT_uint32>(maxSint);
+	return static_cast<UT_uint32>(layoutUnits);
 }
 
 

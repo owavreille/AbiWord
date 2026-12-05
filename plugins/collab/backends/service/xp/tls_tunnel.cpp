@@ -207,6 +207,7 @@ void Proxy::stop()
 	
 	if (t) {
 		t->join();
+		delete t;
 		t = NULL;
 	}
 
@@ -355,8 +356,10 @@ void ClientProxy::setup()
 
 void ClientProxy::stop()
 {
-	acceptor_ptr->close();
-	acceptor_ptr.reset();
+	if (acceptor_ptr) {
+		acceptor_ptr->close();
+		acceptor_ptr.reset();
+	}
 	Proxy::stop();
 }
 
@@ -525,7 +528,7 @@ void ServerProxy::on_transport_connect(transport_ptr_t transport_ptr, socket_ptr
 }
 
 session_ptr_t ServerProxy::setup_tls_session(socket_ptr_t remote_socket_ptr) {
-	session_ptr_t session_ptr(new gnutls_session_t());
+	session_ptr_t session_ptr(new gnutls_session_t(), _SessionPtrDestuctor());
 
 	// setup session
 	return_val_if_neg(gnutls_init(session_ptr.get(), GNUTLS_SERVER), session_ptr_t());

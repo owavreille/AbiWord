@@ -31,6 +31,9 @@
 #include "ODi_Office_Styles.h"
 #include "ODi_Abi_Data.h"
 
+#include <cstdio>
+#include <string>
+
 // AbiWord includes
 #include "pt_Types.h"
 #include "pd_Document.h"
@@ -731,11 +734,10 @@ bool ODi_Frame_ListenerState::_getFrameProperties(std::string& rProps,
             rProps += pVal;
         }
         
-    } else if (pVal && (!strcmp(pVal, "char") || !strcmp(pVal, "as-char"))) {
-		// AbiWord does not support anchoring frames/texboxes to chars; 
-		// let's just convert it to paragraph anchoring, so we don't lose the 
-		// entire frame
-		// FIXME: "char" means an inline thing in AbiWord terms, NOT a positioned thing
+	} else if (pVal && (!strcmp(pVal, "char") || !strcmp(pVal, "as-char"))) {
+		// AbiWord does not support anchoring text-box frames inline to chars
+		// (inline images/objects are handled earlier in _drawImage/_drawObject);
+		// fall back to paragraph anchoring so the frame is preserved.
 		rProps += "; position-to:block-above-text";
 
 	    pVal = m_rElementStack.getStartTag(0)->getAttributeValue("svg:x");
@@ -764,24 +766,39 @@ bool ODi_Frame_ListenerState::_getFrameProperties(std::string& rProps,
     // TODO: make a robust support for the relation between fo:min-width/height
     //       and svg:width/height on both <draw:frame> and <draw:text-box>
     
+    auto resolvePercentDim = [this](const gchar* val, const char* parentAttr, double pageInches, std::string& storage) -> const gchar* {
+        if (!val || UT_determineDimension(val, DIM_none) != DIM_PERCENT)
+            return val;
+        const double frac = UT_convertFraction(val);
+        double baseInches = pageInches;
+        const gchar* parentVal = m_rElementStack.getStartTag(0)->getAttributeValue(parentAttr);
+        if (parentVal && *parentVal && UT_determineDimension(parentVal, DIM_none) != DIM_PERCENT) {
+            const double pIn = UT_convertToInches(parentVal);
+            if (pIn > 0.0)
+                baseInches = pIn;
+        }
+        if (frac > 0.0 && baseInches > 0.0) {
+            UT_LocaleTransactor t(LC_NUMERIC, "C");
+            char buf[48];
+            std::snprintf(buf, sizeof(buf), "%.4fin", baseInches * frac);
+            storage = buf;
+            return storage.c_str();
+        }
+        return val;
+    };
+
+    const double pageWidthIn = m_pAbiDocument ? m_pAbiDocument->m_docPageSize.Width(DIM_IN) : 0.0;
+    const double pageHeightIn = m_pAbiDocument ? m_pAbiDocument->m_docPageSize.Height(DIM_IN) : 0.0;
+
+    std::string resolvedWidth;
     pVal = UT_getAttribute("fo:min-width", ppAtts);
     if (pVal == nullptr) {
         pVal = m_rElementStack.getStartTag(0)->getAttributeValue("svg:width");
         if (pVal == nullptr) {
             pVal = m_rElementStack.getStartTag(0)->getAttributeValue("fo:min-width");
-            if (pVal && UT_determineDimension(pVal, DIM_none) == DIM_PERCENT) {
-                // TODO: Do the conversion from percentage to a real
-                //       unit (ie: "cm" or "in").
-                UT_ASSERT_HARMLESS(UT_NOT_IMPLEMENTED);
-            }
-        }
-    } else {
-        if (UT_determineDimension(pVal, DIM_none) == DIM_PERCENT) {
-            // TODO: Do the conversion from percentage to a real
-            //       unit (ie: "cm" or "in").
-            UT_ASSERT_HARMLESS(UT_NOT_IMPLEMENTED);
         }
     }
+    pVal = resolvePercentDim(pVal, "svg:width", pageWidthIn, resolvedWidth);
     UT_ASSERT_HARMLESS(pVal); // Is it really ok to not have a defined width?
     if (pVal) 
     {
@@ -805,26 +822,18 @@ bool ODi_Frame_ListenerState::_getFrameProperties(std::string& rProps,
 	 }
     }
 
+    std::string resolvedHeight;
     pVal = UT_getAttribute("fo:min-height", ppAtts);
     if (pVal == nullptr) {
         pVal = m_rElementStack.getStartTag(0)->getAttributeValue("svg:height");
         if (pVal == nullptr) {
             pVal = m_rElementStack.getStartTag(0)->getAttributeValue("fo:min-height");
-            if (pVal && UT_determineDimension(pVal, DIM_none) == DIM_PERCENT) {
-                // TODO: Do the conversion from percentage to a real
-                //       unit (ie: "cm" or "in").
-                UT_ASSERT_HARMLESS(UT_NOT_IMPLEMENTED);
-            }
         }
+        pVal = resolvePercentDim(pVal, "svg:height", pageHeightIn, resolvedHeight);
     } 
     else 
     {
-        if (UT_determineDimension(pVal, DIM_none) == DIM_PERCENT) 
-	{
-            // TODO: Do the conversion from percentage to a real
-            //       unit (ie: "cm" or "in").
-            UT_ASSERT_HARMLESS(UT_NOT_IMPLEMENTED);
-        }
+        pVal = resolvePercentDim(pVal, "svg:height", pageHeightIn, resolvedHeight);
 	rProps += "; frame-min-height:";
 	rProps += pVal;
     }

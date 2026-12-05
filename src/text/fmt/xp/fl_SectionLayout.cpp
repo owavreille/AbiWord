@@ -342,7 +342,9 @@ bool fl_SectionLayout::bl_doclistener_deleteStrux(fl_ContainerLayout* pBL, const
 		pHFSL->checkAndAdjustCellSize(this);
 		return bres;
 	}
-	bres = static_cast<fl_BlockLayout *>(pBL)->doclistener_deleteStrux(pcrx);
+	fl_BlockLayout * pBlock = static_cast<fl_BlockLayout *>(pBL);
+	bres = pBlock->doclistener_deleteStrux(pcrx);
+	delete pBlock;
 	checkAndAdjustCellSize();
 	return bres;
 }
@@ -4378,34 +4380,47 @@ bool fl_HdrFtrSectionLayout::bl_doclistener_changeSpan(fl_ContainerLayout* pBL, 
 bool fl_HdrFtrSectionLayout::bl_doclistener_deleteStrux(fl_ContainerLayout* pBL, const PX_ChangeRecord_Strux * pcrx)
 {
 	bool bResult = true;
-	fl_ContainerLayout * pShadowBL = nullptr;
 	UT_uint32 iCount = m_vecPages.getItemCount();
-	m_pDoc->setDontChangeInsPoint();
-	for (UT_uint32 i=0; i<iCount; i++)
+
+	// Resolve the main block and all shadow blocks BEFORE deleting any of them,
+	// because pBL may itself be one of the shadow blocks (avoiding use-after-free).
+	fl_ContainerLayout * pMainBL = findMatchingContainer(pBL);
+	UT_GenericVector<fl_BlockLayout *> vecShadows;
+	for (UT_uint32 i = 0; i < iCount; i++)
 	{
 		_PageHdrFtrShadowPair* pPair = m_vecPages.getNthItem(i);
 		UT_nonnull_or_continue(pPair);
-		// Find matching block in this shadow.
 		auto shadow = pPair->getShadow();
 		UT_nonnull_or_continue(shadow);
-		pShadowBL = shadow->findMatchingContainer(pBL);
-		if(pShadowBL)
+		fl_ContainerLayout * pShadowBL = shadow->findMatchingContainer(pBL);
+		if (pShadowBL)
 		{
-			bResult = static_cast<fl_BlockLayout *>(pShadowBL)->doclistener_deleteStrux(pcrx)
-				&& bResult;
+			vecShadows.addItem(static_cast<fl_BlockLayout *>(pShadowBL));
 		}
 		else
 		{
 			UT_ASSERT(0);
 		}
 	}
+
+	m_pDoc->setDontChangeInsPoint();
+	for (UT_uint32 i = 0; i < vecShadows.getItemCount(); i++)
+	{
+		fl_BlockLayout * pShadowBlock = vecShadows.getNthItem(i);
+		if (pShadowBlock)
+		{
+			bResult = pShadowBlock->doclistener_deleteStrux(pcrx) && bResult;
+			delete pShadowBlock;
+		}
+	}
 	// Update the overall block too.
 
 	m_pDoc->allowChangeInsPoint();
-	pBL = findMatchingContainer(pBL);
-	if(pBL)
+	if (pMainBL)
 	{
-		bResult = static_cast<fl_BlockLayout *>(pBL)->doclistener_deleteStrux(pcrx) && bResult;
+		fl_BlockLayout * pMainBlock = static_cast<fl_BlockLayout *>(pMainBL);
+		bResult = pMainBlock->doclistener_deleteStrux(pcrx) && bResult;
+		delete pMainBlock;
 	}
 	return bResult;
 }

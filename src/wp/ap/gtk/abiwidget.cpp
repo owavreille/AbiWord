@@ -1687,10 +1687,10 @@ abi_widget_load_file(AbiWidget * w, const gchar * pszFile, const gchar * extensi
 	else
 	{
 		UT_DEBUGMSG(("Attempting to load %s \n", pszFile));
-		// FIXME: DELETEP(abi->priv->m_pDoc);
+		UNREFP(w->priv->m_pDoc);
 
 		w->priv->m_pDoc = new PD_Document();
-		w->priv->m_pDoc->readFromFile(pszFile, ieft);		
+		res = (w->priv->m_pDoc->readFromFile(pszFile, ieft) == UT_OK);
 	}
 
 	if (w->priv->m_bUnlinkFileAfterLoad)
@@ -1762,10 +1762,10 @@ abi_widget_load_file_from_memory(AbiWidget * w, const gchar * extension_or_mimet
 	else
 	{
 		UT_DEBUGMSG(("Attempting to load from stream in unmapped state\n"));
-		// FIXME: DELETEP(abi->priv->m_pDoc);
+		UNREFP(w->priv->m_pDoc);
 
 		w->priv->m_pDoc = new PD_Document();
-		w->priv->m_pDoc->readFromFile(GSF_INPUT(source), ieft);		
+		res = (w->priv->m_pDoc->readFromFile(GSF_INPUT(source), ieft) == UT_OK);
 	}
 
     return res;
@@ -2197,6 +2197,10 @@ abi_widget_destroy_gtk (GtkWidget *object)
 #ifdef LOGFILE
 			fprintf(getlogfile(),"frame count = %d \n",pApp->getFrameCount());
 #endif
+		}
+		else if (abi->priv->m_pDoc)
+		{
+			UNREFP(abi->priv->m_pDoc);
 		}
 		DELETEP(abi->priv->m_sSearchText);
 		DELETEP(abi->priv);

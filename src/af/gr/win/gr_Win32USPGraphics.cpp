@@ -19,6 +19,8 @@
 
 #include "gr_Win32USPGraphics.h"
 #include "ut_debugmsg.h"
+#include <cstdint>
+#include <limits>
 #include <new>
 #include <string.h>
 #include "xap_App.h"
@@ -1370,7 +1372,7 @@ UT_sint32 GR_Win32USPGraphics::getTextWidth(GR_RenderInfo & ri)
 	UT_return_val_if_fail(RI.m_pAdvances && RI.m_pClust && ri.m_pItem, 0);
 	UT_return_val_if_fail(ri.m_iOffset + ri.m_iLength <= (UT_sint32)RI.m_iCharCount, 0);
 	
-	UT_sint32 iWidth = 0;
+	int64_t iWidth = 0;
 	GR_Win32USPItem & I = (GR_Win32USPItem &)*ri.m_pItem;
 	bool bReverse = I.m_si.a.fRTL != 0;
 
@@ -1385,10 +1387,10 @@ UT_sint32 GR_Win32USPGraphics::getTextWidth(GR_RenderInfo & ri)
 
 			for(UT_uint32 j = RI.m_pClust[i]; j < iMax; ++j)
 			{
-				iWidth += RI.m_pAdvances[j];
+				iWidth += static_cast<int64_t>(RI.m_pAdvances[j]);
 
 				if(RI.m_pJustify)
-					iWidth += RI.m_pJustify[j];
+					iWidth += static_cast<int64_t>(RI.m_pJustify[j]);
 			}
 		}
 		else
@@ -1404,15 +1406,22 @@ UT_sint32 GR_Win32USPGraphics::getTextWidth(GR_RenderInfo & ri)
 
 			for(UT_sint32 j = (UT_sint32)RI.m_pClust[i]; j > iMin; --j)
 			{
-				iWidth += RI.m_pAdvances[j];
+				iWidth += static_cast<int64_t>(RI.m_pAdvances[j]);
 
 				if(RI.m_pJustify)
-					iWidth += RI.m_pJustify[j];
+					iWidth += static_cast<int64_t>(RI.m_pJustify[j]);
 			}
 		}
 	}
 
-	return iWidth;
+	const int64_t minWidth = static_cast<int64_t>(std::numeric_limits<UT_sint32>::min());
+	const int64_t maxWidth = static_cast<int64_t>(std::numeric_limits<UT_sint32>::max());
+	if (iWidth < minWidth)
+		iWidth = minWidth;
+	else if (iWidth > maxWidth)
+		iWidth = maxWidth;
+
+	return static_cast<UT_sint32>(iWidth);
 }
 
 void GR_Win32USPGraphics::prepareToRenderChars(GR_RenderInfo & ri)

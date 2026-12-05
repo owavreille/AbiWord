@@ -7562,8 +7562,8 @@ fl_BlockLayout::doclistener_deleteStrux(const PX_ChangeRecord_Strux* pcrx)
 		_assertRunListIntegrity();
 	}
 
-	delete this;			// FIXME: whoa!  this construct is VERY dangerous.
-
+	// Callers (fl_SectionLayout / fl_HdrFtrSectionLayout) own deleting this
+	// block after doclistener_deleteStrux() returns to avoid dangerous `delete this`.
 	return true;
 }
 
