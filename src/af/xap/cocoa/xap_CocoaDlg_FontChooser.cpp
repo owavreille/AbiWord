@@ -197,13 +197,9 @@ void XAP_CocoaDialog_FontChooser::sizeRowChanged(void)
  */
 void XAP_CocoaDialog_FontChooser::_colorChanged(NSColor * color, const gchar * attr, char * buf)
 {
-	CGFloat r,g,b,a;
-	color = [color colorUsingColorSpace:[NSColorSpace deviceRGBColorSpace]];
-	[color getRed:&r green:&g blue:&b alpha:&a];
-	snprintf(buf, 7, "%02x%02x%02x",
-			(unsigned int) (r * 255.0),
-			(unsigned int) (g * 255.0),
-			(unsigned int) (b * 255.0));
+	UT_RGBColor rgb;
+	GR_CocoaGraphics::_utNSColorToRGBColor(color, rgb);
+	snprintf(buf, 7, "%02x%02x%02x", rgb.m_red, rgb.m_grn, rgb.m_blu);
 	addOrReplaceVecProp(attr,(gchar *)buf);
 	updatePreview();
 }
@@ -260,7 +256,7 @@ void XAP_CocoaDialog_FontChooser::runModal(XAP_Frame * /*pFrame*/)
 		[m_dlg setTextColor:color];
 	}
 	else {
-		[m_dlg setTextColor:[[NSColor blackColor] colorUsingColorSpace:[NSColorSpace deviceRGBColorSpace]]];	
+		[m_dlg setTextColor:[[NSColor blackColor] colorUsingColorSpace:[NSColorSpace sRGBColorSpace]]];	
 	}
 	
 	// Set color in the color selector
@@ -275,7 +271,7 @@ void XAP_CocoaDialog_FontChooser::runModal(XAP_Frame * /*pFrame*/)
 	}
 	else
 	{
-		[m_dlg setBgColor:[[NSColor whiteColor] colorUsingColorSpace:[NSColorSpace deviceRGBColorSpace]]];	
+		[m_dlg setBgColor:[[NSColor whiteColor] colorUsingColorSpace:[NSColorSpace sRGBColorSpace]]];	
 	}
 
 	// set the strikeout and underline check buttons

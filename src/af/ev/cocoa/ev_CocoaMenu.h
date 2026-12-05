@@ -48,7 +48,7 @@ class AP_CocoaFrame;
 
 /*****************************************************************/
 
-@interface EV_CocoaMenuTarget : NSObject
+@interface EV_CocoaMenuTarget : NSObject <NSMenuItemValidation>
 {
 	EV_CocoaMenu *	m_menu;
 }
@@ -57,7 +57,7 @@ class AP_CocoaFrame;
 - (BOOL)validateMenuItem:(NSMenuItem *)menuItem;
 @end
 
-@interface EV_CocoaFontTarget : NSObject
+@interface EV_CocoaFontTarget : NSObject <NSMenuItemValidation>
 {
 	NSMutableArray *	m_Fonts;
 }

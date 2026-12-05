@@ -108,7 +108,7 @@ static NSPoint s_ButtonMenuPoint[3] = {
 
 	if (m_menu)
 	{
-		[[NSColor blackColor] set];
+		[[NSColor labelColor] set];
 
 		NSBezierPath * path = [NSBezierPath bezierPath];
 

@@ -281,8 +281,8 @@
 - (NSInteger)tag;
 
 /**
- * \param state To have a check (tick) beside the menu item, set the state to NSOnState, otherwise
- *              set it to NSOffState. The default is NSOffState.
+ * \param state To have a check (tick) beside the menu item, set the state to NSControlStateValueOn, otherwise
+ *              set it to NSControlStateValueOff. The default is NSControlStateValueOff.
  */
 - (void)setState:(int)state;
 

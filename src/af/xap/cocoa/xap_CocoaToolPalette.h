@@ -105,7 +105,7 @@ private:
 - (void)outlineView:(NSOutlineView *)outlineView willDisplayOutlineCell:(id)cell forTableColumn:(NSTableColumn *)tableColumn item:(id)item;
 @end
 
-@interface XAP_CocoaPreviewPanel : NSWindowController
+@interface XAP_CocoaPreviewPanel : NSWindowController <NSMenuItemValidation>
 {
 	IBOutlet NSTextField *oPreview;
 }
@@ -117,7 +117,7 @@ private:
 - (void)setPreviewString:(NSString *)previewString;
 @end
 
-@interface XAP_CocoaToolPalette : NSWindowController<NSWindowDelegate>
+@interface XAP_CocoaToolPalette : NSWindowController <NSWindowDelegate, NSMenuItemValidation>
 {
 	struct XAP_CocoaToolRef *			m_ToolChest;
 

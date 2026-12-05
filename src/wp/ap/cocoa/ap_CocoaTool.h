@@ -49,7 +49,7 @@
 - (id <NSObject, XAP_CocoaPlugin_ToolInstance>)tool;
 @end
 
-@interface AP_CocoaToolInstance_StandardButton : NSObject <XAP_CocoaPlugin_ToolInstance>
+@interface AP_CocoaToolInstance_StandardButton : NSObject <XAP_CocoaPlugin_ToolInstance, NSMenuItemValidation>
 {
 	AP_CocoaTool *	m_tool;
 

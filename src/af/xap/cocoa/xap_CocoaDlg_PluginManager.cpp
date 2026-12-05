@@ -196,9 +196,9 @@ void XAP_CocoaDialog_PluginManager::runModal(XAP_Frame * pFrame)
 	NSDictionary * attr = nil;
 
 	if ([delegate pluginIsActive])
-		attr = [NSDictionary dictionaryWithObject:[NSColor blackColor] forKey:NSForegroundColorAttributeName];
+		attr = [NSDictionary dictionaryWithObject:[NSColor labelColor] forKey:NSForegroundColorAttributeName];
 	else
-		attr = [NSDictionary dictionaryWithObject:[NSColor  grayColor] forKey:NSForegroundColorAttributeName];
+		attr = [NSDictionary dictionaryWithObject:[NSColor secondaryLabelColor] forKey:NSForegroundColorAttributeName];
 
 	m_entry = [[NSAttributedString alloc] initWithString:m_name attributes:attr];
 	return self;
@@ -222,7 +222,7 @@ void XAP_CocoaDialog_PluginManager::runModal(XAP_Frame * pFrame)
 
 	NSDictionary * attr = nil;
 
-	attr = [NSDictionary dictionaryWithObject:(active ? [NSColor blackColor] : [NSColor  grayColor]) forKey:NSForegroundColorAttributeName];
+	attr = [NSDictionary dictionaryWithObject:(active ? [NSColor labelColor] : [NSColor secondaryLabelColor]) forKey:NSForegroundColorAttributeName];
 
 	m_entry = [[NSAttributedString alloc] initWithString:m_name attributes:attr];
 }
