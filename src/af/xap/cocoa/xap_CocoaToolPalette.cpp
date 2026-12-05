@@ -51,6 +51,7 @@
 #include "fv_View.h"
 
 #include "ap_Menu_Id.h"
+#include "gr_CocoaGraphics.h"
 
 enum _XAP_CocoaTool_Id
 {
@@ -1175,24 +1176,12 @@ static XAP_CocoaToolPalette * s_instance = nil;
 
 	UT_DEBUGMSG(("XAP_CocoaToolPalette -setColor: have edit method\n"));
 
-	CGFloat red;
-	CGFloat green;
-	CGFloat blue;
-	CGFloat alpha;
-
-	NSColor * color = [[NSColorPanel sharedColorPanel] color];
-
-	[color getRed:&red green:&green blue:&blue alpha:&alpha]; // TODO: is color necessarily RGBA? if not, could be a problem...
-
-	int r = static_cast<int>(lrintf(red   * 255));	r = (r < 0) ? 0 : r;	r = (r > 255) ? 255 : r;
-	int g = static_cast<int>(lrintf(green * 255));	g = (g < 0) ? 0 : g;	g = (g > 255) ? 255 : g;
-	int b = static_cast<int>(lrintf(blue  * 255));	b = (b < 0) ? 0 : b;	b = (b > 255) ? 255 : b;
+	UT_RGBColor rgb;
+	GR_CocoaGraphics::_utNSColorToRGBColor([[NSColorPanel sharedColorPanel] color], rgb);
 
 	UT_HashColor hash;
 
-	const char * color_string = hash.setColor(static_cast<unsigned char>(r),
-											  static_cast<unsigned char>(g),
-											  static_cast<unsigned char>(b));
+	const char * color_string = hash.setColor(rgb.m_red, rgb.m_grn, rgb.m_blu);
 	if (color_string)
 	{
 		UT_UCS4String color_data(color_string);

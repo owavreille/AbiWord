@@ -1547,13 +1547,21 @@ void GR_CocoaGraphics::_utNSColorToRGBColor(NSColor* c, UT_RGBColor& clr)
 
         clr.setPattern(new GR_CocoaPatternImpl(img));
     } else {
-        CGFloat r, g, b, a;
-        [[c colorUsingColorSpace:[NSColorSpace deviceRGBColorSpace]] getRed:&r green:&g blue:&b alpha:&a];
-        UT_DEBUGMSG(("color rgba is %f %f %f %f\n", r, g, b, a));
-        clr.m_red = static_cast<uint8_t>(r * 255.0f);
-        clr.m_grn = static_cast<uint8_t>(g * 255.0f);
-        clr.m_blu = static_cast<uint8_t>(b * 255.0f);
-        clr.m_bIsTransparent = false /*(a == 0.0f)*/;
+        NSColor * rgb = [c colorUsingColorSpace:[NSColorSpace deviceRGBColorSpace]];
+        CGFloat r = 0, g = 0, b = 0, a = 0;
+        if (rgb)
+            [rgb getRed:&r green:&g blue:&b alpha:&a];
+        auto channel = [](CGFloat v) -> uint8_t {
+            if (v < 0.0)
+                v = 0.0;
+            if (v > 1.0)
+                v = 1.0;
+            return static_cast<uint8_t>(v * 255.0f + 0.5f);
+        };
+        clr.m_red = channel(r);
+        clr.m_grn = channel(g);
+        clr.m_blu = channel(b);
+        clr.m_bIsTransparent = false;
     }
 }
 

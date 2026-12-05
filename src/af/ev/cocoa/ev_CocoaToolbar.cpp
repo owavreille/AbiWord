@@ -665,7 +665,7 @@ bool EV_CocoaToolbar::synthesize(void)
 					
 			case EV_TBIT_BOGUS:
 			default:
-				UT_DEBUGMSG(("FIXME: Need GTK color picker for the toolbar \n"));
+				UT_DEBUGMSG(("Toolbar item type is not built on Cocoa\n"));
 //				UT_ASSERT(0);
 				break;
 			}

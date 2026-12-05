@@ -29,6 +29,7 @@
 #include "xap_CocoaApp.h"
 #include "xap_CocoaFrame.h"
 
+#include "gr_CocoaGraphics.h"
 #include "ap_CocoaDialog_Background.h"
 #include "ap_Dialog_Id.h"
 #include "ap_Strings.h"
@@ -148,20 +149,8 @@ void AP_CocoaDialog_Background::runModal(XAP_Frame * /*pFrame*/)
 - (IBAction)aColor:(id)sender
 {
 	UT_UNUSED(sender);
-	NSColor * color = [oColorWell color];
-
-	CGFloat red;
-	CGFloat green;
-	CGFloat blue;
-	CGFloat alpha;
-
-	[color getRed:&red green:&green blue:&blue alpha:&alpha]; // TODO: is color necessarily RGBA? if not, could be a problem...
-
-	int r = static_cast<int>(lrintf(red   * 255));	r = (r < 0) ? 0 : r;	r = (r > 255) ? 255 : r;
-	int g = static_cast<int>(lrintf(green * 255));	g = (g < 0) ? 0 : g;	g = (g > 255) ? 255 : g;
-	int b = static_cast<int>(lrintf(blue  * 255));	b = (b < 0) ? 0 : b;	b = (b > 255) ? 255 : b;
-
-	UT_RGBColor rgb(r, g, b);
+	UT_RGBColor rgb;
+	GR_CocoaGraphics::_utNSColorToRGBColor([oColorWell color], rgb);
 
 	if (_xap)
 		_xap->setColor(rgb);
