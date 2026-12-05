@@ -29,13 +29,12 @@
 
 @class XAP_CocoaFrameController;
 
-@interface XAP_CocoaToolbarWindow_Controller : NSWindowController <NSToolbarDelegate>
+@interface XAP_CocoaToolbarWindow_Controller : NSWindowController
 {
 	__unsafe_unretained XAP_CocoaFrameController *	m_current;
-	NSStackView *				m_stack;
-	NSToolbar *					m_toolbar;
-	NSToolbarItem *				m_item;
+	NSMutableArray *			m_windows;
 	NSString *					m_SummaryID;
+	NSRect						m_bounds;
 
 	BOOL	m_lock;
 	BOOL	m_showing;
