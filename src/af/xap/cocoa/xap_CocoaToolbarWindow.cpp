@@ -193,12 +193,12 @@ static XAP_CocoaToolbarWindow_Controller * s_pSharedToolbar = nil;
 			NSWindowController * controller = (NSWindowController *) [m_windows objectAtIndex:i];
 			NSWindow * window = [controller window];
 			NSView * contentView = [window contentView];
-			NSArray * subviews = [contentView subviews];
-			while ([subviews count])
+			NSArray * subviews = [[contentView subviews] copy];
+			for (NSView * subview in subviews)
 			{
-				NSView * subview = (NSView *) [subviews objectAtIndex:0];
 				[subview removeFromSuperview];
 			}
+			[subviews release];
 			[contentView addSubview:view];
 			[window orderFront:self];
 			continue;

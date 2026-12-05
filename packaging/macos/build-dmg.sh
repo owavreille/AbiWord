@@ -76,10 +76,29 @@ fi
 
 # Embarquer les dylibs non-système (Homebrew / préfixes locaux) dans Contents/Frameworks et réécrire les chemins
 python3 - "$APP" <<'PY'
-import os, shutil, subprocess, sys
+import glob, os, shutil, subprocess, sys
 
 app = sys.argv[1]
 fw_dir = os.path.join(app, "Contents", "Frameworks")
+
+brew_prefix = ""
+try:
+    brew_prefix = subprocess.check_output(["brew", "--prefix"], text=True).strip()
+except Exception:
+    pass
+
+search_dirs = [fw_dir]
+if brew_prefix:
+    search_dirs.append(os.path.join(brew_prefix, "lib"))
+    search_dirs.extend(glob.glob(os.path.join(brew_prefix, "opt", "*", "lib")))
+
+def resolve_rpath(dep):
+    rel = dep[len("@rpath/"):]
+    for d in search_dirs:
+        cand = os.path.join(d, rel)
+        if os.path.exists(cand):
+            return cand
+    return None
 
 def is_system_lib(path):
     return (
@@ -87,7 +106,6 @@ def is_system_lib(path):
         or path.startswith("/usr/lib/")
         or path.startswith("@executable_path/")
         or path.startswith("@loader_path/")
-        or path.startswith("@rpath/")
     )
 
 def list_deps(binary):
@@ -129,9 +147,10 @@ while queue:
             if dep != new_ref:
                 subprocess.run(["install_name_tool", "-change", dep, new_ref, target], check=False)
             continue
-        if not os.path.exists(dep):
+        src_path = resolve_rpath(dep) if dep.startswith("@rpath/") else dep
+        if not src_path or not os.path.exists(src_path):
             continue
-        real_dep = os.path.realpath(dep)
+        real_dep = os.path.realpath(src_path)
         dst = os.path.join(fw_dir, base)
         if base not in copied:
             if not os.path.exists(dst):

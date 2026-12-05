@@ -148,10 +148,47 @@ AbiWord_LDADD = \
 AbiWord_SOURCES = \
 	$(main_cpp)
 
-# Explicit list. The bundle directory has no icns, png or tif.
 nobase_resources_DATA = \
 	wp/main/cocoa/MainMenu.nib/designable.nib \
 	wp/main/cocoa/MainMenu.nib/keyedobjects.nib
+resources_DATA = \
+	wp/main/cocoa/bundle/ABWBackup.icns \
+	wp/main/cocoa/bundle/ABWDocument.icns \
+	wp/main/cocoa/bundle/ABWPlugin.icns \
+	wp/main/cocoa/bundle/ABWSaved.icns \
+	wp/main/cocoa/bundle/AWDocument.icns \
+	wp/main/cocoa/bundle/AbiStops.icns \
+	wp/main/cocoa/bundle/AbiWord.icns \
+	wp/main/cocoa/bundle/DOCDocument.icns \
+	wp/main/cocoa/bundle/HTMDocument.icns \
+	wp/main/cocoa/bundle/ODTDocument.icns \
+	wp/main/cocoa/bundle/RTFDocument.icns \
+	wp/main/cocoa/bundle/SDWDocument.icns \
+	wp/main/cocoa/bundle/SXWDocument.icns \
+	wp/main/cocoa/bundle/TEXDocument.icns \
+	wp/main/cocoa/bundle/TXTDocument.icns \
+	wp/main/cocoa/bundle/WPDDocument.icns \
+	wp/main/cocoa/bundle/Blue11x16.png \
+	wp/main/cocoa/bundle/Blue16x15.png \
+	wp/main/cocoa/bundle/Grey11x16.png \
+	wp/main/cocoa/bundle/Grey16x15.png \
+	wp/main/cocoa/bundle/Cursor_Compass.png \
+	wp/main/cocoa/bundle/Cursor_Crosshair.png \
+	wp/main/cocoa/bundle/Cursor_DownArrow.png \
+	wp/main/cocoa/bundle/Cursor_E.png \
+	wp/main/cocoa/bundle/Cursor_Exchange.png \
+	wp/main/cocoa/bundle/Cursor_HandPointer.png \
+	wp/main/cocoa/bundle/Cursor_LeftArrow.png \
+	wp/main/cocoa/bundle/Cursor_N.png \
+	wp/main/cocoa/bundle/Cursor_NE.png \
+	wp/main/cocoa/bundle/Cursor_NW.png \
+	wp/main/cocoa/bundle/Cursor_RightArrow.png \
+	wp/main/cocoa/bundle/Cursor_S.png \
+	wp/main/cocoa/bundle/Cursor_SE.png \
+	wp/main/cocoa/bundle/Cursor_SW.png \
+	wp/main/cocoa/bundle/Cursor_W.png \
+	wp/main/cocoa/bundle/Cursor_Wait.png \
+	wp/main/cocoa/bundle/abiword_48.tif
 contents_DATA = wp/main/cocoa/bundle/Info.plist \
 	wp/main/cocoa/bundle/PkgInfo
 
