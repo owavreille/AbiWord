@@ -395,17 +395,8 @@ static NSRect cocoa_view_rect_on_screen(NSView* view, NSRect rect)
 
 - (NSRange)markedRange
 {
-	// UT_ASSERT_NOT_REACHED();
-	UT_DEBUGMSG(("markedRange (m_hasMarkedText=%s)\n",m_hasMarkedText ? "YES" : "NO"));
-
-	/* This method gets called when you delete the current character sequence to 0 length,
-	 * so let's clear the preview...
-	 */
-	[XAP_CocoaToolPalette setPreviewText:@""];
-
-	m_selectedRange = NSMakeRange(NSNotFound, 0);
-	m_hasMarkedText = NO;
-
+	if (!m_hasMarkedText)
+		return NSMakeRange(NSNotFound, 0);
 	return m_selectedRange;
 }
 
@@ -418,10 +409,19 @@ static NSRect cocoa_view_rect_on_screen(NSView* view, NSRect rect)
 - (void)setMarkedText:(id)aString selectedRange:(NSRange)selRange replacementRange:(NSRange)replacementRange
 {
 	UT_UNUSED(replacementRange);
+	NSString * incoming = nil;
+	if ([aString isKindOfClass:[NSString class]])
+		incoming = (NSString *) aString;
+	else if ([aString isKindOfClass:[NSAttributedString class]])
+		incoming = [(NSAttributedString *) aString string];
+	if (!incoming || [incoming length] == 0) {
+		[self unmarkText];
+		return;
+	}
 	[XAP_CocoaToolPalette setPreviewText:aString];
 
 	m_selectedRange = selRange;
-	m_hasMarkedText = (selRange.length != 0 ? YES : NO);
+	m_hasMarkedText = NO;
 
 	UT_DEBUGMSG(("range=(location=%u,length=%u) [aString length]=%u\n", selRange.location, selRange.length, [(NSString*)aString length]));
 	/*
@@ -453,15 +453,24 @@ static NSRect cocoa_view_rect_on_screen(NSView* view, NSRect rect)
 
 			//	pView->cmdCharInsert(ucs4.ucs4_str(), ucs4.length());
 				pView->cmdSelect(oldPos, pView->getPoint());
+				m_hasMarkedText = YES;
 			}
 		}
 	}
 }
 
 - (void)unmarkText
-{	
+{
+	/* The provisional composition was inserted and left selected. */
+	if (m_hasMarkedText) {
+		if (FV_View * pView = static_cast<FV_View *>(m_pFrame->getCurrentView())) {
+			if (!pView->isSelectionEmpty())
+				pView->cmdCharDelete(true, 1);
+		}
+	}
+	[XAP_CocoaToolPalette setPreviewText:@""];
+	m_selectedRange = NSMakeRange(NSNotFound, 0);
 	m_hasMarkedText = NO;
-	UT_DEBUGMSG(("Hub TODO: handle -[XAP_CocoaTextView unmarkText]\n"));
 }
 
 - (NSArray<NSAttributedStringKey> *)validAttributesForMarkedText

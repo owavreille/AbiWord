@@ -77,7 +77,7 @@ void XAP_CocoaDialog_Print::useEnd(void)
 GR_Graphics * XAP_CocoaDialog_Print::getPrinterGraphicsContext(void)
 {
 	if (m_pPrintGraphics == nullptr) {
-		NSSize size = [[NSPrintInfo sharedPrintInfo] paperSize];	// TODO get the size from a real data
+		NSSize size = [[NSPrintInfo sharedPrintInfo] paperSize];
 		XAP_PrintingNSView* printingView = [[XAP_PrintingNSView  alloc] initWithFrame:NSMakeRect(0,0,size.width,size.height)];
 		GR_CocoaAllocInfo ai(printingView);
 		m_pPrintGraphics = (GR_CocoaGraphics*)XAP_App::getApp()->newGraphics(ai);
@@ -107,16 +107,24 @@ void XAP_CocoaDialog_Print::runPrint(XAP_Frame * /*pFrame*/, FV_View * pPrintVie
 	UT_ASSERT(m_pPrintGraphics);
 	XAP_PrintingNSView* printingView = (XAP_PrintingNSView*)m_pPrintGraphics->_getView();
 	[printingView setPrintingDelegate:(new AP_PrintingDelegate(pPrintView))];
-	fp_PageSize ps = pPrintView->getPageSize();	  
-	bool orient = ps.isPortrait ();
-	m_pPrintGraphics->setPortrait (orient);
+	fp_PageSize ps = pPrintView->getPageSize();
+	const CGFloat pageWidth = static_cast<CGFloat>(ps.Width(DIM_PT));
+	const CGFloat pageHeight = static_cast<CGFloat>(ps.Height(DIM_PT));
+	m_pPrintGraphics->setPortrait(ps.isPortrait());
 
-	
-	NSPrintOperation * op = [NSPrintOperation printOperationWithView:printingView];
+	NSPrintInfo * info = [[NSPrintInfo sharedPrintInfo] copy];
+	info.orientation = ps.isPortrait() ? NSPaperOrientationPortrait : NSPaperOrientationLandscape;
+	if (pageWidth >= 1.0 && pageHeight >= 1.0)
+		info.paperSize = NSMakeSize(pageWidth, pageHeight);
+	[printingView setFrame:NSMakeRect(0, 0, info.paperSize.width, info.paperSize.height)];
+
+	NSPrintOperation * op = [NSPrintOperation printOperationWithView:printingView printInfo:info];
+	if (m_szDocumentTitle && m_szDocumentTitle[0])
+		op.jobTitle = [NSString stringWithUTF8String:m_szDocumentTitle];
 	if (m_bBypassActualDialog) {
 		[op setShowsPrintPanel:NO];
 	}
-	[op runOperation];
+	m_answer = [op runOperation] ? a_OK : a_CANCEL;
 }
 
 
@@ -149,7 +157,8 @@ bool s_doPrint(FV_View * pView, bool bTryToSuppressDialog,bool bPrintDirectly)
 				     ? doc->getFilename().c_str()
 				     : pFrame->getNonDecoratedTitle());
 	pDialog->setEnablePageRangeButton(true,1,pLayout->countPages());
-	pDialog->setEnablePrintSelection(false);	// TODO change this when we know how to do it.
+	/* The system panel pages through knowsPageRange:. It has no selection job. */
+	pDialog->setEnablePrintSelection(false);
 	pDialog->setEnablePrintToFile(true);
 	pDialog->setTryToBypassActualDialog(bTryToSuppressDialog);
 
@@ -166,11 +175,6 @@ bool s_doPrint(FV_View * pView, bool bTryToSuppressDialog,bool bPrintDirectly)
 
 	pFrame->setStatusMessage (msg);
 
-	// TODO these are here temporarily to make printing work.  We'll fix the hack later.
-	// BUGBUG assumes all pages are same size and orientation
-	UT_sint32 iWidth = pLayout->getWidth();
-	UT_sint32 iHeight = pLayout->getHeight() / pLayout->countPages();
-
 	GR_Graphics * pGraphics = dynamic_cast<XAP_CocoaDialog_Print*>(pDialog)->getPrinterGraphicsContext();
 	UT_ASSERT(pGraphics->queryProperties(GR_Graphics::DGP_PAPER));
 
@@ -182,7 +186,7 @@ bool s_doPrint(FV_View * pView, bool bTryToSuppressDialog,bool bPrintDirectly)
 
 //	const char *pDocName = ((doc->getFilename()) ? doc->getFilename() : pFrame->getNonDecoratedTitle());
 
-	dynamic_cast<XAP_CocoaDialog_Print*>(pDialog)->runPrint(pFrame, pPrintView, iWidth, iHeight);
+	dynamic_cast<XAP_CocoaDialog_Print*>(pDialog)->runPrint(pFrame, pPrintView, 0, 0);
 
 //	s_actuallyPrint(doc, pGraphics, pPrintView, pDocName, nCopies, bCollate,
 //			iWidth,  iHeight, nToPage, nFromPage);

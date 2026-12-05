@@ -39,6 +39,7 @@
 #include "ut_assert.h"
 #include "ut_debugmsg.h"
 #include "ut_misc.h"
+#include "ut_unicode.h"
 #include "ut_std_vector.h"
 
 #include "ut_OverstrikingChars.h"
@@ -703,11 +704,19 @@ UT_sint32 GR_CocoaGraphics::measureUnRemappedChar(const UT_UCS4Char c, UT_uint32
     }
 
     NSFont* font = m_pFont->getNSFont();
-    CGGlyph glyph = 0;
-    UniChar chars = c; // XXX BAD BAD we truncate here.
-    ::CTFontGetGlyphsForCharacters((CTFontRef)font, &chars, &glyph, 1);
+    if (!font)
+        return 0;
+    UT_UCS2Char units[2];
+    const int count = UT_Unicode::UCS4_to_UTF16(c, units, false);
+    if (count <= 0)
+        return 0;
+    UniChar chars[2];
+    for (int i = 0; i < count; ++i)
+        chars[i] = static_cast<UniChar>(units[i]);
+    CGGlyph glyphs[2] = { 0, 0 };
+    ::CTFontGetGlyphsForCharacters((CTFontRef)font, chars, glyphs, count);
     CGSize size;
-    double advance = ::CTFontGetAdvancesForGlyphs((CTFontRef)font, kCTFontOrientationDefault, &glyph, &size, 1);
+    double advance = ::CTFontGetAdvancesForGlyphs((CTFontRef)font, kCTFontOrientationDefault, glyphs, &size, 1);
 
     return static_cast<UT_uint32>(lrint(ftluD(advance)));
 }
@@ -855,6 +864,10 @@ GR_Font* GR_CocoaGraphics::_findFont(const char* pszFontFamily,
 
             nsfont = [[NSFontManager sharedFontManager] fontWithFamily:@"Times" traits:s weight:5 size:size];
         }
+        if (!nsfont)
+            nsfont = [NSFont userFontOfSize:size];
+        if (!nsfont)
+            nsfont = [NSFont systemFontOfSize:size];
     }
 
     /* bury the pointer to our Cocoa font in a GR_CocoaFont */

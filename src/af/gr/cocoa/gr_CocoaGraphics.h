@@ -205,6 +205,9 @@ public:
     void setIsPrinting(bool _isPrinting)
     {
         m_bIsPrinting = _isPrinting;
+        /* AppKit print and PDF contexts are 72 points per inch. */
+        if (_isPrinting)
+            m_screenResolution = 72.0f;
     };
     // Draws into a PDF context. The caller owns the context and closes it
     // after this object is destroyed. Device space is 72 points per inch.

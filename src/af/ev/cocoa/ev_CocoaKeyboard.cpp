@@ -38,6 +38,22 @@
 static EV_EditBits s_mapVirtualKeyCodeToNVK(UT_uint32 keyval);
 static bool s_isVirtualKeyCode(UT_uint32 keyval);
 
+/* A surrogate pair is one UCS-4 character. The low unit is consumed here. */
+static UT_uint32 s_nextUTF16(const unichar * buffer, int length, int & index)
+{
+	const unichar unit = buffer[index];
+	if (unit >= 0xD800 && unit <= 0xDBFF && index + 1 < length) {
+		const unichar low = buffer[index + 1];
+		if (low >= 0xDC00 && low <= 0xDFFF) {
+			++index;
+			return 0x10000u
+				+ ((static_cast<UT_uint32>(unit - 0xD800) << 10)
+					| static_cast<UT_uint32>(low - 0xDC00));
+		}
+	}
+	return unit;
+}
+
 //////////////////////////////////////////////////////////////////
 
 ev_CocoaKeyboard::ev_CocoaKeyboard(EV_EditEventMapper* pEEM)
@@ -141,12 +157,16 @@ void ev_CocoaKeyboard::insertTextEvent(AV_View * pView, NSString* s)
 	EV_EditBits state = 0;
 
 	int uLength = [s length];
+	if (uLength <= 0)
+		return;
 	unichar* buffer = (unichar*)g_try_malloc(sizeof(unichar)*uLength);
+	if (!buffer)
+		return;
 
 	xxx_UT_DEBUGMSG(("insertTextEvent()\n"));
 	[s getCharacters:buffer];
 	for (int ind = 0; ind < uLength; ind++) {
-		UT_uint32 charData = buffer[ind];
+		UT_uint32 charData = s_nextUTF16(buffer, uLength, ind);
 		(void)_dispatchKey(pView, charData, state);
 	}
 	FREEP(buffer);
@@ -173,10 +193,14 @@ bool ev_CocoaKeyboard::keyPressEvent(AV_View* pView, NSEvent* e)
 	NSString *characters = [e characters];
 	int uLength = [characters length];
 	UT_DEBUGMSG(("num of chars %d\n", uLength));
+	if (uLength <= 0)
+		return false;
 	unichar* buffer = (unichar*)g_try_malloc(sizeof(unichar)*uLength);
+	if (!buffer)
+		return false;
 	[characters getCharacters:buffer];
 	for (int ind = 0; ind < uLength; ind++) {
-		UT_uint32 charData = buffer[ind];
+		UT_uint32 charData = s_nextUTF16(buffer, uLength, ind);
 		retval = _dispatchKey (pView, charData, state);
 	}
 	FREEP(buffer);
