@@ -74,7 +74,7 @@ static struct EV_CocoaKeyEquiv KeyEquiv[] = {
 	{	AP_MENU_ID_ALIGN_LEFT,				"{",	NSEventModifierFlagCommand									}, // Cmd-{
 	{	AP_MENU_ID_ALIGN_CENTER,			"|",	NSEventModifierFlagCommand									}, // Cmd-|
 	{	AP_MENU_ID_ALIGN_RIGHT,				"}",	NSEventModifierFlagCommand									}, // Cmd-}
-	{	0,									nullptr,		0													}
+	{	static_cast<XAP_Menu_Id>(0),		nullptr,		0													}
 };
 
 @implementation XAP_CocoaApplication
