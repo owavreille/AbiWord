@@ -58,7 +58,8 @@ jobs:
             --disable-shared
           make -j"$(sysctl -n hw.ncpu)"
           mkdir -p /tmp/wv-prefix/bin /tmp/wv-prefix/lib/pkgconfig /tmp/wv-prefix/include/wv /tmp/wv-prefix/share/wv/wingdingfont /tmp/wv-prefix/share/wv/patterns /tmp/wv-prefix/share/man/man1
-          make MKDIR_P="mkdir -p" install
+          # install-sh de wv transmet -d à cp. Le cp de macOS refuse cette option.
+          make MKDIR_P="mkdir -p" INSTALL="/usr/bin/install -c" install
 
       - name: Configurer et compiler AbiWord (Cocoa)
         run: |
@@ -70,13 +71,14 @@ jobs:
           export CFLAGS="-O2 -g -fstack-protector-strong"
           export CXXFLAGS="-O2 -g -fstack-protector-strong"
           NOCONFIGURE=1 ./autogen.sh
-          mkdir -p build-macos
-          cd build-macos
-          ../configure \
+          ./configure \
             --prefix=/ \
             --with-boost="$BREW_PREFIX" \
             --enable-plugins="opendocument openxml sdw llm"
           make -j"$(sysctl -n hw.ncpu)"
+
+      - name: Lancer la suite Cocoa
+        run: make -C build-macos check
 
       - name: Construire AbiWord.app et le .dmg
         run: |
@@ -86,7 +88,7 @@ jobs:
           version="${major}.${minor}.${micro}"
           dmg="dist/AbiWord-${version}-macos-arm64.dmg"
           chmod +x packaging/macos/build-dmg.sh packaging/macos/publish-dmg.sh
-          packaging/macos/build-dmg.sh build-macos "$version" "$dmg"
+          packaging/macos/build-dmg.sh . "$version" "$dmg"
 
       - uses: actions/upload-artifact@v7
         with:
