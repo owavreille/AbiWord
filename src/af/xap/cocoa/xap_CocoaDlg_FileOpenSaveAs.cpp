@@ -228,6 +228,28 @@ static NSURL * s_locationURL(NSString * location)
     return [NSURL fileURLWithPath:location];
 }
 
+/* "report.abw.gz" exposes "gz"; the listed suffix may be the component before it. */
+static BOOL s_fileHasListedExtension(NSString * file, NSArray * types)
+{
+    if ([file length] == 0 || [types count] == 0)
+        return NO;
+    NSString * names[2] = {
+        [file pathExtension],
+        [[file stringByDeletingPathExtension] pathExtension]
+    };
+    for (int i = 0; i < 2; ++i) {
+        NSString * name = names[i];
+        if ([name length] == 0)
+            continue;
+        for (NSString * type in types) {
+            if ([type isKindOfClass:[NSString class]]
+                && [name caseInsensitiveCompare:type] == NSOrderedSame)
+                return YES;
+        }
+    }
+    return NO;
+}
+
 static NSURL * s_panelDirectory(NSString * directory, NSString * file)
 {
     NSURL * url = s_locationURL(directory);
@@ -400,23 +422,16 @@ void XAP_CocoaDialog_FileOpenSaveAs::runModal(XAP_Frame* /*pFrame*/)
             /* Slightly odd case where we're saving a file whose original document type
 			 * (guessing by the suffix) is not supported for saving to.
 			 */
-            if ((m_id == XAP_DIALOG_ID_FILE_SAVEAS) && [szPersistFile length]) {
-                NSString* extension = [szPersistFile pathExtension];
-
-                std::string szSaveTypeSuffix = UT_pathSuffix(m_szSuffixes[m_nDefaultFileType]);
-
-                if ([extension length] && !szSaveTypeSuffix.empty()) {
-                    if (*(szSaveTypeSuffix.c_str()) == '.') {
-                        NSString* new_suffix = [NSString stringWithUTF8String:(szSaveTypeSuffix.c_str() + 1)];
-
-                        if (![new_suffix isEqualToString:extension]) {
-                            /* okay, the suggested extension doesn't match the desired extension
-							 */
-                            NSString* filename = [szPersistFile stringByDeletingPathExtension];
-                            szPersistFile = [filename stringByAppendingPathExtension:new_suffix];
-                        }
-                    }
-                }
+            /* Keep .zabw or .abw.gz. The suffix list is not an array indexed by
+             * file-type id, and its last dot is not the preferred extension.
+             */
+            if ((m_id == XAP_DIALOG_ID_FILE_SAVEAS) && [szPersistFile length]
+                && !s_fileHasListedExtension(szPersistFile, m_fileTypes)
+                && [m_fileTypes count]) {
+                NSString* type = (NSString*)[m_fileTypes objectAtIndex:0];
+                if ([[szPersistFile pathExtension] length])
+                    szPersistFile = [szPersistFile stringByDeletingPathExtension];
+                szPersistFile = [szPersistFile stringByAppendingPathExtension:type];
             }
         } else {
             szPersistFile = [NSString string];
@@ -434,15 +449,8 @@ void XAP_CocoaDialog_FileOpenSaveAs::runModal(XAP_Frame* /*pFrame*/)
         if (m_bOpenPanel) {
             //			[m_panel setPanelCanOrderOut:YES];
             NSOpenPanel* openPanel = (NSOpenPanel*)m_panel;
-            if ([m_fileTypes count]) {
-                NSString* type = (NSString*)[m_fileTypes objectAtIndex:0];
-                if (szPersistFile) {
-                    NSString* extension = [szPersistFile pathExtension];
-                    if (![extension isEqualToString:type]) {
-                        szPersistFile = nil;
-                    }
-                }
-            }
+            if (szPersistFile && !s_fileHasListedExtension(szPersistFile, m_fileTypes))
+                szPersistFile = nil;
 
             [openPanel setAllowedContentTypes:cocoa_content_types(m_fileTypes)];
             if (NSURL * directory = s_panelDirectory(szPersistDirectory, szPersistFile))
@@ -452,19 +460,13 @@ void XAP_CocoaDialog_FileOpenSaveAs::runModal(XAP_Frame* /*pFrame*/)
             result = (result == NSModalResponseOK) ? NSModalResponseOK : NSModalResponseCancel;
         } else {
             if ([m_fileTypes count]) {
-                NSString* type = (NSString*)[m_fileTypes objectAtIndex:0];
-                [m_panel setAllowedContentTypes:cocoa_content_types([NSArray arrayWithObject:type])];
+                [m_panel setAllowedContentTypes:cocoa_content_types(m_fileTypes)];
 
-                if (szPersistFile) {
-                    NSString* extension = [szPersistFile pathExtension];
-                    if ([extension length]) {
-                        if (![extension isEqualToString:type]) {
-                            szPersistFile = [szPersistFile stringByDeletingPathExtension];
-                            szPersistFile = [szPersistFile stringByAppendingPathExtension:type];
-                        }
-                    } else {
-                        szPersistFile = [szPersistFile stringByAppendingPathExtension:type];
-                    }
+                if (szPersistFile && !s_fileHasListedExtension(szPersistFile, m_fileTypes)) {
+                    NSString* type = (NSString*)[m_fileTypes objectAtIndex:0];
+                    if ([[szPersistFile pathExtension] length])
+                        szPersistFile = [szPersistFile stringByDeletingPathExtension];
+                    szPersistFile = [szPersistFile stringByAppendingPathExtension:type];
                 }
             } else {
                 [m_panel setAllowedContentTypes:@[]];
