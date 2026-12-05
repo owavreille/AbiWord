@@ -18,6 +18,10 @@
 			</array>
 			<key>CFBundleTypeName</key>
 			<string>AbiWord Document</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.abisource.abiword.document</string>
+			</array>
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>LSIsAppleDefaultForType</key>
@@ -39,6 +43,10 @@
 			</array>
 			<key>CFBundleTypeName</key>
 			<string>AbiWord Template</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.abisource.abiword.document</string>
+			</array>
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>LSIsAppleDefaultForType</key>
@@ -62,6 +70,10 @@
 			</array>
 			<key>CFBundleTypeName</key>
 			<string>Compressed AbiWord Document</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.abisource.abiword.document</string>
+			</array>
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>LSIsAppleDefaultForType</key>
@@ -110,6 +122,11 @@
 			</array>
 			<key>CFBundleTypeName</key>
 			<string>Microsoft Word Document</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.microsoft.word.doc</string>
+				<string>com.microsoft.word.dot</string>
+			</array>
 			<key>CFBundleTypeOSTypes</key>
 			<array>
 				<string>W8BN</string>
@@ -217,6 +234,10 @@
 			</array>
 			<key>CFBundleTypeName</key>
 			<string>OpenDocument Text</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>org.oasis-open.opendocument.text</string>
+			</array>
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>LSIsAppleDefaultForType</key>
@@ -247,6 +268,11 @@
 			</array>
 			<key>CFBundleTypeName</key>
 			<string>(X)HTML Document</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.html</string>
+				<string>public.xhtml</string>
+			</array>
 			<key>CFBundleTypeOSTypes</key>
 			<array>
 				<string>TEXT</string>
@@ -272,6 +298,10 @@
 			</array>
 			<key>CFBundleTypeName</key>
 			<string>Rich Text Format Document</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.rtf</string>
+			</array>
 			<key>CFBundleTypeOSTypes</key>
 			<array>
 				<string>RTF </string>
@@ -299,6 +329,10 @@
 			</array>
 			<key>CFBundleTypeName</key>
 			<string>Plain Text Document</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.plain-text</string>
+			</array>
 			<key>CFBundleTypeOSTypes</key>
 			<array>
 				<string>TEXT</string>
@@ -323,6 +357,10 @@
 			</array>
 			<key>CFBundleTypeName</key>
 			<string>AbiWord Auto-Saved Document</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.abisource.abiword.document</string>
+			</array>
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>LSIsAppleDefaultForType</key>
@@ -343,6 +381,10 @@
 			</array>
 			<key>CFBundleTypeName</key>
 			<string>AbiWord Crash-Saved Document</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.abisource.abiword.document</string>
+			</array>
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>LSIsAppleDefaultForType</key>
@@ -397,6 +439,36 @@
 	<string>14.0</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSSupportsAutomaticGraphicsSwitching</key>
+	<true/>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.content</string>
+				<string>public.xml</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>AbiWord Document</string>
+			<key>UTTypeIdentifier</key>
+			<string>com.abisource.abiword.document</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>abw</string>
+					<string>awt</string>
+					<string>zabw</string>
+					<string>bzabw</string>
+					<string>bak~</string>
+					<string>saved</string>
+				</array>
+				<key>public.mime-type</key>
+				<string>application/x-abiword</string>
+			</dict>
+		</dict>
+	</array>
 	<key>NSMainNibFile</key>
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>

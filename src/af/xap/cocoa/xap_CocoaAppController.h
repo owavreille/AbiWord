@@ -136,6 +136,7 @@ enum XAP_CocoaAppMenu_Id
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender;
 - (void)applicationWillTerminate:(NSNotification *)aNotification;
 
+- (void)application:(NSApplication *)application openURLs:(NSArray<NSURL *> *)urls;
 - (BOOL)application:(NSApplication *)theApplication openFile:(NSString *)filename;
 - (BOOL)application:(NSApplication *)theApplication openTempFile:(NSString *)filename;
 - (BOOL)application:(NSApplication *)theApplication printFile:(NSString *)filename;

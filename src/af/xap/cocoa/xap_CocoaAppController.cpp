@@ -499,6 +499,25 @@ static XAP_CocoaAppController * XAP_AppController_Instance = nil;
 	}
 }
 
+- (void)application:(NSApplication *)application openURLs:(NSArray<NSURL *> *)urls
+{
+	for (NSURL * url in urls) {
+		if (![url isFileURL])
+			continue;
+		NSString * path = [url path];
+		if ([path length] == 0)
+			continue;
+		if (m_bApplicationLaunching == YES) {
+			[self application:application openFile:path];
+			continue;
+		}
+		const BOOL scoped = [url startAccessingSecurityScopedResource];
+		[self application:application openFile:path];
+		if (scoped)
+			[url stopAccessingSecurityScopedResource];
+	}
+}
+
 - (BOOL)application:(NSApplication *)theApplication openFile:(NSString *)filename
 {
 	UT_UNUSED(theApplication);
@@ -508,9 +527,13 @@ static XAP_CocoaAppController * XAP_AppController_Instance = nil;
 		return YES;
 	}
 
-	UT_DEBUGMSG(("Requested to open %s\n", [filename UTF8String]));
+	const char * cpath = [filename fileSystemRepresentation];
+	if (!cpath || !cpath[0])
+		return NO;
 
-	std::string path([filename UTF8String]);
+	UT_DEBUGMSG(("Requested to open %s\n", cpath));
+
+	std::string path(cpath);
 
 	if (XAP_CocoaModule::hasPluginExtension(path))
 	{
@@ -520,7 +543,7 @@ static XAP_CocoaAppController * XAP_AppController_Instance = nil;
 	XAP_App * pApp = XAP_App::getApp();
 	XAP_Frame * pNewFrame = pApp->newFrame();
 
-	bool result = (UT_OK == pNewFrame->loadDocument([filename UTF8String], IEFT_Unknown));
+	bool result = (UT_OK == pNewFrame->loadDocument(path.c_str(), IEFT_Unknown));
 	/*
 	 * TODO: check what we should really do now
 	 */
