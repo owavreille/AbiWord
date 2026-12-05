@@ -117,7 +117,8 @@ void XAP_CocoaDialog_About::event_URL(void)
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_ABOUT_Version, s);
 	[m_versionLabel setStringValue:[NSString stringWithFormat:[NSString stringWithUTF8String:s.c_str()], XAP_App::s_szBuild_Version]];
 	[m_licenseText insertText:[NSString stringWithFormat:@"%s\n\n%@", XAP_ABOUT_COPYRIGHT,
-					[NSString stringWithFormat:@XAP_ABOUT_GPL_LONG_LF, app->getApplicationName()]]];
+					[NSString stringWithFormat:@XAP_ABOUT_GPL_LONG_LF, app->getApplicationName()]]
+			replacementRange:NSMakeRange(NSNotFound, 0)];
 	[m_licenseText setEditable:NO];
 
 	NSClipView * clipView = (NSClipView *) [m_licenseText superview];

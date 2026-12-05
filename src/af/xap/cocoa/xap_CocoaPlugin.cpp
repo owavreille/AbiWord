@@ -43,7 +43,7 @@ private:
 public:
 	s_SimpleXML_Listener (id <XAP_CocoaPlugin_SimpleXML> callback) :
 		m_callback(callback),
-		m_error(0)
+		m_error(nullptr)
 		{
 			m_parser.setListener(this);
 		}
@@ -70,7 +70,7 @@ public:
 			return m_error;
 		}
 
-	virtual void startElement (const gchar * element_name, const gchar ** atts)
+	virtual void startElement (const gchar * element_name, const gchar ** atts) override
 		{
 			NSMutableDictionary * dictionary = [NSMutableDictionary dictionaryWithCapacity:4];
 
@@ -97,7 +97,7 @@ public:
 			}
 		}
 
-	virtual void endElement (const gchar * element_name)
+	virtual void endElement (const gchar * element_name) override
 		{
 			NSString * name = [NSString stringWithUTF8String:element_name];
 
@@ -110,7 +110,7 @@ public:
 			}
 		}
 
-	virtual void charData (const gchar * buffer, int length)
+	virtual void charData (const gchar * buffer, int length) override
 		{
 			UT_UTF8String data(buffer,length);
 			// FIXME: remove the UT_UTF8String from here
@@ -242,7 +242,7 @@ public:
 {
 	XAP_CocoaApp * pApp = static_cast<XAP_CocoaApp *>(XAP_App::getApp());
 
-	NSString * resource_path = 0;
+	NSString * resource_path = nil;
 
 	if (relativePath)
 	{
@@ -276,7 +276,7 @@ public:
 
 - (NSString *)parseFile:(NSString *)path simpleXML:(id <XAP_CocoaPlugin_SimpleXML>)callback
 {
-	NSString * error = 0;
+	NSString * error = nil;
 
 	if (path && callback)
 	{

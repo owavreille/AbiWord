@@ -307,6 +307,7 @@ void XAP_CocoaDialog_FileOpenSaveAs::runModal(XAP_Frame* /*pFrame*/)
         UT_ASSERT(UT_SHOULD_NOT_HAPPEN);
         break;
     }
+    UT_UNUSED(bCheckWritePermission);
 
     if (!m_fileTypes)
         m_fileTypes = [[NSMutableArray alloc] initWithCapacity:4];

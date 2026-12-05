@@ -30,8 +30,8 @@ class AP_PrintingDelegate
 {
 public:
 	AP_PrintingDelegate(FV_View* pView);
-	virtual int getPageCount(void);
-	virtual void printPage(int pageNum);
+	virtual int getPageCount(void) override;
+	virtual void printPage(int pageNum) override;
 
 private:
 	FV_View* m_pView;

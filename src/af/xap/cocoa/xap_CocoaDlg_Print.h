@@ -33,14 +33,14 @@ public:
 	XAP_CocoaDialog_Print(XAP_DialogFactory * pDlgFactory, XAP_Dialog_Id id);
 	virtual ~XAP_CocoaDialog_Print(void);
 
-	virtual void			useStart(void);
+	virtual void			useStart(void) override;
 	virtual void			runModal(XAP_Frame * pFrame) override;
 	virtual void			runPrint(XAP_Frame * pFrame, FV_View * pPrintView,
 									UT_sint32 iWidth, UT_sint32 iHeight);
-	virtual void			useEnd(void);
+	virtual void			useEnd(void) override;
 
-	virtual GR_Graphics * 	getPrinterGraphicsContext(void);
-	virtual void			releasePrinterGraphicsContext(GR_Graphics *);
+	virtual GR_Graphics * 	getPrinterGraphicsContext(void) override;
+	virtual void			releasePrinterGraphicsContext(GR_Graphics *) override;
 
 	static XAP_Dialog *		static_constructor(XAP_DialogFactory *, XAP_Dialog_Id id);
 private:

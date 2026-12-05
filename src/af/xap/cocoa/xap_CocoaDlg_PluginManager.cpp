@@ -92,16 +92,16 @@ void XAP_CocoaDialog_PluginManager::runModal(XAP_Frame * pFrame)
 	if (![super init]) {
 		return nil;
 	}
-	m_entry = 0;
+	m_entry = nil;
 
-	m_name = 0;
-	m_author = 0;
-	m_version = 0;
-	m_description = 0;
-	m_usage = 0;
+	m_name = nil;
+	m_author = nil;
+	m_version = nil;
+	m_description = nil;
+	m_usage = nil;
 
 	m_module = module;
-	m_plugin = 0;
+	m_plugin = nil;
 
 	if (!m_module) {
 		[self release];
@@ -120,15 +120,15 @@ void XAP_CocoaDialog_PluginManager::runModal(XAP_Frame * pFrame)
 	if (mi->usage)
 		m_usage = [NSString stringWithUTF8String:(mi->usage)];
 
-	if (m_name == 0)
+	if (m_name == nil)
 		m_name = @"";
-	if (m_author == 0)
+	if (m_author == nil)
 		m_author = @"";
-	if (m_version == 0)
+	if (m_version == nil)
 		m_version = @"";
-	if (m_description == 0)
+	if (m_description == nil)
 		m_description = @"";
-	if (m_usage == 0)
+	if (m_usage == nil)
 		m_usage = @"";
 
 	[m_name retain];
@@ -146,15 +146,15 @@ void XAP_CocoaDialog_PluginManager::runModal(XAP_Frame * pFrame)
 	if (![super init]) {
 		return nil;
 	}
-	m_entry = 0;
+	m_entry = nil;
 
-	m_name = 0;
-	m_author = 0;
-	m_version = 0;
-	m_description = 0;
-	m_usage = 0;
+	m_name = nil;
+	m_author = nil;
+	m_version = nil;
+	m_description = nil;
+	m_usage = nil;
 
-	m_module = 0;
+	m_module = nil;
 	m_plugin = plugin;
 
 	if (!m_plugin)
@@ -176,15 +176,15 @@ void XAP_CocoaDialog_PluginManager::runModal(XAP_Frame * pFrame)
 	m_description = [delegate pluginDescription];
 	m_usage       = [delegate pluginUsage];
 
-	if (m_name == 0)
+	if (m_name == nil)
 		m_name = @"";
-	if (m_author == 0)
+	if (m_author == nil)
 		m_author = @"";
-	if (m_version == 0)
+	if (m_version == nil)
 		m_version = @"";
-	if (m_description == 0)
+	if (m_description == nil)
 		m_description = @"";
-	if (m_usage == 0)
+	if (m_usage == nil)
 		m_usage = @"";
 
 	[m_name retain];
@@ -193,7 +193,7 @@ void XAP_CocoaDialog_PluginManager::runModal(XAP_Frame * pFrame)
 	[m_description retain];
 	[m_usage retain];
 
-	NSDictionary * attr = 0;
+	NSDictionary * attr = nil;
 
 	if ([delegate pluginIsActive])
 		attr = [NSDictionary dictionaryWithObject:[NSColor blackColor] forKey:NSForegroundColorAttributeName];
@@ -220,7 +220,7 @@ void XAP_CocoaDialog_PluginManager::runModal(XAP_Frame * pFrame)
 	[m_entry release];
 	m_entry = nil;
 
-	NSDictionary * attr = 0;
+	NSDictionary * attr = nil;
 
 	attr = [NSDictionary dictionaryWithObject:(active ? [NSColor blackColor] : [NSColor  grayColor]) forKey:NSForegroundColorAttributeName];
 
@@ -370,6 +370,11 @@ void XAP_CocoaDialog_PluginManager::runModal(XAP_Frame * pFrame)
 {
 	UT_UNUSED(sender);
 	[NSApp stopModal];
+}
+
+- (IBAction)installAction:(id)sender
+{
+	UT_UNUSED(sender);
 }
 
 /* NSTableView delegate method

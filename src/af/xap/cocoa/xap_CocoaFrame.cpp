@@ -125,7 +125,17 @@
 	if (m_layer == nil) {
 		NSGraphicsContext* context = nil;
 
-		context = [NSGraphicsContext graphicsContextWithWindow:self.window];
+		CGSize layerSize = self.bounds.size;
+		if (layerSize.width >= 1 && layerSize.height >= 1) {
+			CGColorSpaceRef colorSpace = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+			CGContextRef bitmap = CGBitmapContextCreate(nullptr, (size_t)layerSize.width, (size_t)layerSize.height,
+				8, 0, colorSpace, kCGImageAlphaPremultipliedLast);
+			CGColorSpaceRelease(colorSpace);
+			if (bitmap) {
+				context = [NSGraphicsContext graphicsContextWithCGContext:bitmap flipped:[self isFlipped]];
+				CGContextRelease(bitmap);
+			}
+		}
 		if (!context && _in_draw_rect) {
 			context = NSGraphicsContext.currentContext;
 		}
@@ -272,20 +282,20 @@
 
 - (void)mouseDown:(NSEvent *)theEvent
 {
-	if (NSInputManager * inputManager = [NSInputManager currentInputManager])
-		[inputManager markedTextAbandoned:[theEvent window]];
+	if (NSTextInputContext * inputContext = [NSTextInputContext currentInputContext])
+		[inputContext discardMarkedText];
 	[_eventDelegate mouseDown:theEvent from:self];
 }
 - (void)rightMouseDown:(NSEvent *)theEvent
 {
-	if (NSInputManager * inputManager = [NSInputManager currentInputManager])
-		[inputManager markedTextAbandoned:[theEvent window]];
+	if (NSTextInputContext * inputContext = [NSTextInputContext currentInputContext])
+		[inputContext discardMarkedText];
 	[_eventDelegate mouseDown:theEvent from:self];
 }
 - (void)otherMouseDown:(NSEvent *)theEvent
 {
-	if (NSInputManager * inputManager = [NSInputManager currentInputManager])
-		[inputManager markedTextAbandoned:[theEvent window]];
+	if (NSTextInputContext * inputContext = [NSTextInputContext currentInputContext])
+		[inputContext discardMarkedText];
 	[_eventDelegate mouseDown:theEvent from:self];
 }
 

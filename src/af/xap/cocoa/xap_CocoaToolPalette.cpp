@@ -2115,8 +2115,6 @@ static XAP_CocoaToolPalette * s_instance = nil;
 
 	unsigned count = [m_pFontFamilies count];
 
-	BOOL bAttributedTitles = YES;
-
 	for (unsigned i = 0; i < count; i++)
 	{
 		NSString * Family = [m_pFontFamilies objectAtIndex:i];
@@ -2126,17 +2124,6 @@ static XAP_CocoaToolPalette * s_instance = nil;
 		NSMenuItem * item = [oFontName lastItem];
 
 		[item setTag:((int) i)];
-
-		if (i == 0)
-		{
-			bAttributedTitles = [item respondsToSelector:@selector(setAttributedTitle:)];
-		}
-//		if (bAttributedTitles)
-//		{
-//			XAP_CocoaFontFamilyHelper * helper = [pController helperForFontFamily:Family];
-//
-//			[item setAttributedTitle:[helper attributedFontFamilyName]];
-//		}
 	}
 }
 
@@ -2188,16 +2175,8 @@ static XAP_CocoaToolPalette * s_instance = nil;
 		[self rebuildFontFamilyPopUp];
 //	}
 
-	BOOL bRebuildMemberPopUp = YES;
-
 	if (m_pCurrentFontFamily)
-	{
-		if ([m_pCurrentFontFamily isEqualToString:fontFamilyName])
-		{
-			bRebuildMemberPopUp = NO;
-		}
 		[m_pCurrentFontFamily release];
-	}
 	m_pCurrentFontFamily = fontFamilyName;
 	[m_pCurrentFontFamily retain];
 
@@ -2215,6 +2194,7 @@ static XAP_CocoaToolPalette * s_instance = nil;
 
 	NSArray * fontMembers = [helper fontMembers];
 
+	BOOL bRebuildMemberPopUp = YES;
 	if (bRebuildMemberPopUp)
 	{
 		[oFontMemberName removeAllItems];

@@ -147,7 +147,7 @@
 {
 	id <NSObject, XAP_CocoaPlugin_Tool> tool = (id <NSObject, XAP_CocoaPlugin_Tool>) [m_tools objectForKey:identifier];
 
-	return tool ? [tool description] : 0;
+	return tool ? [tool description] : nullptr;
 }
 
 @end

@@ -104,7 +104,7 @@ static XAP_CocoaToolbarWindow_Controller * s_pSharedToolbar = nil;
 		[self removeAllToolbars];
 
 		[m_windows release];
-		m_windows = 0;
+		m_windows = nullptr;
 	}
 	[m_SummaryID release];
 

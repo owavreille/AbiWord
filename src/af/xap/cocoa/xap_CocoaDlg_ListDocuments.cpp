@@ -47,15 +47,15 @@ public:
 			m_dlg(dlg)
 	{
 	};
-	virtual void okAction ()
+	virtual void okAction () override
 	{
 		m_dlg->event_OK();
 	};
-	virtual void cancelAction ()
+	virtual void cancelAction () override
 	{
 		m_dlg->event_Cancel();
 	};
-	virtual void selectAction ()
+	virtual void selectAction () override
 	{
 		m_dlg->event_OK();
 	};
