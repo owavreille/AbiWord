@@ -261,7 +261,7 @@ UT_Error IE_Exp_OpenDocument::_writeDocument(void)
 	// like "45.56mm" instead of "45,56mm".
 	UT_LocaleTransactor numericLocale (LC_NUMERIC, "C");
 	{
-		GsfOutput * mimetype = gsf_outfile_new_child_full (m_odt, "mimetype", FALSE, "compression-level", 0, (void*)0);
+		GsfOutput * mimetype = gsf_outfile_new_child_full (m_odt, "mimetype", FALSE, "compression-level", 0, static_cast<const char *>(nullptr));
 		if (!mimetype)
 		{
 			ODe_gsf_output_close(GSF_OUTPUT(m_odt));

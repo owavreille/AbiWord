@@ -933,8 +933,7 @@ bool pt_PieceTable::getFragsFromPositions(PT_DocPosition dPos1, PT_DocPosition d
 	// rather we want the thing to the right of it.
 	UT_return_val_if_fail (pf->getType() != pf_Frag::PFT_FmtMark,false);
 
-	if (ppf2)
-		*ppf2 = pf;
+	*ppf2 = pf;
 	if (pOffset2)
 		*pOffset2 = offset+deltaPos;
 	return true;

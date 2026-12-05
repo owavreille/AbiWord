@@ -52,11 +52,11 @@ public:
 	AP_CocoaStatusBar(XAP_Frame * pFrame);
 	virtual ~AP_CocoaStatusBar(void);
 
-	virtual void		setView(AV_View * pView);
+	virtual void		setView(AV_View * pView) override;
 	XAP_CocoaNSStatusBar*	createWidget(void);
 
-	virtual void		show(void);
-	virtual void		hide(void);
+	virtual void		show(void) override;
+	virtual void		hide(void) override;
 
 	void _repositionFields(NSArray *fields);
 

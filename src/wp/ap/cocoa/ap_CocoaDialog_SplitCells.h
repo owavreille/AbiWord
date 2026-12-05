@@ -45,7 +45,7 @@ public:
 
 	// callbacks can fire these events
 	void			event_Close(void);
-	virtual void            setSensitivity(AP_CellSplitType splittype, bool bsens);
+	virtual void            setSensitivity(AP_CellSplitType splittype, bool bsens) override;
 	virtual void            destroy(void) override;
 	virtual void            activate(void) override;
 	virtual void            notifyActiveFrame(XAP_Frame * pFrame) override;

@@ -104,11 +104,14 @@ private:
 	IBOutlet NSFormCell *		_topBorderNumber;
 	IBOutlet NSFormCell *		_bottomBorderNumber;
 
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
 	IBOutlet NSForm *			_borderNumberForm;
 	IBOutlet NSForm *			_rightBorderNumberForm;
 	IBOutlet NSForm *			_leftBorderNumberForm;
 	IBOutlet NSForm *			_topBorderNumberForm;
 	IBOutlet NSForm *			_bottomBorderNumberForm;
+#pragma clang diagnostic pop
 
 	IBOutlet NSStepper *		_borderStepper;
 	IBOutlet NSStepper *		_rightBorderStepper;

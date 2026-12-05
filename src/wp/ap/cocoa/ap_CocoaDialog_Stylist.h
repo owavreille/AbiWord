@@ -44,7 +44,7 @@ public:
 	virtual void			runModal(XAP_Frame * pFrame) override;
 
 	static XAP_Dialog *		static_constructor(XAP_DialogFactory *, XAP_Dialog_Id dlgid);
-	virtual void      setSensitivity(bool bSens);
+	virtual void      setSensitivity(bool bSens) override;
 
 	// callbacks can fire these events
 	void			event_Close(void);
@@ -54,7 +54,7 @@ public:
 	virtual void            destroy(void) override;
 	virtual void            activate(void) override;
 	virtual void            notifyActiveFrame(XAP_Frame * pFrame) override;
-	virtual void            setStyleInGUI(void);
+	virtual void            setStyleInGUI(void) override;
 
 	NSMutableArray *		getItems(void) { return m_items; }
 

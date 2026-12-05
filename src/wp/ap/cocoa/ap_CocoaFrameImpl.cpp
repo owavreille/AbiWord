@@ -251,6 +251,8 @@ void AP_CocoaFrameImpl::_scrollAction(id sender)
 			_setHScrollValue(m_HCurrentScroll + m_HVisible);
 		}
 		break;
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
     case NSScrollerDecrementLine:
 		UT_DEBUGMSG(("NSScrollerDecrementLine\n"));
 		if (sender == m_vScrollbar) {
@@ -267,6 +269,7 @@ void AP_CocoaFrameImpl::_scrollAction(id sender)
 			_setHScrollValue(m_HCurrentScroll + pGr->tlu(20));
 		}
 		break;
+#pragma clang diagnostic pop
     case NSScrollerKnob	:
     case NSScrollerKnobSlot	:
 		UT_DEBUGMSG(("NSScrollerKnob\n"));

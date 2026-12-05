@@ -29,7 +29,7 @@ class ap_CocoaViewListener : public ap_ViewListener
 {
 public:
 	ap_CocoaViewListener(XAP_Frame * pFrame);
-	virtual bool		notify(AV_View * pView, const AV_ChangeMask mask);
+	virtual bool		notify(AV_View * pView, const AV_ChangeMask mask) override;
 };
 
 #endif /* AP_COCOAVIEWLISTENER_H */

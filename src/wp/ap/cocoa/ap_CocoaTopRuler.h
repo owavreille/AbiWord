@@ -44,7 +44,7 @@ public:
 	AP_CocoaTopRuler(XAP_Frame * pFrame);
 	virtual ~AP_CocoaTopRuler(void);
 
-	virtual void	setView(AV_View * pView);
+	virtual void	setView(AV_View * pView) override;
 
 	// cheats for the callbacks
 	void 				getWidgetPosition(int * x, int * y);

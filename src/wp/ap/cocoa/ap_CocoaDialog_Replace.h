@@ -56,7 +56,7 @@ public:
 	void					event_CloseWindow(void);
 
 private:
-	void			_updateLists();
+	void			_updateLists() override;
 	void 		_storeWindowData(void) {};
 	void		_populateWindowData(void);
 	AP_CocoaDialog_ReplaceController* m_dlg;

@@ -68,11 +68,11 @@ public:
 		[m_DataSet release];
 	}
 		
-	virtual PD_Document * getMergeDocument() const
+	virtual PD_Document * getMergeDocument() const override
 	{
-		return 0;
+		return nullptr;
 	}
-	virtual bool fireUpdate()
+	virtual bool fireUpdate() override
 	{
 		const std::map<std::string, std::string> & map = m_Importer.getCurrentMapping();
 
@@ -117,10 +117,10 @@ static bool s_EditMethod_CtxtFn (AV_View * /*pView*/, EV_EditMethodCallData * /*
 - (id)init
 {
 	if (self = [super init]) {
-		m_Action = 0;
-		m_Target = 0;
+		m_Action = nullptr;
+		m_Target = nil;
 
-		m_EditMethod = 0;
+		m_EditMethod = nullptr;
 
 		m_EditMethod_Name[0] = 0;
 
@@ -153,7 +153,7 @@ static bool s_EditMethod_CtxtFn (AV_View * /*pView*/, EV_EditMethodCallData * /*
 					pEMC->removeEditMethod(m_EditMethod);
 					delete m_EditMethod;
 				}
-			m_EditMethod = 0;
+			m_EditMethod = nullptr;
 		}
 	[super dealloc];
 }
@@ -287,7 +287,7 @@ static const char * s_GetMenuItemComputedLabel_Fn (const EV_Menu_Label * pLabel,
 		m_State = NSControlStateValueOff;
 		m_Enabled = YES;
 
-		m_pAction = 0;
+		m_pAction = nullptr;
 
 		EV_Menu_ActionSet * pActionSet = XAP_App::getApp()->getMenuActionSet();
 
@@ -297,11 +297,11 @@ static const char * s_GetMenuItemComputedLabel_Fn (const EV_Menu_Label * pLabel,
 
 		if (pFact && pActionSet)
 		{
-			m_MenuID = pFact->addNewMenuAfter("contextText", 0, "Bullets and &Numbering", EV_MLF_Normal);
+			m_MenuID = pFact->addNewMenuAfter("contextText", nullptr, "Bullets and &Numbering", EV_MLF_Normal);
 		}
 		if (m_MenuID)
 		{
-			pFact->addNewLabel(0, m_MenuID, [m_Label UTF8String], [m_Label UTF8String]);
+			pFact->addNewLabel(nullptr, m_MenuID, [m_Label UTF8String], [m_Label UTF8String]);
 
 			const char * editMethodName = [self editMethodName];
 
@@ -349,7 +349,7 @@ static const char * s_GetMenuItemComputedLabel_Fn (const EV_Menu_Label * pLabel,
 
 			// there is no way to remove actions, so... don't delete m_pAction? (FIXME??)
 
-			pFact->removeMenuItem("contextText", 0, [m_Label UTF8String]);
+			pFact->removeMenuItem("contextText", nullptr, [m_Label UTF8String]);
 		}
 
 	[m_Label release];
@@ -576,7 +576,7 @@ static const char * s_GetMenuItemComputedLabel_Fn (const EV_Menu_Label * pLabel,
 
 	pDialog->setDefaultFileType(IE_MailMerge::fileTypeForSuffix(".xml"));
 
-	pDialog->runModal(0);
+	pDialog->runModal(nullptr);
 
 	NSString * path = nil;
 
@@ -631,12 +631,12 @@ static const char * s_GetMenuItemComputedLabel_Fn (const EV_Menu_Label * pLabel,
 				}
 			else
 				{
-					dataset = 0;
+					dataset = nil;
 				}
 		}
 	else
 		{
-			dataset = 0;
+			dataset = nil;
 		}
 	return dataset;
 }
@@ -699,7 +699,7 @@ static const char * s_GetMenuItemComputedLabel_Fn (const EV_Menu_Label * pLabel,
 
 				if (!pView->isSelectionEmpty())
 					{
-						UT_UCS4Char * ucs4 = 0;
+						UT_UCS4Char * ucs4 = nullptr;
 						pView->getSelectionText(ucs4);
 						if (ucs4)
 							{
@@ -720,7 +720,7 @@ static const char * s_GetMenuItemComputedLabel_Fn (const EV_Menu_Label * pLabel,
 			{
 				if (!pView->isSelectionEmpty())
 					{
-						UT_UCS4Char * ucs4 = 0;
+						UT_UCS4Char * ucs4 = nullptr;
 						pView->getSelectionText(ucs4);
 						if (ucs4)
 							{
@@ -747,7 +747,7 @@ static const char * s_GetMenuItemComputedLabel_Fn (const EV_Menu_Label * pLabel,
 
 - (NSString *)documentMailMergeSource
 {
-	NSString * path = 0;
+	NSString * path = nil;
 
 	if ([AP_CocoaPlugin_Document frameExists:m_pFrame])
 		if (PD_Document * pDoc = static_cast<PD_Document *>(m_pFrame->getCurrentDoc()))
@@ -867,9 +867,9 @@ static void s_updateMailMergeFields(XAP_Frame * pFrame, PD_Document * pDoc)
 {
 	if (FV_View * pView = static_cast<FV_View *>(pFrame->getCurrentView()))
 		{
-			pf_Frag * pf = 0;
+			pf_Frag * pf = nullptr;
 
-			fl_BlockLayout * pLastBlock = 0;
+			fl_BlockLayout * pLastBlock = nullptr;
 
 			while (true)
 				{

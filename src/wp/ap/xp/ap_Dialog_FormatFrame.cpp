@@ -488,37 +488,28 @@ void AP_Dialog_FormatFrame::setCurFrameProps(void)
 
 	if(pView->isImageAtStrux(m_iOldPos,PTX_SectionFrame))
 	{
-		if(true /* pView->isInFrame(pView->getPoint()) */)
+		fl_BlockLayout * pBL = pView->getCurrentBlock();
+		fl_FrameLayout * pFrame = static_cast<fl_FrameLayout *>(pBL->myContainingLayout());
+		if(pFrame->getContainerType() != FL_CONTAINER_FRAME)
 		{
-			fl_BlockLayout * pBL = pView->getCurrentBlock();
-			fl_FrameLayout * pFrame = static_cast<fl_FrameLayout *>(pBL->myContainingLayout());
-			if(pFrame->getContainerType() != FL_CONTAINER_FRAME)
-			{
-				UT_ASSERT_HARMLESS(UT_SHOULD_NOT_HAPPEN);
-				m_pGraphic.reset();
-				DELETEP(m_pImage);
-				m_sImagePath.clear();
-			}
-			else
-			{
-				auto pFG = FG_GraphicRaster::createFromStrux(pFrame);
-				if(pFG)
-				{
-					m_pGraphic = std::move(pFG);
-					DELETEP(m_pImage);
-					m_sImagePath.clear();
-					m_sImagePath = m_pGraphic->getDataId();
-
-					GR_Graphics * pG = m_pFormatFramePreview->getGraphics();
-                    m_pImage = _makeImageForRaster(m_sImagePath, pG, m_pGraphic);
-				}
-			}
-		}
-		else
-		{
+			UT_ASSERT_HARMLESS(UT_SHOULD_NOT_HAPPEN);
 			m_pGraphic.reset();
 			DELETEP(m_pImage);
 			m_sImagePath.clear();
+		}
+		else
+		{
+			auto pFG = FG_GraphicRaster::createFromStrux(pFrame);
+			if(pFG)
+			{
+				m_pGraphic = std::move(pFG);
+				DELETEP(m_pImage);
+				m_sImagePath.clear();
+				m_sImagePath = m_pGraphic->getDataId();
+
+				GR_Graphics * pG = m_pFormatFramePreview->getGraphics();
+				m_pImage = _makeImageForRaster(m_sImagePath, pG, m_pGraphic);
+			}
 		}
 	}
 	else

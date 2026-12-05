@@ -119,7 +119,7 @@ void AP_CocoaDialog_SplitCells::_storeWindowData(void)
 
 -(void)discardXAP
 {
-	_xap = 0;
+	_xap = nullptr;
 }
 
 -(void)windowDidLoad

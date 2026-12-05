@@ -335,9 +335,7 @@ void fp_FootnoteContainer::layout(void)
 fp_AnnotationContainer::fp_AnnotationContainer(fl_SectionLayout* pSectionLayout) 
 	: fp_VerticalContainer(FP_CONTAINER_ANNOTATION, pSectionLayout),
 	  m_pPage(nullptr),
-	  m_iLabelWidth(0),
-	  m_iXLabel(0),
-	  m_iYLabel(0)
+	  m_iLabelWidth(0)
 {
 }
 

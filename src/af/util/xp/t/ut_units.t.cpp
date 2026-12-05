@@ -110,8 +110,8 @@ TFTEST_MAIN("UT_formatDimensionString works")
 
 TFTEST_MAIN("A comma is accepted as a decimal separator")
 {
-  TFPASSEQ(UT_convertDimensionless("1,5"), 1.5);
-  TFPASSEQ(UT_convertDimensionless("1.5"), 1.5);
+  TFPASS(UT_convertDimensionless("1,5") == 1.5);
+  TFPASS(UT_convertDimensionless("1.5") == 1.5);
   TFPASSEQ(UT_determineDimension("1,5cm", DIM_none), DIM_CM);
   TFPASS(UT_isValidDimensionString("1,5cm", 0));
   auto dim = UT_reformatDimensionString(DIM_CM, "1,5cm");

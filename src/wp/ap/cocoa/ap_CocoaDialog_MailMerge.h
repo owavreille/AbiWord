@@ -75,7 +75,10 @@ protected:
 
 	IBOutlet NSTableView *	oFieldsTable;
 
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
 	IBOutlet NSForm *		oFieldName;
+#pragma clang diagnostic pop
 	IBOutlet NSFormCell *	oFieldNameCell;
 
 	IBOutlet NSButton *		oOpenFile;

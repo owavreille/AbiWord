@@ -42,8 +42,8 @@ public:
 
 	static XAP_Dialog *		static_constructor(XAP_DialogFactory *, XAP_Dialog_Id dlgid);
 	virtual void            notifyActiveFrame(XAP_Frame * pFrame) override;
-	virtual void            setTOCPropsInGUI(void);
-    virtual void            setSensitivity(bool bSensitive);
+	virtual void            setTOCPropsInGUI(void) override;
+    virtual void            setSensitivity(bool bSensitive) override;
 	virtual void            destroy(void) override;
 	virtual void            activate(void) override;
 private:

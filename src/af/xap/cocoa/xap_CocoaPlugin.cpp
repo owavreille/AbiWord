@@ -53,7 +53,7 @@ public:
 			if (m_error)
 			{
 				[m_error release];
-				m_error = 0;
+				m_error = nil;
 			}
 		}
 

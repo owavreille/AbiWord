@@ -87,7 +87,7 @@ void AP_CocoaDialog_Background::runModal(XAP_Frame * /*pFrame*/)
 
 - (void)discardXAP
 {
-	_xap = 0;
+	_xap = nullptr;
 }
 
 - (void)windowDidLoad
@@ -104,7 +104,7 @@ void AP_CocoaDialog_Background::runModal(XAP_Frame * /*pFrame*/)
 	LocalizeControl(oCancel, pSS, XAP_STRING_ID_DLG_Cancel);
 	LocalizeControl(oOK,     pSS, XAP_STRING_ID_DLG_OK);
 
-	const gchar * pszC = 0;
+	const gchar * pszC = nullptr;
 
 	if (_xap)
 		{
@@ -178,7 +178,7 @@ void AP_CocoaDialog_Background::runModal(XAP_Frame * /*pFrame*/)
 	[oColorWell setColor:[NSColor colorWithDeviceRed:r green:g blue:b alpha:a]];
 
 	if (_xap)
-		_xap->setColor(0);
+		_xap->setColor(nullptr);
 }
 
 - (IBAction)aCancel:(id)sender

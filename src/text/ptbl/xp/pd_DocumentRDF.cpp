@@ -3320,9 +3320,9 @@ PD_RDFSemanticItemViewSite::linkingSubject() const
     
     // try to find it if it already exists
     PD_URIList ul = rdf->getSubjects( pred, obj );
-    for( PD_URIList::iterator iter = ul.begin(); iter != ul.end(); ++iter )
+    if( !ul.empty() )
     {
-        return *iter;
+        return *ul.begin();
     }
 
     PD_DocumentRDFMutationHandle m = rdf->createMutation();
@@ -3340,9 +3340,9 @@ PD_RDFSemanticItemViewSite::getProperty(const std::string &prop, const std::stri
     std::string fqprop = "http://calligra-suite.org/rdf/site#" + prop;
 
     PD_ObjectList ol = rdf->getObjects( ls, PD_URI(fqprop) );
-    for( PD_ObjectList::iterator iter = ol.begin(); iter != ol.end(); ++iter )
+    if( !ol.empty() )
     {
-        return iter->toString();
+        return ol.begin()->toString();
     }
     return defval;
 }

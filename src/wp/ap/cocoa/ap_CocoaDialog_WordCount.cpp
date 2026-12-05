@@ -165,7 +165,7 @@ void AP_CocoaDialog_WordCount::destroy(void)
 
 - (void)discardXAP
 {
-	_xap = 0;
+	_xap = nullptr;
 }
 
 - (void)windowDidLoad

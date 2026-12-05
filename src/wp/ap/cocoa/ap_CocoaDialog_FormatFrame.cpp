@@ -213,7 +213,7 @@ void AP_CocoaDialog_FormatFrame::_populateWindowData(void)
 
 		bca = borderColorRight().m_bIsTransparent ? 0.0f : 1.0f;
 
-		NSString * thickness = 0;
+		NSString * thickness = nil;
 
 		float value;
 
@@ -292,7 +292,7 @@ void AP_CocoaDialog_FormatFrame::_storeWindowData(void)
 
 		m_bEnabled = YES;
 
-		_xap = 0;
+		_xap = nullptr;
 	}
 	return self;
 }
@@ -363,8 +363,8 @@ void AP_CocoaDialog_FormatFrame::_storeWindowData(void)
 
 - (IBAction)borderThicknessField:(id)sender
 {
-	NSStepper * stepper = 0;
-	NSFormCell * field = 0;
+	NSStepper * stepper = nil;
+	NSFormCell * field = nil;
 	float thickness = 0;
 	std::string sThick;
 
@@ -441,8 +441,8 @@ void AP_CocoaDialog_FormatFrame::_storeWindowData(void)
 
 - (IBAction)borderThicknessStepper:(id)sender
 {
-	NSStepper * stepper = 0;
-	NSFormCell * field = 0;
+	NSStepper * stepper = nil;
+	NSFormCell * field = nil;
 	float thickness = 0;
 
 	switch ([sender tag])
@@ -538,7 +538,7 @@ void AP_CocoaDialog_FormatFrame::_storeWindowData(void)
 
 - (IBAction)borderColorAction:(id)sender
 {
-	NSColor * color = 0;
+	NSColor * color = nil;
 
 	switch ([sender tag])
 		{

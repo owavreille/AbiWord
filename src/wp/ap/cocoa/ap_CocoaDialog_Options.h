@@ -129,14 +129,14 @@ public:
 			return m_reinit;
 		}
 
-	virtual void _populateWindowData(void);
+	virtual void _populateWindowData(void) override;
 protected:
 
-	virtual void _controlEnable( tControl cid, bool value );
+	virtual void _controlEnable( tControl cid, bool value ) override;
 
 	// we implement these so the XP dialog can set/grab our data
-#define SET_GATHER(a,t) virtual t _gather##a(void);  \
-		virtual void _set##a(t)
+#define SET_GATHER(a,t) virtual t _gather##a(void) override;  \
+		virtual void _set##a(t) override
 
 
 	SET_GATHER			(NotebookPageNum,		int);
@@ -152,10 +152,10 @@ protected:
 	SET_GATHER (ViewRulerUnits,	 UT_Dimension);
 
 	// not implemented
-	virtual bool _gatherViewCursorBlink(void) { return true; }
-	virtual void _setViewCursorBlink(const bool) {}
-	virtual bool _gatherViewShowToolbar(UT_uint32) { return true; }
-	virtual void _setViewShowToolbar(UT_uint32, bool) {}
+	virtual bool _gatherViewCursorBlink(void) override { return true; }
+	virtual void _setViewCursorBlink(const bool) override {}
+	virtual bool _gatherViewShowToolbar(UT_uint32) override { return true; }
+	virtual void _setViewShowToolbar(UT_uint32, bool) override {}
 
 	// Application Startup
 
@@ -166,10 +166,10 @@ protected:
 	// AutoSave
 
 	SET_GATHER (AutoSaveFile,	      bool);
-	virtual void _gatherAutoSaveFilePeriod (      UT_String &stRetVal);
-	virtual void _setAutoSaveFilePeriod    (const UT_String &stPeriod);
-	virtual void _gatherAutoSaveFileExt    (      UT_String &stRetVal);
-	virtual void _setAutoSaveFileExt       (const UT_String &stExt);
+	virtual void _gatherAutoSaveFilePeriod (      UT_String &stRetVal) override;
+	virtual void _setAutoSaveFilePeriod    (const UT_String &stPeriod) override;
+	virtual void _gatherAutoSaveFileExt    (      UT_String &stRetVal) override;
+	virtual void _setAutoSaveFileExt       (const UT_String &stExt) override;
 
 	// RTL Text Layout
 
@@ -211,12 +211,13 @@ protected:
 	SET_GATHER			(ViewAll,			bool);
 	SET_GATHER			(ViewHiddenText,		bool);
 	SET_GATHER			(ViewUnprintable,		bool);
-	SET_GATHER			(EnableSmoothScrolling,		bool);
+	virtual bool _gatherEnableSmoothScrolling(void);
+	virtual void _setEnableSmoothScrolling(bool);
 	SET_GATHER          (EnableOverwrite,       bool);
 
 #undef SET_GATHER
 
-	virtual void addPage(const XAP_NotebookDialog::Page*)
+	virtual void addPage(const XAP_NotebookDialog::Page*) override
 		{
 			UT_ASSERT(UT_SHOULD_NOT_HAPPEN);
 		}

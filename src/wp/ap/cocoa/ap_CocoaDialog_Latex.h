@@ -51,8 +51,8 @@ public:
 	void			event_Close(void);
 	void			event_WindowDelete(void);
 
-	virtual void	setLatexInGUI(void);
-	virtual bool	getLatexFromGUI(void);
+	virtual void	setLatexInGUI(void) override;
+	virtual bool	getLatexFromGUI(void) override;
 
 protected:
 	AP_CocoaDialog_LatexController *	m_dlg;

@@ -77,7 +77,7 @@ public:
 	virtual void			event_Update(void);
 	void 					event_CloseWindow(void);
 protected:
-	virtual XAP_Widget *getWidget(xap_widget_id wid)
+	virtual XAP_Widget *getWidget(xap_widget_id wid) override
 	{
 		return [m_dlg getWidget:((int) wid)];
 	}

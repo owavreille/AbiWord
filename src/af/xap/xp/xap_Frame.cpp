@@ -790,7 +790,14 @@ XAP_Dialog_MessageBox * XAP_Frame::createMessageBox(XAP_String_Id id,
 		pSS->getValue(id, XAP_App::getApp()->getDefaultEncoding(), s);
 
 		va_list args;
+#ifdef __clang__
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wvarargs"
+#endif
 		va_start(args, default_answer);
+#ifdef __clang__
+#pragma clang diagnostic pop
+#endif
 		vsnprintf(szNewMessage, 256, s.c_str(), args);
 		va_end(args);
 

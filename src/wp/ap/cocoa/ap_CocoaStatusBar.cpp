@@ -44,7 +44,7 @@ public:
 	{
 		[m_pLabel release];
 	}
-	virtual void notify(); 
+	virtual void notify() override; 
 
 protected:
 	NSTextField *m_pLabel;

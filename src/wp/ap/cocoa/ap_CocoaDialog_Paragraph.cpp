@@ -148,7 +148,10 @@ void AP_CocoaDialog_Paragraph::event_EditChanged(id sender)
 {
 	tControl idc = (tControl)-1;
 	
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
 	if ([sender isKindOfClass:[NSForm class]]) {
+#pragma clang diagnostic pop
 		int idx = [sender indexOfSelectedItem];
 		UT_ASSERT (idx != -1);
 		idc = (tControl)[[sender cellAtRow:idx column:0] tag];

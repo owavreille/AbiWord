@@ -44,7 +44,7 @@ public:
 	virtual ~AP_CocoaLeftRuler(void);
 
 	XAP_CocoaNSView *		createWidget(void);
-	virtual void	setView(AV_View * pView);
+	virtual void	setView(AV_View * pView) override;
 
 	// cheats for the callbacks
 	void				getWidgetPosition(int * x, int * y);

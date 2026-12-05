@@ -1171,10 +1171,10 @@ void FV_VisualInlineImage::mouseRelease(UT_sint32 x, UT_sint32 y)
 	  if (newImgBounds.height == 0)
 	    newImgBounds.height = getGraphics()->tlu(2);
 
-	//
-	// Clear the previous line.
-	//
-	    GR_Painter painter(getGraphics());
+	  //
+	  // Clear the previous line.
+	  //
+	  GR_Painter painter(getGraphics());
 	    if(m_screenCache != nullptr)
 	    {
 	        UT_Rect prevRect = m_recCurFrame;

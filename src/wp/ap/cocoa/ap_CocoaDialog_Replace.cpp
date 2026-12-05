@@ -221,7 +221,7 @@ void AP_CocoaDialog_Replace::_populateWindowData(void)
 	
 	
 	// last used replace string
-	if (m_id == AP_DIALOG_ID_REPLACE)
+	if (m_id == static_cast<XAP_Dialog_Id>(AP_DIALOG_ID_REPLACE))
 	{		
 		UT_UCS4Char * bufferUnicode = getReplaceString();
 		char * bufferNormal = (char *) UT_calloc(UT_UCS4_strlen(bufferUnicode) + 1, sizeof(char));

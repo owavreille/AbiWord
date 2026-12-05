@@ -464,6 +464,8 @@ Defun_EV_GetToolbarItemState_Fn(ap_ToolbarGetState_Indents)
 			if (allowed <= 0.)
 				s = EV_TIS_Gray;
 			break;
+		default:
+			break;
 	}
 
 	return s;
@@ -643,6 +645,8 @@ Defun_EV_GetToolbarItemState_Fn(ap_ToolbarGetState_SectionFmt)
 	      case AP_TOOLBAR_ID_3COLUMN:
 		  case AP_TOOLBAR_ID_INSERT_TABLE:
 	        return EV_TIS_Gray;
+	      default:
+	        break;
 	      }
 	  }
 	if(id == (XAP_Toolbar_Id)AP_TOOLBAR_ID_INSERT_TABLE)

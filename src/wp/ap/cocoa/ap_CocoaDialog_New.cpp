@@ -52,7 +52,7 @@ XAP_Dialog * AP_CocoaDialog_New::static_constructor(XAP_DialogFactory * pFactory
 
 AP_CocoaDialog_New::AP_CocoaDialog_New(XAP_DialogFactory * pDlgFactory,
 										 XAP_Dialog_Id dlgid)
-	: AP_Dialog_New(pDlgFactory, dlgid), m_pFrame(0)
+	: AP_Dialog_New(pDlgFactory, dlgid), m_pFrame(nullptr)
 {
 }
 
@@ -321,7 +321,7 @@ void AP_CocoaDialog_New::event_ToggleStartNew ()
 
 - (NSString *)newBtnState
 {
-	NSString * path = 0;
+	NSString * path = nil;
 
 	if ([_createNewBtn state] == NSControlStateValueOn) {
 		int index = [_templateList selectedRow];

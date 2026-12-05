@@ -336,7 +336,7 @@ void RTF_msword97_level::buildAbiListProperties( const char ** szListID,
 // Field Font
 //
 	FieldFont = "NULL";
-	if(m_pParaProps &&  m_pParaProps->m_pszFieldFont)
+	if(m_pParaProps && m_pParaProps->m_pszFieldFont[0] != '\0')
 	{
 		FieldFont = m_pParaProps->m_pszFieldFont;
 	}
@@ -11975,16 +11975,6 @@ bool IE_Imp_RTF::HandleStyleDefinition(void)
 					BasedOn[styleCount] = static_cast<UT_sint32>(parameter);
 					attribs.push_back(PT_BASEDON_ATTRIBUTE_NAME);
 					attribs.push_back("");
-				}
-				else if(0)
-				{
-					// TODO: Why is this code here? It left over from before the BasedOn array
-					const std::string & val = m_styleTable[parameter];
-					if (!val.empty())
-					{
-						attribs.push_back(PT_BASEDON_ATTRIBUTE_NAME);
-						attribs.push_back(val);
-					}
 				}
 			}
 			else if (strcmp(reinterpret_cast<char*>(&keyword[0]), "snext") == 0)

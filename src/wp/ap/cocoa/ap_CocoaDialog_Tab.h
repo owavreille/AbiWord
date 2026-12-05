@@ -85,17 +85,17 @@ public:
 	static XAP_Dialog *		static_constructor(XAP_DialogFactory *, XAP_Dialog_Id dlgid);
 	friend class AP_CocoaDialog_Tab_Proxy;
  protected:
-	virtual void _controlEnable( tControl ctlid, bool value );
+	virtual void _controlEnable( tControl ctlid, bool value ) override;
 	// we implement these so the XP dialog can set/grab our data
-#define SET_GATHER(a,t) virtual t _gather##a(void);  \
- 					    virtual void    _set##a( t )
+#define SET_GATHER(a,t) virtual t _gather##a(void) override;  \
+ 					    virtual void    _set##a( t ) override
 	SET_GATHER			(Alignment,			eTabType);
 	SET_GATHER			(Leader,			eTabLeader);
 	SET_GATHER			(DefaultTabStop,	const gchar*);
 
 
 	// to populate the whole list
-	virtual void _setTabList(UT_uint32 count);
+	virtual void _setTabList(UT_uint32 count) override;
 
 	// get/set the selected tab
 	// the list of n tabs are index 0..(n-1)
@@ -106,7 +106,7 @@ public:
 	SET_GATHER			(TabEdit,			const char *);
 #undef SET_GATHER
 
-	virtual void _clearList();
+	virtual void _clearList() override;
 
 	// private construction functions
     void event_OK(void);

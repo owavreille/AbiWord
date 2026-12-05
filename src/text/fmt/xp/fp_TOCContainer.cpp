@@ -562,7 +562,6 @@ void fp_TOCContainer::setY(UT_sint32 i)
 			fp_VerticalContainer::setY(i);
 			return;
 		}
-		bIsFirstBroken = true;
 	}
 //
 // Create an initial broken TOC if none exists
@@ -713,6 +712,7 @@ void fp_TOCContainer::adjustBrokenTOCs(void)
 	// for now, pending removal of the methods.
 	//
 	return;
+#if 0
 	fp_TOCContainer * pBroke = getFirstBrokenTOC();
 	fp_VerticalContainer * pVC = static_cast<fp_VerticalContainer *>(getContainer());
 	UT_sint32 iNewHeight = pVC->getMaxHeight() - getY();	
@@ -815,6 +815,7 @@ void fp_TOCContainer::adjustBrokenTOCs(void)
 			pBroke = static_cast<fp_TOCContainer *>(pBroke->getNext());
 		}
 	}
+#endif
 }
 
 /*!

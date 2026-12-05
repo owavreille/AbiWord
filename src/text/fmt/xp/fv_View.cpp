@@ -2311,6 +2311,7 @@ void FV_View::toggleCase (ToggleCase c)
 				bool bResult = m_pDoc->deleteSpan(low, low + iLen,nullptr,iRealDeleteCount);
 				m_pDoc->tellPTDoNotTweakPosition(false);
 				UT_ASSERT(bResult);
+				UT_UNUSED(bResult);
 
 				//special handling is required for delete in revisions mode
 				//where we have to move the insertion point
@@ -6525,7 +6526,8 @@ void FV_View::delTo(FV_DocPos dp)
 
 UT_uint32 FV_View::getSelectionLength(void) const
 {
-	return static_cast<UT_uint32>(labs(m_iInsPoint - m_Selection.getSelectionAnchor()));
+	const PT_DocPosition anchor = m_Selection.getSelectionAnchor();
+	return (m_iInsPoint >= anchor) ? (m_iInsPoint - anchor) : (anchor - m_iInsPoint);
 }
 	
 /*

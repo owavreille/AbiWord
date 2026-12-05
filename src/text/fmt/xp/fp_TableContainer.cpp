@@ -2907,7 +2907,7 @@ void fp_CellContainer::layout(void)
 			{
 				if(pTab->getFirstBrokenTable() == nullptr)
 				{
-					static_cast<fp_TableContainer *>(pTab->VBreakAt(0));
+					pTab->VBreakAt(0);
 					pTab = pTab->getFirstBrokenTable();
 					if(pContainer->getY() == iY)
 					{

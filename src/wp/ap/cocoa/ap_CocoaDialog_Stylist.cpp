@@ -513,7 +513,7 @@ void  AP_CocoaDialog_Stylist::_populateWindowData(void)
 {
 	UT_UNUSED(outlineView);
 	UT_UNUSED(tableColumn);
-	return [item value];
+	return [(StyleNode *)item value];
 }
 
 - (void)outlineView:(NSOutlineView *)outlineView willDisplayCell:(id)cell forTableColumn:(NSTableColumn *)tableColumn item:(id)item

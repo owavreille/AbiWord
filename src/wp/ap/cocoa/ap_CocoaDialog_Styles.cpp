@@ -359,7 +359,7 @@ void AP_CocoaDialog_Styles::event_Modify_OK(void)
 	// force the update, it might not have lost focus
 	new_styleName();
 
-	if (!m_newStyleName || !strlen (m_newStyleName))
+	if (!m_newStyleName[0])
     {
 		// error message!
 		const XAP_StringSet * pSS = m_pApp->getStringSet ();
@@ -519,8 +519,9 @@ void  AP_CocoaDialog_Styles::modifyRunModal(void)
 		_populateAbiPreview(isNew());
 		event_ModifyPreviewExposed();
 	
-		[NSApp beginSheet:window modalForWindow:m_dlg.window modalDelegate:m_modifyDlg
-				didEndSelector:@selector(sheetDidEnd:returnCode:contextInfo:) contextInfo:nil];
+		[m_dlg.window beginSheet:window completionHandler:^(NSModalResponse returnCode) {
+			[m_modifyDlg sheetDidEnd:window returnCode:(int)returnCode contextInfo:nullptr];
+		}];
 	}
 }
 

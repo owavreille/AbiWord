@@ -224,6 +224,7 @@ bool AP_CocoaApp::initialize(void)
 					}
 		}
     UT_ASSERT(bVerified);
+    UT_UNUSED(bVerified);
 	
     // load the preferences.
     

@@ -232,7 +232,7 @@ void AP_CocoaDialog_Lists::destroy(void)
 
 		[m_dlg close];
 		[m_dlg release];
-		m_dlg = 0;
+		m_dlg = nil;
 
 		DELETEP(m_pAutoUpdateLists);
 		DELETEP(m_pPreviewWidget);

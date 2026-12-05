@@ -89,7 +89,7 @@ static void ensure_plugin(const char * suffix, const char * name)
 	if (exporter_known(suffix))
 		return;
 
-	const char * exts[] = { "." G_MODULE_SUFFIX, ".so", ".dylib", nullptr };
+	const char * exts[] = { ".so", ".dylib", ".dll", nullptr };
 	std::string roots[3];
 	roots[0] = std::string("../../../plugins/") + name + "/.libs/" + name;
 	const char * extra = std::getenv("ABI_TEST_PLUGIN_DIR");

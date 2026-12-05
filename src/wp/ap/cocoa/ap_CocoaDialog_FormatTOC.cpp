@@ -268,7 +268,7 @@ void AP_CocoaDialog_FormatTOC::_populateWindowData(void)
 - (void)syncDetailLevelSettings
 {
 	if (_xap) {
-		FV_View * pView = 0;
+		FV_View * pView = nullptr;
 
 		if (XAP_Frame * pFrame = _xap->getActiveFrame())
 			{

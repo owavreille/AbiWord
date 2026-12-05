@@ -28,10 +28,10 @@ class AP_CocoaPrefs : public AP_Prefs
 public:
 	AP_CocoaPrefs();
 
-	virtual void			overlayEnvironmentPrefs(void);
+	virtual void			overlayEnvironmentPrefs(void) override;
 
 protected:
-	virtual const char *	_getPrefsPathname(void) const;
+	virtual const char *	_getPrefsPathname(void) const override;
 };
 
 #endif /* AP_COCOAPREFS_H */

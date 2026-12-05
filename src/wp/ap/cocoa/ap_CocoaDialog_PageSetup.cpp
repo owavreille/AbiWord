@@ -91,7 +91,7 @@ void AP_CocoaDialog_PageSetup::runModal(XAP_Frame * pFrame)
 	}
 	[m_ctrl release];
 
-	m_pFrame = 0;
+	m_pFrame = nullptr;
 }
 
 bool AP_CocoaDialog_PageSetup::_validate(AP_CocoaDialog_PageSetup_Controller * /*ctrl*/, NSPrintInfo * printInfo)

@@ -118,7 +118,7 @@ void 	_deleteGC(void);
 
 	void                 _populateWindowData(void);
 
-	virtual void         _syncControls(tControl changed, bool bAll = false);
+	virtual void         _syncControls(tControl changed, bool bAll = false) override;
 private:
 	int _tCheckStateToNS(AP_CocoaDialog_Paragraph::tCheckState x);
 	id _getWidget(AP_Dialog_Paragraph::tControl widget)

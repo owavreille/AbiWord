@@ -454,18 +454,20 @@ TFTEST_MAIN("CDATA splits a math end, an ODF href keeps the file and UTF-8 math 
 	TFPASS(UT_cdata_escape(src, 0, dest, 64) == 0);
 	TFPASS(UT_cdata_escape(src, 7, dest, 4) == -1);
 
-	const UT_OdfHref object = UT_odf_href("./ObjectReplacements/Object 1");
+	const char * objHref = "./ObjectReplacements/Object 1";
+	const UT_OdfHref object = UT_odf_href(objHref);
 	TFPASS(object.dirLen == 18);
-	TFPASS(memcmp("./ObjectReplacements/Object 1" + object.dirAt, "ObjectReplacements", 18) == 0);
+	TFPASS(memcmp(objHref + object.dirAt, "ObjectReplacements", 18) == 0);
 	TFPASS(object.fileLen == 8);
-	TFPASS(memcmp("./ObjectReplacements/Object 1" + object.fileAt, "Object 1", 8) == 0);
+	TFPASS(memcmp(objHref + object.fileAt, "Object 1", 8) == 0);
 	const UT_OdfHref file = UT_odf_href("content.xml");
 	TFPASS(file.dirLen == 0);
 	TFPASS(file.fileLen == 11);
-	const UT_OdfHref nested = UT_odf_href("././Pictures/a.png");
+	const char * nestedHref = "././Pictures/a.png";
+	const UT_OdfHref nested = UT_odf_href(nestedHref);
 	TFPASS(nested.dirLen == 8);
-	TFPASS(memcmp("././Pictures/a.png" + nested.dirAt, "Pictures", 8) == 0);
-	TFPASS(memcmp("././Pictures/a.png" + nested.fileAt, "a.png", 5) == 0);
+	TFPASS(memcmp(nestedHref + nested.dirAt, "Pictures", 8) == 0);
+	TFPASS(memcmp(nestedHref + nested.fileAt, "a.png", 5) == 0);
 	const UT_OdfHref empty = UT_odf_href("");
 	TFPASS(empty.dirLen == 0 && empty.fileLen == 0);
 

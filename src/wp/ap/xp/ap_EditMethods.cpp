@@ -8281,7 +8281,7 @@ static bool s_doOptionsDlg(FV_View * pView, int which = -1)
 #else
 	UT_UNUSED(pView);
 
-	XAP_Frame * pFrame = 0; // don't necessarily have a frame in Cocoa-FE
+	XAP_Frame * pFrame = nullptr; // don't necessarily have a frame in Cocoa-FE
 
 	XAP_DialogFactory * pDialogFactory
 		= static_cast<XAP_DialogFactory *>(XAP_App::getApp()->getDialogFactory());
@@ -11181,7 +11181,7 @@ Defun1(dlgParagraph)
 	return s_doParagraphDlg(pView);
 }
 
-static bool s_doBullets(FV_View *pView)
+[[maybe_unused]] static bool s_doBullets(FV_View *pView)
 {
 	UT_return_val_if_fail(pView, false);
 	XAP_Frame * pFrame = static_cast<XAP_Frame *> ( pView->getParentData());

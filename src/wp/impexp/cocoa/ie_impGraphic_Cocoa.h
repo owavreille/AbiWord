@@ -34,20 +34,20 @@ class IE_ImpGraphicCocoa_Sniffer : public IE_ImpGraphicSniffer
 {
  public:
 	virtual UT_Confidence_t recognizeContents (const char * szBuf,
-					UT_uint32 iNumbytes);
-	virtual const IE_SuffixConfidence * getSuffixConfidence ();
-	virtual const IE_MimeConfidence * getMimeConfidence ();
+					UT_uint32 iNumbytes) override;
+	virtual const IE_SuffixConfidence * getSuffixConfidence () override;
+	virtual const IE_MimeConfidence * getMimeConfidence () override;
 	virtual bool getDlgLabels (const char ** szDesc,
 				   const char ** szSuffixList,
-				   IEGraphicFileType * ft);
-	virtual UT_Error constructImporter (IE_ImpGraphic ** ppieg);
+				   IEGraphicFileType * ft) override;
+	virtual UT_Error constructImporter (IE_ImpGraphic ** ppieg) override;
 };
 
 class IE_ImpGraphic_Cocoa : public IE_ImpGraphic
 {
 public:
 	virtual UT_Error    importGraphic(const UT_ConstByteBufPtr & pBB,
-                                          FG_ConstGraphicPtr & pfg);
+                                          FG_ConstGraphicPtr & pfg) override;
 	virtual UT_Error    convertGraphic(const UT_ConstByteBufPtr & pBB,
                                        UT_ConstByteBufPtr & ppBB);
  private:
