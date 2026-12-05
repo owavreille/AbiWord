@@ -78,7 +78,7 @@ jobs:
           make -j"$(sysctl -n hw.ncpu)"
 
       - name: Lancer la suite Cocoa
-        run: make -C build-macos check
+        run: make check
 
       - name: Construire AbiWord.app et le .dmg
         run: |

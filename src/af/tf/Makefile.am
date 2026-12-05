@@ -3,7 +3,7 @@ AM_CPPFLAGS = \
 	$(AF_CPPFLAGS)
 
 if TOOLKIT_COCOA
-# Do not install on macOS. XXX figure out how this can be run.
+# Reste dans l'arbre de construction. AbiWord-test la lie via libtool.
 noinst_LTLIBRARIES = libabiword-@ABIWORD_SERIES@-test.la
 else
 lib_LTLIBRARIES = libabiword-@ABIWORD_SERIES@-test.la

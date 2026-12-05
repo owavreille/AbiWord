@@ -17,6 +17,30 @@
 ## Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA
 ## 02110-1301 USA.
 
+if TOOLKIT_COCOA
+# Darwin est aussi PLATFORM_UNIX. La suite GTK ne se compile pas ici :
+# le même harnais XP est lancé par le port AppKit.
+TESTS = cocoa/testwrap.sh
+
+check_SCRIPTS = testwrap.sh-stamp cocoa/testwrap.sh
+check_PROGRAMS = AbiWord-test
+
+AbiWord_test_CPPFLAGS = $(WP_CPPFLAGS) \
+	-x objective-c++ \
+	-DABIWORD_DATADIR="\"$(ABIWORD_DATADIR)\"" \
+	-I$(top_srcdir)/src/af/tf/xp/
+
+AbiWord_test_LDADD = \
+	$(top_builddir)/src/libabiword-@ABIWORD_SERIES@.la \
+	$(top_builddir)/src/af/tf/libabiword-@ABIWORD_SERIES@-test.la \
+	$(DEPS_LIBS)
+
+AbiWord_test_SOURCES = cocoa/test_main.cpp
+
+testwrap.sh-stamp: cocoa/testwrap.sh
+	chmod a+x cocoa/testwrap.sh
+	touch $@
+else
 if PLATFORM_UNIX
 TESTS = unix/testwrap.sh
 
@@ -57,6 +81,7 @@ AbiWord_test_SOURCES = win/test_main.cpp \
 	win/all_test_win.h
 endif
 endif
+endif
 
 CLEANFILES = vgcore.* \
 	supp.txt \
@@ -68,4 +93,5 @@ EXTRA_DIST = \
 	xp/all_test.h \
 	win/test_main.cpp \
 	win/all_test_win.h \
-	cocoa/test_main.cpp
+	cocoa/test_main.cpp \
+	cocoa/testwrap.sh.in

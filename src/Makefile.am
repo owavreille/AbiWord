@@ -148,10 +148,13 @@ AbiWord_LDADD = \
 AbiWord_SOURCES = \
 	$(main_cpp)
 
-nobase_resources_DATA = wp/main/cocoa/MainMenu.nib/*.nib
-resources_DATA = wp/main/cocoa/bundle/*.icns \
-	wp/main/cocoa/bundle/*.tif \
-	wp/main/cocoa/bundle/*.png
+# See src/af/xap/Makefile.am: literal globs are not found in a VPATH build.
+nobase_resources_DATA = \
+	$(patsubst $(srcdir)/%,%,$(wildcard $(srcdir)/wp/main/cocoa/MainMenu.nib/*.nib))
+resources_DATA = \
+	$(patsubst $(srcdir)/%,%,$(wildcard $(srcdir)/wp/main/cocoa/bundle/*.icns)) \
+	$(patsubst $(srcdir)/%,%,$(wildcard $(srcdir)/wp/main/cocoa/bundle/*.png)) \
+	$(patsubst $(srcdir)/%,%,$(wildcard $(srcdir)/wp/main/cocoa/bundle/*.tif))
 contents_DATA = wp/main/cocoa/bundle/Info.plist \
 	wp/main/cocoa/bundle/PkgInfo
 

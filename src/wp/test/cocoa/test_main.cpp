@@ -18,16 +18,28 @@
  */
 
 
+#ifdef HAVE_CONFIG_H
+#include "config.h"
+#endif
+
 #include "../xp/main.cpp"
 
+#include "ap_CocoaApp.h"
+
+static AP_CocoaApp * app = nullptr;
 
 void init_platform(void)
 {
+	app = new AP_CocoaApp(PACKAGE);
+	if (app)
+		app->initialize();
 }
-
-
 
 void terminate_platform(void)
 {
-
+	if (!app)
+		return;
+	app->shutdown();
+	delete app;
+	app = nullptr;
 }

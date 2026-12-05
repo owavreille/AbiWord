@@ -328,22 +328,11 @@ libxap_la_SOURCES += \
 	cocoa/xap_PrintingNSView.h \
 	cocoa/xap_PrintingNSView.cpp
 
+# GNU make does not expand a bare glob in a VPATH build, so the
+# pattern stayed literal and all-am failed. wildcard reads the source
+# tree; patsubst keeps the install path relative to this directory.
 nobase_resources_DATA = \
-	cocoa/xap_CocoaDlg_About.nib/*.nib \
-	cocoa/xap_CocoaDlg_DocComparison.nib/*.nib \
-	cocoa/xap_CocoaDlg_FontChooser.nib/*.nib \
-	cocoa/xap_CocoaDlg_HTMLOptions.nib/*.nib \
-	cocoa/xap_CocoaDlg_History.nib/*.nib \
-	cocoa/xap_CocoaDlg_Image.nib/*.nib \
-	cocoa/xap_CocoaDlg_Insert_Symbol.nib/*.nib \
-	cocoa/xap_CocoaDlg_Language.nib/*.nib \
-	cocoa/xap_CocoaDlg_Password.nib/*.nib \
-	cocoa/xap_CocoaDlg_PluginManager.nib/*.nib \
-	cocoa/xap_CocoaDlg_Zoom.nib/*.nib \
-	cocoa/xap_CocoaFileOpen_Views.nib/*.nib \
-	cocoa/xap_CocoaToolPalette.nib/*.nib \
-	cocoa/xap_GenericListChooser_Controller.nib/*.nib \
-	$(NULL)
+	$(patsubst $(srcdir)/%,%,$(wildcard $(srcdir)/cocoa/*.nib/*.nib))
 endif
 
 if TOOLKIT_WIN

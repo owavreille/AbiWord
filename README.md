@@ -101,7 +101,7 @@ l'installateur.
 Le fichier [README](README) d'origine décrit l'arbre des sources et le
 flatpak. `docs/build/BUILD.TXT` décrit les anciennes méthodes du projet
 (GTK 2, Visual C++, NSIS 2). Les binaires de ce dépôt se construisent autrement,
-de quatre façons.
+de cinq façons.
 
 ### Installateur Windows
 
@@ -175,6 +175,16 @@ xvfb-run -a make check
 `AbiWord-test`. Les greffons DOCX et ODT ne sont pas installés à ce
 moment-là : la suite des formats les charge depuis `plugins/*/.libs`.
 Le journal d'un échec est `src/wp/test/test-suite.log`.
+
+### Application macOS (`.dmg`)
+
+C'est le chemin de [`.github/workflows/macos-dmg.yml`](.github/workflows/macos-dmg.yml).
+Sur macOS 15 arm64, Darwin sélectionne le port Cocoa. Le workflow compile
+wv 1.2.9, puis AbiWord avec les greffons `opendocument`, `openxml`, `sdw`
+et `llm`. Avant l'image disque, `make check` lance la même suite XP que
+Linux et Windows, via `src/wp/test/cocoa/testwrap.sh` et `AP_CocoaApp`.
+Les tests PDF sont ignorés : l'export Cairo n'est pas compilé dans ce port.
+Un push sur `main` publie le `.dmg` sur la release `v3.1-macos`.
 
 ### Compilation GTK locale
 

@@ -1177,6 +1177,7 @@ AC_CONFIG_FILES([libabiword.pc
   src/wp/test/Makefile
   src/wp/test/unix/testwrap.sh
   src/wp/test/win/testwrap.sh
+  src/wp/test/cocoa/testwrap.sh
   src/wp/main/Makefile
   src/wp/main/cocoa/bundle/Info.plist
   user/Makefile

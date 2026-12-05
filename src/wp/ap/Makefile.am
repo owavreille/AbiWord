@@ -685,44 +685,9 @@ resources_DATA= \
 	xp/ToolbarIcons/tb_semitem_edit.png \
 	xp/ToolbarIcons/tb_semitem_stylesheet_apply.png
 
+# See src/af/xap/Makefile.am: a literal *.nib glob is not found out of tree.
 nobase_resources_DATA = \
-	cocoa/ap_CocoaDialog_Annotation.nib/*.nib \
-	cocoa/ap_CocoaDialog_Background.nib/*.nib \
-	cocoa/ap_CocoaDialog_Break.nib/*.nib \
-	cocoa/ap_CocoaDialog_Columns.nib/*.nib \
-	cocoa/ap_CocoaDialog_Field.nib/*.nib \
-	cocoa/ap_CocoaDialog_FormatFootnotes.nib/*.nib \
-	cocoa/ap_CocoaDialog_FormatFrame.nib/*.nib \
-	cocoa/ap_CocoaDialog_FormatTOC.nib/*.nib \
-	cocoa/ap_CocoaDialog_FormatTable.nib/*.nib \
-	cocoa/ap_CocoaDialog_Goto.nib/*.nib \
-	cocoa/ap_CocoaDialog_HdrFtr.nib/*.nib \
-	cocoa/ap_CocoaDialog_InsertBookmark.nib/*.nib \
-	cocoa/ap_CocoaDialog_InsertHyperlink.nib/*.nib \
-	cocoa/ap_CocoaDialog_InsertTable.nib/*.nib \
-	cocoa/ap_CocoaDialog_Latex.nib/*.nib \
-	cocoa/ap_CocoaDialog_ListRevisions.nib/*.nib \
-	cocoa/ap_CocoaDialog_Lists.nib/*.nib \
-	cocoa/ap_CocoaDialog_MailMerge.nib/*.nib \
-	cocoa/ap_CocoaDialog_MarkRevisions.nib/*.nib \
-	cocoa/ap_CocoaDialog_MergeCells.nib/*.nib \
-	cocoa/ap_CocoaDialog_MetaData.nib/*.nib \
-	cocoa/ap_CocoaDialog_New.nib/*.nib \
-	cocoa/ap_CocoaDialog_Options.nib/*.nib \
-	cocoa/ap_CocoaDialog_PageNumbers.nib/*.nib \
-	cocoa/ap_CocoaDialog_PageSetup.nib/*.nib \
-	cocoa/ap_CocoaDialog_Paragraph.nib/*.nib \
-	cocoa/ap_CocoaDialog_Replace.nib/*.nib \
-	cocoa/ap_CocoaDialog_Spell.nib/*.nib \
-	cocoa/ap_CocoaDialog_SplitCells.nib/*.nib \
-	cocoa/ap_CocoaDialog_Styles.nib/*.nib \
-	cocoa/ap_CocoaDialog_StylesModify.nib/*.nib \
-	cocoa/ap_CocoaDialog_Stylist.nib/*.nib \
-	cocoa/ap_CocoaDialog_Tab.nib/*.nib \
-	cocoa/ap_CocoaDialog_ToggleCase.nib/*.nib \
-	cocoa/ap_CocoaDialog_WordCount.nib/*.nib \
-	cocoa/ap_CocoaFrame.nib/*.nib \
-	$(NULL)
+	$(patsubst $(srcdir)/%,%,$(wildcard $(srcdir)/cocoa/*.nib/*.nib))
 endif
 
 if TOOLKIT_WIN
