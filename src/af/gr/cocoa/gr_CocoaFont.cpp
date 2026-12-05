@@ -150,6 +150,30 @@ void GR_CocoaFont::getCoverage(UT_NumberVector& coverage) const
 // rec.top = distance from the origin to the top of the glyph
 // rec.height = total height of the glyph
 
+static CTLineRef s_lineForCharacter(NSFont* font, UT_UCS4Char c)
+{
+    if (!font)
+        return nullptr;
+    NSString* string = [[NSString alloc] initWithBytes:&c
+                                                 length:sizeof(c)
+                                               encoding:NSUTF32LittleEndianStringEncoding];
+    if (!string || [string length] == 0)
+        return nullptr;
+    NSAttributedString* attr = [[NSAttributedString alloc] initWithString:string
+                                                                attributes:@{ NSFontAttributeName: font }];
+    return CTLineCreateWithAttributedString((CFAttributedStringRef)attr);
+}
+
+CGFloat GR_CocoaFont::advanceOfCharacter(UT_UCS4Char c) const
+{
+    CTLineRef line = s_lineForCharacter(m_font, c);
+    if (!line)
+        return 0;
+    const CGFloat width = CTLineGetTypographicBounds(line, nullptr, nullptr, nullptr);
+    CFRelease(line);
+    return width;
+}
+
 bool GR_CocoaFont::glyphBox(UT_UCS4Char g, UT_Rect& rec, GR_Graphics* pG)
 {
     if (!m_font || !pG)
@@ -166,8 +190,26 @@ bool GR_CocoaFont::glyphBox(UT_UCS4Char g, UT_Rect& rec, GR_Graphics* pG)
         chars[0] = static_cast<UniChar>(g);
     }
     CGGlyph glyphs[2] = { 0, 0 };
-    if (!CTFontGetGlyphsForCharacters((CTFontRef)m_font, chars, glyphs, count) || glyphs[0] == 0)
-        return false;
+    if (!CTFontGetGlyphsForCharacters((CTFontRef)m_font, chars, glyphs, count) || glyphs[0] == 0) {
+        /* The cmap maps one UTF-16 unit. A supplementary character needs the shaped line. */
+        if (count < 2)
+            return false;
+        CTLineRef line = s_lineForCharacter(m_font, g);
+        if (!line)
+            return false;
+        CGRect bounds = CTLineGetImageBounds(line, nullptr);
+        const CGFloat width = CTLineGetTypographicBounds(line, nullptr, nullptr, nullptr);
+        CFRelease(line);
+        if (width <= 0 && bounds.size.width <= 0)
+            return false;
+        if (width > bounds.size.width)
+            bounds.size.width = width;
+        rec.width = static_cast<UT_sint32>(pG->ftluD(bounds.size.width));
+        rec.height = static_cast<UT_sint32>(pG->ftluD(bounds.size.height));
+        rec.left = static_cast<UT_sint32>(pG->ftluD(bounds.origin.x));
+        rec.top = static_cast<UT_sint32>(pG->ftluD(bounds.origin.y + bounds.size.height));
+        return true;
+    }
     CGRect bounds = CGRectNull;
     CTFontGetBoundingRectsForGlyphs((CTFontRef)m_font, kCTFontOrientationHorizontal, glyphs, &bounds, 1);
     rec.width = static_cast<UT_sint32>(pG->ftluD(bounds.size.width));

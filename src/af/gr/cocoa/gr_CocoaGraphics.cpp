@@ -735,6 +735,9 @@ UT_sint32 GR_CocoaGraphics::measureUnRemappedChar(const UT_UCS4Char c, UT_uint32
     NSFont* font = m_pFont->getNSFont();
     if (!font)
         return 0;
+    /* CTFont maps one UTF-16 unit. Above U+FFFF that is a surrogate, not the character. */
+    if (c > 0xFFFF)
+        return static_cast<UT_uint32>(lrint(ftluD(m_pFont->advanceOfCharacter(c))));
     UT_UCS2Char units[2];
     const int count = UT_Unicode::UCS4_to_UTF16(c, units, false);
     if (count <= 0)

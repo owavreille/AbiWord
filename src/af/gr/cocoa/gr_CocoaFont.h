@@ -56,6 +56,8 @@ public:
     void getCoverage(UT_NumberVector& coverage) const;
 
     virtual UT_sint32 measureUnremappedCharForCache(UT_UCS4Char cChar) const override;
+    /* Width in font points. A supplementary character is one scalar, not two UTF-16 units. */
+    CGFloat advanceOfCharacter(UT_UCS4Char c) const;
     //
     // UT_Rect of glyph in Logical units.
     // rec.left = bearing Left (distance from origin to start)
