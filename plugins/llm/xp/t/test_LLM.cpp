@@ -54,6 +54,7 @@ int main()
 	expect_eq(abi_llm_request_url(openai), "https://api.openai.com/v1/chat/completions", "l'adresse OpenAI");
 	const std::string openaiBody = abi_llm_request_json(openai, "Il dit \"bonjour\"\npuis part.");
 	expect_has(openaiBody, "\"model\":\"gpt-4o-mini\"", "le corps OpenAI nomme le modele");
+	expect_has(openaiBody, "\"stream\":false", "le corps OpenAI/Ollama desactive le streaming");
 	expect_has(openaiBody, "Il dit \\\"bonjour\\\"\\npuis part.", "les guillemets et le retour sont echappes");
 	expect(openaiBody.find("secret") == std::string::npos, "la cle n'est pas dans le corps OpenAI");
 
@@ -68,7 +69,7 @@ int main()
 	anthropic.provider = "anthropic";
 	const std::string anthropicBody = abi_llm_request_json(anthropic, "Texte");
 	expect_has(anthropicBody, "\"model\":\"claude-3-5-haiku-latest\"", "le modele Anthropic");
-	expect_has(anthropicBody, "\"max_tokens\":2048", "Anthropic limite la reponse");
+	expect_has(anthropicBody, "\"max_tokens\":4096", "Anthropic limite la reponse a 4096 jetons");
 	expect_has(anthropicBody, "\"system\":", "Anthropic recoit la consigne systeme");
 	expect(anthropicBody.find("\"role\":\"system\"") == std::string::npos, "Anthropic n'utilise pas le role systeme d'OpenAI");
 
@@ -79,6 +80,7 @@ int main()
 		  "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",
 		  "Gemini place le modele dans l'adresse sans exposer la cle");
 	const std::string geminiBody = abi_llm_request_json(gemini, "Suite");
+	expect_has(geminiBody, "\"system_instruction\":{\"parts\":[{\"text\":", "Gemini utilise system_instruction");
 	expect_has(geminiBody, "\"contents\":[{\"parts\":[{\"text\":", "le corps Gemini");
 	expect(geminiBody.find("clef") == std::string::npos, "la cle Gemini reste hors du corps");
 
@@ -87,6 +89,14 @@ int main()
 	geminiModel.model = "gemini-2.5-pro";
 	geminiModel.endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent";
 	expect_has(abi_llm_request_url(geminiModel), "models/gemini-2.5-pro:generateContent", "un modele Gemini remplace l'adresse officielle");
+
+	ABI_LLM_Settings geminiPrefix;
+	geminiPrefix.provider = "gemini";
+	geminiPrefix.model = "gemini-2.0-flash";
+	geminiPrefix.endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-lite:generateContent";
+	expect_eq(abi_llm_request_url(geminiPrefix),
+		  "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",
+		  "un prefixe de modele Gemini ne trompe plus la detection d'URL");
 
 	ABI_LLM_Result openaiAnswer = abi_llm_interpret(200,
 		"{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"Bonjour\"}}]}");
@@ -146,6 +156,39 @@ int main()
 	ABI_LLM_Result emptyAnswer = abi_llm_interpret(200, "{}");
 	expect(!emptyAnswer.ok, "une reponse sans texte est refusee");
 	expect_eq(emptyAnswer.error, "Le modele n'a pas renvoye de texte.", "l'absence de texte est expliquee");
+
+	ABI_LLM_Result geminiGrounding = abi_llm_interpret(200,
+		"{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Reponse utile\"}]},\"groundingMetadata\":{\"searchEntryPoint\":{\"text\":\"Bruit\"}}}]}");
+	expect(geminiGrounding.ok, "Gemini avec groundingMetadata est accepte");
+	expect_eq(geminiGrounding.text, "Reponse utile", "groundingMetadata n'est pas concatene au texte");
+
+	ABI_LLM_Result anthropicThinking = abi_llm_interpret(200,
+		"{\"content\":[{\"type\":\"thinking\",\"text\":\"Interne\"},{\"type\":\"text\",\"text\":\"Final\"}]}");
+	expect(anthropicThinking.ok, "Anthropic avec bloc thinking est accepte");
+	expect_eq(anthropicThinking.text, "Final", "le bloc thinking Anthropic est ignore");
+
+	ABI_LLM_Result ollamaNative = abi_llm_interpret(200,
+		"{\"message\":{\"role\":\"assistant\",\"content\":\"Bonjour Ollama\"}}");
+	expect(ollamaNative.ok, "Ollama /api/chat natif est accepte");
+	expect_eq(ollamaNative.text, "Bonjour Ollama", "le texte Ollama /api/chat est extrait");
+
+	ABI_LLM_Result nulStripped = abi_llm_interpret(200,
+		"{\"content\":\"ab\\u0000cd\"}");
+	expect(nulStripped.ok, "un caractere NUL echappe est filtre");
+	expect_eq(nulStripped.text, "abcd", "NUL ne tronque plus la reponse");
+
+	ABI_LLM_Result truncatedJson = abi_llm_interpret(200,
+		"{\"choices\":[{\"message\":{\"content\":\"tronque");
+	expect(!truncatedJson.ok, "un JSON tronque est rejete");
+
+	ABI_LLM_Result redirect302 = abi_llm_interpret(302, "Moved Temporarily");
+	expect(!redirect302.ok, "une redirection HTTP 3xx est traitee comme erreur");
+	expect_has(redirect302.error, "HTTP 302 : Moved Temporarily", "l'extrait HTTP non-JSON est conserve");
+
+	ABI_LLM_Result refusal = abi_llm_interpret(200,
+		"{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":null,\"refusal\":\"Demande refusee\"}}]}");
+	expect(!refusal.ok, "un refus OpenAI n'est pas insere comme texte");
+	expect_eq(refusal.error, "Demande refusee", "le motif de refus OpenAI est remonte");
 
 	if (g_failures != 0)
 	{

@@ -38,6 +38,7 @@
 
 #ifdef TOOLKIT_GTK_ALL
 #include <gtk/gtk.h>
+#include "xap_UnixFrameImpl.h"
 #endif
 
 #if !defined(TOOLKIT_WIN) && defined(HAVE_LIBSECRET)
@@ -49,6 +50,9 @@
 #include <wincrypt.h>
 #ifndef CRYPTPROTECT_UI_FORBIDDEN
 #define CRYPTPROTECT_UI_FORBIDDEN 0x1
+#endif
+#ifndef LOAD_LIBRARY_SEARCH_SYSTEM32
+#define LOAD_LIBRARY_SEARCH_SYSTEM32 0x00000800
 #endif
 #include "xap_Win32FrameImpl.h"
 #endif
@@ -65,11 +69,16 @@ ABI_PLUGIN_DECLARE("LLM")
 
 namespace {
 
-const char * MENU_LABEL_FR = "Assistant &LLM";
-const char * MENU_LABEL_EN = "&LLM Assistant";
+const char * MENU_LABEL_FR = "Assistant &LLM (configurer)";
+const char * MENU_LABEL_EN = "&LLM Assistant (Configure)";
 const char * MENU_TOOLTIP_FR = "Configurer le fournisseur, le mod\xc3\xa8le et la cl\xc3\xa9";
 const char * MENU_TOOLTIP_EN = "Configure the provider, model, and API key";
+const char * MENU_ASK_LABEL_FR = "Demander \xc3\xa0 l'assistant LL&M";
+const char * MENU_ASK_LABEL_EN = "Ask LL&M Assistant";
+const char * MENU_ASK_TOOLTIP_FR = "Envoyer une demande \xc3\xa0 l'assistant LLM";
+const char * MENU_ASK_TOOLTIP_EN = "Send a request to the LLM assistant";
 const char * g_registered_menu_label = nullptr;
+const char * g_registered_ask_menu_label = nullptr;
 const char * CONFIG_METHOD = "llmConfigureAction";
 const char * ASK_METHOD = "llmAskAction";
 const char * STANDARD_TOOLBAR = "FileEditOps";
@@ -80,14 +89,35 @@ const char * KEY_MODEL = "model";
 const char * KEY_API = "api-key";
 const char * KEY_PROMPT = "prompt";
 
+void secure_wipe(std::string & s)
+{
+	if (s.empty())
+		return;
+	volatile unsigned char * p = reinterpret_cast<volatile unsigned char *>(&s[0]);
+	for (std::size_t i = 0; i < s.size(); ++i)
+		p[i] = 0;
+	s.clear();
+}
+
+#ifdef TOOLKIT_WIN
+void secure_wipe_w(std::wstring & s)
+{
+	if (s.empty())
+		return;
+	volatile wchar_t * p = &s[0];
+	for (std::size_t i = 0; i < s.size(); ++i)
+		p[i] = 0;
+	s.clear();
+}
+#endif
+
 struct PendingInsert
 {
 	FV_View * view;
-	PT_DocPosition start;
-	PT_DocPosition end;
-	bool replace;
+	PD_Document * doc;
 	std::string text;
 	std::string error;
+	bool cancelled;
 };
 
 std::atomic<bool> g_busy(false);
@@ -183,16 +213,20 @@ bool hex_decode(const std::string & hex, std::vector<BYTE> & out)
 	return true;
 }
 
-std::string protect_api_key(const std::string & plain)
+std::string protect_api_key(const std::string & plain, bool & protectedOk)
 {
+	protectedOk = false;
 	if (plain.empty())
+	{
+		protectedOk = true;
 		return std::string();
+	}
 
 	typedef BOOL (WINAPI * CryptProtectDataFn)(
 		DATA_BLOB *, LPCWSTR, DATA_BLOB *, PVOID,
 		CRYPTPROTECT_PROMPTSTRUCT *, DWORD, DATA_BLOB *);
 
-	HMODULE crypt32 = LoadLibraryW(L"crypt32.dll");
+	HMODULE crypt32 = LoadLibraryExW(L"crypt32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
 	if (!crypt32)
 		return plain;
 	CryptProtectDataFn fn = reinterpret_cast<CryptProtectDataFn>(
@@ -216,6 +250,7 @@ std::string protect_api_key(const std::string & plain)
 	{
 		encoded = std::string(DPAPI_PREFIX) + hex_encode(outBlob.pbData, outBlob.cbData);
 		LocalFree(outBlob.pbData);
+		protectedOk = true;
 	}
 	FreeLibrary(crypt32);
 	return encoded;
@@ -241,7 +276,7 @@ std::string unprotect_api_key(const std::string & stored, bool & wasPlaintext)
 		DATA_BLOB *, LPWSTR *, DATA_BLOB *, PVOID,
 		CRYPTPROTECT_PROMPTSTRUCT *, DWORD, DATA_BLOB *);
 
-	HMODULE crypt32 = LoadLibraryW(L"crypt32.dll");
+	HMODULE crypt32 = LoadLibraryExW(L"crypt32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
 	if (!crypt32)
 		return std::string();
 	CryptUnprotectDataFn fn = reinterpret_cast<CryptUnprotectDataFn>(
@@ -357,8 +392,9 @@ ABI_LLM_Settings load_settings()
 	settings.apiKey = unprotect_api_key(storedKey, migratePlaintext);
 	if (migratePlaintext && prefs && !settings.apiKey.empty())
 	{
-		const std::string protectedKey = protect_api_key(settings.apiKey);
-		if (protectedKey != storedKey)
+		bool protectedOk = false;
+		const std::string protectedKey = protect_api_key(settings.apiKey, protectedOk);
+		if (protectedOk && protectedKey != storedKey)
 		{
 			prefs->setValue(KEY_API, protectedKey);
 			if (XAP_Prefs * root = XAP_App::getApp()->getPrefs())
@@ -389,17 +425,18 @@ ABI_LLM_Settings load_settings()
 	return settings;
 }
 
-void save_settings(const ABI_LLM_Settings & settings)
+bool save_settings(const ABI_LLM_Settings & settings)
 {
 	XAP_PrefsScheme * prefs = scheme();
 	XAP_Prefs * root = XAP_App::getApp()->getPrefs();
 	if (!prefs || !root)
-		return;
+		return true;
 	prefs->setValue(KEY_PROVIDER, settings.provider);
 	prefs->setValue(KEY_ENDPOINT, settings.endpoint);
 	prefs->setValue(KEY_MODEL, settings.model);
+	bool storedSecurely = true;
 #ifdef TOOLKIT_WIN
-	prefs->setValue(KEY_API, protect_api_key(settings.apiKey));
+	prefs->setValue(KEY_API, protect_api_key(settings.apiKey, storedSecurely));
 #elif defined(HAVE_LIBSECRET)
 	if (settings.apiKey.empty())
 	{
@@ -412,38 +449,115 @@ void save_settings(const ABI_LLM_Settings & settings)
 	}
 	else
 	{
+		storedSecurely = false;
 		prefs->setValue(KEY_API, settings.apiKey);
 	}
 #else
+	if (!settings.apiKey.empty())
+		storedSecurely = false;
 	prefs->setValue(KEY_API, settings.apiKey);
 #endif
 	prefs->setValue(KEY_PROMPT, settings.prompt);
 	root->savePrefsFile();
+	return storedSecurely;
 }
 
-std::string document_text(FV_View * view)
+void append_capped_utf8(std::string & out, const std::string & chunk, std::size_t maxBytes, bool & truncated)
 {
+	if (truncated || chunk.empty())
+		return;
+	if (out.size() + chunk.size() <= maxBytes)
+	{
+		out += chunk;
+		return;
+	}
+	std::size_t avail = maxBytes - out.size();
+	// Back off to a valid UTF-8 character boundary.
+	while (avail > 0 && (static_cast<unsigned char>(chunk[avail]) & 0xC0) == 0x80)
+		--avail;
+	out.append(chunk, 0, avail);
+	truncated = true;
+}
+
+std::string extract_context_text(FV_View * view, bool & fromSelection, bool & truncated)
+{
+	fromSelection = false;
+	truncated = false;
 	PD_Document * doc = view ? view->getDocument() : nullptr;
 	pt_PieceTable * table = doc ? doc->getPieceTable() : nullptr;
 	if (!table)
 		return std::string();
+
+	const std::size_t kMaxContextBytes = 64 * 1024;
+	const bool useSelection = view && !view->isSelectionEmpty();
+	PT_DocPosition selMin = 0;
+	PT_DocPosition selMax = 0;
+	if (useSelection)
+	{
+		const PT_DocPosition a = view->getSelectionAnchor();
+		const PT_DocPosition b = view->getPoint();
+		selMin = (a < b) ? a : b;
+		selMax = (a < b) ? b : a;
+		fromSelection = (selMax > selMin);
+	}
+
 	std::string text;
 	bool started = false;
-	for (pf_Frag * frag = table->getFragments().getFirst(); frag; frag = frag->getNext())
+	bool inHdrFtr = false;
+	for (pf_Frag * frag = table->getFragments().getFirst(); frag && !truncated; frag = frag->getNext())
 	{
 		if (frag->getType() == pf_Frag::PFT_Strux)
 		{
 			const PTStruxType kind = static_cast<const pf_Frag_Strux *>(frag)->getStruxType();
+			if (kind == PTX_SectionHdrFtr)
+			{
+				inHdrFtr = true;
+				continue;
+			}
+			if (kind == PTX_Section)
+			{
+				inHdrFtr = false;
+			}
+			if (!fromSelection && inHdrFtr)
+				continue;
+			const PT_DocPosition fpos = frag->getPos();
+			if (fromSelection && (fpos < selMin || fpos >= selMax))
+				continue;
 			const bool boundary = kind == PTX_Block || kind == PTX_Section
-				|| kind == PTX_SectionHdrFtr || kind == PTX_SectionFootnote
+				|| kind == PTX_SectionFootnote
 				|| kind == PTX_SectionEndnote || kind == PTX_SectionAnnotation;
 			if (started && boundary)
-				text.push_back('\n');
+				append_capped_utf8(text, "\n", kMaxContextBytes, truncated);
 		}
 		else if (frag->getType() == pf_Frag::PFT_Text)
 		{
-			text += static_cast<const pf_Frag_Text *>(frag)->toString();
-			started = true;
+			if (!fromSelection && inHdrFtr)
+				continue;
+			const PT_DocPosition fpos = frag->getPos();
+			const PT_DocPosition flen = frag->getLength();
+			if (flen == 0)
+				continue;
+			if (fromSelection)
+			{
+				if (fpos + flen <= selMin || fpos >= selMax)
+					continue;
+				const PT_DocPosition clipStart = (selMin > fpos) ? (selMin - fpos) : 0;
+				const PT_DocPosition clipEnd = (selMax < fpos + flen) ? (selMax - fpos) : flen;
+				if (clipEnd <= clipStart)
+					continue;
+				const UT_UCS4Char * raw = table->getPointer(static_cast<const pf_Frag_Text *>(frag)->getBufIndex());
+				if (raw)
+				{
+					UT_UTF8String utf8(raw + clipStart, static_cast<size_t>(clipEnd - clipStart));
+					append_capped_utf8(text, std::string(utf8.utf8_str(), utf8.byteLength()), kMaxContextBytes, truncated);
+					started = true;
+				}
+			}
+			else
+			{
+				append_capped_utf8(text, static_cast<const pf_Frag_Text *>(frag)->toString(), kMaxContextBytes, truncated);
+				started = true;
+			}
 		}
 	}
 	return text;
@@ -455,9 +569,18 @@ bool has_document_text(FV_View * view)
 	pt_PieceTable * table = doc ? doc->getPieceTable() : nullptr;
 	if (!table)
 		return false;
+	bool inHdrFtr = false;
 	for (pf_Frag * frag = table->getFragments().getFirst(); frag; frag = frag->getNext())
 	{
-		if (frag->getType() == pf_Frag::PFT_Text && frag->getLength() > 0)
+		if (frag->getType() == pf_Frag::PFT_Strux)
+		{
+			const PTStruxType kind = static_cast<const pf_Frag_Strux *>(frag)->getStruxType();
+			if (kind == PTX_SectionHdrFtr)
+				inHdrFtr = true;
+			else if (kind == PTX_Section)
+				inHdrFtr = false;
+		}
+		else if (!inHdrFtr && frag->getType() == pf_Frag::PFT_Text && frag->getLength() > 0)
 			return true;
 	}
 	return false;
@@ -467,6 +590,7 @@ void tell(XAP_Frame * frame, const std::string & message)
 {
 	if (!frame)
 		return;
+	ModalGuard modalGuard;
 	frame->showMessageBox(message.c_str(), XAP_Dialog_MessageBox::b_O, XAP_Dialog_MessageBox::a_OK);
 }
 
@@ -529,16 +653,16 @@ void insert_proposal_page(FV_View * view, const std::string & proposal)
 	document->endUserAtomicGlob();
 }
 
-FV_View * live_view(FV_View * candidate)
+FV_View * live_view(FV_View * candidate, PD_Document * expectedDoc)
 {
 	XAP_App * app = XAP_App::getApp();
-	if (!app || !candidate)
+	if (!app || !candidate || !expectedDoc)
 		return nullptr;
 	const int count = app->getFrameCount();
 	for (int i = 0; i < count; ++i)
 	{
 		XAP_Frame * frame = app->getFrame(i);
-		if (frame && frame->getCurrentView() == candidate)
+		if (frame && frame->getCurrentView() == candidate && candidate->getDocument() == expectedDoc)
 			return candidate;
 	}
 	return nullptr;
@@ -546,10 +670,18 @@ FV_View * live_view(FV_View * candidate)
 
 void apply_pending(PendingInsert * pending)
 {
-	FV_View * view = live_view(pending->view);
+	FV_View * view = live_view(pending->view, pending->doc);
 	XAP_Frame * frame = view
 		? static_cast<XAP_Frame *>(view->getParentData())
 		: (XAP_App::getApp() ? XAP_App::getApp()->getLastFocussedFrame() : nullptr);
+	if (pending->cancelled)
+	{
+		if (frame)
+			frame->setStatusMessage(tr_utf8("LLM Assistant: cancelled.", "Assistant LLM : annul\xc3\xa9."));
+		delete pending;
+		g_busy.store(false);
+		return;
+	}
 	if (frame)
 		frame->setStatusMessage("");
 	if (view && pending->error.empty())
@@ -559,7 +691,7 @@ void apply_pending(PendingInsert * pending)
 			ModalGuard modalGuard;
 			accepted = review_proposal(frame, pending->text);
 		}
-		view = live_view(pending->view);
+		view = live_view(pending->view, pending->doc);
 		frame = view ? static_cast<XAP_Frame *>(view->getParentData()) : nullptr;
 		if (accepted && view)
 		{
@@ -586,6 +718,8 @@ void apply_pending(PendingInsert * pending)
 
 void on_timer(UT_Worker *)
 {
+	if (g_modal_depth.load() > 0)
+		return;
 	PendingInsert * pending = g_ready.exchange(nullptr);
 	if (!pending)
 		return;
@@ -597,10 +731,11 @@ void on_timer(UT_Worker *)
 void request_thread(ABI_LLM_Settings settings, std::string documentText, PendingInsert * pending)
 {
 	ABI_LLM_Result result = abi_llm_complete(settings, documentText);
+	secure_wipe(settings.apiKey);
 	if (abi_llm_stop_requested.load())
 	{
-		delete pending;
-		g_busy.store(false);
+		pending->cancelled = true;
+		g_ready.store(pending);
 		return;
 	}
 	if (result.ok)
@@ -612,18 +747,26 @@ void request_thread(ABI_LLM_Settings settings, std::string documentText, Pending
 
 #ifdef TOOLKIT_GTK_ALL
 
+GtkWindow * gtk_parent_window(XAP_Frame * frame)
+{
+	if (!frame || !frame->getFrameImpl())
+		return nullptr;
+	GtkWidget * top = static_cast<XAP_UnixFrameImpl *>(frame->getFrameImpl())->getTopLevelWindow();
+	return (top && GTK_IS_WINDOW(top)) ? GTK_WINDOW(top) : nullptr;
+}
+
 std::string gtk_entry_text(GtkWidget * entry)
 {
 	const char * text = gtk_entry_get_text(GTK_ENTRY(entry));
 	return text ? std::string(text) : std::string();
 }
 
-bool ask_settings(XAP_Frame * /*frame*/, ABI_LLM_Settings & settings)
+bool ask_settings(XAP_Frame * frame, ABI_LLM_Settings & settings)
 {
 	GtkWidget * dialog = gtk_dialog_new_with_buttons(
 		tr_utf8("LLM Assistant", "Assistant LLM"),
-		nullptr,
-		static_cast<GtkDialogFlags>(GTK_DIALOG_MODAL),
+		gtk_parent_window(frame),
+		static_cast<GtkDialogFlags>(GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT),
 		tr_utf8("Cancel", "Annuler"), GTK_RESPONSE_CANCEL,
 		tr_utf8("Save", "Enregistrer"), GTK_RESPONSE_ACCEPT,
 		nullptr);
@@ -657,11 +800,16 @@ bool ask_settings(XAP_Frame * /*frame*/, ABI_LLM_Settings & settings)
 		gtk_grid_attach(GTK_GRID(grid), entries[i], 1, i, 1, 1);
 	}
 	gtk_grid_attach(GTK_GRID(grid), gtk_label_new(labels[4]), 0, 4, 2, 1);
+	GtkWidget * promptScroll = gtk_scrolled_window_new(nullptr, nullptr);
+	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(promptScroll), GTK_POLICY_AUTOMATIC, GTK_POLICY_AUTOMATIC);
+	gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(promptScroll), GTK_SHADOW_IN);
+	gtk_widget_set_size_request(promptScroll, 420, 90);
 	GtkWidget * promptView = gtk_text_view_new();
+	gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(promptView), GTK_WRAP_WORD_CHAR);
 	GtkTextBuffer * buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(promptView));
 	gtk_text_buffer_set_text(buffer, settings.prompt.c_str(), -1);
-	gtk_widget_set_size_request(promptView, 420, 80);
-	gtk_grid_attach(GTK_GRID(grid), promptView, 0, 5, 2, 1);
+	gtk_container_add(GTK_CONTAINER(promptScroll), promptView);
+	gtk_grid_attach(GTK_GRID(grid), promptScroll, 0, 5, 2, 1);
 	gtk_widget_show_all(dialog);
 
 	const gint response = gtk_dialog_run(GTK_DIALOG(dialog));
@@ -683,12 +831,12 @@ bool ask_settings(XAP_Frame * /*frame*/, ABI_LLM_Settings & settings)
 	return accepted;
 }
 
-bool ask_request(XAP_Frame * /*frame*/, std::string & question)
+bool ask_request(XAP_Frame * frame, std::string & question)
 {
 	GtkWidget * dialog = gtk_dialog_new_with_buttons(
 		tr_utf8("Ask the assistant", "Demande \xc3\xa0 l'assistant"),
-		nullptr,
-		static_cast<GtkDialogFlags>(GTK_DIALOG_MODAL),
+		gtk_parent_window(frame),
+		static_cast<GtkDialogFlags>(GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT),
 		tr_utf8("Cancel", "Annuler"), GTK_RESPONSE_CANCEL,
 		tr_utf8("Send", "Envoyer"), GTK_RESPONSE_ACCEPT,
 		nullptr);
@@ -700,11 +848,16 @@ bool ask_request(XAP_Frame * /*frame*/, std::string & question)
 	gtk_widget_set_margin_bottom(box, 8);
 	gtk_container_add(GTK_CONTAINER(content), box);
 	gtk_box_pack_start(GTK_BOX(box), gtk_label_new(tr_utf8("Request", "Demande")), FALSE, FALSE, 0);
+	GtkWidget * promptScroll = gtk_scrolled_window_new(nullptr, nullptr);
+	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(promptScroll), GTK_POLICY_AUTOMATIC, GTK_POLICY_AUTOMATIC);
+	gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(promptScroll), GTK_SHADOW_IN);
+	gtk_widget_set_size_request(promptScroll, 420, 120);
 	GtkWidget * promptView = gtk_text_view_new();
+	gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(promptView), GTK_WRAP_WORD_CHAR);
 	GtkTextBuffer * buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(promptView));
 	gtk_text_buffer_set_text(buffer, question.c_str(), -1);
-	gtk_widget_set_size_request(promptView, 420, 120);
-	gtk_box_pack_start(GTK_BOX(box), promptView, TRUE, TRUE, 0);
+	gtk_container_add(GTK_CONTAINER(promptScroll), promptView);
+	gtk_box_pack_start(GTK_BOX(box), promptScroll, TRUE, TRUE, 0);
 	gtk_widget_show_all(dialog);
 
 	const gint response = gtk_dialog_run(GTK_DIALOG(dialog));
@@ -722,12 +875,12 @@ bool ask_request(XAP_Frame * /*frame*/, std::string & question)
 	return accepted;
 }
 
-bool review_proposal(XAP_Frame * /*frame*/, const std::string & proposal)
+bool review_proposal(XAP_Frame * frame, const std::string & proposal)
 {
 	GtkWidget * dialog = gtk_dialog_new_with_buttons(
 		tr_utf8("Assistant proposal", "Proposition de l'assistant"),
-		nullptr,
-		static_cast<GtkDialogFlags>(GTK_DIALOG_MODAL),
+		gtk_parent_window(frame),
+		static_cast<GtkDialogFlags>(GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT),
 		tr_utf8("Decline", "Refuser"), GTK_RESPONSE_CANCEL,
 		tr_utf8("Accept", "Accepter"), GTK_RESPONSE_ACCEPT,
 		nullptr);
@@ -798,9 +951,14 @@ std::string control_text(HWND dialog, int id)
 	std::wstring buffer(static_cast<size_t>(len) + 1, L'\0');
 	const int copied = GetWindowTextW(control, &buffer[0], len + 1);
 	if (copied <= 0)
+	{
+		secure_wipe_w(buffer);
 		return std::string();
+	}
 	buffer.resize(static_cast<size_t>(copied));
-	return narrow(buffer);
+	std::string out = narrow(buffer);
+	secure_wipe_w(buffer);
+	return out;
 }
 
 std::string to_crlf(const std::string & text)
@@ -911,7 +1069,11 @@ INT_PTR CALLBACK settings_dialog(HWND dialog, UINT message, WPARAM wparam, LPARA
 		SetDlgItemTextW(dialog, 101, widen(settings->provider).c_str());
 		SetDlgItemTextW(dialog, 102, widen(settings->endpoint).c_str());
 		SetDlgItemTextW(dialog, 103, widen(settings->model).c_str());
-		SetDlgItemTextW(dialog, 104, widen(settings->apiKey).c_str());
+		{
+			std::wstring wideKey = widen(settings->apiKey);
+			SetDlgItemTextW(dialog, 104, wideKey.c_str());
+			secure_wipe_w(wideKey);
+		}
 		SetDlgItemTextW(dialog, 105, widen(to_crlf(settings->prompt)).c_str());
 		return TRUE;
 	case WM_COMMAND:
@@ -940,7 +1102,7 @@ INT_PTR CALLBACK settings_dialog(HWND dialog, UINT message, WPARAM wparam, LPARA
 bool ask_settings(XAP_Frame * frame, ABI_LLM_Settings & settings)
 {
 	DialogTemplate dialog;
-	dialog.dword(WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME | DS_CENTER);
+	dialog.dword(WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME | DS_CENTER | DS_SETFONT);
 	dialog.dword(0);
 	dialog.word(12);
 	dialog.word(10);
@@ -950,6 +1112,8 @@ bool ask_settings(XAP_Frame * frame, ABI_LLM_Settings & settings)
 	dialog.word(0);
 	dialog.word(0);
 	dialog.wide(tr_w(L"LLM Assistant", L"Assistant LLM"));
+	dialog.word(9);
+	dialog.wide(L"Segoe UI");
 
 	const DWORD labelStyle = WS_CHILD | WS_VISIBLE;
 	const DWORD editStyle = WS_CHILD | WS_VISIBLE | WS_BORDER | WS_TABSTOP | ES_AUTOHSCROLL;
@@ -976,7 +1140,7 @@ bool ask_settings(XAP_Frame * frame, ABI_LLM_Settings & settings)
 		settings_dialog,
 		reinterpret_cast<LPARAM>(&settings));
 	if (answer == -1)
-		tell(frame, "Le dialogue Windows n'a pas pu s'ouvrir.");
+		tell(frame, tr_utf8("The Windows dialog could not open.", "Le dialogue Windows n'a pas pu s'ouvrir."));
 	return answer == IDOK;
 }
 
@@ -1015,7 +1179,7 @@ INT_PTR CALLBACK request_dialog(HWND dialog, UINT message, WPARAM wparam, LPARAM
 bool ask_request(XAP_Frame * frame, std::string & question)
 {
 	DialogTemplate dialog;
-	dialog.dword(WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME | DS_CENTER);
+	dialog.dword(WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME | DS_CENTER | DS_SETFONT);
 	dialog.dword(0);
 	dialog.word(4);
 	dialog.word(10);
@@ -1025,6 +1189,8 @@ bool ask_request(XAP_Frame * frame, std::string & question)
 	dialog.word(0);
 	dialog.word(0);
 	dialog.wide(tr_w(L"Ask the assistant", L"Demande \u00e0 l'assistant"));
+	dialog.word(9);
+	dialog.wide(L"Segoe UI");
 
 	const DWORD labelStyle = WS_CHILD | WS_VISIBLE;
 	const DWORD editStyle = WS_CHILD | WS_VISIBLE | WS_BORDER | WS_TABSTOP
@@ -1042,7 +1208,7 @@ bool ask_request(XAP_Frame * frame, std::string & question)
 		request_dialog,
 		reinterpret_cast<LPARAM>(&question));
 	if (answer == -1)
-		tell(frame, "Le dialogue Windows n'a pas pu s'ouvrir.");
+		tell(frame, tr_utf8("The Windows dialog could not open.", "Le dialogue Windows n'a pas pu s'ouvrir."));
 	return answer == IDOK;
 }
 
@@ -1113,7 +1279,7 @@ INT_PTR CALLBACK proposal_dialog(HWND dialog, UINT message, WPARAM wparam, LPARA
 bool review_proposal(XAP_Frame * frame, const std::string & proposal)
 {
 	DialogTemplate dialog;
-	dialog.dword(WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | DS_MODALFRAME | DS_CENTER);
+	dialog.dword(WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | DS_MODALFRAME | DS_CENTER | DS_SETFONT);
 	dialog.dword(0);
 	dialog.word(3);
 	dialog.word(20);
@@ -1123,6 +1289,8 @@ bool review_proposal(XAP_Frame * frame, const std::string & proposal)
 	dialog.word(0);
 	dialog.word(0);
 	dialog.wide(tr_w(L"Assistant proposal", L"Proposition de l'assistant"));
+	dialog.word(9);
+	dialog.wide(L"Segoe UI");
 
 	const DWORD pageStyle = WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | WS_TABSTOP
 		| ES_MULTILINE | ES_AUTOVSCROLL | ES_READONLY | ES_WANTRETURN;
@@ -1138,7 +1306,7 @@ bool review_proposal(XAP_Frame * frame, const std::string & proposal)
 		proposal_dialog,
 		reinterpret_cast<LPARAM>(&proposal));
 	if (answer == -1)
-		tell(frame, "Le dialogue Windows n'a pas pu s'ouvrir.");
+		tell(frame, tr_utf8("The Windows dialog could not open.", "Le dialogue Windows n'a pas pu s'ouvrir."));
 	return answer == IDOK;
 }
 
@@ -1146,19 +1314,22 @@ bool review_proposal(XAP_Frame * frame, const std::string & proposal)
 
 bool ask_settings(XAP_Frame * frame, ABI_LLM_Settings &)
 {
-	tell(frame, "Le dialogue de l'assistant existe pour GTK et Windows.");
+	tell(frame, tr_utf8("The assistant dialog is only available on GTK and Windows.",
+						"Le dialogue de l'assistant existe pour GTK et Windows."));
 	return false;
 }
 
 bool ask_request(XAP_Frame * frame, std::string &)
 {
-	tell(frame, "Le dialogue de l'assistant existe pour GTK et Windows.");
+	tell(frame, tr_utf8("The assistant dialog is only available on GTK and Windows.",
+						"Le dialogue de l'assistant existe pour GTK et Windows."));
 	return false;
 }
 
 bool review_proposal(XAP_Frame * frame, const std::string &)
 {
-	tell(frame, "Le dialogue de l'assistant existe pour GTK et Windows.");
+	tell(frame, tr_utf8("The assistant dialog is only available on GTK and Windows.",
+						"Le dialogue de l'assistant existe pour GTK et Windows."));
 	return false;
 }
 
@@ -1170,14 +1341,18 @@ bool llm_configure(AV_View *, EV_EditMethodCallData *)
 	if (!frame)
 		return false;
 	ABI_LLM_Settings settings = load_settings();
-	const ABI_LLM_Settings previous = settings;
+	ABI_LLM_Settings previous = settings;
 	bool accepted = false;
 	{
 		ModalGuard modalGuard;
 		accepted = ask_settings(frame, settings);
 	}
 	if (!accepted)
+	{
+		secure_wipe(settings.apiKey);
+		secure_wipe(previous.apiKey);
 		return true;
+	}
 	if (settings.provider != previous.provider)
 	{
 		if (settings.endpoint == previous.endpoint)
@@ -1186,7 +1361,15 @@ bool llm_configure(AV_View *, EV_EditMethodCallData *)
 			settings.model.clear();
 	}
 	abi_llm_apply_defaults(settings);
-	save_settings(settings);
+	const bool storedSecurely = save_settings(settings);
+	secure_wipe(settings.apiKey);
+	secure_wipe(previous.apiKey);
+	if (!storedSecurely)
+	{
+		tell(frame, tr_utf8(
+			"Warning: the system keyring was unavailable; the API key was saved in the user profile.",
+			"Avertissement : le trousseau syst\xc3\xa8me est indisponible ; la cl\xc3\xa9 API a \xc3\xa9t\xc3\xa9 enregistr\xc3\xa9""e dans le profil utilisateur."));
+	}
 	return true;
 }
 
@@ -1202,9 +1385,8 @@ bool start_request(FV_View * document, XAP_Frame * frame, const ABI_LLM_Settings
 
 	PendingInsert * pending = new PendingInsert();
 	pending->view = document;
-	pending->start = document->getPoint();
-	pending->end = pending->start;
-	pending->replace = false;
+	pending->doc = document->getDocument();
+	pending->cancelled = false;
 	if (!g_timer)
 		g_timer = UT_Timer::static_constructor(on_timer, nullptr);
 	if (!g_timer || g_timer->set(200) != 0)
@@ -1238,6 +1420,25 @@ bool llm_ask(AV_View * view, EV_EditMethodCallData *)
 	FV_View * document = static_cast<FV_View *>(view ? view : (frame ? frame->getCurrentView() : nullptr));
 	if (!document || !frame)
 		return false;
+	if (g_busy.load())
+	{
+		XAP_Dialog_MessageBox::tAnswer ans = XAP_Dialog_MessageBox::a_NO;
+		{
+			ModalGuard modalGuard;
+			ans = frame->showMessageBox(
+				tr_utf8("A request is already in progress. Cancel it?",
+						"Une requ\xc3\xaate est d\xc3\xa9j\xc3\xa0 en cours. Voulez-vous l'annuler ?"),
+				XAP_Dialog_MessageBox::b_YN,
+				XAP_Dialog_MessageBox::a_NO);
+		}
+		if (ans == XAP_Dialog_MessageBox::a_YES)
+		{
+			abi_llm_stop_requested.store(true);
+			frame->setStatusMessage(tr_utf8("LLM Assistant: cancelling...", "Assistant LLM : annulation..."));
+		}
+		return true;
+	}
+	PD_Document * expectedDoc = document->getDocument();
 	std::string question;
 	bool accepted = false;
 	{
@@ -1246,7 +1447,7 @@ bool llm_ask(AV_View * view, EV_EditMethodCallData *)
 	}
 	if (!accepted)
 		return true;
-	document = live_view(document);
+	document = live_view(document, expectedDoc);
 	if (!document)
 		return false;
 	frame = static_cast<XAP_Frame *>(document->getParentData());
@@ -1258,11 +1459,23 @@ bool llm_ask(AV_View * view, EV_EditMethodCallData *)
 		return true;
 	}
 	ABI_LLM_Settings settings = load_settings();
-	std::string payload = "Demande:\n";
+	bool fromSelection = false;
+	bool truncated = false;
+	const std::string contextText = extract_context_text(document, fromSelection, truncated);
+	std::string payload = tr_utf8("Request:\n", "Demande:\n");
 	payload += question;
-	payload += "\n\nDocument:\n";
-	payload += document_text(document);
-	return start_request(document, frame, settings, payload);
+	if (!contextText.empty())
+	{
+		payload += fromSelection
+			? tr_utf8("\n\nSelected text:\n", "\n\nTexte s\xc3\xa9lectionn\xc3\xa9:\n")
+			: tr_utf8("\n\nDocument:\n", "\n\nDocument:\n");
+		payload += contextText;
+		if (truncated)
+			payload += tr_utf8("\n[... truncated to 64 KB ...]", "\n[... tronqu\xc3\xa9 \xc3\xa0 64 Ko ...]");
+	}
+	const bool ok = start_request(document, frame, settings, payload);
+	secure_wipe(settings.apiKey);
+	return ok;
 }
 
 void remove_method(const char * name)
@@ -1284,12 +1497,21 @@ void add_to_menus()
 
 	XAP_Menu_Factory * factory = app->getMenuFactory();
 	g_registered_menu_label = tr_utf8(MENU_LABEL_EN, MENU_LABEL_FR);
+	g_registered_ask_menu_label = tr_utf8(MENU_ASK_LABEL_EN, MENU_ASK_LABEL_FR);
 	XAP_Menu_Id identifier = factory->addNewMenuAfter("Main", nullptr, "&Word Count", EV_MLF_Normal);
 	factory->addNewLabel(nullptr, identifier, g_registered_menu_label, tr_utf8(MENU_TOOLTIP_EN, MENU_TOOLTIP_FR));
 	EV_Menu_Action * configure = new EV_Menu_Action(
 		identifier, 0, 1, 0, 0, CONFIG_METHOD, nullptr, nullptr);
 	configure->setIconName("Menu_AbiWord_Help");
 	app->getMenuActionSet()->addAction(configure);
+
+	XAP_Menu_Id askId = factory->addNewMenuAfter("Main", nullptr, g_registered_menu_label, EV_MLF_Normal);
+	factory->addNewLabel(nullptr, askId, g_registered_ask_menu_label, tr_utf8(MENU_ASK_TOOLTIP_EN, MENU_ASK_TOOLTIP_FR));
+	EV_Menu_Action * askAction = new EV_Menu_Action(
+		askId, 0, 1, 0, 0, ASK_METHOD, nullptr, nullptr);
+	askAction->setIconName("Menu_AbiWord_Help");
+	app->getMenuActionSet()->addAction(askAction);
+
 	app->getToolbarFactory()->addIconAfter(STANDARD_TOOLBAR, AP_TOOLBAR_ID_LLM, AP_TOOLBAR_ID_ZOOM);
 	app->getToolbarFactory()->addSpacerAfter(STANDARD_TOOLBAR, AP_TOOLBAR_ID_ZOOM);
 
@@ -1308,6 +1530,9 @@ void remove_from_menus()
 	remove_method(ASK_METHOD);
 	XAP_App * app = XAP_App::getApp();
 	XAP_Menu_Factory * factory = app->getMenuFactory();
+	if (g_registered_ask_menu_label)
+		factory->removeMenuItem("Main", nullptr, g_registered_ask_menu_label);
+	g_registered_ask_menu_label = nullptr;
 	factory->removeMenuItem("Main", nullptr, g_registered_menu_label ? g_registered_menu_label : MENU_LABEL_FR);
 	g_registered_menu_label = nullptr;
 	app->getToolbarFactory()->removeSpacerBefore(STANDARD_TOOLBAR, AP_TOOLBAR_ID_LLM);
@@ -1331,7 +1556,8 @@ int abi_plugin_register(XAP_ModuleInfo * info)
 	info->version = ABI_VERSION_STRING;
 	info->author = "AbiWord";
 	info->usage = "Outils > Assistant LLM pour la configuration, bouton de la barre standard pour envoyer une demande.";
-	curl_global_init(CURL_GLOBAL_DEFAULT);
+	if (curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK)
+		return 0;
 	add_to_menus();
 	return 1;
 }
@@ -1358,7 +1584,6 @@ int abi_plugin_unregister(XAP_ModuleInfo * info)
 	delete leftover;
 	g_busy.store(false);
 	remove_from_menus();
-	curl_global_cleanup();
 	return 1;
 }
 

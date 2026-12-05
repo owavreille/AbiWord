@@ -6,6 +6,8 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include <curl/curl.h>
 
@@ -13,8 +15,21 @@
 
 namespace {
 
+void secure_wipe(std::string & s)
+{
+	if (s.empty())
+		return;
+	volatile unsigned char * p = reinterpret_cast<volatile unsigned char *>(&s[0]);
+	for (std::size_t i = 0; i < s.size(); ++i)
+		p[i] = 0;
+	s.clear();
+}
+
 void append_utf8(std::string & out, unsigned long code)
 {
+	// Drop embedded NUL bytes so C/GTK/Win32 APIs never truncate text.
+	if (code == 0)
+		return;
 	if (code < 0x80)
 	{
 		out.push_back(static_cast<char>(code));
@@ -69,6 +84,31 @@ std::string json_escape(const std::string & text)
 	return out;
 }
 
+std::string url_encode_segment(const std::string & text)
+{
+	static const char kHex[] = "0123456789ABCDEF";
+	std::string out;
+	out.reserve(text.size());
+	for (unsigned char c : text)
+	{
+		const bool safe = (c >= 'A' && c <= 'Z')
+			|| (c >= 'a' && c <= 'z')
+			|| (c >= '0' && c <= '9')
+			|| c == '-' || c == '_' || c == '.';
+		if (safe)
+		{
+			out.push_back(static_cast<char>(c));
+		}
+		else
+		{
+			out.push_back('%');
+			out.push_back(kHex[(c >> 4) & 0x0F]);
+			out.push_back(kHex[c & 0x0F]);
+		}
+	}
+	return out;
+}
+
 int hex_value(char c)
 {
 	if (c >= '0' && c <= '9')
@@ -83,10 +123,13 @@ int hex_value(char c)
 std::string json_unescape(const std::string & raw)
 {
 	std::string out;
+	out.reserve(raw.size());
 	unsigned long pending = 0;
 	for (std::size_t i = 0; i < raw.size(); ++i)
 	{
 		char c = raw[i];
+		if (c == '\0')
+			continue;
 		if (c != '\\' || i + 1 >= raw.size())
 		{
 			if (pending)
@@ -118,7 +161,7 @@ std::string json_unescape(const std::string & raw)
 				int h3 = hex_value(raw[i + 4]);
 				if (h0 >= 0 && h1 >= 0 && h2 >= 0 && h3 >= 0)
 				{
-					code = (h0 << 12) | (h1 << 8) | (h2 << 4) | h3;
+					code = static_cast<unsigned long>((h0 << 12) | (h1 << 8) | (h2 << 4) | h3);
 					i += 4;
 					break;
 				}
@@ -131,7 +174,8 @@ std::string json_unescape(const std::string & raw)
 				append_utf8(out, 0xFFFD);
 				pending = 0;
 			}
-			out.push_back(e);
+			if (e != '\0')
+				out.push_back(e);
 			continue;
 		}
 		if (pending)
@@ -160,31 +204,35 @@ std::string json_unescape(const std::string & raw)
 	return out;
 }
 
-bool read_json_string(const std::string & json, std::size_t & i, std::string & raw)
+// Strict recursive-descent JSON parser (bounded depth, rejects truncated input).
+struct JsonValue
 {
-	if (i >= json.size() || json[i] != '"')
-		return false;
-	++i;
-	raw.clear();
-	while (i < json.size())
+	enum Type { Null, Bool, Number, String, Array, Object };
+	Type type = Null;
+	std::string str;
+	std::vector<JsonValue> arr;
+	std::vector<std::pair<std::string, JsonValue>> obj;
+
+	const JsonValue * get(const char * key) const
 	{
-		if (json[i] == '\\' && i + 1 < json.size())
+		if (type != Object)
+			return nullptr;
+		// Last occurrence wins for duplicate keys.
+		for (std::size_t idx = obj.size(); idx > 0; --idx)
 		{
-			raw.push_back('\\');
-			raw.push_back(json[i + 1]);
-			i += 2;
-			continue;
+			if (obj[idx - 1].first == key)
+				return &obj[idx - 1].second;
 		}
-		if (json[i] == '"')
-		{
-			++i;
-			return true;
-		}
-		raw.push_back(json[i]);
-		++i;
+		return nullptr;
 	}
-	return true;
-}
+
+	const JsonValue * at(std::size_t index) const
+	{
+		if (type != Array || index >= arr.size())
+			return nullptr;
+		return &arr[index];
+	}
+};
 
 void skip_ws(const std::string & json, std::size_t & i)
 {
@@ -192,58 +240,348 @@ void skip_ws(const std::string & json, std::size_t & i)
 		++i;
 }
 
-std::string extract_string_values(const std::string & json, const char * key, bool concatenate)
+bool read_json_string(const std::string & json, std::size_t & i, std::string & decoded)
 {
-	std::string result;
-	std::size_t i = 0;
+	if (i >= json.size() || json[i] != '"')
+		return false;
+	++i;
+	std::string raw;
 	while (i < json.size())
 	{
-		if (json[i] != '"')
+		const char c = json[i];
+		if (c == '\\')
 		{
-			++i;
+			if (i + 1 >= json.size())
+				return false;
+			raw.push_back('\\');
+			raw.push_back(json[i + 1]);
+			i += 2;
 			continue;
 		}
-		std::string token;
-		if (!read_json_string(json, i, token))
-			break;
-		std::size_t afterKey = i;
-		skip_ws(json, afterKey);
-		if (afterKey >= json.size() || json[afterKey] != ':')
-			continue;
-		i = afterKey + 1;
-		skip_ws(json, i);
-		if (token == key && i < json.size() && json[i] == '"')
+		if (c == '"')
 		{
-			std::string raw;
-			if (!read_json_string(json, i, raw))
-				break;
-			const std::string decoded = json_unescape(raw);
-			if (concatenate)
+			++i;
+			decoded = json_unescape(raw);
+			return true;
+		}
+		if (static_cast<unsigned char>(c) < 0x20)
+			return false;
+		raw.push_back(c);
+		++i;
+	}
+	// EOF without closing quote: truncated JSON.
+	return false;
+}
+
+bool parse_json_value(const std::string & json, std::size_t & i, JsonValue & out, int depth)
+{
+	if (depth > 64)
+		return false;
+	skip_ws(json, i);
+	if (i >= json.size())
+		return false;
+
+	const char c = json[i];
+	if (c == '"')
+	{
+		out.type = JsonValue::String;
+		return read_json_string(json, i, out.str);
+	}
+	if (c == '{')
+	{
+		out.type = JsonValue::Object;
+		++i;
+		skip_ws(json, i);
+		if (i < json.size() && json[i] == '}')
+		{
+			++i;
+			return true;
+		}
+		while (i < json.size())
+		{
+			skip_ws(json, i);
+			std::string key;
+			if (!read_json_string(json, i, key))
+				return false;
+			skip_ws(json, i);
+			if (i >= json.size() || json[i] != ':')
+				return false;
+			++i;
+			JsonValue val;
+			if (!parse_json_value(json, i, val, depth + 1))
+				return false;
+			out.obj.emplace_back(std::move(key), std::move(val));
+			skip_ws(json, i);
+			if (i >= json.size())
+				return false;
+			if (json[i] == ',')
 			{
-				if (!decoded.empty())
+				++i;
+				continue;
+			}
+			if (json[i] == '}')
+			{
+				++i;
+				return true;
+			}
+			return false;
+		}
+		return false;
+	}
+	if (c == '[')
+	{
+		out.type = JsonValue::Array;
+		++i;
+		skip_ws(json, i);
+		if (i < json.size() && json[i] == ']')
+		{
+			++i;
+			return true;
+		}
+		while (i < json.size())
+		{
+			JsonValue elem;
+			if (!parse_json_value(json, i, elem, depth + 1))
+				return false;
+			out.arr.push_back(std::move(elem));
+			skip_ws(json, i);
+			if (i >= json.size())
+				return false;
+			if (json[i] == ',')
+			{
+				++i;
+				continue;
+			}
+			if (json[i] == ']')
+			{
+				++i;
+				return true;
+			}
+			return false;
+		}
+		return false;
+	}
+	if (json.compare(i, 4, "true") == 0)
+	{
+		out.type = JsonValue::Bool;
+		i += 4;
+		return true;
+	}
+	if (json.compare(i, 5, "false") == 0)
+	{
+		out.type = JsonValue::Bool;
+		i += 5;
+		return true;
+	}
+	if (json.compare(i, 4, "null") == 0)
+	{
+		out.type = JsonValue::Null;
+		i += 4;
+		return true;
+	}
+	if (c == '-' || (c >= '0' && c <= '9'))
+	{
+		out.type = JsonValue::Number;
+		if (json[i] == '-')
+			++i;
+		if (i >= json.size() || json[i] < '0' || json[i] > '9')
+			return false;
+		while (i < json.size() && json[i] >= '0' && json[i] <= '9')
+			++i;
+		if (i < json.size() && json[i] == '.')
+		{
+			++i;
+			if (i >= json.size() || json[i] < '0' || json[i] > '9')
+				return false;
+			while (i < json.size() && json[i] >= '0' && json[i] <= '9')
+				++i;
+		}
+		if (i < json.size() && (json[i] == 'e' || json[i] == 'E'))
+		{
+			++i;
+			if (i < json.size() && (json[i] == '+' || json[i] == '-'))
+				++i;
+			if (i >= json.size() || json[i] < '0' || json[i] > '9')
+				return false;
+			while (i < json.size() && json[i] >= '0' && json[i] <= '9')
+				++i;
+		}
+		return true;
+	}
+	return false;
+}
+
+bool parse_json(const std::string & json, JsonValue & root)
+{
+	std::size_t i = 0;
+	if (!parse_json_value(json, i, root, 0))
+		return false;
+	skip_ws(json, i);
+	return i == json.size();
+}
+
+void append_block(std::string & out, const std::string & block)
+{
+	if (block.empty())
+		return;
+	if (!out.empty())
+		out.push_back('\n');
+	out += block;
+}
+
+std::string extract_error_message(const JsonValue & root)
+{
+	if (const JsonValue * err = root.get("error"))
+	{
+		if (err->type == JsonValue::String && !err->str.empty())
+			return err->str;
+		if (const JsonValue * msg = err->get("message"))
+		{
+			if (msg->type == JsonValue::String && !msg->str.empty())
+				return msg->str;
+		}
+	}
+	if (const JsonValue * msg = root.get("message"))
+	{
+		if (msg->type == JsonValue::String && !msg->str.empty())
+			return msg->str;
+	}
+	return std::string();
+}
+
+std::string extract_answer_text(const JsonValue & root, std::string & refusalOut)
+{
+	// 1. OpenAI / Ollama /v1/chat/completions: choices[0].message.content
+	if (const JsonValue * choices = root.get("choices"))
+	{
+		if (const JsonValue * first = choices->at(0))
+		{
+			if (const JsonValue * msg = first->get("message"))
+			{
+				if (const JsonValue * content = msg->get("content"))
 				{
-					if (!result.empty())
-						result.push_back('\n');
-					result += decoded;
+					if (content->type == JsonValue::String && !content->str.empty())
+						return content->str;
+				}
+				if (const JsonValue * refusal = msg->get("refusal"))
+				{
+					if (refusal->type == JsonValue::String && !refusal->str.empty())
+						refusalOut = refusal->str;
 				}
 			}
-			else
+			if (const JsonValue * txt = first->get("text"))
 			{
-				result = decoded;
+				if (txt->type == JsonValue::String && !txt->str.empty())
+					return txt->str;
 			}
 		}
 	}
-	return result;
+
+	// 2. Native Ollama /api/chat: message.content
+	if (const JsonValue * msg = root.get("message"))
+	{
+		if (const JsonValue * content = msg->get("content"))
+		{
+			if (content->type == JsonValue::String && !content->str.empty())
+				return content->str;
+		}
+	}
+
+	// 3. Anthropic /v1/messages: content[*] where type == "text"
+	if (const JsonValue * content = root.get("content"))
+	{
+		if (content->type == JsonValue::Array)
+		{
+			std::string text;
+			for (const JsonValue & block : content->arr)
+			{
+				const JsonValue * blockType = block.get("type");
+				if (blockType && blockType->type == JsonValue::String && blockType->str != "text")
+					continue;
+				if (const JsonValue * t = block.get("text"))
+				{
+					if (t->type == JsonValue::String)
+						append_block(text, t->str);
+				}
+			}
+			if (!text.empty())
+				return text;
+		}
+		else if (content->type == JsonValue::String && !content->str.empty())
+		{
+			return content->str;
+		}
+	}
+
+	// 4. Gemini :generateContent: candidates[0].content.parts[*].text
+	if (const JsonValue * candidates = root.get("candidates"))
+	{
+		if (const JsonValue * first = candidates->at(0))
+		{
+			if (const JsonValue * content = first->get("content"))
+			{
+				if (const JsonValue * parts = content->get("parts"))
+				{
+					if (parts->type == JsonValue::Array)
+					{
+						std::string text;
+						for (const JsonValue & part : parts->arr)
+						{
+							if (const JsonValue * t = part.get("text"))
+							{
+								if (t->type == JsonValue::String)
+									append_block(text, t->str);
+							}
+						}
+						if (!text.empty())
+							return text;
+					}
+				}
+			}
+		}
+	}
+
+	// 5. Fallback: top-level "response" (Ollama /api/generate) or "text"
+	if (const JsonValue * resp = root.get("response"))
+	{
+		if (resp->type == JsonValue::String && !resp->str.empty())
+			return resp->str;
+	}
+	if (const JsonValue * txt = root.get("text"))
+	{
+		if (txt->type == JsonValue::String && !txt->str.empty())
+			return txt->str;
+	}
+	return std::string();
 }
 
-std::string last_string_value(const std::string & json, const char * key)
+std::string sanitize_snippet(const std::string & raw)
 {
-	return extract_string_values(json, key, false);
-}
-
-std::string all_string_values(const std::string & json, const char * key)
-{
-	return extract_string_values(json, key, true);
+	std::string out;
+	const std::size_t kMaxSnippet = 160;
+	out.reserve(kMaxSnippet);
+	bool lastSpace = true;
+	for (unsigned char c : raw)
+	{
+		if (out.size() >= kMaxSnippet)
+			break;
+		if (c == '\r' || c == '\n' || c == '\t' || c == ' ')
+		{
+			if (!lastSpace)
+			{
+				out.push_back(' ');
+				lastSpace = true;
+			}
+		}
+		else if (c >= 0x20 && c != 0x7F)
+		{
+			out.push_back(static_cast<char>(c));
+			lastSpace = false;
+		}
+	}
+	while (!out.empty() && out.back() == ' ')
+		out.pop_back();
+	return out;
 }
 
 std::string provider_key(std::string provider)
@@ -266,7 +604,7 @@ std::string default_endpoint(const ABI_LLM_Settings & settings)
 	if (provider == "gemini")
 	{
 		std::string url = "https://generativelanguage.googleapis.com/v1beta/models/";
-		url += settings.model.empty() ? "gemini-2.0-flash" : settings.model;
+		url += url_encode_segment(settings.model.empty() ? std::string("gemini-2.0-flash") : settings.model);
 		url += ":generateContent";
 		return url;
 	}
@@ -279,32 +617,42 @@ std::string request_body(const ABI_LLM_Settings & settings, const std::string & 
 	const std::string model = json_escape(settings.model);
 	const std::string content = json_escape(user);
 	const std::string system = json_escape(
-		"Tu es un assistant d'ecriture dans AbiWord. "
-		"Reponds uniquement par le texte a inserer dans le document.");
+		"You are a writing assistant in AbiWord. "
+		"Reply in the same language as the user's request, returning only the text to insert into the document.");
 	if (provider == "anthropic")
 	{
 		return std::string("{\"model\":\"") + model
-			+ "\",\"max_tokens\":2048,\"system\":\"" + system
+			+ "\",\"max_tokens\":4096,\"system\":\"" + system
 			+ "\",\"messages\":[{\"role\":\"user\",\"content\":\"" + content + "\"}]}";
 	}
 	if (provider == "gemini")
 	{
-		return std::string("{\"contents\":[{\"parts\":[{\"text\":\"")
-			+ system + "\\n\\n" + content + "\"}]}]}";
+		return std::string("{\"system_instruction\":{\"parts\":[{\"text\":\"") + system
+			+ "\"}]},\"contents\":[{\"parts\":[{\"text\":\"" + content + "\"}]}]}";
 	}
 	return std::string("{\"model\":\"") + model
-		+ "\",\"messages\":[{\"role\":\"system\",\"content\":\"" + system
+		+ "\",\"stream\":false,\"messages\":[{\"role\":\"system\",\"content\":\"" + system
 		+ "\"},{\"role\":\"user\",\"content\":\"" + content + "\"}]}";
 }
+
+struct WriteBuffer
+{
+	std::string * out;
+	bool tooLarge;
+};
 
 size_t curl_write(char * ptr, size_t size, size_t nmemb, void * userdata)
 {
 	const size_t bytes = size * nmemb;
-	auto * out = static_cast<std::string *>(userdata);
+	auto * wb = static_cast<WriteBuffer *>(userdata);
 	const size_t kMaxResponseBytes = 4 * 1024 * 1024;
-	if (bytes > kMaxResponseBytes || out->size() > kMaxResponseBytes - bytes)
+	if (!wb || !wb->out || bytes > kMaxResponseBytes || wb->out->size() > kMaxResponseBytes - bytes)
+	{
+		if (wb)
+			wb->tooLarge = true;
 		return 0;
-	out->append(ptr, bytes);
+	}
+	wb->out->append(ptr, bytes);
 	return bytes;
 }
 
@@ -312,12 +660,27 @@ std::string sanitize_header_value(const std::string & value)
 {
 	std::string clean;
 	clean.reserve(value.size());
-	for (char c : value)
+	for (unsigned char c : value)
 	{
-		if (c != '\r' && c != '\n')
-			clean.push_back(c);
+		if (c >= 0x20 && c != 0x7F)
+			clean.push_back(static_cast<char>(c));
 	}
-	return clean;
+	std::size_t start = 0;
+	while (start < clean.size() && (clean[start] == ' ' || clean[start] == '\t'))
+		++start;
+	std::size_t end = clean.size();
+	while (end > start && (clean[end - 1] == ' ' || clean[end - 1] == '\t'))
+		--end;
+	return clean.substr(start, end - start);
+}
+
+bool append_header(struct curl_slist *& headers, const char * line)
+{
+	struct curl_slist * next = curl_slist_append(headers, line);
+	if (!next)
+		return false;
+	headers = next;
+	return true;
 }
 
 int curl_abort(void * userdata, curl_off_t, curl_off_t, curl_off_t, curl_off_t)
@@ -359,11 +722,15 @@ std::string abi_llm_request_url(const ABI_LLM_Settings & incoming)
 	std::string url = settings.endpoint;
 	const std::string provider = provider_key(settings.provider);
 	if (provider == "gemini"
-		&& url.find("generativelanguage.googleapis.com") != std::string::npos
-		&& url.find(settings.model) == std::string::npos)
-		url = default_endpoint(settings);
+		&& url.find("generativelanguage.googleapis.com") != std::string::npos)
+	{
+		const std::string wanted = std::string("models/") + url_encode_segment(settings.model) + ":generateContent";
+		if (url.find(wanted) == std::string::npos)
+			url = default_endpoint(settings);
+	}
 	// Never append ?key=... to the URL: Gemini authenticates via the
 	// x-goog-api-key header, keeping the secret out of proxy/HTTP logs.
+	secure_wipe(settings.apiKey);
 	return url;
 }
 
@@ -377,6 +744,7 @@ std::string abi_llm_request_json(const ABI_LLM_Settings & incoming, const std::s
 		user += "\n\n";
 		user += documentText;
 	}
+	secure_wipe(settings.apiKey);
 	return request_body(settings, user);
 }
 
@@ -384,23 +752,41 @@ ABI_LLM_Result abi_llm_interpret(long status, const std::string & response)
 {
 	ABI_LLM_Result result;
 	result.ok = false;
-	std::string text = last_string_value(response, "content");
-	if (text.empty())
-		text = all_string_values(response, "text");
-	if (status >= 400 || text.empty())
+
+	JsonValue root;
+	const bool validJson = !response.empty() && parse_json(response, root);
+
+	if (status < 200 || status >= 300)
 	{
-		std::string message = last_string_value(response, "message");
+		std::string message = validJson ? extract_error_message(root) : std::string();
+		if (message.empty())
+			message = sanitize_snippet(response);
 		if (message.empty())
 			message = "Le modele n'a pas renvoye de texte.";
-		if (status >= 400)
-		{
-			char buf[32];
-			std::snprintf(buf, sizeof(buf), "HTTP %ld : ", status);
-			message.insert(0, buf);
-		}
+		char buf[32];
+		std::snprintf(buf, sizeof(buf), "HTTP %ld : ", status);
+		message.insert(0, buf);
 		result.error = message;
 		return result;
 	}
+
+	if (!validJson)
+	{
+		result.error = "Reponse JSON invalide ou tronquee.";
+		return result;
+	}
+
+	std::string refusal;
+	std::string text = extract_answer_text(root, refusal);
+	if (text.empty())
+	{
+		std::string message = !refusal.empty() ? refusal : extract_error_message(root);
+		if (message.empty())
+			message = "Le modele n'a pas renvoye de texte.";
+		result.error = message;
+		return result;
+	}
+
 	result.ok = true;
 	result.text = text;
 	return result;
@@ -414,65 +800,81 @@ ABI_LLM_Result abi_llm_complete(const ABI_LLM_Settings & incoming, const std::st
 	abi_llm_apply_defaults(settings);
 	settings.apiKey = sanitize_header_value(settings.apiKey);
 	const std::string provider = provider_key(settings.provider);
-	ABI_LLM_Settings urlSettings = settings;
-	if (provider == "gemini")
-		urlSettings.apiKey.clear();
-	const std::string url = abi_llm_request_url(urlSettings);
+	const std::string url = abi_llm_request_url(settings);
 	const std::string body = abi_llm_request_json(settings, documentText);
 	std::string response;
+	WriteBuffer wb{&response, false};
 	char errorBuffer[CURL_ERROR_SIZE];
 	errorBuffer[0] = '\0';
 
 	CURL * curl = curl_easy_init();
 	if (!curl)
 	{
+		secure_wipe(settings.apiKey);
 		result.error = "libcurl n'a pas pu demarrer.";
 		return result;
 	}
 
 	struct curl_slist * headers = nullptr;
-	headers = curl_slist_append(headers, "Content-Type: application/json");
+	bool headersOk = append_header(headers, "Content-Type: application/json")
+		&& append_header(headers, "Expect:");
 	std::string auth;
 	std::string anthropicKey;
 	std::string geminiKey;
-	if (provider == "anthropic")
+	if (headersOk && provider == "anthropic")
 	{
-		headers = curl_slist_append(headers, "anthropic-version: 2023-06-01");
-		if (!settings.apiKey.empty())
+		headersOk = append_header(headers, "anthropic-version: 2023-06-01");
+		if (headersOk && !settings.apiKey.empty())
 		{
 			anthropicKey = "x-api-key: " + settings.apiKey;
-			headers = curl_slist_append(headers, anthropicKey.c_str());
+			headersOk = append_header(headers, anthropicKey.c_str());
 		}
 	}
-	else if (provider == "gemini")
+	else if (headersOk && provider == "gemini")
 	{
 		if (!settings.apiKey.empty())
 		{
 			geminiKey = "x-goog-api-key: " + settings.apiKey;
-			headers = curl_slist_append(headers, geminiKey.c_str());
+			headersOk = append_header(headers, geminiKey.c_str());
 		}
 	}
-	else if (!settings.apiKey.empty())
+	else if (headersOk && !settings.apiKey.empty())
 	{
 		auth = "Authorization: Bearer " + settings.apiKey;
-		headers = curl_slist_append(headers, auth.c_str());
+		headersOk = append_header(headers, auth.c_str());
+	}
+
+	if (!headersOk)
+	{
+		curl_slist_free_all(headers);
+		curl_easy_cleanup(curl);
+		secure_wipe(auth);
+		secure_wipe(anthropicKey);
+		secure_wipe(geminiKey);
+		secure_wipe(settings.apiKey);
+		result.error = "Allocation des en-tetes HTTP impossible.";
+		return result;
 	}
 
 	curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
 	curl_easy_setopt(curl, CURLOPT_POST, 1L);
 	curl_easy_setopt(curl, CURLOPT_POSTFIELDS, body.c_str());
-	curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE, static_cast<long>(body.size()));
+	curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE_LARGE, static_cast<curl_off_t>(body.size()));
 	curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
 	curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, curl_write);
-	curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
+	curl_easy_setopt(curl, CURLOPT_WRITEDATA, &wb);
 	curl_easy_setopt(curl, CURLOPT_ERRORBUFFER, errorBuffer);
 	curl_easy_setopt(curl, CURLOPT_USERAGENT, "AbiWord-LLM");
 	curl_easy_setopt(curl, CURLOPT_TIMEOUT, 120L);
 	curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 15L);
+	curl_easy_setopt(curl, CURLOPT_LOW_SPEED_LIMIT, 1L);
+	curl_easy_setopt(curl, CURLOPT_LOW_SPEED_TIME, 60L);
 	curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
 	curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 0L);
 #ifdef CURLOPT_PROTOCOLS_STR
 	curl_easy_setopt(curl, CURLOPT_PROTOCOLS_STR, "http,https");
+#elif defined(CURLOPT_PROTOCOLS)
+	curl_easy_setopt(curl, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
 #endif
 #if defined(_WIN32) && defined(CURLSSLOPT_NATIVE_CA)
 	curl_easy_setopt(curl, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA);
@@ -486,10 +888,19 @@ ABI_LLM_Result abi_llm_complete(const ABI_LLM_Settings & incoming, const std::st
 	curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
 	curl_slist_free_all(headers);
 	curl_easy_cleanup(curl);
+	secure_wipe(auth);
+	secure_wipe(anthropicKey);
+	secure_wipe(geminiKey);
+	secure_wipe(settings.apiKey);
 
 	if (abi_llm_stop_requested)
 	{
 		result.error = "Requete interrompue.";
+		return result;
+	}
+	if (wb.tooLarge)
+	{
+		result.error = "Reponse trop volumineuse (> 4 Mo).";
 		return result;
 	}
 	if (code != CURLE_OK)

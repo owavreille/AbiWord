@@ -29,10 +29,10 @@ TESTS = test_llm
 test_llm_CPPFLAGS = \
 	-DHAVE_CONFIG_H \
 	-I$(srcdir)/xp \
-	$(LLM_CFLAGS)
+	$(LLM_CURL_CFLAGS)
 
 test_llm_LDADD = \
-	$(LLM_LIBS)
+	$(LLM_CURL_LIBS)
 
 test_llm_SOURCES = \
 	xp/ABI_LLM_Client.cpp \
