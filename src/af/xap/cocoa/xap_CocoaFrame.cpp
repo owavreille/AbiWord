@@ -49,6 +49,17 @@
 #include "gr_CoreGraphicsUtils.h"
 #include "xap_Dlg_Zoom.h"
 
+static void cocoa_set_zoom_percent(XAP_Frame * frame, UT_uint32 next)
+{
+	if (next < XAP_DLG_ZOOM_MINIMUM_ZOOM)
+		next = XAP_DLG_ZOOM_MINIMUM_ZOOM;
+	if (next > XAP_DLG_ZOOM_MAXIMUM_ZOOM)
+		next = XAP_DLG_ZOOM_MAXIMUM_ZOOM;
+	if (next == frame->getZoomPercentage() && frame->getZoomType() == XAP_Frame::z_PERCENT)
+		return;
+	frame->setZoomType(XAP_Frame::z_PERCENT);
+	frame->quickZoom(next);
+}
 
 @implementation XAP_CocoaNSView
 - (id)initWith:(XAP_Frame *)frame andFrame:(NSRect)windowFrame andName:(NSString*)name
@@ -329,6 +340,20 @@
 	if (!pAV_View)
 		return;
 
+	if (([theEvent modifierFlags] & NSEventModifierFlagCommand) != 0) {
+		CGFloat deltaY = [theEvent scrollingDeltaY];
+		if (![theEvent hasPreciseScrollingDeltas])
+			deltaY *= 10.0;
+		int step = static_cast<int>(deltaY >= 0 ? deltaY + 0.5 : deltaY - 0.5);
+		if (step == 0)
+			return;
+		int next = static_cast<int>(m_pFrame->getZoomPercentage()) + step;
+		if (next < 0)
+			next = 0;
+		cocoa_set_zoom_percent(m_pFrame, static_cast<UT_uint32>(next));
+		return;
+	}
+
 	CGFloat deltaX = [theEvent scrollingDeltaX];
 	CGFloat deltaY = [theEvent scrollingDeltaY];
 	if (![theEvent hasPreciseScrollingDeltas]) {
@@ -365,16 +390,22 @@
 	double factor = 1.0 + [theEvent magnification];
 	if (factor < 0.1)
 		factor = 0.1;
-	UT_uint32 current = m_pFrame->getZoomPercentage();
-	UT_uint32 next = static_cast<UT_uint32>(current * factor + 0.5);
-	if (next < XAP_DLG_ZOOM_MINIMUM_ZOOM)
-		next = XAP_DLG_ZOOM_MINIMUM_ZOOM;
-	if (next > XAP_DLG_ZOOM_MAXIMUM_ZOOM)
-		next = XAP_DLG_ZOOM_MAXIMUM_ZOOM;
-	if (next == current)
+	UT_uint32 next = static_cast<UT_uint32>(m_pFrame->getZoomPercentage() * factor + 0.5);
+	cocoa_set_zoom_percent(m_pFrame, next);
+}
+
+- (void)smartMagnifyWithEvent:(NSEvent *)theEvent
+{
+	UT_UNUSED(theEvent);
+	if (!m_pFrame)
 		return;
-	m_pFrame->setZoomType(XAP_Frame::z_PERCENT);
-	m_pFrame->quickZoom(next);
+	if (m_pFrame->getZoomType() == XAP_Frame::z_PAGEWIDTH) {
+		m_pFrame->setZoomType(XAP_Frame::z_100);
+		m_pFrame->quickZoom(100);
+		return;
+	}
+	m_pFrame->setZoomType(XAP_Frame::z_PAGEWIDTH);
+	m_pFrame->quickZoom();
 }
 
 @end
