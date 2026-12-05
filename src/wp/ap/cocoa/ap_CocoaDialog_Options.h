@@ -154,6 +154,8 @@ protected:
 	// not implemented
 	virtual bool _gatherViewCursorBlink(void) { return true; }
 	virtual void _setViewCursorBlink(const bool) {}
+	virtual bool _gatherViewShowToolbar(UT_uint32) { return true; }
+	virtual void _setViewShowToolbar(UT_uint32, bool) {}
 
 	// Application Startup
 

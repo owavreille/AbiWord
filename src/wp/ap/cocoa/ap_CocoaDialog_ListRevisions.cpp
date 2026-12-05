@@ -52,8 +52,8 @@ static const NSString * COMMENT_COL_ID = @"comment";
 
 - (void)addLine:(const char*)col1 withCol2:(const char*)col2 withCol3:(const char*)col3;
 /* NSTableDataSource */
-- (int)numberOfRowsInTableView:(NSTableView *)tableView;
-- (id)tableView:(NSTableView *)tableView objectValueForTableColumn:(NSTableColumn *)tableColumn row:(int)row;
+- (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView;
+- (id)tableView:(NSTableView *)tableView objectValueForTableColumn:(NSTableColumn *)tableColumn row:(NSInteger)row;
 @end
 
 @implementation AP_ListRevisions_DataSource
@@ -90,14 +90,14 @@ static const NSString * COMMENT_COL_ID = @"comment";
 
 
 /* NSTableDataSource */
-- (int)numberOfRowsInTableView:(NSTableView *)tableView
+- (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView
 {
 	UT_UNUSED(tableView);
 	return [_array count];
 }
 
 
-- (id)tableView:(NSTableView *)tableView objectValueForTableColumn:(NSTableColumn *)tableColumn row:(int)row
+- (id)tableView:(NSTableView *)tableView objectValueForTableColumn:(NSTableColumn *)tableColumn row:(NSInteger)row
 {
 	UT_UNUSED(tableView);
 	int idx = -1;

@@ -126,7 +126,7 @@ static bool s_EditMethod_CtxtFn (AV_View * /*pView*/, EV_EditMethodCallData * /*
 
 		EV_EditMethodContainer * pEMC = XAP_App::getApp()->getEditMethodContainer();
 		if (pEMC) {
-			sprintf(m_EditMethod_Name, "[%lX] CocoaPlugin EditMethod", s_EditMethod_Number++);
+			snprintf(m_EditMethod_Name, sizeof(m_EditMethod_Name), "[%lX] CocoaPlugin EditMethod", s_EditMethod_Number++);
 
 			m_EditMethod = new EV_EditMethod(m_EditMethod_Name, s_EditMethod_CtxtFn, 0, "", self);
 		}

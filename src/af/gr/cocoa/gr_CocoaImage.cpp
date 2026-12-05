@@ -106,10 +106,14 @@ GR_Image* GR_CocoaImage::createImageSegment(GR_Graphics* pG, const UT_Rect& rec)
     sName += sSub;
 
     GR_CocoaImage* image = new GR_CocoaImage(sName.c_str());
-    NSImage* realImage = image->getNSImage();
-    [realImage lockFocusFlipped:YES];
-    [m_image drawAtPoint:NSMakePoint(0, 0) fromRect:NSMakeRect(x, y, width, height) operation:NSCompositingOperationCopy fraction:1.0];
-    [realImage unlockFocus];
+    NSImage* srcImage = m_image;
+    NSRect srcRect = NSMakeRect(x, y, width, height);
+    NSImage* segImage = [NSImage imageWithSize:NSMakeSize(width, height) flipped:YES drawingHandler:^BOOL(NSRect dstRect) {
+        [srcImage drawInRect:dstRect fromRect:srcRect operation:NSCompositingOperationCopy fraction:1.0];
+        return YES;
+    }];
+    [image->m_image release];
+    image->m_image = [segImage retain];
     return image;
 }
 

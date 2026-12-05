@@ -795,7 +795,10 @@ UT_Error IE_Imp_StarOffice::_loadFile(GsfInput * input)
 										}
 									}
 									else {
-										UT_DEBUGMSG(("SDW: ...unknown attribute '%c' found (start=%" GSF_OFF_T_FORMAT " end=%" GSF_OFF_T_FORMAT ")\n", attVal, gsf_input_tell(mDocStream), eoa));
+										UT_DEBUGMSG(("SDW: ...unknown attribute '%c' found (start=%lld end=%lld)\n",
+													 attVal,
+													 (long long)gsf_input_tell(mDocStream),
+													 (long long)eoa));
 									}
 									if (gsf_input_seek(mDocStream, eoa, G_SEEK_SET))
 										return UT_IE_BOGUSDOCUMENT;

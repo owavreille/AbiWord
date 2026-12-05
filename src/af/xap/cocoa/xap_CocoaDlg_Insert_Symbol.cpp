@@ -561,13 +561,13 @@ static unichar s_remap[224] = {
 
 /* NSTableViewDataSource methods
  */
-- (int)numberOfRowsInTableView:(NSTableView *)aTableView
+- (NSInteger)numberOfRowsInTableView:(NSTableView *)aTableView
 {
 	UT_UNUSED(aTableView);
 	return 14;
 }
 
-- (id)tableView:(NSTableView *)aTableView objectValueForTableColumn:(NSTableColumn *)aTableColumn row:(int)rowIndex
+- (id)tableView:(NSTableView *)aTableView objectValueForTableColumn:(NSTableColumn *)aTableColumn row:(NSInteger)rowIndex
 {
 	UT_UNUSED(aTableView);
 	NSString * identifier = [aTableColumn identifier];
@@ -619,7 +619,7 @@ static unichar s_remap[224] = {
 
 /* NSTableView delegate methods
  */
-- (void)tableView:(NSTableView *)aTableView willDisplayCell:(id)aCell forTableColumn:(NSTableColumn *)aTableColumn row:(int)rowIndex
+- (void)tableView:(NSTableView *)aTableView willDisplayCell:(id)aCell forTableColumn:(NSTableColumn *)aTableColumn row:(NSInteger)rowIndex
 {
 	UT_UNUSED(aTableView);
 	UT_UNUSED(aCell);
@@ -628,7 +628,7 @@ static unichar s_remap[224] = {
 	// ...
 }
 
-- (BOOL)tableView:(NSTableView *)aTableView shouldSelectRow:(int)rowIndex
+- (BOOL)tableView:(NSTableView *)aTableView shouldSelectRow:(NSInteger)rowIndex
 {
 	UT_UNUSED(aTableView);
 	UT_UNUSED(rowIndex);

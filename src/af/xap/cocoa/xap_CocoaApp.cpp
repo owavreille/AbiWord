@@ -226,9 +226,7 @@ const char* XAP_CocoaApp::getUserPrivateDirectory() const
     if (strlen(szHome) + strlen(szAbiDir) + 2 >= PATH_MAX)
         return nullptr;
 
-    strcpy(upd_buffer, szHome);
-    strcat(upd_buffer, "/");
-    strcat(upd_buffer, szAbiDir);
+    snprintf(upd_buffer, sizeof(upd_buffer), "%s/%s", szHome, szAbiDir);
 
     upd_cache = upd_buffer;
     return upd_cache;
@@ -302,7 +300,7 @@ void XAP_CocoaApp::_setAbiSuiteLibDir()
 	for (k = nFirstArg; k < kLimit; ++k)
 		if ((*m_pArgs->m_argv[k] == '-') && (g_ascii_strcasecmp(m_pArgs->m_argv[k],"-lib")==0) && (k+1 < kLimit))
 		{
-			strcpy(buf,m_pArgs->m_argv[k+1]);
+			g_strlcpy(buf, m_pArgs->m_argv[k+1], sizeof(buf));
 			int len = strlen(buf);
 			if (buf[len-1]=='/')		// trim trailing slash
 				buf[len-1] = 0;
@@ -315,7 +313,7 @@ void XAP_CocoaApp::_setAbiSuiteLibDir()
 	const char * sz = getenv("ABIWORD_DATADIR");
 	if (sz && *sz)
 	{
-		strcpy(buf,sz);
+		g_strlcpy(buf, sz, sizeof(buf));
 		char * p = buf;
 		int len = strlen(p);
 		if ( (p[0]=='"') && (p[len-1]=='"') )

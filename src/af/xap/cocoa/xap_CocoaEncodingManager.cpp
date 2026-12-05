@@ -491,8 +491,7 @@ void  XAP_CocoaEncodingManager::initialize()
 			 	PS: This is true for my RH6.0 system - VH
 				*/
 				static char buf[40];
-				strcpy(buf,"ISO-");
-				strcat(buf,cs+1+3);
+				snprintf(buf, sizeof(buf), "ISO-%s", cs+1+3);
 				NativeEncodingName = buf;
 			}
 			Native8BitEncodingName = NativeEncodingName;
@@ -536,8 +535,7 @@ void  XAP_CocoaEncodingManager::initialize()
 					if (!strncmp(my_cs+1,"ISO8859",strlen("ISO8859")))
 					{
 						static char buf[40];
-						strcpy(buf,"ISO-");
-						strcat(buf,my_cs+1+3);
+						snprintf(buf, sizeof(buf), "ISO-%s", my_cs+1+3);
 						Native8BitEncodingName = buf;
 					}
 					xxx_UT_DEBUGMSG(("Native8BitEncodingName (2) %s\n", Native8BitEncodingName));

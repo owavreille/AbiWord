@@ -382,9 +382,9 @@ enum _XAP_CocoaTool_Id
 - (id)initWithPropertyName:(NSString *)name propertyValue:(NSString *)value;
 - (void)dealloc;
 
-- (int)numberOfChildrenOfItem;
+- (NSInteger)numberOfChildrenOfItem;
 - (BOOL)isItemExpandable;
-- (id)child:(int)index;
+- (id)child:(NSInteger)index;
 - (id)objectValueForTableColumn:(NSTableColumn *)tableColumn;
 @end
 
@@ -508,7 +508,7 @@ enum _XAP_CocoaTool_Id
 	[super dealloc];
 }
 
-- (int)numberOfChildrenOfItem
+- (NSInteger)numberOfChildrenOfItem
 {
 	if (m_IsLevel && m_Properties)
 	{
@@ -522,7 +522,7 @@ enum _XAP_CocoaTool_Id
 	return m_IsLevel;
 }
 
-- (id)child:(int)index
+- (id)child:(NSInteger)index
 {
 	if (m_IsLevel /* && m_Properties */)
 	{
@@ -675,7 +675,7 @@ static PD_Style * _getStyle(const PP_AttrProp * pAttrProp, PD_Document * pDoc)
 	[m_OutlineView reloadData];
 }
 
-- (int)outlineView:(NSOutlineView *)outlineView numberOfChildrenOfItem:(id)item
+- (NSInteger)outlineView:(NSOutlineView *)outlineView numberOfChildrenOfItem:(id)item
 {
 	UT_UNUSED(outlineView);
 	if (item)
@@ -697,7 +697,7 @@ static PD_Style * _getStyle(const PP_AttrProp * pAttrProp, PD_Document * pDoc)
 	return YES; // ??
 }
 
-- (id)outlineView:(NSOutlineView *)outlineView child:(int)index ofItem:(id)item
+- (id)outlineView:(NSOutlineView *)outlineView child:(NSInteger)index ofItem:(id)item
 {
 	UT_UNUSED(outlineView);
 	if (item)
@@ -1451,7 +1451,7 @@ static XAP_CocoaToolPalette * s_instance = nil;
 	}
 
 	char buf[8];
-	sprintf(buf, "%d", size);
+	snprintf(buf, sizeof(buf), "%d", size);
 
 	UT_UCS4String selection(buf);
 
@@ -1700,7 +1700,7 @@ static XAP_CocoaToolPalette * s_instance = nil;
 		}
 
 		char buf[8];
-		sprintf(buf, "%d", size);
+		snprintf(buf, sizeof(buf), "%d", size);
 
 		UT_UCS4String selection(buf);
 

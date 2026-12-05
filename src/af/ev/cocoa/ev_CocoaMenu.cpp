@@ -915,7 +915,7 @@ NSString* EV_CocoaMenu::_getItemCmd (const char * mnemonic, unsigned int & modif
 	BOOL bHasEquivalent = NO;
 
 	UT_DEBUGMSG(("[EV_CocoaMenuDelegate -menuHasKeyEquivalent]\n"));
-	if ([event type] == NSKeyDown)
+	if ([event type] == NSEventTypeKeyDown)
 	{
 		unsigned int modifierFlags = [event modifierFlags];
 		

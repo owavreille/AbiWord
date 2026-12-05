@@ -1459,7 +1459,7 @@ void GR_CocoaGraphics::_utNSColorToRGBColor(NSColor* c, UT_RGBColor& clr)
         clr.setPattern(new GR_CocoaPatternImpl(img));
     } else {
         CGFloat r, g, b, a;
-        [[c colorUsingColorSpaceName:NSDeviceRGBColorSpace] getRed:&r green:&g blue:&b alpha:&a];
+        [[c colorUsingColorSpace:[NSColorSpace deviceRGBColorSpace]] getRed:&r green:&g blue:&b alpha:&a];
         UT_DEBUGMSG(("color rgba is %f %f %f %f\n", r, g, b, a));
         clr.m_red = static_cast<uint8_t>(r * 255.0f);
         clr.m_grn = static_cast<uint8_t>(g * 255.0f);

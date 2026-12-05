@@ -3770,19 +3770,13 @@ bool IE_Imp_MsWord_97::_isTOCsupported(field *f)
 	
 	bool bRet = true;
 	char * command = wvWideStrToMB (f->command);
+	if (!command)
+		return false;
 	UT_DEBUGMSG(("IE_Imp_MsWord_97::_isTOCsupported: command %s\n", command));
 
-	char * params = nullptr;
+	/* The type test above leaves only TOC and TOC-from-range. */
+	char * params = command + ((f->type == F_TOC) ? 5 : 4);
 
-	if(f->type == F_TOC)
-	{
-		params = command + 5;
-	}
-	else if(f->type == F_TOC_FROM_RANGE)
-	{
-		params = command + 4;
-	}
-	
 	// we only support the heading based TOC for now
 	char * t = strstr(params, "\\o");
 

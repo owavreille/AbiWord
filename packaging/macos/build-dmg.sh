@@ -1,0 +1,137 @@
+#!/bin/bash
+# Construit le bundle AbiWord.app autonome et l'image disque .dmg pour macOS (arm64).
+# Usage : packaging/macos/build-dmg.sh <builddir> <version> <outfile.dmg>
+set -euo pipefail
+
+if [[ $# -ne 3 ]]; then
+	echo "Usage : $0 <builddir> <version> <outfile.dmg>" >&2
+	exit 1
+fi
+
+BUILDDIR=$(cd "$1" && pwd)
+VERSION="$2"
+OUTFILE="$3"
+
+STAGE=$(mktemp -d)
+DMGROOT=$(mktemp -d)
+cleanup() {
+	rm -rf "$STAGE" "$DMGROOT"
+}
+trap cleanup EXIT
+
+make -C "$BUILDDIR" DESTDIR="$STAGE" install
+
+APP=$(find "$STAGE" -maxdepth 4 -type d -name "AbiWord.app" | head -n 1)
+if [[ -z "$APP" || ! -d "$APP" ]]; then
+	echo "AbiWord.app introuvable dans $STAGE" >&2
+	exit 1
+fi
+
+CONTENTS="$APP/Contents"
+RES="$CONTENTS/Resources"
+FW="$CONTENTS/Frameworks"
+PLUGINS="$CONTENTS/PlugIns"
+mkdir -p "$RES" "$FW" "$PLUGINS"
+
+# Aplatir les .nib installés via nobase_resources_DATA afin que NSBundle les trouve dans Contents/Resources/
+if [[ -d "$RES/wp/main/cocoa/MainMenu.nib" ]]; then
+	rm -rf "$RES/MainMenu.nib"
+	mv "$RES/wp/main/cocoa/MainMenu.nib" "$RES/MainMenu.nib"
+	rm -rf "$RES/wp"
+fi
+if [[ -d "$RES/cocoa" ]]; then
+	for nib in "$RES/cocoa"/*.nib; do
+		if [[ -d "$nib" ]]; then
+			base=$(basename "$nib")
+			rm -rf "$RES/$base"
+			mv "$nib" "$RES/$base"
+		fi
+	done
+	rmdir "$RES/cocoa" 2>/dev/null || true
+fi
+
+# Supprimer les archives libtool .la inutiles
+find "$APP" -name '*.la' -delete
+
+# Embarquer les dylibs non-système (Homebrew / préfixes locaux) dans Contents/Frameworks et réécrire les chemins
+python3 - "$APP" <<'PY'
+import os, shutil, subprocess, sys
+
+app = sys.argv[1]
+fw_dir = os.path.join(app, "Contents", "Frameworks")
+
+def is_system_lib(path):
+    return (
+        path.startswith("/System/")
+        or path.startswith("/usr/lib/")
+        or path.startswith("@executable_path/")
+        or path.startswith("@loader_path/")
+        or path.startswith("@rpath/")
+    )
+
+def list_deps(binary):
+    out = subprocess.check_output(["otool", "-L", binary], text=True)
+    deps = []
+    for line in out.splitlines()[1:]:
+        dep = line.strip().split(" (", 1)[0]
+        if dep and not is_system_lib(dep):
+            deps.append(dep)
+    return deps
+
+queue = []
+for root, _, files in os.walk(app):
+    for f in files:
+        p = os.path.join(root, f)
+        if os.path.islink(p):
+            continue
+        if f == "AbiWord" or f.endswith(".dylib") or f.endswith(".so"):
+            queue.append(p)
+
+seen = set()
+copied = {}
+
+while queue:
+    target = queue.pop(0)
+    if target in seen or not os.path.isfile(target):
+        continue
+    seen.add(target)
+    os.chmod(target, os.stat(target).st_mode | 0o200)
+
+    if target.endswith(".dylib") and os.path.dirname(target) == fw_dir:
+        new_id = f"@executable_path/../Frameworks/{os.path.basename(target)}"
+        subprocess.run(["install_name_tool", "-id", new_id, target], check=False)
+
+    for dep in list_deps(target):
+        if not os.path.exists(dep):
+            continue
+        real_dep = os.path.realpath(dep)
+        base = os.path.basename(dep)
+        dst = os.path.join(fw_dir, base)
+        if base not in copied:
+            if not os.path.exists(dst):
+                shutil.copy2(real_dep, dst)
+                os.chmod(dst, os.stat(dst).st_mode | 0o200)
+            copied[base] = dst
+            queue.append(dst)
+        new_ref = f"@executable_path/../Frameworks/{base}"
+        if dep != new_ref:
+            subprocess.run(["install_name_tool", "-change", dep, new_ref, target], check=False)
+PY
+
+# Signature ad-hoc obligatoire sur Apple Silicon
+codesign --force --deep --sign - "$APP"
+codesign --verify --deep --strict "$APP"
+
+cp -R "$APP" "$DMGROOT/AbiWord.app"
+ln -s /Applications "$DMGROOT/Applications"
+
+mkdir -p "$(dirname "$OUTFILE")"
+rm -f "$OUTFILE"
+hdiutil create \
+	-volname "AbiWord ${VERSION}" \
+	-srcfolder "$DMGROOT" \
+	-ov \
+	-format UDZO \
+	"$OUTFILE"
+
+echo "DMG créé : $OUTFILE"

@@ -476,7 +476,7 @@ void  AP_CocoaDialog_Stylist::_populateWindowData(void)
 	[_applyBtn setEnabled:bCanApply];
 }
 
-- (int)outlineView:(NSOutlineView *)outlineView numberOfChildrenOfItem:(id)item
+- (NSInteger)outlineView:(NSOutlineView *)outlineView numberOfChildrenOfItem:(id)item
 {
 	UT_UNUSED(outlineView);
 	if (item == nil) {
@@ -497,7 +497,7 @@ void  AP_CocoaDialog_Stylist::_populateWindowData(void)
 	return ([item children] ? YES : NO);
 }
 
-- (id)outlineView:(NSOutlineView *)outlineView child:(int)index ofItem:(id)item
+- (id)outlineView:(NSOutlineView *)outlineView child:(NSInteger)index ofItem:(id)item
 {
 	UT_UNUSED(outlineView);
 	if (item == nil) {

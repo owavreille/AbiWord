@@ -236,13 +236,13 @@ void AP_CocoaDialog_MailMerge::setFieldList()
 
 /* NSTableViewDataSource methods
  */
-- (int)numberOfRowsInTableView:(NSTableView *)aTableView
+- (NSInteger)numberOfRowsInTableView:(NSTableView *)aTableView
 {
 	UT_UNUSED(aTableView);
 	return (int) [m_AvailableFields count];
 }
 
-- (id)tableView:(NSTableView *)aTableView objectValueForTableColumn:(NSTableColumn *)aTableColumn row:(int)rowIndex
+- (id)tableView:(NSTableView *)aTableView objectValueForTableColumn:(NSTableColumn *)aTableColumn row:(NSInteger)rowIndex
 {
 	UT_UNUSED(aTableView);
 	UT_UNUSED(aTableColumn);
@@ -265,7 +265,7 @@ void AP_CocoaDialog_MailMerge::setFieldList()
 		}
 }
 
-- (void)tableView:(NSTableView *)aTableView willDisplayCell:(id)aCell forTableColumn:(NSTableColumn *)aTableColumn row:(int)rowIndex
+- (void)tableView:(NSTableView *)aTableView willDisplayCell:(id)aCell forTableColumn:(NSTableColumn *)aTableColumn row:(NSInteger)rowIndex
 {
 	UT_UNUSED(aTableView);
 	UT_UNUSED(aTableColumn);

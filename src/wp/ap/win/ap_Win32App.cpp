@@ -369,9 +369,20 @@ bool AP_Win32App::initialize(void)
 		const wchar_t * searchTail = L"..\\plugins\\*.dll";
 		const wchar_t * dirTail = L"..\\plugins\\";
 #else
-#define ABI_WIDE_STRING(t) L ## t
-		const wchar_t * searchTail = ABI_WIDE_STRING("..\\lib\\" PACKAGE L"-" ABIWORD_SERIES L"\\plugins\\*.dll");
-		const wchar_t * dirTail = ABI_WIDE_STRING("..\\lib\\" PACKAGE L"-" ABIWORD_SERIES L"\\plugins\\");
+		/* config.h supplies these. The fallbacks keep the same literals
+		 * when that header is absent, as in the cppcheck diff. */
+#ifndef PACKAGE
+#define PACKAGE "abiword"
+#endif
+#ifndef ABIWORD_SERIES
+#define ABIWORD_SERIES "3.1"
+#endif
+#define ABI_L2(t) L##t
+#define ABI_L(t) ABI_L2(t)
+		const wchar_t * searchTail = L"..\\lib\\" ABI_L(PACKAGE) L"-" ABI_L(ABIWORD_SERIES) L"\\plugins\\*.dll";
+		const wchar_t * dirTail = L"..\\lib\\" ABI_L(PACKAGE) L"-" ABI_L(ABIWORD_SERIES) L"\\plugins\\";
+#undef ABI_L
+#undef ABI_L2
 #endif
 
 		WIN32_FIND_DATAW cfile;

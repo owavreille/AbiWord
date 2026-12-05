@@ -72,6 +72,31 @@
 		<dict>
 			<key>CFBundleTypeExtensions</key>
 			<array>
+				<string>docx</string>
+				<string>DOCX</string>
+			</array>
+			<key>CFBundleTypeIconFile</key>
+			<string>DOCDocument.icns</string>
+			<key>CFBundleTypeMIMETypes</key>
+			<array>
+				<string>application/vnd.openxmlformats-officedocument.wordprocessingml.document</string>
+			</array>
+			<key>CFBundleTypeName</key>
+			<string>Microsoft Word OpenXML Document</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>org.openxmlformats.wordprocessingml.document</string>
+			</array>
+			<key>LSIsAppleDefaultForType</key>
+			<false/>
+			<key>LSTypeIsPackage</key>
+			<false/>
+		</dict>
+		<dict>
+			<key>CFBundleTypeExtensions</key>
+			<array>
 				<string>doc</string>
 				<string>DOC</string>
 				<string>dot</string>
@@ -368,6 +393,10 @@
 	<string>ABIW</string>
 	<key>CFBundleVersion</key>
 	<string>@VERSION@</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>11.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
 	<key>NSMainNibFile</key>
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>

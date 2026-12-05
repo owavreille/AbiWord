@@ -125,7 +125,7 @@ gtk_pkgs="
 qt_pkgs="Qt5Gui Qt5Widgets   ${cairo_req}"
 
 # cocoa deps
-cocoa_pkgs="$enchant_req $cairo_req gmodule-2.0   ${goffice_req}"
+cocoa_pkgs="gmodule-2.0"
 
 
 # win32 deps. Cairo and Pango draw the PDF export. The screen stays on GDI.
@@ -690,9 +690,8 @@ if test "$TOOLKIT" = "win"; then
 	SYSTEM_CFLAGS="-mthreads"
 elif test "$TOOLKIT" = "cocoa"; then
 	deps_pkgs="$deps_pkgs $cocoa_pkgs"
-	SYSTEM_CFLAGS="-DMAC_OS_X_VERSION_MIN_REQUIRED=MAC_OS_X_VERSION_10_11"
-	SYSTEM_LIBS="-framework Cocoa"
-	AC_CHECK_PROG([CONVERT], [convert], convert, AC_MSG_ERROR(Cannot find ImageMagick convert))
+	SYSTEM_CFLAGS="-mmacosx-version-min=11.0 $PNG_CFLAGS"
+	SYSTEM_LIBS="-framework Cocoa -framework CoreText -framework CoreGraphics $PNG_LIBS -lz -ljpeg"
 elif test "$TOOLKIT" = "qt"; then
         deps_pkgs="$deps_pkgs $qt_pkgs"
 else

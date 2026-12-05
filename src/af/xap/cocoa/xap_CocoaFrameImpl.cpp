@@ -369,7 +369,7 @@ UT_RGBColor XAP_CocoaFrameImpl::getColorSelBackground () const
 	if (c == nullptr) {
 		c = new UT_RGBColor();
 		GR_CocoaGraphics::_utNSColorToRGBColor ([[NSColor selectedTextBackgroundColor] 
-					colorUsingColorSpaceName:NSCalibratedRGBColorSpace], *c);
+					colorUsingColorSpace:[NSColorSpace sRGBColorSpace]], *c);
 	}
 	return *c;
 }

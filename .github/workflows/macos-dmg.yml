@@ -1,0 +1,120 @@
+# Compile le port Cocoa natif d'AbiWord pour macOS (Apple Silicon arm64) et produit un .dmg.
+# Un push sur main publie/met à jour l'image disque sur la release v3.1-macos.
+# La publication d'une GitHub Release y joint également le .dmg et son SHA-256.
+
+name: Application macOS (.dmg)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-dmg-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.event_name != 'release' }}
+
+jobs:
+  build-dmg:
+    name: Compilation Cocoa et .dmg (macOS 15 arm64)
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Installer les dépendances Homebrew
+        run: |
+          brew update
+          brew install \
+            autoconf automake libtool pkg-config gettext autoconf-archive \
+            boost fribidi glib libgsf libxslt libxml2 enchant \
+            libpng jpeg-turbo curl
+
+      - name: Compiler wv 1.2.9
+        run: |
+          BREW_PREFIX=$(brew --prefix)
+          export PKG_CONFIG_PATH="$BREW_PREFIX/opt/libxml2/lib/pkgconfig:$BREW_PREFIX/opt/libxslt/lib/pkgconfig:$BREW_PREFIX/lib/pkgconfig"
+          export CPPFLAGS="-I$BREW_PREFIX/include -I$BREW_PREFIX/opt/libpng/include"
+          export LDFLAGS="-L$BREW_PREFIX/lib -L$BREW_PREFIX/opt/libpng/lib"
+          curl -fsSL -o /tmp/wv.tar.gz \
+            https://ftp.debian.org/debian/pool/main/w/wv/wv_1.2.9.orig.tar.gz
+          echo "4c730d3b325c0785450dd3a043eeb53e1518598c4f41f155558385dd2635c19d  /tmp/wv.tar.gz" | shasum -a 256 -c -
+          tar -xzf /tmp/wv.tar.gz -C /tmp
+          cd /tmp/wv-1.2.9
+          patch -p1 < "$GITHUB_WORKSPACE/packaging/windows/wv-1.2.9-bounds.patch"
+          patch -p1 < "$GITHUB_WORKSPACE/packaging/windows/wv-1.2.9-warnings.patch"
+          sed -i '' '1i\
+          # @datarootdir@
+          ' wv*.in
+          ./configure \
+            --prefix=/tmp/wv-prefix \
+            --enable-static \
+            --disable-shared
+          make -j"$(sysctl -n hw.ncpu)"
+          make install
+
+      - name: Configurer et compiler AbiWord (Cocoa)
+        run: |
+          BREW_PREFIX=$(brew --prefix)
+          export PATH="$BREW_PREFIX/opt/gettext/bin:$PATH"
+          export PKG_CONFIG_PATH="/tmp/wv-prefix/lib/pkgconfig:$BREW_PREFIX/opt/libxml2/lib/pkgconfig:$BREW_PREFIX/opt/libxslt/lib/pkgconfig:$BREW_PREFIX/opt/curl/lib/pkgconfig:$BREW_PREFIX/lib/pkgconfig"
+          export CPPFLAGS="-I/tmp/wv-prefix/include -I$BREW_PREFIX/include -I$BREW_PREFIX/opt/jpeg-turbo/include"
+          export LDFLAGS="-L/tmp/wv-prefix/lib -L$BREW_PREFIX/lib -L$BREW_PREFIX/opt/jpeg-turbo/lib"
+          export CFLAGS="-O2 -g -fstack-protector-strong"
+          export CXXFLAGS="-O2 -g -fstack-protector-strong"
+          NOCONFIGURE=1 ./autogen.sh
+          mkdir -p build-macos
+          cd build-macos
+          ../configure \
+            --prefix=/ \
+            --with-boost="$BREW_PREFIX" \
+            --enable-plugins="opendocument openxml sdw llm"
+          make -j"$(sysctl -n hw.ncpu)"
+
+      - name: Construire AbiWord.app et le .dmg
+        run: |
+          major=$(sed -n 's/^m4_define(\[abi_version_major\], \[\([0-9]*\)\]).*/\1/p' configure.ac)
+          minor=$(sed -n 's/^m4_define(\[abi_version_minor\], \[\([0-9]*\)\]).*/\1/p' configure.ac)
+          micro=$(sed -n 's/^m4_define(\[abi_version_micro\], \[\([0-9]*\)\]).*/\1/p' configure.ac)
+          version="${major}.${minor}.${micro}"
+          dmg="dist/AbiWord-${version}-macos-arm64.dmg"
+          chmod +x packaging/macos/build-dmg.sh packaging/macos/publish-dmg.sh
+          packaging/macos/build-dmg.sh build-macos "$version" "$dmg"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: AbiWord-macos-arm64-dmg
+          path: dist/AbiWord-*-macos-arm64.dmg
+          retention-days: 30
+
+  publish:
+    name: Publier le .dmg sur GitHub Releases
+    needs: [build-dmg]
+    if: github.ref == 'refs/heads/main' || github.event_name == 'release'
+    runs-on: macos-15
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: AbiWord-macos-arm64-dmg
+          path: dist
+
+      - name: Publier le .dmg et son SHA-256
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ github.sha }}
+          RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || 'v3.1-macos' }}
+          UPDATE_NOTES: ${{ github.ref == 'refs/heads/main' && 'yes' || 'no' }}
+        run: |
+          DMG=$(ls dist/AbiWord-*-macos-arm64.dmg | head -n 1)
+          export DMG
+          bash packaging/macos/publish-dmg.sh

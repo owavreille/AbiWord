@@ -394,7 +394,7 @@ void AP_CocoaDialog_Styles::new_styleName(void)
 		std::string label1, label2;
 		pSS->getValueUTF8(AP_STRING_ID_DLG_Styles_ErrNotTitle1, label1);
 		pSS->getValueUTF8(AP_STRING_ID_DLG_Styles_ErrNotTitle2, label2);
-		sprintf(message,"%s%s%s",label1.c_str(),	psz, label2.c_str());
+		snprintf(message, sizeof(message), "%s%s%s", label1.c_str(), psz, label2.c_str());
 		//FIXME
 		//messageBoxOK((const char *) message);
 		return;
@@ -406,7 +406,7 @@ void AP_CocoaDialog_Styles::new_styleName(void)
 		std::string label1, label2;
 		pSS->getValueUTF8(AP_STRING_ID_DLG_Styles_ErrNotTitle1, label1);
 		pSS->getValueUTF8(AP_STRING_ID_DLG_Styles_ErrNotTitle2, label2);
-		sprintf(message,"%s%s%s",label1.c_str(),	psz, label2.c_str());
+		snprintf(message, sizeof(message), "%s%s%s", label1.c_str(), psz, label2.c_str());
 		//FIXME
 		//messageBoxOK((const char *) message);
 		return;

@@ -77,8 +77,8 @@ private:
 // data source
 - (id)tableView:(NSTableView *)aTableView
     objectValueForTableColumn:(NSTableColumn *)aTableColumn
-    row:(int)rowIndex;
-- (int)numberOfRowsInTableView:(NSTableView *)aTableView;
+    row:(NSInteger)rowIndex;
+- (NSInteger)numberOfRowsInTableView:(NSTableView *)aTableView;
 @end
 
 #endif /* XAP_COCOADIALOG_HISTORY_H */

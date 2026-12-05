@@ -159,7 +159,10 @@ static void addCol(NSTableView *table, XAP_CocoaDialog_History* xap, int idx)
 
 - (IBAction)historySelect:(id)sender
 {
-	UT_uint32 item = [sender selectedRow];
+	NSInteger row = [sender selectedRow];
+	if (row < 0)
+		return;
+	UT_uint32 item = static_cast<UT_uint32>(row);
 	UT_DEBUGMSG(("Value of id selected %d \n",item));
 	_xap->setSelectionId(_xap->getListItemId(item));
 }
@@ -185,7 +188,7 @@ static void addCol(NSTableView *table, XAP_CocoaDialog_History* xap, int idx)
 
 - (id)tableView:(NSTableView *)aTableView
     objectValueForTableColumn:(NSTableColumn *)aTableColumn
-    row:(int)rowIndex
+    row:(NSInteger)rowIndex
 {
 	UT_UNUSED(aTableView);
 	id i = [aTableColumn identifier];
@@ -196,7 +199,7 @@ static void addCol(NSTableView *table, XAP_CocoaDialog_History* xap, int idx)
 }
 
 
-- (int)numberOfRowsInTableView:(NSTableView *)aTableView
+- (NSInteger)numberOfRowsInTableView:(NSTableView *)aTableView
 {
 	UT_UNUSED(aTableView);
 	return _xap->getListItemCount();

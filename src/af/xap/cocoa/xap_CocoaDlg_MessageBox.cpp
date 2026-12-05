@@ -29,6 +29,31 @@
 
 #include "xap_CocoaDialog_Utilities.h"
 
+namespace {
+
+NSModalResponse s_runAlert(NSString * title, const std::string & secondary,
+						   NSString * firstBtn, NSString * secondBtn, NSString * thirdBtn)
+{
+	NSAlert * alert = [[NSAlert alloc] init];
+	[alert setMessageText:(title ? title : @"")];
+	if (!secondary.empty())
+	{
+		NSString * info = [NSString stringWithUTF8String:secondary.c_str()];
+		if (info)
+			[alert setInformativeText:info];
+	}
+	if (firstBtn)
+		[alert addButtonWithTitle:firstBtn];
+	if (secondBtn)
+		[alert addButtonWithTitle:secondBtn];
+	if (thirdBtn)
+		[alert addButtonWithTitle:thirdBtn];
+	NSModalResponse res = [alert runModal];
+	[alert release];
+	return res;
+}
+
+} // namespace
 
 /*****************************************************************/
 XAP_Dialog * XAP_CocoaDialog_MessageBox::static_constructor(XAP_DialogFactory * pFactory,
@@ -53,33 +78,27 @@ XAP_CocoaDialog_MessageBox::~XAP_CocoaDialog_MessageBox(void)
 void XAP_CocoaDialog_MessageBox::runModal(XAP_Frame * /*pFrame*/)
 {
 	XAP_App * pApp = XAP_App::getApp();
-
 	const XAP_StringSet * pSS = pApp->getStringSet();
-	
-	NSString * title   = [NSString stringWithUTF8String:m_message.c_str()];
+	NSString * title = [NSString stringWithUTF8String:m_message.c_str()];
 
 	switch (m_buttons) {
 	case b_O:
-		NSRunAlertPanel(title, @"%s",
-						LocalizedString(pSS, XAP_STRING_ID_DLG_OK), nil, nil, 
-						m_secondaryMessage.c_str());
-
+		s_runAlert(title, m_secondaryMessage,
+				   LocalizedString(pSS, XAP_STRING_ID_DLG_OK), nil, nil);
 		m_answer = a_OK;
 		break;
 
 	case b_OC:
-		if (m_defaultAnswer == XAP_Dialog_MessageBox::a_OK)	{
-			NSInteger btn = NSRunAlertPanel(title, @"%s",
-									  LocalizedString(pSS, XAP_STRING_ID_DLG_OK),
-									  LocalizedString(pSS, XAP_STRING_ID_DLG_Cancel),
-									  nil, 
-                                      m_secondaryMessage.c_str());
-
+		if (m_defaultAnswer == XAP_Dialog_MessageBox::a_OK) {
+			NSModalResponse btn = s_runAlert(title, m_secondaryMessage,
+				LocalizedString(pSS, XAP_STRING_ID_DLG_OK),
+				LocalizedString(pSS, XAP_STRING_ID_DLG_Cancel),
+				nil);
 			switch (btn) {
-			case NSAlertDefaultReturn:
+			case NSAlertFirstButtonReturn:
 				m_answer = a_OK;
 				break;
-			case NSAlertAlternateReturn:
+			case NSAlertSecondButtonReturn:
 				m_answer = a_CANCEL;
 				break;
 			default:
@@ -87,17 +106,15 @@ void XAP_CocoaDialog_MessageBox::runModal(XAP_Frame * /*pFrame*/)
 				break;
 			}
 		} else {
-			NSInteger btn = NSRunAlertPanel(title, @"%s",
-									  LocalizedString(pSS, XAP_STRING_ID_DLG_Cancel),
-									  LocalizedString(pSS, XAP_STRING_ID_DLG_OK),
-									  nil, 
-                                      m_secondaryMessage.c_str());
-
+			NSModalResponse btn = s_runAlert(title, m_secondaryMessage,
+				LocalizedString(pSS, XAP_STRING_ID_DLG_Cancel),
+				LocalizedString(pSS, XAP_STRING_ID_DLG_OK),
+				nil);
 			switch (btn) {
-			case NSAlertDefaultReturn:
+			case NSAlertFirstButtonReturn:
 				m_answer = a_CANCEL;
 				break;
-			case NSAlertAlternateReturn:
+			case NSAlertSecondButtonReturn:
 				m_answer = a_OK;
 				break;
 			default:
@@ -109,16 +126,15 @@ void XAP_CocoaDialog_MessageBox::runModal(XAP_Frame * /*pFrame*/)
 
 	case b_YN:
 		if (m_defaultAnswer == XAP_Dialog_MessageBox::a_YES) {
-			NSInteger btn = NSRunAlertPanel(title, @"%s",
-									  LocalizedString(pSS, XAP_STRING_ID_DLG_MB_Yes),
-									  LocalizedString(pSS, XAP_STRING_ID_DLG_MB_No), 
-									  nil, 
-									  m_secondaryMessage.c_str());
+			NSModalResponse btn = s_runAlert(title, m_secondaryMessage,
+				LocalizedString(pSS, XAP_STRING_ID_DLG_MB_Yes),
+				LocalizedString(pSS, XAP_STRING_ID_DLG_MB_No),
+				nil);
 			switch (btn) {
-			case NSAlertDefaultReturn:
+			case NSAlertFirstButtonReturn:
 				m_answer = a_YES;
 				break;
-			case NSAlertAlternateReturn:
+			case NSAlertSecondButtonReturn:
 				m_answer = a_NO;
 				break;
 			default:
@@ -126,16 +142,15 @@ void XAP_CocoaDialog_MessageBox::runModal(XAP_Frame * /*pFrame*/)
 				break;
 			}
 		} else {
-			NSInteger btn = NSRunAlertPanel(title, @"%s",
-									  LocalizedString(pSS, XAP_STRING_ID_DLG_MB_No), 
-									  LocalizedString(pSS, XAP_STRING_ID_DLG_MB_Yes),
-									  nil, 
-									  m_secondaryMessage.c_str());
+			NSModalResponse btn = s_runAlert(title, m_secondaryMessage,
+				LocalizedString(pSS, XAP_STRING_ID_DLG_MB_No),
+				LocalizedString(pSS, XAP_STRING_ID_DLG_MB_Yes),
+				nil);
 			switch (btn) {
-			case NSAlertDefaultReturn:
+			case NSAlertFirstButtonReturn:
 				m_answer = a_NO;
 				break;
-			case NSAlertAlternateReturn:
+			case NSAlertSecondButtonReturn:
 				m_answer = a_YES;
 				break;
 			default:
@@ -147,20 +162,18 @@ void XAP_CocoaDialog_MessageBox::runModal(XAP_Frame * /*pFrame*/)
 
 	case b_YNC:
 		if (m_defaultAnswer == XAP_Dialog_MessageBox::a_YES) {
-			NSInteger btn = NSRunAlertPanel(title, @"%s",
-									  LocalizedString(pSS, XAP_STRING_ID_DLG_MB_Yes),
-									  LocalizedString(pSS, XAP_STRING_ID_DLG_MB_No), 
-									  LocalizedString(pSS, XAP_STRING_ID_DLG_Cancel),
-									  m_secondaryMessage.c_str());
-
+			NSModalResponse btn = s_runAlert(title, m_secondaryMessage,
+				LocalizedString(pSS, XAP_STRING_ID_DLG_MB_Yes),
+				LocalizedString(pSS, XAP_STRING_ID_DLG_MB_No),
+				LocalizedString(pSS, XAP_STRING_ID_DLG_Cancel));
 			switch (btn) {
-			case NSAlertDefaultReturn:
+			case NSAlertFirstButtonReturn:
 				m_answer = a_YES;
 				break;
-			case NSAlertAlternateReturn:
+			case NSAlertSecondButtonReturn:
 				m_answer = a_NO;
 				break;
-			case NSAlertOtherReturn:
+			case NSAlertThirdButtonReturn:
 				m_answer = a_CANCEL;
 				break;
 			default:
@@ -168,19 +181,18 @@ void XAP_CocoaDialog_MessageBox::runModal(XAP_Frame * /*pFrame*/)
 				break;
 			}
 		} else {
-			NSInteger btn = NSRunAlertPanel(title, @"%s",
-									  LocalizedString(pSS, XAP_STRING_ID_DLG_Cancel),
-									  LocalizedString(pSS, XAP_STRING_ID_DLG_MB_No), 
-									  LocalizedString(pSS, XAP_STRING_ID_DLG_MB_Yes), 
-									  m_secondaryMessage.c_str());
+			NSModalResponse btn = s_runAlert(title, m_secondaryMessage,
+				LocalizedString(pSS, XAP_STRING_ID_DLG_Cancel),
+				LocalizedString(pSS, XAP_STRING_ID_DLG_MB_No),
+				LocalizedString(pSS, XAP_STRING_ID_DLG_MB_Yes));
 			switch (btn) {
-			case NSAlertDefaultReturn:
+			case NSAlertFirstButtonReturn:
 				m_answer = a_CANCEL;
 				break;
-			case NSAlertAlternateReturn:
+			case NSAlertSecondButtonReturn:
 				m_answer = a_NO;
 				break;
-			case NSAlertOtherReturn:
+			case NSAlertThirdButtonReturn:
 				m_answer = a_YES;
 				break;
 			default:
@@ -195,4 +207,3 @@ void XAP_CocoaDialog_MessageBox::runModal(XAP_Frame * /*pFrame*/)
 		break;
 	}
 }
-

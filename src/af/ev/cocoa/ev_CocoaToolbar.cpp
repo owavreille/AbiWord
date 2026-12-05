@@ -192,7 +192,7 @@
 				size = 100; // TODO: ??
 
 			char buf[8];
-			sprintf(buf, "%d", size);
+			snprintf(buf, sizeof(buf), "%d", size);
 
 			UT_UCS4String ucsText(buf);
 
@@ -229,7 +229,7 @@
 					size = 1000; // TODO: ??
 
 				char buf[8];
-				sprintf(buf, "%d", size);
+				snprintf(buf, sizeof(buf), "%d", size);
 
 				UT_UCS4String ucsText(buf);
 

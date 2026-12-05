@@ -400,13 +400,13 @@ void XAP_CocoaDialog_PluginManager::runModal(XAP_Frame * pFrame)
 
 /* NSTableDataSource methods
  */
-- (int)numberOfRowsInTableView:(NSTableView *)aTableView
+- (NSInteger)numberOfRowsInTableView:(NSTableView *)aTableView
 {
 	UT_UNUSED(aTableView);
 	return (int) [m_PluginRefs count];
 }
 
-- (id)tableView:(NSTableView *)aTableView objectValueForTableColumn:(NSTableColumn *)aTableColumn row:(int)rowIndex
+- (id)tableView:(NSTableView *)aTableView objectValueForTableColumn:(NSTableColumn *)aTableColumn row:(NSInteger)rowIndex
 {
 	UT_UNUSED(aTableView);
 	UT_UNUSED(aTableColumn);

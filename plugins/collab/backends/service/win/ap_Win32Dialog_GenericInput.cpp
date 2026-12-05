@@ -132,7 +132,7 @@ BOOL AP_Win32Dialog_GenericInput::_onInitDialog(HWND hWnd, WPARAM wParam, LPARAM
 	if (isPassword())
 	{
 		HWND hPasswordEntry = GetDlgItem(hWnd, AP_RID_DIALOG_GENERICINPUT_PASSWORD_EDIT);
-		UT_return_val_if_fail(hPasswordEntry != NULL, false)
+		UT_return_val_if_fail(hPasswordEntry != NULL, false);
 		SendMessage(hPasswordEntry, EM_SETPASSWORDCHAR, '*', 0);
 	}
 
