@@ -116,7 +116,7 @@ public:
 
 	virtual ~XAP_CocoaDialog_PluginManager(void);
 
-	virtual void	runModal (XAP_Frame * pFrame);
+	virtual void	runModal (XAP_Frame * pFrame) override;
 
 private:
 	XAP_Frame *		m_pFrame;

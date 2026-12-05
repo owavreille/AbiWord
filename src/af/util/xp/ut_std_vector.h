@@ -55,6 +55,7 @@ void UT_std_vector_freeall(V & v, F free_func = g_free)
 }
 
 #ifdef __OBJC__
+#import <Foundation/NSObject.h>
 template <class V>
 void UT_std_vector_releaseall(V & v)
 {

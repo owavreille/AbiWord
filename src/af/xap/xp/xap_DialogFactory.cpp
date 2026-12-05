@@ -264,8 +264,6 @@ void XAP_DialogFactory::releaseDialog(XAP_Dialog * pDialog)
 	// the caller is done with the dialog.  if it is non-persistent, we
 	// can just delete it.  otherwise, we should just store it for later
 	// reuse.
-	UT_return_if_fail(pDialog != nullptr);
-
 	XAP_Dialog_Id id = pDialog->getDialogId();
 	
 	UT_sint32 index = 0;

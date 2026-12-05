@@ -120,9 +120,9 @@ XAP_BuiltinStringSet::XAP_BuiltinStringSet(XAP_App * pApp, const gchar * szLangu
 
 	static const gchar * s_a[] =
 	{
-		dcl(__FIRST__,0)			// bogus entry for zero
+		dcl(__FIRST__,nullptr)			// bogus entry for zero
 #include "xap_String_Id.h"
-		dcl(__LAST__,0)				// bogus entry for end
+		dcl(__LAST__,nullptr)				// bogus entry for end
 	};
 
 	m_arrayXAP = s_a;

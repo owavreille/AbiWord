@@ -170,7 +170,7 @@
 
 		default:
 			{
-				const UT_UCSChar * pData = nullptr;
+				const UT_UCS4Char * pData = nullptr;
 				UT_uint32 dataLength = 0;
 		
 				_xap->toolbarEvent(tlbrID, pData, dataLength);
@@ -345,7 +345,7 @@ NSButton * EV_CocoaToolbar::_makeToolbarButton (int type, EV_Toolbar_Label * pLa
 }
 
 bool EV_CocoaToolbar::toolbarEvent(XAP_Toolbar_Id tlbrid,
-									 const UT_UCSChar * pData,
+									 const UT_UCS4Char * pData,
 									 UT_uint32 dataLength)
 
 {
@@ -530,18 +530,12 @@ bool EV_CocoaToolbar::synthesize(void)
 			switch (pAction->getItemType())
 			{
 			case EV_TBIT_PushButton:
-			{
-				NSButton * btn;
-				btn = _makeToolbarButton (EV_TBIT_PushButton, pLabel, tlbrID, m_wToolbar, btnX);
-			}
+				_makeToolbarButton (EV_TBIT_PushButton, pLabel, tlbrID, m_wToolbar, btnX);
 			break;
 
 			case EV_TBIT_ToggleButton:
 			case EV_TBIT_GroupButton:
-				{
-					NSButton *btn;
-					btn = _makeToolbarButton (pAction->getItemType(), pLabel, tlbrID, m_wToolbar, btnX);
-				}
+				_makeToolbarButton (pAction->getItemType(), pLabel, tlbrID, m_wToolbar, btnX);
 				break;
 
 			case EV_TBIT_EditText:
@@ -701,10 +695,7 @@ bool EV_CocoaToolbar::synthesize(void)
 
 			case EV_TBIT_ColorFore:
 			case EV_TBIT_ColorBack:
-			{
-				NSButton * btn;
-				btn = _makeToolbarButton (EV_TBIT_PushButton, pLabel, tlbrID, m_wToolbar, btnX);
-			}
+				_makeToolbarButton (EV_TBIT_PushButton, pLabel, tlbrID, m_wToolbar, btnX);
 			break;
 				
 			case EV_TBIT_StaticLabel:
@@ -1050,7 +1041,7 @@ void EV_CocoaToolbar::refillFontMenu(void)
 		const UT_GenericVector<const char*> * v = pControl->getContents();
 		if (v)
 		{
-			for (UT_uint32 m = 0; m < v->getItemCount(); ++m)
+			for (UT_sint32 m = 0; m < v->getItemCount(); ++m)
 			{
 				const char * sz = v->getNthItem(m);
 				if (!sz)

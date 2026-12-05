@@ -26,7 +26,7 @@ class XAP_CocoaAppImpl
 	: public XAP_AppImpl
 {
 protected:
-	virtual bool openURL(const char * url);
+	virtual bool openURL(const char * url) override;
 };
 
 #endif

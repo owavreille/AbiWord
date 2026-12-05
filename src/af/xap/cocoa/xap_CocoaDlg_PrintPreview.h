@@ -32,9 +32,9 @@ class XAP_CocoaDialog_PrintPreview : public XAP_Dialog_PrintPreview
 	XAP_CocoaDialog_PrintPreview(XAP_DialogFactory * pDlgFactory, XAP_Dialog_Id id);
 	virtual ~XAP_CocoaDialog_PrintPreview(void);
 
-	virtual GR_Graphics *			        getPrinterGraphicsContext(void) = 0;
-	virtual void					releasePrinterGraphicsContext(GR_Graphics * pGraphics) = 0;
-	virtual void					runModal(XAP_Frame * pFrame) = 0;
+	virtual GR_Graphics *			        getPrinterGraphicsContext(void) override = 0;
+	virtual void					releasePrinterGraphicsContext(GR_Graphics * pGraphics) override = 0;
+	virtual void					runModal(XAP_Frame * pFrame) override = 0;
 
 	virtual XAP_Dialog * static_constructor(XAP_DialogFactory * pFactory,
 						XAP_Dialog_Id id) = 0;

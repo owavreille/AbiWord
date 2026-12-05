@@ -138,7 +138,6 @@ bool ev_CocoaKeyboard::_dispatchKey(AV_View * pView, UT_uint32 charData, EV_Edit
 
 void ev_CocoaKeyboard::insertTextEvent(AV_View * pView, NSString* s)
 {
-	bool retval = false;
 	EV_EditBits state = 0;
 
 	int uLength = [s length];
@@ -148,7 +147,7 @@ void ev_CocoaKeyboard::insertTextEvent(AV_View * pView, NSString* s)
 	[s getCharacters:buffer];
 	for (int ind = 0; ind < uLength; ind++) {
 		UT_uint32 charData = buffer[ind];
-		retval = _dispatchKey(pView, charData, state);
+		(void)_dispatchKey(pView, charData, state);
 	}
 	FREEP(buffer);
 }

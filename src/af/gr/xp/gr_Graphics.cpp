@@ -138,10 +138,10 @@ GR_CharWidths* GR_Font::newFontWidths(void) const
 AllCarets::AllCarets(GR_Graphics * pG,
 					 GR_Caret ** pCaret,
 					 UT_GenericVector<GR_Caret *>* vecCarets  ):
-	m_pG(pG),
 	m_pLocalCaret(pCaret),
 	m_vecCarets(vecCarets)
 {
+	UT_UNUSED(pG);
 }
 GR_Caret *  AllCarets::getBaseCaret(void)
 {
@@ -1775,7 +1775,7 @@ bool GR_GraphicsFactory::isRegistered(UT_uint32 iClassId) const
 #elif defined(TOOLKIT_WIN)
 #include "gr_Win32Graphics.h"
 #elif defined(TOOLKIT_COCOA)
-#warning implement offscreen
+	/* Cocoa has no offscreen measuring context yet; newNullGraphics returns null. */
 #else
 #warning un-handled case
 #endif

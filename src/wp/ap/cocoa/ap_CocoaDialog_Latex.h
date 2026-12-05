@@ -38,10 +38,10 @@ public:
 
 	virtual ~AP_CocoaDialog_Latex(void);
 
-	virtual void			runModeless(XAP_Frame * pFrame);
-	virtual void			destroy(void);
-	virtual void			activate(void);
-	virtual void			notifyActiveFrame(XAP_Frame * pFrame);
+	virtual void			runModeless(XAP_Frame * pFrame) override;
+	virtual void			destroy(void) override;
+	virtual void			activate(void) override;
+	virtual void			notifyActiveFrame(XAP_Frame * pFrame) override;
 
 	static XAP_Dialog *		static_constructor(XAP_DialogFactory *, XAP_Dialog_Id dlgid);
 

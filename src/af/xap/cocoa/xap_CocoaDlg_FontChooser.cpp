@@ -329,7 +329,7 @@ void XAP_CocoaDialog_FontChooser::updatePreview(void)
 	}
 	
 	// if a font has been set since this dialog was launched, draw things with it
-	const UT_UCSChar*  entryString = getDrawString();
+	const UT_UCS4Char*  entryString = getDrawString();
 
 	if (!entryString) {
 		return;

@@ -55,7 +55,7 @@ public:
     CGFloat getHeight() const;
     void getCoverage(UT_NumberVector& coverage) const;
 
-    virtual UT_sint32 measureUnremappedCharForCache(UT_UCSChar cChar) const override;
+    virtual UT_sint32 measureUnremappedCharForCache(UT_UCS4Char cChar) const override;
     //
     // UT_Rect of glyph in Logical units.
     // rec.left = bearing Left (distance from origin to start)

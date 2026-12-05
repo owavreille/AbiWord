@@ -687,7 +687,7 @@ UT_uint32 GR_CocoaGraphics::getFontHeight()
 	
 	\return width in Device Unit
  */
-CGFloat GR_CocoaGraphics::_measureUnRemappedCharCached(const UT_UCSChar c)
+CGFloat GR_CocoaGraphics::_measureUnRemappedCharCached(const UT_UCS4Char c)
 {
     CGFloat width;
     width = m_pFont->getCharWidthFromCache(c);
@@ -700,7 +700,7 @@ CGFloat GR_CocoaGraphics::_measureUnRemappedCharCached(const UT_UCSChar c)
 	
 	\return width in Layout Unit
  */
-UT_sint32 GR_CocoaGraphics::measureUnRemappedChar(const UT_UCSChar c, UT_uint32* height)
+UT_sint32 GR_CocoaGraphics::measureUnRemappedChar(const UT_UCS4Char c, UT_uint32* height)
 {
     // measureString() could be defined in terms of measureUnRemappedChar()
     // but its not (for presumed performance reasons).  Also, a difference
@@ -977,7 +977,12 @@ void GR_CocoaGraphics::invertRect(const UT_Rect* pRect)
 
     // TODO handle invert. this is highlight.
 
-    NSHighlightRect(NSMakeRect(TDUX(pRect->left), _tduY(pRect->top), _tduR(pRect->width), _tduR(pRect->height)));
+    NSRect inverted = NSMakeRect(TDUX(pRect->left), _tduY(pRect->top), _tduR(pRect->width), _tduR(pRect->height));
+    [NSGraphicsContext saveGraphicsState];
+    [NSGraphicsContext.currentContext setCompositingOperation:NSCompositingOperationDifference];
+    [[NSColor whiteColor] set];
+    [[NSBezierPath bezierPathWithRect:inverted] fill];
+    [NSGraphicsContext restoreGraphicsState];
 }
 
 void GR_CocoaGraphics::queueDraw(const UT_Rect* pRect)
@@ -1095,7 +1100,7 @@ void GR_CocoaGraphics::scroll(UT_sint32 dx, UT_sint32 dy)
 
     NSRect bounds = m_view.bounds;
     NSSize offset = NSMakeSize(ddx, ddy);
-    [m_view scrollRect:bounds by:offset];
+    [m_view translateRectsNeedingDisplayInRect:bounds by:offset];
 
     if (offset.width > 0) {
         if (offset.width < bounds.size.width) {
@@ -1186,7 +1191,7 @@ void GR_CocoaGraphics::scroll(UT_sint32 x_dest, UT_sint32 y_dest,
     UT_sint32 ddx = oldDX - tdu(newX);
     UT_sint32 ddy = oldDY - tdu(newY);
 
-    [m_view scrollRect:NSMakeRect(tdu(x_dest) - ddx, tdu(y_dest) - ddy, _tduR(width), _tduR(height)) by:NSMakeSize(ddx, ddy)];
+    [m_view translateRectsNeedingDisplayInRect:NSMakeRect(tdu(x_dest) - ddx, tdu(y_dest) - ddy, _tduR(width), _tduR(height)) by:NSMakeSize(ddx, ddy)];
 
     setPrevXOffset(newX);
     setPrevYOffset(newY);
@@ -1450,8 +1455,7 @@ GR_Graphics::Cursor GR_CocoaGraphics::getCursor(void) const
  */
 void GR_CocoaGraphics::_utNSColorToRGBColor(NSColor* c, UT_RGBColor& clr)
 {
-    UT_DEBUGMSG(("colorSpaceName %s\n", c.colorSpaceName.UTF8String));
-    if ([c.colorSpaceName isEqualToString:NSPatternColorSpace]) {
+    if (c.type == NSColorTypePattern) {
         NSImage* img = c.patternImage;
         UT_ASSERT(img);
         UT_DEBUGMSG(("NSColor pattern size is %f, %f\n", img.size.width, img.size.height));
@@ -1477,6 +1481,7 @@ void GR_CocoaGraphics::setColor3D(GR_Color3D c)
 
 bool GR_CocoaGraphics::getColor3D(GR_Color3D c, UT_RGBColor& /*colour*/)
 {
+    UT_UNUSED(c);
     UT_ASSERT(c < COUNT_3D_COLORS);
 
     //UT_ASSERT(UT_NOT_IMPLEMENTED);

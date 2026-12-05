@@ -98,7 +98,7 @@ void AP_CocoaDialog_Options::_setupSmartQuotesCombos(NSPopUpButton * popup)
 	unichar wszDisplayString[4];
 	NSMenu * menu = [popup menu];
 	[popup removeAllItems];
-	for (size_t i = 0; XAP_EncodingManager::smartQuoteStyles[i].leftQuote != (UT_UCSChar)0; ++i)
+	for (size_t i = 0; XAP_EncodingManager::smartQuoteStyles[i].leftQuote != (UT_UCS4Char)0; ++i)
 	{
 		wszDisplayString[0] = XAP_EncodingManager::smartQuoteStyles[i].leftQuote;
 		wszDisplayString[1] = (unichar)'O';

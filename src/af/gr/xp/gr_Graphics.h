@@ -410,7 +410,6 @@ class ABI_EXPORT AllCarets
 	void        setPendingBlink(void);
 	
  private:
-	GR_Graphics * m_pG;
 	GR_Caret **    m_pLocalCaret;
 	UT_GenericVector<GR_Caret *>* m_vecCarets;
 };

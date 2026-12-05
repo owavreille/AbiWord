@@ -94,7 +94,7 @@ public:
     }
     virtual UT_uint32 getFontHeight() override;
 
-    virtual UT_sint32 measureUnRemappedChar(const UT_UCSChar c, UT_uint32* height = nullptr) override;
+    virtual UT_sint32 measureUnRemappedChar(const UT_UCS4Char c, UT_uint32* height = nullptr) override;
     virtual void getCoverage(UT_NumberVector& coverage) override;
 
     virtual void setColor(const UT_RGBColor& clr) override;
@@ -306,7 +306,7 @@ public: //HACK
 
 private:
     /* private implementations. Allow esasy selection accross various ways */
-    CGFloat _measureUnRemappedCharCached(const UT_UCSChar c);
+    CGFloat _measureUnRemappedCharCached(const UT_UCS4Char c);
     void _setCapStyle(CapStyle inCapStyle);
     void _setJoinStyle(JoinStyle inJoinStyle);
     void _setLineStyle(LineStyle inLineStyle);

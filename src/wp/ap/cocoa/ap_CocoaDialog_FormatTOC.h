@@ -38,14 +38,14 @@ class AP_CocoaDialog_FormatTOC: public AP_Dialog_FormatTOC
 public:
 	AP_CocoaDialog_FormatTOC(XAP_DialogFactory * pDlgFactory, XAP_Dialog_Id dlgid);
 	virtual ~AP_CocoaDialog_FormatTOC(void);
-	virtual void			runModeless(XAP_Frame * pFrame);
+	virtual void			runModeless(XAP_Frame * pFrame) override;
 
 	static XAP_Dialog *		static_constructor(XAP_DialogFactory *, XAP_Dialog_Id dlgid);
-	virtual void            notifyActiveFrame(XAP_Frame * pFrame);
+	virtual void            notifyActiveFrame(XAP_Frame * pFrame) override;
 	virtual void            setTOCPropsInGUI(void);
     virtual void            setSensitivity(bool bSensitive);
-	virtual void            destroy(void);
-	virtual void            activate(void);
+	virtual void            destroy(void) override;
+	virtual void            activate(void) override;
 private:
 	void			_populateWindowData(void);
 	AP_CocoaDialog_FormatTOC_Controller *m_dlg;

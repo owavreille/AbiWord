@@ -41,7 +41,7 @@ public:
 	static XAP_Dialog *		static_constructor(XAP_DialogFactory *pFactory , XAP_Dialog_Id dlgid);
 	virtual ~AP_CocoaDialog_Field(void);
 
-	virtual void runModal(XAP_Frame * pFrame);
+	virtual void runModal(XAP_Frame * pFrame) override;
 
 	void event_OK(void);
 	void event_Cancel(void);

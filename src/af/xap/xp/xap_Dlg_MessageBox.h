@@ -41,7 +41,7 @@ public:
         b_YNC
     };
 
-    enum tAnswer: uint8_t {
+    enum tAnswer: int {
         a_OK,
         a_CANCEL,
         a_YES,

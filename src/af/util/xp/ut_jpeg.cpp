@@ -50,7 +50,7 @@ struct jpeg_error_jmp {
 	jmp_buf jump;
 };
 
-static void _jpegErrorExit(j_common_ptr cinfo)
+[[noreturn]] static void _jpegErrorExit(j_common_ptr cinfo)
 {
 	jpeg_error_jmp *err = reinterpret_cast<jpeg_error_jmp *>(cinfo->err);
 	longjmp(err->jump, 1);

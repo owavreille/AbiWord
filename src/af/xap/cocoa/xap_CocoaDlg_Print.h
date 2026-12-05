@@ -34,7 +34,7 @@ public:
 	virtual ~XAP_CocoaDialog_Print(void);
 
 	virtual void			useStart(void);
-	virtual void			runModal(XAP_Frame * pFrame);
+	virtual void			runModal(XAP_Frame * pFrame) override;
 	virtual void			runPrint(XAP_Frame * pFrame, FV_View * pPrintView,
 									UT_sint32 iWidth, UT_sint32 iHeight);
 	virtual void			useEnd(void);

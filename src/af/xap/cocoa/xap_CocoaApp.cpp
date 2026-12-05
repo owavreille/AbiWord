@@ -74,7 +74,7 @@ XAP_CocoaApp::XAP_CocoaApp(const char* szAppName, const char* /*app_id*/)
     , m_szMenuLabelSetName(nullptr)
     , m_priv(new Priv)
 {
-    m_pCocoaToolbarIcons = 0;
+    m_pCocoaToolbarIcons = nullptr;
 
     [NSApplication sharedApplication];
     NSArray* objects = nil;
@@ -214,7 +214,7 @@ const char* XAP_CocoaApp::getUserPrivateDirectory() const
     static const char* szAbiDir = "Library/Application Support/AbiSuite";
 
     static char upd_buffer[PATH_MAX];
-    static char* upd_cache = 0;
+    static char* upd_cache = nullptr;
     if (upd_cache)
         return upd_cache; // points to the static buffer
 

@@ -44,16 +44,16 @@ public:
 
 	virtual ~AP_CocoaDialog_MailMerge(void);
 
-	virtual void			runModeless(XAP_Frame * pFrame);
+	virtual void			runModeless(XAP_Frame * pFrame) override;
 
 	static XAP_Dialog *		static_constructor(XAP_DialogFactory *, XAP_Dialog_Id id);
 
-	virtual void			destroy(void);
-	virtual void			activate(void);
+	virtual void			destroy(void) override;
+	virtual void			activate(void) override;
 
 	void					eventInsert(NSString * field_name);
 
-	virtual void			setFieldList();
+	virtual void			setFieldList() override;
 
 	UT_uint32 fieldCount() const
 	{

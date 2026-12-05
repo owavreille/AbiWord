@@ -36,7 +36,7 @@ public:
 	AP_CocoaToolbar_StyleCombo(EV_Toolbar * pToolbar, XAP_Toolbar_Id tlbrid);
 	virtual ~AP_CocoaToolbar_StyleCombo(void);
 
-	virtual bool		populate(void);
+	virtual bool		populate(void) override;
 	bool                repopulate(void);
 	static EV_Toolbar_Control *		static_constructor(EV_Toolbar *, XAP_Toolbar_Id tlbrid);
 

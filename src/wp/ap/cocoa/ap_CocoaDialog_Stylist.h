@@ -40,8 +40,8 @@ public:
 	AP_CocoaDialog_Stylist(XAP_DialogFactory * pDlgFactory, XAP_Dialog_Id dlgid);
 	virtual ~AP_CocoaDialog_Stylist(void);
 
-	virtual void			runModeless(XAP_Frame * pFrame);
-	virtual void			runModal(XAP_Frame * pFrame);
+	virtual void			runModeless(XAP_Frame * pFrame) override;
+	virtual void			runModal(XAP_Frame * pFrame) override;
 
 	static XAP_Dialog *		static_constructor(XAP_DialogFactory *, XAP_Dialog_Id dlgid);
 	virtual void      setSensitivity(bool bSens);
@@ -51,9 +51,9 @@ public:
 	void            event_Apply(void);
 	void            styleClicked(UT_sint32 row, UT_sint32 col);
 
-	virtual void            destroy(void);
-	virtual void            activate(void);
-	virtual void            notifyActiveFrame(XAP_Frame * pFrame);
+	virtual void            destroy(void) override;
+	virtual void            activate(void) override;
+	virtual void            notifyActiveFrame(XAP_Frame * pFrame) override;
 	virtual void            setStyleInGUI(void);
 
 	NSMutableArray *		getItems(void) { return m_items; }

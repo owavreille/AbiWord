@@ -40,7 +40,7 @@ jobs:
           BREW_PREFIX=$(brew --prefix)
           export PKG_CONFIG_PATH="$BREW_PREFIX/opt/libxml2/lib/pkgconfig:$BREW_PREFIX/opt/libxslt/lib/pkgconfig:$BREW_PREFIX/lib/pkgconfig"
           export CPPFLAGS="-I$BREW_PREFIX/include -I$BREW_PREFIX/opt/libpng/include"
-          export CFLAGS="-O2 -g -Wno-implicit-function-declaration -Wno-implicit-int"
+          export CFLAGS="-O2 -g -w -Wno-implicit-function-declaration -Wno-implicit-int"
           export LDFLAGS="-L$BREW_PREFIX/lib -L$BREW_PREFIX/opt/libpng/lib"
           curl -fsSL -o /tmp/wv.tar.gz \
             https://ftp.debian.org/debian/pool/main/w/wv/wv_1.2.9.orig.tar.gz

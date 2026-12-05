@@ -122,7 +122,7 @@ void AP_CocoaDialog_Spell::_showMisspelledWord(void)
 {                                
 	NSMutableAttributedString *attrStr;
 	NSAttributedString *buffer;
-	const UT_UCSChar *p;
+	const UT_UCS4Char *p;
 	// insert start of sentence
 	UT_sint32 iLengthPre;
 	UT_sint32 iLength;
@@ -166,7 +166,7 @@ void AP_CocoaDialog_Spell::_showMisspelledWord(void)
 
 	[m_suggestionList removeAllStrings];
 	for (UT_sint32 i = 0; i < m_Suggestions->getItemCount(); i++) {
-		UT_UTF8String str((UT_UCSChar*)m_Suggestions->getNthItem(i));
+		UT_UTF8String str((UT_UCS4Char*)m_Suggestions->getNthItem(i));
 		[m_suggestionList addCString:str.utf8_str()];
 	}
 	
@@ -203,10 +203,10 @@ void AP_CocoaDialog_Spell::_storeWindowData(void)
 
 void AP_CocoaDialog_Spell::event_Change()
 {
-	UT_UCSChar * replace = nullptr;
+	UT_UCS4Char * replace = nullptr;
 	UT_DEBUGMSG(("m_iSelectedRow is %i\n", m_iSelectedRow));
 	if (m_iSelectedRow != -1) {
-		replace = (UT_UCSChar*) m_Suggestions->getNthItem(m_iSelectedRow);
+		replace = (UT_UCS4Char*) m_Suggestions->getNthItem(m_iSelectedRow);
 		UT_DEBUGMSG(("Replacing with %s\n", (char*) replace));
 		//fprintf(stderr, "Replacing with %s\n", replace);
 		changeWordWith(replace);		
@@ -221,9 +221,9 @@ void AP_CocoaDialog_Spell::event_Change()
 
 void AP_CocoaDialog_Spell::event_ChangeAll()
 {
-	UT_UCSChar * replace = nullptr;
+	UT_UCS4Char * replace = nullptr;
 	if (m_iSelectedRow != -1) {
-		replace = (UT_UCSChar*) m_Suggestions->getNthItem(m_iSelectedRow);
+		replace = (UT_UCS4Char*) m_Suggestions->getNthItem(m_iSelectedRow);
 		addChangeAll(replace);
 		changeWordWith(replace);
 	}

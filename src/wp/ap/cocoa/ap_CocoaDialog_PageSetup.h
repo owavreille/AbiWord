@@ -66,7 +66,7 @@ public:
 
 	virtual ~AP_CocoaDialog_PageSetup();
 
-	virtual void runModal(XAP_Frame *pFrame);
+	virtual void runModal(XAP_Frame *pFrame) override;
 
 private:
 	bool _validate(AP_CocoaDialog_PageSetup_Controller* ctrl, NSPrintInfo * printInfo);

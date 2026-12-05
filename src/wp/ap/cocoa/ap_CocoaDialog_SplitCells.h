@@ -39,16 +39,16 @@ public:
 	AP_CocoaDialog_SplitCells(XAP_DialogFactory * pDlgFactory, XAP_Dialog_Id dlgid);
 	virtual ~AP_CocoaDialog_SplitCells(void);
 
-	virtual void			runModeless(XAP_Frame * pFrame);
+	virtual void			runModeless(XAP_Frame * pFrame) override;
 
 	static XAP_Dialog *		static_constructor(XAP_DialogFactory *, XAP_Dialog_Id dlgid);
 
 	// callbacks can fire these events
 	void			event_Close(void);
 	virtual void            setSensitivity(AP_CellSplitType splittype, bool bsens);
-	virtual void            destroy(void);
-	virtual void            activate(void);
-	virtual void            notifyActiveFrame(XAP_Frame * pFrame);
+	virtual void            destroy(void) override;
+	virtual void            activate(void) override;
+	virtual void            notifyActiveFrame(XAP_Frame * pFrame) override;
 	const char* getWindowName() { return m_WindowName; };
 private:
 	void _populateWindowData(void);

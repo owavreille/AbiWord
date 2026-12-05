@@ -189,7 +189,7 @@ bool GR_CocoaFont::glyphBox(UT_UCS4Char /*g*/, UT_Rect& /*rec*/, GR_Graphics* /*
     return bHaveGlyph;
 }
 
-UT_sint32 GR_CocoaFont::measureUnremappedCharForCache(UT_UCSChar) const
+UT_sint32 GR_CocoaFont::measureUnremappedCharForCache(UT_UCS4Char) const
 {
     // Like on Cairo.
     UT_ASSERT_HARMLESS(UT_NOT_IMPLEMENTED);

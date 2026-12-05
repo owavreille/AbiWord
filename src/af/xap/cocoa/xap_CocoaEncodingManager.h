@@ -30,14 +30,14 @@ protected:
     XAP_CocoaEncodingManager();
     virtual ~XAP_CocoaEncodingManager();
 
-    void 	initialize();
+    void 	initialize() override;
 
 public:
-    const char* getNativeEncodingName() 	const;
-    const char* getNative8BitEncodingName()	const;
-    const char* getNativeUnicodeEncodingName() 	const;
-    const char* getLanguageISOName() 		const;
-    const char* getLanguageISOTerritory() 	const;
+    const char* getNativeEncodingName() 	const override;
+    const char* getNative8BitEncodingName()	const override;
+    const char* getNativeUnicodeEncodingName() 	const override;
+    const char* getLanguageISOName() 		const override;
+    const char* getLanguageISOTerritory() 	const override;
 
 	friend class XAP_EncodingManager;
 };

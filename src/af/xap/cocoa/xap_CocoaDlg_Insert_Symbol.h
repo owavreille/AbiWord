@@ -101,12 +101,12 @@ public:
 
 	virtual ~XAP_CocoaDialog_Insert_Symbol(void);
 
-	virtual void			runModal(XAP_Frame * pFrame);
-	virtual void			runModeless(XAP_Frame * pFrame);
-	virtual void			notifyActiveFrame(XAP_Frame * pFrame);
-	virtual void			notifyCloseFrame(XAP_Frame * ) { };
-	virtual void			activate(void);
-	virtual void			destroy(void);
+	virtual void			runModal(XAP_Frame * pFrame) override;
+	virtual void			runModeless(XAP_Frame * pFrame) override;
+	virtual void			notifyActiveFrame(XAP_Frame * pFrame) override;
+	virtual void			notifyCloseFrame(XAP_Frame * ) override { }
+	virtual void			activate(void) override;
+	virtual void			destroy(void) override;
 
 	void					insertSymbol(const char * fontFamilyName, UT_UCS4Char symbol);
 	void					windowClosed(void);

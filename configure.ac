@@ -636,6 +636,10 @@ AX_APPEND_COMPILE_FLAGS([ \
 ], [], [$ax_compiler_flags_test])
 AC_LANG_POP
 
+dnl GLib's default log domain is ((gchar*)0). Clang reports that zero at
+dnl every g_return_* expansion unless the domain is a string.
+CPPFLAGS="$CPPFLAGS -DG_LOG_DOMAIN=\\\"abiword\\\""
+
 #
 # Dependency tests
 #

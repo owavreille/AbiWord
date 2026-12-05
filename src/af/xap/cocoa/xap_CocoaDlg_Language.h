@@ -40,7 +40,7 @@ public:
 
 	virtual ~XAP_CocoaDialog_Language(void);
 
-	virtual void			runModal(XAP_Frame * pFrame);
+	virtual void			runModal(XAP_Frame * pFrame) override;
 
 	const char * getNthLanguage (UT_uint32 n) const
 	{
