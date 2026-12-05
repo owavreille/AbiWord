@@ -1334,31 +1334,6 @@ static XAP_CocoaToolPalette * s_instance = nil;
 	BOOL bSetBold   = NO;
 	BOOL bSetItalic = NO;
 
-#if 0
-	if (index == [m_pCurrentFontFamilyHelper indexBoldItalic])
-	{
-		bSetBold   = YES;
-		bSetItalic = YES;
-	}
-	else if (index == [m_pCurrentFontFamilyHelper indexBold])
-	{
-		bSetBold   = YES;
-	}
-	else if (index == [m_pCurrentFontFamilyHelper indexItalic])
-	{
-		bSetItalic = YES;
-	}
-	else if (index == [m_pCurrentFontFamilyHelper indexRegular])
-	{
-		// 
-	}
-	else // need to set an explicit font name rather than a font family name...
-	{
-		NSArray * fontNames = [m_pCurrentFontFamilyHelper fontNames];
-
-		fontFamilyName = [fontNames objectAtIndex:index];
-	}
-#endif
 	/* fontFamilyName gets corrupted for some probably obvious reason, so copy it here and now...
 	 */
 	UT_UCS4String selection([fontFamilyName UTF8String]);
@@ -2180,100 +2155,6 @@ static XAP_CocoaToolPalette * s_instance = nil;
 	m_pCurrentFontFamily = fontFamilyName;
 	[m_pCurrentFontFamily retain];
 
-#if 0
-	if (m_pCurrentFontFamilyHelper)
-	{
-		[m_pCurrentFontFamilyHelper release];
-	}
-	m_pCurrentFontFamilyHelper = helper;
-	[m_pCurrentFontFamilyHelper retain];
-
-	[oFontName selectItemWithTitle:m_pCurrentFontFamily];
-
-	unsigned count = [helper count];
-
-	NSArray * fontMembers = [helper fontMembers];
-
-	BOOL bRebuildMemberPopUp = YES;
-	if (bRebuildMemberPopUp)
-	{
-		[oFontMemberName removeAllItems];
-
-		NSArray * attributedFontMembers = [helper attributedFontMembers];
-
-		BOOL bAttributedTitles = YES;
-
-		for (unsigned i = 0; i < count; i++)
-		{
-			NSString * fontMember = [fontMembers objectAtIndex:i];
-
-			[oFontMemberName addItemWithTitle:fontMember];
-
-			NSMenuItem * item = [oFontMemberName lastItem];
-
-			[item setTag:((int) i)];
-
-			if (i == 0)
-			{
-				bAttributedTitles = [item respondsToSelector:@selector(setAttributedTitle:)];
-			}
-			if (bAttributedTitles)
-			{
-				NSAttributedString * attr_title = [attributedFontMembers objectAtIndex:i];
-
-				[item setAttributedTitle:attr_title];
-			}
-		}
-		[oFontMemberName setEnabled:((count > 1) ? YES : NO)];
-	}
-	if (count == 1)
-	{
-		return;
-	}
-	if (fontRef)
-	{
-		[oFontMemberName selectItemAtIndex:((int) [fontRef index])];
-		return;
-	}
-	/* We have a font family name but we need to choose a particular member of the font...
-	 */
-	BOOL bBold   = ([oTB_text_bold   state] == NSControlStateValueOn) ? YES : NO;
-	BOOL bItalic = ([oTB_text_italic state] == NSControlStateValueOn) ? YES : NO;
-
-	if (bBold && bItalic)
-	{
-		int index = [helper indexBoldItalic];
-		if (index >= 0)
-		{
-			[oFontMemberName selectItemAtIndex:index];
-			return;
-		}
-	}
-	else if (bBold)
-	{
-		int index = [helper indexBold];
-		if (index >= 0)
-		{
-			[oFontMemberName selectItemAtIndex:index];
-			return;
-		}
-	}
-	else if (bItalic)
-	{
-		int index = [helper indexItalic];
-		if (index >= 0)
-		{
-			[oFontMemberName selectItemAtIndex:index];
-			return;
-		}
-	}
-	else
-	{
-		int index = [helper indexRegular];
-
-		[oFontMemberName selectItemAtIndex:((index >= 0) ? index : 0)];
-	}
-#endif
 }
 
 @end

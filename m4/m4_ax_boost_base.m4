@@ -244,6 +244,10 @@ if test "x$want_boost" = "xyes"; then
         # execute ACTION-IF-NOT-FOUND (if present):
         ifelse([$3], , :, [$3])
     else
+        dnl Boost headers use 0 as a null pointer. Treat that include
+        dnl directory as a system path so -Wzero-as-null-pointer-constant
+        dnl stays on AbiWord sources.
+        BOOST_CPPFLAGS=`echo " $BOOST_CPPFLAGS" | sed 's/ -I/ -isystem /g'`
         AC_SUBST(BOOST_CPPFLAGS)
         AC_SUBST(BOOST_LDFLAGS)
         AC_DEFINE(HAVE_BOOST,,[define if the Boost library is available])

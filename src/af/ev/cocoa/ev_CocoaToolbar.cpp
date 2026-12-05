@@ -50,7 +50,6 @@
 #import "xap_CocoaToolbarWindow.h"
 
 
-
 @interface EV_CocoaToolbarTarget : NSObject
 {
 	EV_CocoaToolbar*	_xap;
@@ -250,7 +249,6 @@
 @end
 
 
-
 /*****************************************************************/
 
 
@@ -264,6 +262,7 @@ EV_CocoaToolbar::EV_CocoaToolbar(AP_CocoaFrame * pCocoaFrame,
 {
 	m_pViewListener = nullptr;
 	m_wToolbar = nil;
+	m_superView = nil;
 	m_lid = 0;							// view listener id
 	m_target = [[EV_CocoaToolbarTarget alloc] init];
 	[m_target setXAPOwner:this];
@@ -400,7 +399,10 @@ bool EV_CocoaToolbar::toolbarEvent(XAP_Toolbar_Id tlbrid,
  */
 UT_sint32 EV_CocoaToolbar::destroy(void)
 {
-	UT_ASSERT (UT_NOT_IMPLEMENTED);
+	if (m_wToolbar)
+		[m_wToolbar removeFromSuperview];
+	[m_wToolbar release];
+	m_wToolbar = nil;
 	return 0;
 }
 
@@ -410,21 +412,10 @@ UT_sint32 EV_CocoaToolbar::destroy(void)
  */
 void EV_CocoaToolbar::rebuildToolbar(UT_sint32 /*oldpos*/)
 {
-	UT_ASSERT (UT_NOT_IMPLEMENTED);
-#if 0
-  //
-  // Build the toolbar, place it in a handlebox at an arbitary place on the 
-  // the frame.
-  //
-    synthesize();
-	GtkWidget * wVBox = m_pCocoaFrame->getVBoxWidget();
-	gtk_box_reorder_child(GTK_BOX(wVBox), m_wHandleBox,oldpos);
-//
-// bind  view listener
-//
-	AV_View * pView = getFrame()->getCurrentView();
-	bindListenerToView(pView);
-#endif
+	synthesize();
+	AV_View * pView = getFrame() ? getFrame()->getCurrentView() : nullptr;
+	if (pView)
+		bindListenerToView(pView);
 }
 
 @interface EV_CocoaToolbarView : NSView
@@ -436,7 +427,7 @@ void EV_CocoaToolbar::rebuildToolbar(UT_sint32 /*oldpos*/)
 - (void)drawRect:(NSRect)aRect
 {
 	UT_UNUSED(aRect);
-	[[NSColor lightGrayColor] set];
+	[[NSColor systemGrayColor] set];
 
 	[NSBezierPath strokeRect:[self frame]];
 }
@@ -462,19 +453,6 @@ bool EV_CocoaToolbar::synthesize(void)
 
 	NSAutoreleasePool* pool = [[NSAutoreleasePool alloc] init];
 
-#if 0
-	XAP_CocoaToolbarWindow_Controller * pToolbarWinCtrl = [XAP_CocoaToolbarWindow_Controller sharedToolbar];
-	UT_ASSERT (pToolbarWinCtrl);
-	NSView * toolbarParent = [[pToolbarWinCtrl window] contentView];
-	UT_ASSERT (toolbarParent);
-
-	NSRect viewBounds = [toolbarParent bounds];
-	CGFloat viewHeight = viewBounds.size.height;	// the toolbar window view height
-	viewBounds.size.height = getToolbarHeight();
-	xxx_UT_DEBUGMSG (("toolbar has %u subviews\n", [[toolbarParent subviews] count]));
-	// revert the coordinate as they are upside down in NSView
-	viewBounds.origin.y = viewHeight - ([[toolbarParent subviews] count] + 1) * viewBounds.size.height;
-#endif
 	NSRect viewBounds;
 	viewBounds.origin.x = 0.0f;
 	viewBounds.origin.y = 0.0f;
@@ -484,26 +462,6 @@ bool EV_CocoaToolbar::synthesize(void)
 	m_wToolbar = [[EV_CocoaToolbarView alloc] initWithFrame:viewBounds];
 
 	[m_wToolbar setAutoresizingMask:(NSViewWidthSizable | NSViewHeightSizable)];
-
-#if 0
-	////////////////////////////////////////////////////////////////
-	// get toolbar button appearance from the preferences
-	////////////////////////////////////////////////////////////////
-	// TODO
-	std::string value;
-	XAP_App::getApp()->getPrefsValue(XAP_PREF_KEY_ToolbarAppearance, value);
-	UT_ASSERT(!value.empty());
-
-	if (g_ascii_strcasecmp(value.c_str(), "icon") == 0) {
-		[toolbar setDisplayMode:NSToolbarDisplayModeIconOnly];
-	}
-	else if (g_ascii_strcasecmp(value.c_str(), "text") == 0) {
-		[toolbar setDisplayMode:NSToolbarDisplayModeLabelOnly];
-	}
-	else if (g_ascii_strcasecmp(value.c_str(), "both") == 0) {
-		[toolbar setDisplayMode:NSToolbarDisplayModeIconAndLabel];
-	}
-#endif
 
 //
 // Make the toolbar a destination for drops
@@ -1064,51 +1022,5 @@ void EV_CocoaToolbar::refillFontMenu(void)
 
 bool EV_CocoaToolbar::repopulateStyles(void)
 {
-#if 0
-	XAP_Toolbar_ControlFactory * pFactory = XAP_App::getApp()->getControlFactory();
-	UT_ASSERT(pFactory);
-	EV_Toolbar_Control * pControl = pFactory->getControl(this, AP_TOOLBAR_ID_FMT_STYLE);
-	AP_CocoaToolbar_StyleCombo * pStyleC = static_cast<AP_CocoaToolbar_StyleCombo *>(pControl);
-	pStyleC->repopulate();
-	NSComboBox * item = [m_wToolbar viewWithTag:AP_TOOLBAR_ID_FMT_STYLE];
-	if (item == nil) {
-		delete pStyleC;
-		return false;
-	}
-//
-// Now the combo box has to be refilled from this
-//						
-	const UT_GenericVector<const char *> * v = pControl->getContents();
-	UT_ASSERT(v);
-//
-// Now  we must remove and delete the old glist so we can attach the new
-// list of styles to the combo box.
-//
-// Try this....
-//
-	[item removeAllItems];
-//
-// Now make a new one.
-//
-	UT_uint32 items = v->getItemCount();
-	for (UT_uint32 m=0; m < items; m++)
-	{
-		const char * sz = v->getNthItem(m);
-		NSString * str = [[NSString alloc] initWithUTF8String:sz];
-		UT_ASSERT(str);
-		if (str) {
-			/* make sure the object is not nil or this raises an exception */
-			[item addItemWithObjectValue:str];
-			[str release];
-		}
-		else {
-			NSLog(@"Discarded style name in combox box: '%s'", sz);
-		}
-	}
-	delete pStyleC;
-//
-// I think we've finished!
-//
-#endif
 	return true;
 }

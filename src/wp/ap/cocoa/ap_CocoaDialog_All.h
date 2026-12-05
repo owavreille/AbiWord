@@ -89,9 +89,6 @@
 #	include "ap_CocoaDialog_Latex.h"
 #   include "ap_CocoaDialog_Annotation.h"
 #   include "ap_CocoaPreview_Annotation.h"
-#if 0
-#	include "ap_CocoaDialog_Download_File.h"
-#endif
 	// ... add new dialogs here ...
 
 #else
@@ -168,9 +165,6 @@
 	DeclareDialog(AP_DIALOG_ID_MAILMERGE,		AP_CocoaDialog_MailMerge)
 	DeclareDialog(AP_DIALOG_ID_LATEX,		AP_CocoaDialog_Latex)
 	DeclareDialog(AP_DIALOG_ID_ANNOTATION_PREVIEW,	AP_CocoaPreview_Annotation)
-#if 0
-	DeclareDialog(AP_DIALOG_ID_DOWNLOAD_FILE,	AP_CocoaDialog_Download_File)
-#endif
 
 //FIXME: TO BE IMPLEMENTED
 //	DeclareDialog(AP_DIALOG_ID_RDF_QUERY,			AP_CocoaDialog_RDFQuery)

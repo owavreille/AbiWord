@@ -87,13 +87,6 @@
 }
 
 // delegate method
-#if 0
-- (BOOL)panel:(id)sender shouldShowFilename:(NSString *)filename
-{
-	
-	return YES;
-}
-#endif
 
 @end
 

@@ -151,65 +151,42 @@ void GR_CocoaFont::getCoverage(UT_NumberVector& coverage) const
 // rec.top = distance from the origin to the top of the glyph
 // rec.height = total height of the glyph
 
-bool GR_CocoaFont::glyphBox(UT_UCS4Char /*g*/, UT_Rect& /*rec*/, GR_Graphics* /*pG*/)
+bool GR_CocoaFont::glyphBox(UT_UCS4Char g, UT_Rect& rec, GR_Graphics* pG)
 {
-    bool bHaveGlyph = false;
-
-    UT_ASSERT(UT_NOT_IMPLEMENTED);
-#if 0  
-	NSGlyph aGlyph;
-	NSRect rect;
-
-	UT_UCS4Char c = remapChar(g, remapFont(m_font));
-
-	if (!m_LayoutHelper)
-	{
-		m_LayoutHelper = new GR_CocoaFont_LayoutHelper(m_font);
-	}
-	if (m_LayoutHelper) {
-		if (m_LayoutHelper->setUnichar(c, aGlyph)) {// convert from unicode to glyph
-			if ([m_font glyphIsEncoded:aGlyph])	{
-				bHaveGlyph = true;
-				rect = [m_font boundingRectForGlyph:aGlyph];
-				rec.width  = static_cast<UT_sint32>(pG->ftluD(rect.size.width));
-				rec.height = static_cast<UT_sint32>(pG->ftluD(rect.size.height));
-				rec.left   = static_cast<UT_sint32>(pG->ftluD(rect.origin.x));
-				rec.top    = static_cast<UT_sint32>(pG->ftluD(rect.origin.y)) + rec.height;
-
-				if (![[m_font familyName] isEqualToString:@"cmex10"]) {
-					NSSize adv = [m_font advancementForGlyph:aGlyph];
-					if (adv.width > rect.size.width) {
-						rec.width = static_cast<UT_sint32>(pG->ftluD(adv.width));
-					}
-				}
-			}
-		}
-	}
-#endif
-    return bHaveGlyph;
+    if (!m_font || !pG)
+        return false;
+    g = remapChar(g);
+    UniChar chars[2];
+    CFIndex count = 1;
+    if (g > 0xFFFF) {
+        const UT_uint32 v = g - 0x10000;
+        chars[0] = static_cast<UniChar>(0xD800 + (v >> 10));
+        chars[1] = static_cast<UniChar>(0xDC00 + (v & 0x3FF));
+        count = 2;
+    } else {
+        chars[0] = static_cast<UniChar>(g);
+    }
+    CGGlyph glyphs[2] = { 0, 0 };
+    if (!CTFontGetGlyphsForCharacters((CTFontRef)m_font, chars, glyphs, count) || glyphs[0] == 0)
+        return false;
+    CGRect bounds = CGRectNull;
+    CTFontGetBoundingRectsForGlyphs((CTFontRef)m_font, kCTFontOrientationHorizontal, glyphs, &bounds, 1);
+    rec.width = static_cast<UT_sint32>(pG->ftluD(bounds.size.width));
+    rec.height = static_cast<UT_sint32>(pG->ftluD(bounds.size.height));
+    rec.left = static_cast<UT_sint32>(pG->ftluD(bounds.origin.x));
+    rec.top = static_cast<UT_sint32>(pG->ftluD(bounds.origin.y + bounds.size.height));
+    CGSize advance;
+    CTFontGetAdvancesForGlyphs((CTFontRef)m_font, kCTFontOrientationHorizontal, glyphs, &advance, 1);
+    if (advance.width > bounds.size.width)
+        rec.width = static_cast<UT_sint32>(pG->ftluD(advance.width));
+    return true;
 }
 
 UT_sint32 GR_CocoaFont::measureUnremappedCharForCache(UT_UCS4Char) const
 {
-    // Like on Cairo.
-    UT_ASSERT_HARMLESS(UT_NOT_IMPLEMENTED);
+    // Shaping measures glyphs, not cached characters. Same contract as Cairo.
     return 0;
 }
-
-struct UT_SpecialCharacter {
-    UT_UCS4Char unicode;
-    const char* description;
-};
-
-#if 0
-static UT_SpecialCharacter s_unicode_extra[] = {
-	{ 0x00A0, "Non-breaking space" },
-	{ 0x2206, "Increment (Delta)"  },
-	{ 0x2126, "Ohm sign (Omega)"   },
-	{ 0x00B5, "Micro sign (mu)"    },
-	{ 0x2044, "Fraction slash"     }
-};
-#endif
 
 /* Unicode mapping for Symbol (provided by Adobe, available from http://www.unicode.org/)
  */

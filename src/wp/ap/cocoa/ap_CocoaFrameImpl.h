@@ -98,7 +98,7 @@ class AP_CocoaFrameImpl : public XAP_CocoaFrameImpl
 	virtual XAP_CocoaFrameController *_createController() override;
 	virtual	void	_createDocView(GR_Graphics* &pG) override;
 
-	virtual void _hideMenuScroll(bool /*bHideMenuScroll*/) override { UT_ASSERT_HARMLESS(UT_NOT_IMPLEMENTED); }
+	virtual void _hideMenuScroll(bool /*bHideMenuScroll*/) override {}
 
 	void giveFocus();
 private:

@@ -269,29 +269,6 @@
  */
 - (NSString *)label;
 
-#if 0 // YAGNI
-/**
- * \param aSelector Set the method which is called when the call-back is triggered, or
- *                  nil if no method is to be called.
- */
-- (void)setAction:(SEL)aSelector;
-
-/**
- * \return The method which is called when the call-back is triggered, or nil if none.
- */
-- (SEL)action;
-
-/**
- * \param target Set a new target object for the action when the call-back is triggered, or
- *               nil if no method is to be called.
- */
-- (void)setTarget:(id <NSObject>)target;
-
-/**
- * \return The new target object for the action when the call-back is triggered, or nil if none.
- */
-- (id <NSObject>)target;
-#endif
 
 /**
  * \param anInt An integer which can be used to identify this particular object.

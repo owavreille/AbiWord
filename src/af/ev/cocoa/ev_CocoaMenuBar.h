@@ -27,55 +27,6 @@
 
 #include "ev_CocoaMenu.h"
 
-class AV_View;
-class AP_CocoaFrame;
-class EV_CocoaMenuBar;
-
-#if 0
-
-#define EV_COCOAMENU_MODSHIFT     0x080
-#define EV_COCOAMENU_MODCONTROL   0x100
-#define EV_COCOAMENU_MODALTERNATE 0x200
-#define EV_COCOAMENU_MODCOMMAND   0x400
-
-struct EV_CocoaCommandKeyRef
-{
-	id		target;
-	SEL		action;
-
-	XAP_Menu_Id	menuid;
-
-	UT_uint32	key;
-};
-
-@class EV_CocoaPaletteMenuItem;
-
-@interface EV_CocoaMenuDelegate : NSObject
-{
-	EV_CocoaMenuBar *	m_MenuBar;
-
-	struct EV_CocoaCommandKeyRef	m_KeyRef;
-}
-- (id)initWithMenuBar:(EV_CocoaMenuBar *)menuBar;
-- (BOOL)menuHasKeyEquivalent:(NSMenu *)menu forEvent:(NSEvent *)event target:(id *)target action:(SEL *)action;
-- (BOOL)queryCommandKey:(char)c withModifierFlags:(unsigned int)modifierFlags;
-@end
-
-@interface EV_CocoaDockMenu : NSMenu
-{
-	int	m_numberOfFrames;
-
-	EV_CocoaPaletteMenuItem *	m_pMenuItem_Palette;
-	EV_CocoaPaletteMenuItem *	m_pMenuItem_Preview;
-}
--(id)initWithNumberOfFrames:(int)numberOfFrames;
--(void)setMenuItem_Palette:(EV_CocoaPaletteMenuItem *)pMenuItem_Palette;
--(void)setMenuItem_Preview:(EV_CocoaPaletteMenuItem *)pMenuItem_Preview;
--(void)menuNeedsUpdate;
-@end
-
-#endif
-
 /*****************************************************************/
 
 class EV_CocoaMenuBar : public EV_CocoaMenu
@@ -85,23 +36,6 @@ public:
 
 	virtual ~EV_CocoaMenuBar();
 
-#if 0
-	NSMenu *			getMenuBar() const { return m_wMenuBar; }
-
-	bool				lookupCommandKey (struct EV_CocoaCommandKeyRef * keyRef) const;
-	void				addCommandKey (const struct EV_CocoaCommandKeyRef * keyRef);
-
-	static EV_CocoaDockMenu *	synthesizeDockMenu(const UT_Vector & vecDocs);
-	static void					releaseDockMenu(EV_CocoaDockMenu * pMenu);
-private:
-	static NSMenuItem *					s_pMenuItem_FileNew;
-	static NSMenuItem *					s_pMenuItem_FileOpen;
-	static EV_CocoaPaletteMenuItem *	s_pMenuItem_Palette;
-	static EV_CocoaPaletteMenuItem *	s_pMenuItem_Preview;
-protected:
-	NSMenu *			m_wMenuBar;
-	UT_Vector			m_vecKeyRef;
-#endif
 };
 
 #endif /* EV_COCOAMENUBAR_H */

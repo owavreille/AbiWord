@@ -278,17 +278,6 @@ static XAP_CocoaToolbarWindow_Controller * s_pSharedToolbar = nil;
 	m_current = frame;
 
 	[self _showAllToolbars:frame];
-#if 0
-	unsigned count = [m_windows count];
-	if (!count)
-		return;
-
-	for (unsigned i = 0; i < count; i++)
-	{
-		NSWindowController * controller = (NSWindowController *) [m_windows objectAtIndex:i];
-		[[controller window] orderFront:self];
-	}
-#endif
 }
 
 - (void)hideToolbarNotification:(NSNotification*)notif

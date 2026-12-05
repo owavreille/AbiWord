@@ -85,11 +85,10 @@ public:
 	virtual bool				_close() override;
 	virtual bool				_raise() override;
 	virtual bool				_show() override;
-	virtual void 				_setFullScreen(bool /*isFullScreen*/ ) override { UT_ASSERT(UT_NOT_IMPLEMENTED); }
+	virtual void 				_setFullScreen(bool isFullScreen) override;
 	virtual bool				_updateTitle() override;
 	virtual UT_sint32			_setInputMode(const char * szName);
-	virtual void _hideMenuScroll(bool /*bHideMenuScroll*/)
-		override { UT_ASSERT(UT_NOT_IMPLEMENTED); }
+	virtual void _hideMenuScroll(bool /*bHideMenuScroll*/) override {}
 	virtual void                _nullUpdate () const override;
 	virtual void                _setCursor(GR_Graphics::Cursor /*c*/) override { }
 

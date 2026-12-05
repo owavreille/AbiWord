@@ -68,8 +68,7 @@ public:
 
     virtual GR_Capability getCapability() override
     {
-        UT_ASSERT(UT_NOT_IMPLEMENTED);
-        return GRCAP_UNKNOWN;
+        return m_pdfContext ? GRCAP_PRINTER_ONLY : GRCAP_SCREEN_AND_PRINTER;
     }
 
     static const char* graphicsDescriptor(void)
@@ -79,10 +78,7 @@ public:
     static GR_Graphics* graphicsAllocator(GR_AllocInfo&);
 
     // HACK: I need more speed
-    virtual void drawGlyph(UT_uint32 /*glyph_idx*/, UT_sint32 /*xoff*/, UT_sint32 /*yoff*/) override
-    {
-        UT_ASSERT(UT_NOT_IMPLEMENTED);
-    };
+    virtual void drawGlyph(UT_uint32 glyph_idx, UT_sint32 xoff, UT_sint32 yoff) override;
     virtual void drawChars(const UT_UCS4Char* pChars, int iCharOffset,
         int iLength, UT_sint32 xoff, UT_sint32 yoff,
         int* pCharWidhths = nullptr) override;
@@ -213,7 +209,6 @@ public:
     // Draws into a PDF context. The caller owns the context and closes it
     // after this object is destroyed. Device space is 72 points per inch.
     void setPdfContext(CGContextRef context);
-    void setExtractableText(const std::string& text);
     static GR_CocoaGraphics* createOffscreen(UT_sint32 width, UT_sint32 height);
     bool isPrinting(void) const
     {
@@ -308,7 +303,6 @@ private:
     bool m_ownView;
     CGContextRef m_pdfContext;
     NSGraphicsContext* m_pdfSavedContext;
-    std::string m_extractableText;
     bool m_pdfPageOpen;
     bool m_pdfGStateSaved;
 
@@ -318,7 +312,6 @@ public: //HACK
 private:
     /* private implementations. Allow esasy selection accross various ways */
     CGFloat _measureUnRemappedCharCached(const UT_UCS4Char c);
-    void _showExtractableText(void);
     void _setCapStyle(CapStyle inCapStyle);
     void _setJoinStyle(JoinStyle inJoinStyle);
     void _setLineStyle(LineStyle inLineStyle);

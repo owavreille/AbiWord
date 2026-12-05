@@ -30,8 +30,6 @@
 class AV_View;
 class XAP_Frame;
 
-@class EV_CocoaMenuDelegate;
-
 @class GR_CocoaFontFamilyHelper;
 @class GR_CocoaFontReference;
 

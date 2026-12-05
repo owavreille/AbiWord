@@ -100,10 +100,6 @@ bool AP_CocoaDialog_PageSetup::_validate(AP_CocoaDialog_PageSetup_Controller * /
 
 	/* Printable page rectangle (inches)
 	 */
-#if 0
-	CGFloat boundsOriginX = UT_convertDimensions(bounds.origin.x, DIM_PT, DIM_IN);
-	CGFloat boundsOriginY = UT_convertDimensions(bounds.origin.y, DIM_PT, DIM_IN);
-#endif
 
 	CGFloat boundedWidth  = UT_convertDimensions(bounds.size.width,  DIM_PT, DIM_IN);
 	CGFloat boundedHeight = UT_convertDimensions(bounds.size.height, DIM_PT, DIM_IN);
@@ -117,19 +113,6 @@ bool AP_CocoaDialog_PageSetup::_validate(AP_CocoaDialog_PageSetup_Controller * /
 	}
 
 	NSSize paperSize = [printInfo paperSize];
-#if 0
-	/* Paper size (inches)
-	 */
-	CGFloat width  = UT_convertDimensions(paperSize.width, DIM_PT, DIM_IN);
-	CGFloat height = UT_convertDimensions(paperSize.height, DIM_PT, DIM_IN);
-
-	/* Minimum margin sizes (inches)
-	 */
-	CGFloat top = height - boundsOriginY - boundedHeight;
-	CGFloat bottom = boundsOriginY;
-	CGFloat left = boundsOriginX;
-	CGFloat right = width  - boundsOriginX - boundedWidth;
-#endif
 	/* Get dialog controller to update base class with margin settings
 	 */
 	[m_ctrl fetchData];

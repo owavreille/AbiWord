@@ -92,8 +92,7 @@ public:
 	virtual void errorMsgBadFile(XAP_Frame * pFrame, const char * file,
 								 UT_Error error) override;
 	virtual bool doWindowlessArgs (const AP_Args *, bool & bSuccess) override;
-	virtual GR_Graphics * newDefaultScreenGraphics() const override
-		{ UT_ASSERT(UT_NOT_IMPLEMENTED); return nullptr; };
+	virtual GR_Graphics * newDefaultScreenGraphics() const override;
 
 private:	// JCA: Why in the hell we have so many (any) protected variables?
 	XAP_StringSet *			m_pStringSet;

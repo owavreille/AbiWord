@@ -71,6 +71,7 @@
 
 #include "gr_CocoaImage.h"
 #include "gr_Graphics.h"
+#include "gr_CocoaGraphics.h"
 #include "gr_Image.h"
 
 #include "fp_Run.h"
@@ -82,6 +83,7 @@
 #include "ap_CocoaClipboard.h"
 #include "ap_CocoaFrame.h"
 #include "ap_CocoaFrameImpl.h"
+#include "xap_CocoaTextView.h"
 #include "ap_CocoaPrefs.h"
 #include "ap_Convert.h"
 #include "ap_LoadBindings.h"
@@ -100,7 +102,6 @@
 #include "ie_impGraphic.h"
 
 #include "spell_manager.h"
-
 
 
 // quick hack - this is defined in ap_EditMethods.cpp
@@ -282,18 +283,6 @@ bool AP_CocoaApp::initialize(void)
 		if (getPrefsValue(AP_PREF_KEY_StringSet, sstringSet)
 			&& !sstringSet.empty() && (sstringSet != AP_PREF_DEFAULT_StringSet))
 		{
-#if 0
-			getPrefsValueDirectory(true,
-								   (const gchar*)AP_PREF_KEY_StringSetDirectory,
-								   (const gchar**)&szDirectory);
-			UT_ASSERT((szDirectory) && (*szDirectory));
-
-			std::string szPathname = szDirectory;
-			if (szDirectory[szPathname.size()-1]!='/')
-				szPathname += "/";
-			szPathname += sstringSet;
-			szPathname += ".strings";
-#endif
 
 			NSString* stringSet = [resources stringByAppendingPathComponent:[NSString stringWithFormat:@"AbiWord/strings/%s%@", sstringSet.c_str(), @".strings"]];
 
@@ -464,15 +453,6 @@ const char * AP_CocoaApp::getAbiSuiteAppDir(void) const
 {
 	static const char * SystemAppDir = "/Library/Application Support/AbiSuite/AbiWord"; // FIXME ??
 	return SystemAppDir;
-#if 0
-    // we return a static string, use it quickly.
-	
-    static gchar buf[1024];
-    UT_ASSERT((strlen(getAbiSuiteLibDir()) + strlen(PACKAGE_NAME) + 2) < sizeof(buf));
-
-    snprintf(buf, 1024, "%s/%s",getAbiSuiteLibDir(),PACKAGE_NAME);
-    return buf;
-#endif
 }
 
 /*!
@@ -730,17 +710,6 @@ void AP_CocoaApp::setSelectionStatus(AV_View * pView)
     m_bSelectionInFlux = false;
     return;
 }
-#if 0
-void    AP_CocoaApp::setViewSelection( AV_View * pView)
-{
-    m_pViewSelection = pView;
-}
-
-AV_View* AP_CocoaApp::getViewSelection(void)
-{
-    return m_pViewSelection;
-}
-#endif
 /*!
   we intercept this so that we can erase our
   selection-related variables if necessary.
@@ -1025,6 +994,20 @@ int AP_CocoaApp::main(const char * szAppName, int argc, char ** argv)
 		[pool release];
 	}
     return 0;
+}
+
+GR_Graphics * AP_CocoaApp::newDefaultScreenGraphics() const
+{
+	XAP_Frame * pFrame = findValidFrame();
+	if (pFrame) {
+		AP_CocoaFrameImpl * impl = static_cast<AP_CocoaFrameImpl *>(pFrame->getFrameImpl());
+		XAP_CocoaTextView * view = impl ? impl->_getDocAreaGRView() : nil;
+		if (view) {
+			GR_CocoaAllocInfo ai(view);
+			return newGraphics(ai);
+		}
+	}
+	return GR_CocoaGraphics::createOffscreen(64, 64);
 }
 
 void AP_CocoaApp::errorMsgBadFile(XAP_Frame * pFrame, const char * file, 

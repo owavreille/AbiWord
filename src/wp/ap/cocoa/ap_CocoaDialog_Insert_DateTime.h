@@ -45,22 +45,6 @@ public:
 	virtual void			event_Cancel(void);
 
 protected:
-#if 0
-	// private construction functions
-	virtual GtkWidget * _constructWindow(void);
-	void		_populateWindowData(void);
-	void            _connectSignals(void);
-	GtkWidget *     _constructWindowContents(void);
-
-	// pointers to widgets we need to query/set
-	GtkWidget * m_windowMain;
-
-	// group of radio buttons for easy traversal
-	GtkWidget * m_listFormats;
-
-	GtkWidget * m_buttonOK;
-	GtkWidget * m_buttonCancel;
-#endif
 private:
 	void		_populateWindowData(void);
 	XAP_StringListDataSource*	m_dataSource;

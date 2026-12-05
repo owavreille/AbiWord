@@ -33,6 +33,18 @@
 #include "gr_CocoaImage.h"
 #include "gr_Graphics.h"
 
+static NSBitmapImageRep * cocoa_image_bitmap(NSImage * image)
+{
+    if (!image)
+        return nil;
+    for (NSImageRep * rep in [image representations]) {
+        if ([rep isKindOfClass:[NSBitmapImageRep class]])
+            return (NSBitmapImageRep *)rep;
+    }
+    NSData * tiff = [image TIFFRepresentation];
+    return tiff ? [NSBitmapImageRep imageRepWithData:tiff] : nil;
+}
+
 GR_CocoaImage::GR_CocoaImage(const char* szName)
     : m_grtype(GRT_Raster) // Probably the safest default.
     , m_image(nil)
@@ -47,13 +59,14 @@ GR_CocoaImage::~GR_CocoaImage()
 
 bool GR_CocoaImage::convertToBuffer(UT_ConstByteBufPtr& pBB) const
 {
+    NSBitmapImageRep * rep = cocoa_image_bitmap(m_image);
+    NSData * png = rep ? [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}] : nil;
+    if (!png || png.length == 0)
+        return false;
     UT_ByteBufPtr bb(new UT_ByteBuf);
-
-    UT_ASSERT(UT_NOT_IMPLEMENTED);
-    //	[m_pngData convertToAbiByteBuf:pBB];
-
+    if (!bb->append(static_cast<const UT_Byte *>(png.bytes), static_cast<UT_uint32>(png.length)))
+        return false;
     pBB = bb;
-
     return true;
 }
 
@@ -121,10 +134,13 @@ GR_Image* GR_CocoaImage::createImageSegment(GR_Graphics* pG, const UT_Rect& rec)
  * Returns true if pixel at point (x,y) in device units is transparent.
  * See gr_UnixImage.cpp for how it's done in GTK.
  */
-bool GR_CocoaImage::isTransparentAt(UT_sint32 /*x*/, UT_sint32 /*y*/)
+bool GR_CocoaImage::isTransparentAt(UT_sint32 x, UT_sint32 y)
 {
-    UT_ASSERT(UT_NOT_IMPLEMENTED);
-    return false;
+    NSBitmapImageRep * rep = cocoa_image_bitmap(m_image);
+    if (!rep || x < 0 || y < 0 || x >= rep.pixelsWide || y >= rep.pixelsHigh)
+        return false;
+    NSColor * color = [rep colorAtX:x y:y];
+    return color && [color alphaComponent] < 0.01;
 }
 
 /*!
@@ -132,8 +148,8 @@ bool GR_CocoaImage::isTransparentAt(UT_sint32 /*x*/, UT_sint32 /*y*/)
  */
 bool GR_CocoaImage::hasAlpha(void) const
 {
-    UT_ASSERT(UT_NOT_IMPLEMENTED);
-    return false;
+    NSBitmapImageRep * rep = cocoa_image_bitmap(m_image);
+    return rep && [rep hasAlpha];
 }
 
 bool GR_CocoaImage::convertFromBuffer(const UT_ConstByteBufPtr& pBB, const std::string& mimetype,

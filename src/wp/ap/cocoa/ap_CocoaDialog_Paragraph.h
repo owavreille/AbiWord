@@ -94,22 +94,6 @@ public:
 	virtual void event_CheckToggled(id sender);
 	virtual void event_PreviewAreaExposed(void);
 
-#if 0
-	// all data controls are of three types in this dialog; the static
-	// functions pass in widget pointers which are mapped into
-	// base class "tControl" IDs for data operations.
-
-		// menus take a "changed" event
-
-		// spin buttons can take "increment", "decrement", and "changed"
-		virtual void event_SpinIncrement(GtkWidget * widget);
-		virtual void event_SpinDecrement(GtkWidget * widget);
-		virtual void event_SpinFocusOut(GtkWidget * widget);
-
-		// checks are just "toggled"
-
-	// Preview
-#endif
 void	_createGC(XAP_CocoaNSView* owner);
 void 	_deleteGC(void);
  protected:

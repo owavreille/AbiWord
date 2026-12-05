@@ -165,7 +165,6 @@ void AP_CocoaDialog_Styles::runModal(XAP_Frame * pFrame)
 	UT_ASSERT(window);
 
 
-
     // populate the member variables for the  previews
 
 	_populatePreviews(false);
@@ -574,19 +573,6 @@ void AP_CocoaDialog_Styles::event_ModifyClicked(void)
 //
 // Allow built-ins to be modified
 //
-#if 0
-	if (!pStyle->isUserDefined ())
-	{
-		// can't change builtin, error message
-		const XAP_StringSet * pSS = m_pApp->getStringSet();
-		const gchar * msg = pSS->getValue (AP_STRING_ID_DLG_Styles_ErrStyleBuiltin);
-		
-		getFrame()->showMessageBox ((const char *)msg,
-									XAP_Dialog_MessageBox::b_O,
-									XAP_Dialog_MessageBox::a_OK);
-		return;
-	}	
-#endif
 	
 //
 // fill the data structures needed for the Modify dialog
@@ -1101,8 +1087,5 @@ void   AP_CocoaDialog_Styles::event_ModifyTabs()
 
 
 @end
-
-
-
 
 

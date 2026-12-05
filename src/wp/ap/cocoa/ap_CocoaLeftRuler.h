@@ -52,12 +52,6 @@ public:
 
 //	void _ruler_style_changed (void);
 protected:
-#if 0
-	virtual void		_drawMarginProperties(const UT_Rect * pClipRect,
-											  AP_LeftRulerInfo * pInfo,
-											  GR_Graphics::GR_Color3D clr);
-	virtual void		_drawCellMark(UT_Rect *prDrag, bool bUp);
-#endif
 private:
 	XAP_CocoaNSView *		m_wLeftRuler;
 	AP_CocoaLeftRulerDelegate* m_delegate;

@@ -127,26 +127,6 @@ void AP_CocoaDialog_FormatFrame::event_previewInvalidate(void)
 
 void AP_CocoaDialog_FormatFrame::event_ApplyToChanged(void)
 {
-#if 0
-	switch ([m_dlg applyItemTag])
-	{
-	case 0:
-		setApplyFormatTo(FORMAT_TABLE_SELECTION);
-		break;
-	case 1:
-		setApplyFormatTo(FORMAT_TABLE_ROW);
-		break;
-	case 2:
-		setApplyFormatTo(FORMAT_TABLE_COLUMN);
-		break;
-	case 3:
-		setApplyFormatTo(FORMAT_TABLE_TABLE);
-		break;
-	default:
-		// should not happen
-		break;
-	}
-#endif
 }
 
 void AP_CocoaDialog_FormatFrame::destroy(void)
@@ -163,13 +143,6 @@ void AP_CocoaDialog_FormatFrame::destroy(void)
 
 void AP_CocoaDialog_FormatFrame::activate(void)
 {
-#if 0
-	ConstructWindowName();
-
-	NSWindow * window = [m_dlg window];
-
-	[window setTitle:[NSString stringWithUTF8String:getWindowName()]];
-#endif
 	[[m_dlg window] makeKeyAndOrderFront:m_dlg];
 
 	/* Populate the window's data items
@@ -179,13 +152,6 @@ void AP_CocoaDialog_FormatFrame::activate(void)
 
 void AP_CocoaDialog_FormatFrame::notifyActiveFrame(XAP_Frame * /*pFrame*/)
 {
-#if 0
-	ConstructWindowName();
-
-	NSWindow * window = [m_dlg window];
-
-	[window setTitle:[NSString stringWithUTF8String:getWindowName()]];
-#endif
 	/* Populate the window's data items
 	 */
 	_populateWindowData();
@@ -854,11 +820,5 @@ void AP_CocoaDialog_FormatFrame::_storeWindowData(void)
 	[_bottomBorderStepper   setFloatValue:value];
 }
 
-#if 0
-- (int)applyItemTag
-{
-	return [[_applyToPopup selectedItem] tag];
-}
-#endif
 
 @end

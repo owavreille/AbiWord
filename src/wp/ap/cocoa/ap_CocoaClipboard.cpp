@@ -34,23 +34,4 @@
 AP_CocoaClipboard::AP_CocoaClipboard()
 	: XAP_CocoaClipboard()
 {
-#if 0
-	// TODO
-#define AddFmt(szFormat)															\
-	do {	m_vecFormat_AP_Name.addItem((void *) szFormat);							\
-			m_vecFormat_GdkAtom.addItem((void *) gdk_atom_intern(szFormat,FALSE));	\
-	} while (0)
-
-   	AddFmt(AP_CLIPBOARD_RTF);
-	AddFmt(AP_CLIPBOARD_TEXTPLAIN_8BIT);
-	AddFmt(AP_CLIPBOARD_STRING);		// alias for TEXTPLAIN_8BIT
-
-	// TODO deal with multi-byte text (either unicode or utf8 or whatever)
-	// TODO add something like the following.  you should be able to test
-	// TODO against xemacs.
-	// TODO
-	// TODO AddFmt(AP_CLIPBOARD_COMPOUND_TEXT);
-
-#undef AddFmt
-#endif
 }

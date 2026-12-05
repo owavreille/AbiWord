@@ -685,9 +685,81 @@ resources_DATA= \
 	xp/ToolbarIcons/tb_semitem_edit.png \
 	xp/ToolbarIcons/tb_semitem_stylesheet_apply.png
 
-# See src/af/xap/Makefile.am: a literal *.nib glob is not found out of tree.
+# Explicit list: a bare glob is not found in a VPATH build, and
+# patsubst/wildcard inside $(srcdir) makes automake warn.
 nobase_resources_DATA = \
-	$(patsubst $(srcdir)/%,%,$(wildcard $(srcdir)/cocoa/*.nib/*.nib))
+	cocoa/ap_CocoaDialog_Annotation.nib/designable.nib \
+	cocoa/ap_CocoaDialog_Annotation.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_Background.nib/designable.nib \
+	cocoa/ap_CocoaDialog_Background.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_Break.nib/designable.nib \
+	cocoa/ap_CocoaDialog_Break.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_Columns.nib/designable.nib \
+	cocoa/ap_CocoaDialog_Columns.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_Field.nib/designable.nib \
+	cocoa/ap_CocoaDialog_Field.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_FormatFootnotes.nib/designable.nib \
+	cocoa/ap_CocoaDialog_FormatFootnotes.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_FormatFrame.nib/designable.nib \
+	cocoa/ap_CocoaDialog_FormatFrame.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_FormatTOC.nib/designable.nib \
+	cocoa/ap_CocoaDialog_FormatTOC.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_FormatTable.nib/designable.nib \
+	cocoa/ap_CocoaDialog_FormatTable.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_Goto.nib/designable.nib \
+	cocoa/ap_CocoaDialog_Goto.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_HdrFtr.nib/designable.nib \
+	cocoa/ap_CocoaDialog_HdrFtr.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_InsertBookmark.nib/designable.nib \
+	cocoa/ap_CocoaDialog_InsertBookmark.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_InsertHyperlink.nib/designable.nib \
+	cocoa/ap_CocoaDialog_InsertHyperlink.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_InsertTable.nib/designable.nib \
+	cocoa/ap_CocoaDialog_InsertTable.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_Latex.nib/designable.nib \
+	cocoa/ap_CocoaDialog_Latex.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_ListRevisions.nib/designable.nib \
+	cocoa/ap_CocoaDialog_ListRevisions.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_Lists.nib/designable.nib \
+	cocoa/ap_CocoaDialog_Lists.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_MailMerge.nib/designable.nib \
+	cocoa/ap_CocoaDialog_MailMerge.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_MarkRevisions.nib/designable.nib \
+	cocoa/ap_CocoaDialog_MarkRevisions.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_MergeCells.nib/designable.nib \
+	cocoa/ap_CocoaDialog_MergeCells.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_MetaData.nib/designable.nib \
+	cocoa/ap_CocoaDialog_MetaData.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_New.nib/designable.nib \
+	cocoa/ap_CocoaDialog_New.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_Options.nib/designable.nib \
+	cocoa/ap_CocoaDialog_Options.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_PageNumbers.nib/designable.nib \
+	cocoa/ap_CocoaDialog_PageNumbers.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_PageSetup.nib/designable.nib \
+	cocoa/ap_CocoaDialog_PageSetup.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_Paragraph.nib/designable.nib \
+	cocoa/ap_CocoaDialog_Paragraph.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_Replace.nib/designable.nib \
+	cocoa/ap_CocoaDialog_Replace.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_Spell.nib/designable.nib \
+	cocoa/ap_CocoaDialog_Spell.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_SplitCells.nib/designable.nib \
+	cocoa/ap_CocoaDialog_SplitCells.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_Styles.nib/designable.nib \
+	cocoa/ap_CocoaDialog_Styles.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_StylesModify.nib/designable.nib \
+	cocoa/ap_CocoaDialog_StylesModify.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_Stylist.nib/designable.nib \
+	cocoa/ap_CocoaDialog_Stylist.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_Tab.nib/designable.nib \
+	cocoa/ap_CocoaDialog_Tab.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_ToggleCase.nib/designable.nib \
+	cocoa/ap_CocoaDialog_ToggleCase.nib/keyedobjects.nib \
+	cocoa/ap_CocoaDialog_WordCount.nib/designable.nib \
+	cocoa/ap_CocoaDialog_WordCount.nib/keyedobjects.nib \
+	cocoa/ap_CocoaFrame.nib/designable.nib \
+	cocoa/ap_CocoaFrame.nib/keyedobjects.nib
 endif
 
 if TOOLKIT_WIN

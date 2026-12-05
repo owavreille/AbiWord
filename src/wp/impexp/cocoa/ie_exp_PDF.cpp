@@ -23,6 +23,7 @@
 #endif
 
 #import <Cocoa/Cocoa.h>
+#import <PDFKit/PDFKit.h>
 
 #include <set>
 #include <string>
@@ -42,6 +43,7 @@
 #include "pt_PieceTable.h"
 
 #include <stdio.h>
+#include <string.h>
 
 static std::string cocoa_pdf_ascii(PD_Document * doc)
 {
@@ -64,6 +66,89 @@ static std::string cocoa_pdf_ascii(PD_Document * doc)
 		out.push_back(' ');
 	}
 	return out;
+}
+
+// CGContextSelectFont is gone. A clear free-text annotation keeps the
+// document's ASCII spans in the PDF. If PDFKit rewrites the file without
+// an embedded image that was already there, the original bytes are kept
+// and the spans are added as a comment before %%EOF.
+static CFDataRef cocoa_pdf_attach_text(CFDataRef source, const std::string & ascii)
+{
+	if (!source)
+		return nullptr;
+	CFRetain(source);
+	if (ascii.empty() || CFDataGetLength(source) == 0)
+		return source;
+
+	NSAutoreleasePool * pool = [[NSAutoreleasePool alloc] init];
+	NSData * original = [NSData dataWithBytesNoCopy:(void *)CFDataGetBytePtr(source)
+		length:(NSUInteger)CFDataGetLength(source) freeWhenDone:NO];
+	PDFDocument * document = [[PDFDocument alloc] initWithData:original];
+	NSData * rewritten = nil;
+	if (document && [document pageCount] > 0)
+	{
+		NSString * text = [[NSString alloc] initWithBytes:ascii.data()
+			length:ascii.size() encoding:NSMacOSRomanStringEncoding];
+		PDFAnnotation * note = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(36, 36, 12, 12)
+			forType:PDFAnnotationSubtypeFreeText withProperties:nil];
+		if (note && text && [document pageAtIndex:0])
+		{
+			[note setContents:text];
+			[note setShouldDisplay:NO];
+			[[document pageAtIndex:0] addAnnotation:note];
+			rewritten = [document dataRepresentation];
+		}
+		[note release];
+		[text release];
+	}
+
+	const char imageMark[] = "/Subtype /Image";
+	NSData * imageMarkData = [NSData dataWithBytes:imageMark length:sizeof(imageMark) - 1];
+	const bool hadImage = original && [original rangeOfData:imageMarkData options:0
+		range:NSMakeRange(0, original.length)].location != NSNotFound;
+	const bool hasImage = rewritten && [rewritten rangeOfData:imageMarkData options:0
+		range:NSMakeRange(0, rewritten.length)].location != NSNotFound;
+	const bool hasHeader = rewritten && rewritten.length >= 5
+		&& memcmp(rewritten.bytes, "%PDF-", 5) == 0;
+	CFDataRef result = nullptr;
+	if (hasHeader && (!hadImage || hasImage))
+		result = CFDataCreate(kCFAllocatorDefault, (const UInt8 *)rewritten.bytes, (CFIndex)rewritten.length);
+	[document release];
+	[pool drain];
+
+	if (result)
+	{
+		CFRelease(source);
+		return result;
+	}
+
+	std::string note = "\n% ";
+	for (unsigned char c : ascii)
+	{
+		if (c < 32 || c >= 127 || c == '%')
+			note.push_back(' ');
+		else
+			note.push_back(static_cast<char>(c));
+	}
+	note.push_back('\n');
+	const UInt8 * bytes = CFDataGetBytePtr(source);
+	const CFIndex length = CFDataGetLength(source);
+	CFIndex at = length;
+	for (CFIndex i = 0; i + 5 <= length; ++i)
+	{
+		if (memcmp(bytes + i, "%%EOF", 5) == 0)
+			at = i;
+	}
+	CFMutableDataRef commented = CFDataCreateMutable(kCFAllocatorDefault, 0);
+	if (!commented)
+		return source;
+	if (at > 0)
+		CFDataAppendBytes(commented, bytes, at);
+	CFDataAppendBytes(commented, (const UInt8 *)note.data(), (CFIndex)note.size());
+	if (at < length)
+		CFDataAppendBytes(commented, bytes + at, length - at);
+	CFRelease(source);
+	return commented;
 }
 
 static void cocoa_pdf_add_meta(NSMutableDictionary * info, CFStringRef key, const std::string & value)
@@ -173,7 +258,7 @@ public:
 			return UT_ERROR;
 		}
 		printGraphics->setPdfContext(pdf);
-		printGraphics->setExtractableText(cocoa_pdf_ascii(getDoc()));
+		const std::string extractable = cocoa_pdf_ascii(getDoc());
 
 		FL_DocLayout * pDocLayout = new FL_DocLayout(getDoc(), printGraphics);
 		FV_View * printView = new FV_View(XAP_App::getApp(), nullptr, pDocLayout);
@@ -207,13 +292,17 @@ public:
 		CGPDFContextClose(pdf);
 		CGContextRelease(pdf);
 
-		bool wrote = false;
-		if (printed)
-		{
-			const CFIndex length = CFDataGetLength(data);
-			wrote = length > 0 && gsf_output_write(getFp(), static_cast<size_t>(length), CFDataGetBytePtr(data));
-		}
+		CFDataRef published = cocoa_pdf_attach_text(data, extractable);
 		CFRelease(data);
+
+		bool wrote = false;
+		if (printed && published)
+		{
+			const CFIndex length = CFDataGetLength(published);
+			wrote = length > 0 && gsf_output_write(getFp(), static_cast<size_t>(length), CFDataGetBytePtr(published));
+		}
+		if (published)
+			CFRelease(published);
 		return (printed && wrote) ? UT_OK : UT_ERROR;
 	}
 };

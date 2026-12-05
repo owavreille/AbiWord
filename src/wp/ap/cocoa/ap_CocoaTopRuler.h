@@ -51,14 +51,6 @@ public:
 	XAP_CocoaNSView * 		getWidget(void) { return m_wTopRuler; };
 
 protected:
-#if 0
-	virtual void	_drawMarginProperties(const UT_Rect * pClipRect, AP_TopRulerInfo * pInfo, GR_Graphics::GR_Color3D clr);
-	virtual void	_drawLeftIndentMarker(UT_Rect & r, bool bFilled);
-	virtual void	_drawRightIndentMarker(UT_Rect & r, bool bFilled);
-	virtual void	_drawFirstLineIndentMarker(UT_Rect & rect, bool bFilled);
-	virtual void	_drawColumnGapMarker(UT_Rect & rect);
-	virtual void	_drawCellMark(UT_Rect * prDrag, bool bUp);
-#endif
 
 private:
 	XAP_CocoaNSView *			m_wTopRuler;

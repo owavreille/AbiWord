@@ -209,22 +209,15 @@ void AP_CocoaFrame::_scrollFuncX(void * pData, UT_sint32 xoff, UT_sint32 /*xrang
 
 
 
-void AP_CocoaFrame::translateDocumentToScreen(UT_sint32 & /*x*/, UT_sint32 & /*y*/)
+void AP_CocoaFrame::translateDocumentToScreen(UT_sint32 & x, UT_sint32 & y)
 {
-	// translate the given document mouse coordinates into absolute screen coordinates.
-	UT_ASSERT (UT_NOT_IMPLEMENTED);
-#if 0
-	Window child;
-	gint tx;
-	gint ty;
-  
-	GdkWindowPrivate * priv = (GdkWindowPrivate*) m_dArea->window;
-	if (!priv->destroyed)
-		XTranslateCoordinates (priv->xdisplay, priv->xwindow, gdk_root_window, x, y, &tx, &ty, &child);
-  
-	x = tx;
-	y = ty;
-#endif
+	AP_CocoaFrameImpl * impl = static_cast<AP_CocoaFrameImpl *>(getFrameImpl());
+	NSView * view = impl ? impl->_getDocAreaGRView() : nil;
+	if (!view || ![view window])
+		return;
+	const NSPoint screen = [[view window] convertPointToScreen:[view convertPoint:NSMakePoint(x, y) toView:nil]];
+	x = static_cast<UT_sint32>(lrint(screen.x));
+	y = static_cast<UT_sint32>(lrint(screen.y));
 }
 
 

@@ -181,19 +181,6 @@
 	UT_UNUSED(sender);
 	[self invokeEditMethod:"warpInsPtEOP"];
 }
-#if 0
-// implement the Edit method first
-- (void)moveParagraphBackwardAndModifySelection:(id)sender
-{
-	UT_UNUSED(sender);
-	[self invokeEditMethod:"extSelBOP"];
-}
-- (void)moveParagraphForwardAndModifySelection:(id)sender
-{
-	UT_UNUSED(sender);
-	[self invokeEditMethod:"extSelEOP"];
-}
-#endif
 
 - (void)moveToEndOfDocument:(id)sender
 {

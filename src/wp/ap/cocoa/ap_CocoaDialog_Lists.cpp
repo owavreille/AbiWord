@@ -405,12 +405,6 @@ void AP_CocoaDialog_Lists::_fillFontMenu(NSPopUpButton* menu)
 	{
 		[menu addItemWithTitle:[list objectAtIndex:i]];
 		[[menu lastItem] setTag:(i + 1)];
-#if 0
-		NSMenuItem* item = [[NSMenuItem alloc] initWithTitle:[list objectAtIndex:i]
-				action:nil keyEquivalent:@""];
-		[item setTag:i+1];
-		[[menu menu] addItem:item];
-#endif
 	}
 }
 
@@ -670,8 +664,6 @@ void AP_CocoaDialog_Lists::_gatherData(void)
 }
 
 
-
-
 @implementation AP_CocoaDialog_ListsController
 
 - (id)initFromNib
@@ -909,8 +901,5 @@ void AP_CocoaDialog_Lists::_gatherData(void)
 
 
 @end
-
-
-
 
 

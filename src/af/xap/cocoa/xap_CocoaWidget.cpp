@@ -54,14 +54,16 @@ bool XAP_CocoaWidget::getState(void)
 }
 
 /** set the widget visible state */
-void XAP_CocoaWidget::setVisible(bool /*visible*/)
+void XAP_CocoaWidget::setVisible(bool visible)
 {
-	UT_ASSERT(UT_NOT_IMPLEMENTED);
+	if ([m_widget respondsToSelector:@selector(setHidden:)])
+		[m_widget setHidden:visible ? NO : YES];
 }
 /** get the widget visible state */
 bool XAP_CocoaWidget::getVisible(void)
 {
-	UT_ASSERT(UT_NOT_IMPLEMENTED);
+	if ([m_widget respondsToSelector:@selector(isHidden)])
+		return ![m_widget isHidden];
 	return true;
 }
 

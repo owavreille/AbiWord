@@ -29,6 +29,7 @@
 #include <unistd.h>
 
 #include <sys/stat.h>
+#include <limits.h>
 
 #include <glib.h>
 
@@ -285,30 +286,7 @@ bool XAP_CocoaApp::_loadFonts()
 
 void XAP_CocoaApp::_setAbiSuiteLibDir()
 {
-    XAP_App::_setAbiSuiteLibDir("/Library/Application Support/AbiSuite");
-#if 0
-	// TODO Change that to use Bundle path instead. Probably by using FJF code.
 	char buf[PATH_MAX];
-//	char buf2[PATH_MAX]; // not used?
-
-	// see if a command line option [-lib <AbiSuiteLibraryDirectory>] was given
-
-	int kLimit = m_pArgs->m_argc;
-	int nFirstArg = 1;	// Cocoa puts the program name in argv[0], so [1] is the first argument
-	int k;
-	
-	for (k = nFirstArg; k < kLimit; ++k)
-		if ((*m_pArgs->m_argv[k] == '-') && (g_ascii_strcasecmp(m_pArgs->m_argv[k],"-lib")==0) && (k+1 < kLimit))
-		{
-			g_strlcpy(buf, m_pArgs->m_argv[k+1], sizeof(buf));
-			int len = strlen(buf);
-			if (buf[len-1]=='/')		// trim trailing slash
-				buf[len-1] = 0;
-			XAP_App::_setAbiSuiteLibDir(buf);
-			return;
-		}
-	
-	// if not, see if ABIWORD_DATADIR was set in the environment
 
 	const char * sz = getenv("ABIWORD_DATADIR");
 	if (sz && *sz)
@@ -316,32 +294,26 @@ void XAP_CocoaApp::_setAbiSuiteLibDir()
 		g_strlcpy(buf, sz, sizeof(buf));
 		char * p = buf;
 		int len = strlen(p);
-		if ( (p[0]=='"') && (p[len-1]=='"') )
+		if (len >= 2 && (p[0] == '"') && (p[len - 1] == '"'))
 		{
-			// trim leading and trailing DQUOTES
-			p[len-1]=0;
+			p[len - 1] = 0;
 			p++;
 			len -= 2;
 		}
-		if (p[len-1]=='/')				// trim trailing slash
-			p[len-1] = 0;
+		if (len > 0 && p[len - 1] == '/')
+			p[len - 1] = 0;
 		XAP_App::_setAbiSuiteLibDir(p);
 		return;
 	}
-	
-	// get Bundle resource directory and use that.
-	NSString* resDir = [[NSBundle mainBundle] resourcePath];
-	if (resDir != nil) {
+
+	NSString * resDir = [[NSBundle mainBundle] resourcePath];
+	if (resDir != nil)
+	{
 		XAP_App::_setAbiSuiteLibDir([resDir UTF8String]);
 		return;
 	}
 
-	// otherwise, use the hard-coded value
-	// this is unlikely to happen
-	UT_DEBUGMSG(("Couldn't get resource bundle directory."));
-	XAP_App::_setAbiSuiteLibDir(getAbiSuiteHome());
-	return;
-#endif
+	XAP_App::_setAbiSuiteLibDir("/Library/Application Support/AbiSuite");
 }
 
 //////////////////////////////////////////////////////////////////

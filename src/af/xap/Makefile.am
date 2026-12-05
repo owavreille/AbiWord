@@ -328,11 +328,37 @@ libxap_la_SOURCES += \
 	cocoa/xap_PrintingNSView.h \
 	cocoa/xap_PrintingNSView.cpp
 
-# GNU make does not expand a bare glob in a VPATH build, so the
-# pattern stayed literal and all-am failed. wildcard reads the source
-# tree; patsubst keeps the install path relative to this directory.
+# Explicit list: a bare glob is not found in a VPATH build, and
+# patsubst/wildcard inside $(srcdir) makes automake warn.
 nobase_resources_DATA = \
-	$(patsubst $(srcdir)/%,%,$(wildcard $(srcdir)/cocoa/*.nib/*.nib))
+	cocoa/xap_CocoaDlg_About.nib/designable.nib \
+	cocoa/xap_CocoaDlg_About.nib/keyedobjects.nib \
+	cocoa/xap_CocoaDlg_DocComparison.nib/designable.nib \
+	cocoa/xap_CocoaDlg_DocComparison.nib/keyedobjects.nib \
+	cocoa/xap_CocoaDlg_FontChooser.nib/designable.nib \
+	cocoa/xap_CocoaDlg_FontChooser.nib/keyedobjects.nib \
+	cocoa/xap_CocoaDlg_HTMLOptions.nib/designable.nib \
+	cocoa/xap_CocoaDlg_HTMLOptions.nib/keyedobjects.nib \
+	cocoa/xap_CocoaDlg_History.nib/designable.nib \
+	cocoa/xap_CocoaDlg_History.nib/keyedobjects.nib \
+	cocoa/xap_CocoaDlg_Image.nib/designable.nib \
+	cocoa/xap_CocoaDlg_Image.nib/keyedobjects.nib \
+	cocoa/xap_CocoaDlg_Insert_Symbol.nib/designable.nib \
+	cocoa/xap_CocoaDlg_Insert_Symbol.nib/keyedobjects.nib \
+	cocoa/xap_CocoaDlg_Language.nib/designable.nib \
+	cocoa/xap_CocoaDlg_Language.nib/keyedobjects.nib \
+	cocoa/xap_CocoaDlg_Password.nib/designable.nib \
+	cocoa/xap_CocoaDlg_Password.nib/keyedobjects.nib \
+	cocoa/xap_CocoaDlg_PluginManager.nib/designable.nib \
+	cocoa/xap_CocoaDlg_PluginManager.nib/keyedobjects.nib \
+	cocoa/xap_CocoaDlg_Zoom.nib/designable.nib \
+	cocoa/xap_CocoaDlg_Zoom.nib/keyedobjects.nib \
+	cocoa/xap_CocoaFileOpen_Views.nib/designable.nib \
+	cocoa/xap_CocoaFileOpen_Views.nib/keyedobjects.nib \
+	cocoa/xap_CocoaToolPalette.nib/designable.nib \
+	cocoa/xap_CocoaToolPalette.nib/keyedobjects.nib \
+	cocoa/xap_GenericListChooser_Controller.nib/designable.nib \
+	cocoa/xap_GenericListChooser_Controller.nib/keyedobjects.nib
 endif
 
 if TOOLKIT_WIN
