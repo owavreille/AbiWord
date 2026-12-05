@@ -154,8 +154,8 @@ protected:
 	// not implemented
 	virtual bool _gatherViewCursorBlink(void) override { return true; }
 	virtual void _setViewCursorBlink(const bool) override {}
-	virtual bool _gatherViewShowToolbar(UT_uint32) override { return true; }
-	virtual void _setViewShowToolbar(UT_uint32, bool) override {}
+	virtual bool _gatherViewShowToolbar(UT_uint32) { return true; }
+	virtual void _setViewShowToolbar(UT_uint32, bool) {}
 
 	// Application Startup
 

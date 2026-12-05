@@ -219,7 +219,7 @@ void AP_CocoaDialog_Field::setFieldsList(void)
 
 -(void)discardXAP
 {
-	_xap = 0;
+	_xap = nullptr;
 }
 
 - (void)setXAPOwner:(XAP_Dialog *)owner
