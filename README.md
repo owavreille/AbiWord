@@ -27,10 +27,10 @@ condensat, la signature et le commit sont alors réécrits dans ce tableau.
 | | |
 | --- | --- |
 | Fichier | `AbiWord-3.1-windows-x64-setup.exe` |
-| Taille | 31 594 059 octets |
-| SHA-256 | `ca1d445fb5cdb0d6c0edfcab4cfb76f04dd6a9dfec1a0bfcbd0f9b77aaab0770` |
+| Taille | 31 586 692 octets |
+| SHA-256 | `5a592a037a016f77ddb0eac2607208376fd1192895710796875dfbc5a2cd3702` |
 | Signature | non signée |
-| Code source de ce binaire | `977098100afcfe3fd99b8ed1ae6e07823b87eeaa` |
+| Code source de ce binaire | `a8d6a8f91e31c216d8b8995653f20ff9678eeaa2` |
 
 Le même condensat est joint à la release dans `AbiWord-3.1-windows-x64-setup.exe.sha256`.
 
