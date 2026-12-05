@@ -19,7 +19,13 @@ cleanup() {
 }
 trap cleanup EXIT
 
-make -C "$BUILDDIR" DESTDIR="$STAGE" install
+# L'artefact CI est déjà le résultat de make install. Un répertoire de
+# build, lui, n'a pas encore AbiWord.app et doit passer par make install.
+if [[ -n "$(find "$BUILDDIR" -maxdepth 4 -type d -name "AbiWord.app" -print -quit)" ]]; then
+	cp -a "$BUILDDIR"/. "$STAGE"/
+else
+	make -C "$BUILDDIR" DESTDIR="$STAGE" install
+fi
 
 APP=$(find "$STAGE" -maxdepth 4 -type d -name "AbiWord.app" | head -n 1)
 if [[ -z "$APP" || ! -d "$APP" ]]; then
