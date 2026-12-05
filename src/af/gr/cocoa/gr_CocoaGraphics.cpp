@@ -163,7 +163,7 @@ void GR_CocoaGraphics::_initColorAndImage(void)
         }
     }
     if (!m_Cursor_E) {
-        m_Cursor_E = [NSCursor.arrowCursor retain];
+        m_Cursor_E = [NSCursor.resizeLeftRightCursor retain];
     }
     path = [bundle pathForResource:@"Cursor_N" ofType:@"png"];
     if (path) {
@@ -174,7 +174,7 @@ void GR_CocoaGraphics::_initColorAndImage(void)
         }
     }
     if (!m_Cursor_N) {
-        m_Cursor_N = [NSCursor.arrowCursor retain];
+        m_Cursor_N = [NSCursor.resizeUpDownCursor retain];
     }
     path = [bundle pathForResource:@"Cursor_NE" ofType:@"png"];
     if (path) {
@@ -207,7 +207,7 @@ void GR_CocoaGraphics::_initColorAndImage(void)
         }
     }
     if (!m_Cursor_S) {
-        m_Cursor_S = [NSCursor.arrowCursor retain];
+        m_Cursor_S = [NSCursor.resizeUpDownCursor retain];
     }
     path = [bundle pathForResource:@"Cursor_SE" ofType:@"png"];
     if (path) {
@@ -241,7 +241,7 @@ void GR_CocoaGraphics::_initColorAndImage(void)
         }
     }
     if (!m_Cursor_W) {
-        m_Cursor_W = [NSCursor.arrowCursor retain];
+        m_Cursor_W = [NSCursor.resizeLeftRightCursor retain];
     }
 
     path = [bundle pathForResource:@"Cursor_Wait" ofType:@"png"];
@@ -308,7 +308,7 @@ void GR_CocoaGraphics::_initColorAndImage(void)
         }
     }
     if (!m_Cursor_LeftRight) {
-        m_Cursor_LeftRight = [NSCursor.arrowCursor retain];
+        m_Cursor_LeftRight = [NSCursor.resizeLeftRightCursor retain];
     }
     path = [bundle pathForResource:@"updown_cursor" ofType:@"png"];
     if (path) {
@@ -319,7 +319,7 @@ void GR_CocoaGraphics::_initColorAndImage(void)
         }
     }
     if (!m_Cursor_UpDown) {
-        m_Cursor_UpDown = [NSCursor.arrowCursor retain];
+        m_Cursor_UpDown = [NSCursor.resizeUpDownCursor retain];
     }
     path = [bundle pathForResource:@"Cursor_Crosshair" ofType:@"png"];
     if (path) {
@@ -330,7 +330,7 @@ void GR_CocoaGraphics::_initColorAndImage(void)
         }
     }
     if (!m_Cursor_Crosshair) {
-        m_Cursor_Crosshair = [NSCursor.arrowCursor retain];
+        m_Cursor_Crosshair = [NSCursor.crosshairCursor retain];
     }
     path = [bundle pathForResource:@"Cursor_HandPointer" ofType:@"png"];
     if (path) {
@@ -341,7 +341,7 @@ void GR_CocoaGraphics::_initColorAndImage(void)
         }
     }
     if (!m_Cursor_HandPointer) {
-        m_Cursor_HandPointer = [NSCursor.arrowCursor retain];
+        m_Cursor_HandPointer = [NSCursor.pointingHandCursor retain];
     }
     path = [bundle pathForResource:@"Cursor_DownArrow" ofType:@"png"];
     if (path) {
@@ -1381,7 +1381,9 @@ void GR_CocoaGraphics::setCursor(GR_Graphics::Cursor c)
 {
     GR_Graphics::Cursor old_cursor = m_cursor;
 
-    m_cursor = (c == GR_CURSOR_GRAB) ? m_GrabCursor : c;
+    if (c == GR_CURSOR_GRAB && m_GrabCursor != GR_CURSOR_DEFAULT && m_GrabCursor != GR_CURSOR_GRAB)
+        c = m_GrabCursor;
+    m_cursor = c;
 
     if (m_cursor == old_cursor)
         return;
@@ -1504,15 +1506,14 @@ void GR_CocoaGraphics::setCursor(GR_Graphics::Cursor c)
         break;
 
     case GR_CURSOR_GRAB:
-        NSLog(@"Cursor Grab (unimplemented)");
-        bImplemented = false;
-        // cursor_number = GDK_HAND1;
+        [m_view setCursor:NSCursor.openHandCursor];
         break;
 
     case GR_CURSOR_INVALID:
-        NSLog(@"Cursor Invalid (unimplemented)");
+        [m_view setCursor:NSCursor.operationNotAllowedCursor];
+        break;
+
     default:
-        NSLog(@"Unexpected cursor! (unimplemented)");
         bImplemented = false;
         break;
     }
