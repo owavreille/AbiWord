@@ -37,6 +37,7 @@
 	NSRect						m_bounds;
 
 	BOOL	m_lock;
+	BOOL	m_showing;
 }
 + (XAP_CocoaToolbarWindow_Controller *)sharedToolbar;
 

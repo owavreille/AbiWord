@@ -147,10 +147,18 @@ static XAP_CocoaToolbarWindow_Controller * s_pSharedToolbar = nil;
 
 - (void)_showAllToolbars:(XAP_CocoaFrameController *)wframe
 {
+	/* orderFront: and setFrame:display: post window notifications that call
+	 * back into this method. A re-entrant pass would swap the same views again.
+	 */
+	if (m_showing)
+		return;
+	m_showing = YES;
+
 	UT_ASSERT(wframe);
 	if (!wframe)
 	{
 		[self removeAllToolbars];
+		m_showing = NO;
 		return;
 	}
 
@@ -174,7 +182,10 @@ static XAP_CocoaToolbarWindow_Controller * s_pSharedToolbar = nil;
 
 	unsigned count = [toolbars count];
 	if (!count)
+	{
+		m_showing = NO;
 		return;
+	}
 
 	NSRect visibleFrame = [[NSScreen mainScreen] visibleFrame];
 
@@ -189,17 +200,19 @@ static XAP_CocoaToolbarWindow_Controller * s_pSharedToolbar = nil;
 		{
 			/* A different frame is being used but with the same configuration of toolbars, so
 			 * don't create new windows, just replace the views...
+			 *
+			 * -[NSView subviews] is an immutable snapshot. A while-count /
+			 * objectAtIndex:0 / removeFromSuperview loop never finishes: the
+			 * snapshot still contains the view after it leaves the hierarchy.
 			 */
+			if (i >= [m_windows count])
+				break;
 			NSWindowController * controller = (NSWindowController *) [m_windows objectAtIndex:i];
 			NSWindow * window = [controller window];
 			NSView * contentView = [window contentView];
-			NSArray * subviews = [[contentView subviews] copy];
-			for (NSView * subview in subviews)
-			{
-				[subview removeFromSuperview];
-			}
-			[subviews release];
-			[contentView addSubview:view];
+			NSArray * current = [contentView subviews];
+			if (!([current count] == 1 && [current objectAtIndex:0] == view))
+				[contentView setSubviews:[NSArray arrayWithObject:view]];
 			[window orderFront:self];
 			continue;
 		}
@@ -246,6 +259,7 @@ static XAP_CocoaToolbarWindow_Controller * s_pSharedToolbar = nil;
 
 		XAP_CocoaFrameImpl::setToolbarRect(m_bounds);
 	}
+	m_showing = NO;
 }
 
 - (float)height
