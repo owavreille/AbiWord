@@ -210,6 +210,11 @@ public:
     {
         m_bIsPrinting = _isPrinting;
     };
+    // Draws into a PDF context. The caller owns the context and closes it
+    // after this object is destroyed. Device space is 72 points per inch.
+    void setPdfContext(CGContextRef context);
+    void setExtractableText(const std::string& text);
+    static GR_CocoaGraphics* createOffscreen(UT_sint32 width, UT_sint32 height);
     bool isPrinting(void) const
     {
         return m_bIsPrinting;
@@ -221,7 +226,7 @@ public:
 
 protected:
     // all instances have to be created via GR_GraphicsFactory; see gr_Graphics.h
-    GR_CocoaGraphics(XAP_CocoaNSView* view);
+    GR_CocoaGraphics(XAP_CocoaNSView* view, bool ownView = false);
     virtual GR_Font* _findFont(const char* pszFontFamily,
         const char* pszFontStyle,
         const char* pszFontVariant,
@@ -300,6 +305,12 @@ private:
     float m_screenResolution;
     bool m_bIsPrinting;
     bool m_bIsDrawing;
+    bool m_ownView;
+    CGContextRef m_pdfContext;
+    NSGraphicsContext* m_pdfSavedContext;
+    std::string m_extractableText;
+    bool m_pdfPageOpen;
+    bool m_pdfGStateSaved;
 
 public: //HACK
     NSColor* m_3dColors[COUNT_3D_COLORS];
@@ -307,6 +318,7 @@ public: //HACK
 private:
     /* private implementations. Allow esasy selection accross various ways */
     CGFloat _measureUnRemappedCharCached(const UT_UCS4Char c);
+    void _showExtractableText(void);
     void _setCapStyle(CapStyle inCapStyle);
     void _setJoinStyle(JoinStyle inJoinStyle);
     void _setLineStyle(LineStyle inLineStyle);

@@ -16,8 +16,9 @@ de la série, `abiword-3.1` et `libabiword-3.1`. Le manifeste Windows annonce
 `3.1.0.0`, en 64 bits, avec le niveau d'exécution `asInvoker`.
 
 La dernière publication du projet AbiWord est la **3.0.5**. Ses sources et
-ses paquets visent surtout Linux. Ce dépôt continue la série 3.1 et en
-produit l'installateur Windows x64.
+ses paquets visent surtout Linux. Ce dépôt continue la série 3.1. Il en
+produit l'installateur Windows x64, le paquet Debian et l'application
+Cocoa pour macOS arm64.
 
 L'installateur publié aujourd'hui est construit à partir du commit indiqué
 ci-dessous. Un push sur `main` le remplace : le fichier, la taille, le
@@ -144,7 +145,11 @@ L'analyse du diff C/C++ est le workflow
 
 Les compilations Fedora, Ubuntu et MinGW activent notamment
 `-Wformat-truncation=2`, `-Wsign-compare` et `-Wmisleading-indentation`.
-Ces diagnostics doivent rester absents du journal de compilation.
+Le port Cocoa, compilé par Apple Clang, active en plus
+`-Wsuggest-override` et `-Wzero-as-null-pointer-constant`, et signale
+les API AppKit dépréciées. Ces diagnostics doivent rester absents du
+journal de compilation d'AbiWord. wv 1.2.9 est compilé à part sur macOS,
+avec `-w`, pour que ses propres avertissements n'apparaissent pas.
 
 ### Paquet Linux (`.deb`)
 
@@ -179,12 +184,23 @@ Le journal d'un échec est `src/wp/test/test-suite.log`.
 ### Application macOS (`.dmg`)
 
 C'est le chemin de [`.github/workflows/macos-dmg.yml`](.github/workflows/macos-dmg.yml).
-Sur macOS 15 arm64, Darwin sélectionne le port Cocoa. Le workflow compile
-wv 1.2.9, puis AbiWord avec les greffons `opendocument`, `openxml`, `sdw`
-et `llm`. Avant l'image disque, `make check` lance la même suite XP que
-Linux et Windows, via `src/wp/test/cocoa/testwrap.sh` et `AP_CocoaApp`.
-Les tests PDF sont ignorés : l'export Cairo n'est pas compilé dans ce port.
-Un push sur `main` publie le `.dmg` sur la release `v3.1-macos`.
+Sur macOS 15 arm64, Darwin sélectionne le port Cocoa. Le workflow installe
+les dépendances avec Homebrew, puis compile wv 1.2.9. Deux correctifs
+s'appliquent, `packaging/windows/wv-1.2.9-bounds.patch` et
+`packaging/windows/wv-1.2.9-warnings.patch`. L'installation de wv passe par
+`mkdir -p` et `/usr/bin/install`, parce que le `install-sh` de wv transmet
+une option que le `cp` de macOS refuse.
+
+AbiWord est ensuite configuré dans l'arbre des sources, avec les greffons
+`opendocument`, `openxml`, `sdw` et `llm`. Ce port n'inclut pas la
+collaboration TCP. L'export PDF est écrit par Core Graphics, dans un
+contexte à 72 points par pouce, et non par Cairo. Avant l'image disque,
+`make check` lance la même suite XP que Linux et Windows, via
+`src/wp/test/cocoa/testwrap.sh` et `AP_CocoaApp`, y compris les tests
+PDF. `packaging/macos/build-dmg.sh`
+assemble `AbiWord.app` et `AbiWord-3.1.0-macos-arm64.dmg`. Un push sur
+`main` publie cette image sur la release `v3.1-macos` dès que la
+compilation et la suite ont réussi.
 
 ### Compilation GTK locale
 

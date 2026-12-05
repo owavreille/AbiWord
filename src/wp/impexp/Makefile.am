@@ -123,6 +123,8 @@ AM_CPPFLAGS += \
 	-x objective-c++
 libimpexp_la_SOURCES += \
 	cocoa/ie_impexp_RegisterCocoa.cpp \
+	cocoa/ie_exp_PDF.cpp \
+	cocoa/ie_exp_PDF.h \
 	cocoa/ie_impGraphic_Cocoa.cpp \
 	cocoa/ie_impGraphic_Cocoa.h
 endif

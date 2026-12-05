@@ -1775,7 +1775,7 @@ bool GR_GraphicsFactory::isRegistered(UT_uint32 iClassId) const
 #elif defined(TOOLKIT_WIN)
 #include "gr_Win32Graphics.h"
 #elif defined(TOOLKIT_COCOA)
-	/* Cocoa has no offscreen measuring context yet; newNullGraphics returns null. */
+#include "gr_CocoaGraphics.h"
 #else
 #warning un-handled case
 #endif
@@ -1813,6 +1813,7 @@ GR_Graphics* GR_Graphics::newNullGraphics()
 	}
 	return graphics;
 #elif defined(TOOLKIT_COCOA)
+	return GR_CocoaGraphics::createOffscreen(64, 64);
 #endif
 
 	return nullptr;

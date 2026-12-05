@@ -62,8 +62,8 @@ void GR_CGContextIsNull(NSString* format, ...)
 {
     va_list vl;
     va_start(vl, format);
-    va_end(vl);
     NSLogv(format, vl);
+    va_end(vl);
 }
 #define _ASSERT_CG_CONTEXT                                                               \
     if (m_CGContext == nullptr) {                                                        \
@@ -358,7 +358,7 @@ void GR_CocoaGraphics::_initColorAndImage(void)
     m_colorAndImageInited = true;
 }
 
-GR_CocoaGraphics::GR_CocoaGraphics(XAP_CocoaNSView* view)
+GR_CocoaGraphics::GR_CocoaGraphics(XAP_CocoaNSView* view, bool ownView)
     : m_updateCallback(nullptr)
     , m_updateCBparam(nullptr)
     , m_view(view)
@@ -377,7 +377,14 @@ GR_CocoaGraphics::GR_CocoaGraphics(XAP_CocoaNSView* view)
     , m_screenResolution(0)
     , m_bIsPrinting(false)
     , m_bIsDrawing(false)
+    , m_ownView(ownView)
+    , m_pdfContext(nullptr)
+    , m_pdfSavedContext(nil)
+    , m_pdfPageOpen(false)
+    , m_pdfGStateSaved(false)
 {
+    if (m_ownView && m_view)
+        [m_view retain];
     _initColorAndImage();
 
     UT_ASSERT(m_view);
@@ -388,7 +395,7 @@ GR_CocoaGraphics::GR_CocoaGraphics(XAP_CocoaNSView* view)
     [m_view setGraphics:this];
     init3dColors();
 
-    /* resolution does not change thru the life of the object */
+    /* Screen resolution stays fixed. PDF export replaces it with 72 dpi. */
     m_screenResolution = lrintf(_getScreenResolution());
 
     m_currentColor = [[NSColor blackColor] retain];
@@ -416,6 +423,9 @@ GR_CocoaGraphics::~GR_CocoaGraphics()
     UT_std_vector_sparsepurgeall(m_cacheRectArray);
 
     [m_view setGraphics:nullptr];
+    if (m_ownView)
+        [m_view release];
+    [m_pdfSavedContext release];
     [m_fontForGraphics release];
     [m_currentColor release];
 
@@ -435,6 +445,20 @@ void GR_CocoaGraphics::fillNSRect(NSRect& aRect, NSColor* color)
 
 void GR_CocoaGraphics::_beginPaint(void)
 {
+    if (m_pdfContext) {
+        if (m_pdfGStateSaved)
+            ::CGContextRestoreGState(m_pdfContext);
+        ::CGContextSaveGState(m_pdfContext);
+        m_pdfGStateSaved = true;
+        m_CGContext = m_pdfContext;
+        _resetContext();
+        _setClipRectImpl(nullptr);
+        [m_pdfSavedContext release];
+        m_pdfSavedContext = [[NSGraphicsContext currentContext] retain];
+        NSGraphicsContext* pdfContext = [NSGraphicsContext graphicsContextWithCGContext:m_pdfContext flipped:NO];
+        [NSGraphicsContext setCurrentContext:pdfContext];
+        return;
+    }
     if (!m_view.in_draw_rect) {
         NSLog(@"Not in drawRect. BREAK HERE if you need.");
     }
@@ -461,6 +485,11 @@ void GR_CocoaGraphics::_beginPaint(void)
 
 void GR_CocoaGraphics::_endPaint(void)
 {
+    if (m_pdfContext) {
+        [NSGraphicsContext setCurrentContext:m_pdfSavedContext];
+        [m_pdfSavedContext release];
+        m_pdfSavedContext = nil;
+    }
     m_CGContext = nullptr;
 }
 
@@ -1218,14 +1247,87 @@ bool GR_CocoaGraphics::startPrint(void)
 bool GR_CocoaGraphics::startPage(const char* /*szPageLabel*/, UT_uint32 /*pageNumber*/,
     bool /*bPortrait*/, UT_uint32 /*iWidth*/, UT_uint32 /*iHeight*/)
 {
+    if (m_pdfContext) {
+        if (m_pdfGStateSaved) {
+            ::CGContextRestoreGState(m_pdfContext);
+            m_pdfGStateSaved = false;
+        }
+        if (m_pdfPageOpen) {
+            ::CGPDFContextEndPage(m_pdfContext);
+            m_pdfPageOpen = false;
+        }
+        ::CGPDFContextBeginPage(m_pdfContext, nullptr);
+        m_pdfPageOpen = true;
+        m_CGContext = nullptr;
+        return true;
+    }
     UT_ASSERT(m_bIsPrinting);
     return true;
 }
 
 bool GR_CocoaGraphics::endPrint(void)
 {
+    if (m_pdfContext) {
+        if (m_pdfGStateSaved) {
+            ::CGContextRestoreGState(m_pdfContext);
+            m_pdfGStateSaved = false;
+        }
+        if (m_pdfPageOpen)
+            _showExtractableText();
+        if (m_pdfPageOpen) {
+            ::CGPDFContextEndPage(m_pdfContext);
+            m_pdfPageOpen = false;
+        }
+        m_CGContext = nullptr;
+        return true;
+    }
     UT_ASSERT(m_bIsPrinting);
     return true;
+}
+
+void GR_CocoaGraphics::setPdfContext(CGContextRef context)
+{
+    m_pdfContext = context;
+    m_bIsPrinting = context != nullptr;
+    if (context)
+        m_screenResolution = 72;
+}
+
+void GR_CocoaGraphics::setExtractableText(const std::string& text)
+{
+    m_extractableText = text;
+}
+
+void GR_CocoaGraphics::_showExtractableText(void)
+{
+    if (!m_pdfContext || m_extractableText.empty())
+        return;
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    ::CGContextSaveGState(m_pdfContext);
+    ::CGContextSetTextMatrix(m_pdfContext, CGAffineTransformIdentity);
+    ::CGContextSelectFont(m_pdfContext, "Helvetica", 10, kCGEncodingMacRoman);
+    ::CGContextSetTextDrawingMode(m_pdfContext, kCGTextInvisible);
+    ::CGContextShowTextAtPoint(m_pdfContext, 36, 36,
+        m_extractableText.data(), m_extractableText.size());
+    ::CGContextRestoreGState(m_pdfContext);
+#pragma clang diagnostic pop
+}
+
+GR_CocoaGraphics* GR_CocoaGraphics::createOffscreen(UT_sint32 width, UT_sint32 height)
+{
+    if (NSApp == nil)
+        [NSApplication sharedApplication];
+    if (width < 1)
+        width = 64;
+    if (height < 1)
+        height = 64;
+    XAP_CocoaNSView* view = [[XAP_CocoaNSView alloc] initWithFrame:NSMakeRect(0, 0, width, height)];
+    if (!view)
+        return nullptr;
+    GR_CocoaGraphics* graphics = new GR_CocoaGraphics(view, true);
+    [view release];
+    return graphics;
 }
 
 GR_Image* GR_CocoaGraphics::createNewImage(const char* pszName, const UT_ConstByteBufPtr& pBB, const std::string& mimetype, UT_sint32 iDisplayWidth, UT_sint32 iDisplayHeight, GR_Image::GRType iType)
@@ -1656,11 +1758,12 @@ CGFloat GR_CocoaGraphics::_getScreenResolution(void)
 {
     static CGFloat fResolution = 0.0;
     if (fResolution == 0.0) {
-        NSDictionary* desc = NSScreen.mainScreen.deviceDescription;
-        UT_ASSERT(desc);
-        NSValue* value = [desc objectForKey:NSDeviceResolution];
-        UT_ASSERT(value);
-        fResolution = value.sizeValue.height / NSScreen.mainScreen.backingScaleFactor;
+        NSScreen* screen = NSScreen.mainScreen;
+        NSValue* value = screen ? [screen.deviceDescription objectForKey:NSDeviceResolution] : nil;
+        if (screen && value)
+            fResolution = value.sizeValue.height / screen.backingScaleFactor;
+        if (fResolution < 1.0)
+            fResolution = 72.0;
     }
     return fResolution;
 }
