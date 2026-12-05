@@ -116,41 +116,41 @@ void GR_CocoaGraphics::_initColorAndImage(void)
     if (path) {
         m_imageBlue16x15 = [[NSImage alloc] initWithContentsOfFile:path];
         if (m_imageBlue16x15) {
-            m_colorBlue16x15 = [[NSColor colorWithPatternImage:m_imageBlue16x15] retain];
+            m_colorBlue16x15 = [NSColor colorWithPatternImage:m_imageBlue16x15];
         }
     }
     if (!m_colorBlue16x15) {
-        m_colorBlue16x15 = [NSColor.blueColor retain];
+        m_colorBlue16x15 = NSColor.blueColor;
     }
     path = [bundle pathForResource:@"Blue11x16" ofType:@"png"];
     if (path) {
         m_imageBlue11x16 = [[NSImage alloc] initWithContentsOfFile:path];
         if (m_imageBlue11x16) {
-            m_colorBlue11x16 = [[NSColor colorWithPatternImage:m_imageBlue11x16] retain];
+            m_colorBlue11x16 = [NSColor colorWithPatternImage:m_imageBlue11x16];
         }
     }
     if (!m_colorBlue11x16) {
-        m_colorBlue11x16 = [NSColor.blueColor retain];
+        m_colorBlue11x16 = NSColor.blueColor;
     }
     path = [bundle pathForResource:@"Grey16x15" ofType:@"png"];
     if (path) {
         m_imageGrey16x15 = [[NSImage alloc] initWithContentsOfFile:path];
         if (m_imageGrey16x15) {
-            m_colorGrey16x15 = [[NSColor colorWithPatternImage:m_imageGrey16x15] retain];
+            m_colorGrey16x15 = [NSColor colorWithPatternImage:m_imageGrey16x15];
         }
     }
     if (!m_colorGrey16x15) {
-        m_colorGrey16x15 = [NSColor.grayColor retain];
+        m_colorGrey16x15 = NSColor.grayColor;
     }
     path = [bundle pathForResource:@"Grey11x16" ofType:@"png"];
     if (path) {
         m_imageGrey11x16 = [[NSImage alloc] initWithContentsOfFile:path];
         if (m_imageGrey11x16) {
-            m_colorGrey11x16 = [[NSColor colorWithPatternImage:m_imageGrey11x16] retain];
+            m_colorGrey11x16 = [NSColor colorWithPatternImage:m_imageGrey11x16];
         }
     }
     if (!m_colorGrey11x16) {
-        m_colorGrey11x16 = [NSColor.grayColor retain];
+        m_colorGrey11x16 = NSColor.grayColor;
     }
 
     // Cursors
@@ -159,89 +159,80 @@ void GR_CocoaGraphics::_initColorAndImage(void)
         image = [[NSImage alloc] initWithContentsOfFile:path];
         if (image) {
             m_Cursor_E = [[NSCursor alloc] initWithImage:image hotSpot:NSMakePoint(7, 7)];
-            [image release];
         }
     }
     if (!m_Cursor_E) {
-        m_Cursor_E = [NSCursor.resizeLeftRightCursor retain];
+        m_Cursor_E = NSCursor.resizeLeftRightCursor;
     }
     path = [bundle pathForResource:@"Cursor_N" ofType:@"png"];
     if (path) {
         image = [[NSImage alloc] initWithContentsOfFile:path];
         if (image) {
             m_Cursor_N = [[NSCursor alloc] initWithImage:image hotSpot:NSMakePoint(7, 8)];
-            [image release];
         }
     }
     if (!m_Cursor_N) {
-        m_Cursor_N = [NSCursor.resizeUpDownCursor retain];
+        m_Cursor_N = NSCursor.resizeUpDownCursor;
     }
     path = [bundle pathForResource:@"Cursor_NE" ofType:@"png"];
     if (path) {
         image = [[NSImage alloc] initWithContentsOfFile:path];
         if (image) {
             m_Cursor_NE = [[NSCursor alloc] initWithImage:image hotSpot:NSMakePoint(8, 7)];
-            [image release];
         }
     }
     if (!m_Cursor_NE) {
-        m_Cursor_NE = [NSCursor.arrowCursor retain];
+        m_Cursor_NE = NSCursor.arrowCursor;
     }
     path = [bundle pathForResource:@"Cursor_NW" ofType:@"png"];
     if (path) {
         image = [[NSImage alloc] initWithContentsOfFile:path];
         if (image) {
             m_Cursor_NW = [[NSCursor alloc] initWithImage:image hotSpot:NSMakePoint(7, 7)];
-            [image release];
         }
     }
     if (!m_Cursor_NW) {
-        m_Cursor_NW = [NSCursor.arrowCursor retain];
+        m_Cursor_NW = NSCursor.arrowCursor;
     }
     path = [bundle pathForResource:@"Cursor_S" ofType:@"png"];
     if (path) {
         image = [[NSImage alloc] initWithContentsOfFile:path];
         if (image) {
             m_Cursor_S = [[NSCursor alloc] initWithImage:image hotSpot:NSMakePoint(7, 7)];
-            [image release];
         }
     }
     if (!m_Cursor_S) {
-        m_Cursor_S = [NSCursor.resizeUpDownCursor retain];
+        m_Cursor_S = NSCursor.resizeUpDownCursor;
     }
     path = [bundle pathForResource:@"Cursor_SE" ofType:@"png"];
     if (path) {
         image = [[NSImage alloc] initWithContentsOfFile:path];
         if (image) {
             m_Cursor_SE = [[NSCursor alloc] initWithImage:image hotSpot:NSMakePoint(8, 8)];
-            [image release];
         }
     }
     if (!m_Cursor_SE) {
         m_Cursor_SE = [NSCursor arrowCursor];
-        [m_Cursor_SE retain];
     }
     path = [bundle pathForResource:@"Cursor_SW" ofType:@"png"];
     if (path) {
         image = [[NSImage alloc] initWithContentsOfFile:path];
         if (image) {
             m_Cursor_SW = [[NSCursor alloc] initWithImage:image hotSpot:NSMakePoint(7, 8)];
-            [image release];
         }
     }
     if (!m_Cursor_SW) {
-        m_Cursor_SW = [NSCursor.arrowCursor retain];
+        m_Cursor_SW = NSCursor.arrowCursor;
     }
     path = [bundle pathForResource:@"Cursor_W" ofType:@"png"];
     if (path) {
         image = [[NSImage alloc] initWithContentsOfFile:path];
         if (image) {
             m_Cursor_W = [[NSCursor alloc] initWithImage:image hotSpot:NSMakePoint(8, 7)];
-            [image release];
         }
     }
     if (!m_Cursor_W) {
-        m_Cursor_W = [NSCursor.resizeLeftRightCursor retain];
+        m_Cursor_W = NSCursor.resizeLeftRightCursor;
     }
 
     path = [bundle pathForResource:@"Cursor_Wait" ofType:@"png"];
@@ -249,110 +240,100 @@ void GR_CocoaGraphics::_initColorAndImage(void)
         image = [[NSImage alloc] initWithContentsOfFile:path];
         if (image) {
             m_Cursor_Wait = [[NSCursor alloc] initWithImage:image hotSpot:NSMakePoint(8, 7)];
-            [image release];
         }
     }
     if (!m_Cursor_Wait) {
-        m_Cursor_Wait = [NSCursor.arrowCursor retain];
+        m_Cursor_Wait = NSCursor.arrowCursor;
     }
     path = [bundle pathForResource:@"Cursor_LeftArrow" ofType:@"png"];
     if (path) {
         image = [[NSImage alloc] initWithContentsOfFile:path];
         if (image) {
             m_Cursor_LeftArrow = [[NSCursor alloc] initWithImage:image hotSpot:NSMakePoint(7, 8)];
-            [image release];
         }
     }
     if (!m_Cursor_LeftArrow) {
-        m_Cursor_LeftArrow = [NSCursor.arrowCursor retain];
+        m_Cursor_LeftArrow = NSCursor.arrowCursor;
     }
     path = [bundle pathForResource:@"Cursor_RightArrow" ofType:@"png"];
     if (path) {
         image = [[NSImage alloc] initWithContentsOfFile:path];
         if (image) {
             m_Cursor_RightArrow = [[NSCursor alloc] initWithImage:image hotSpot:NSMakePoint(8, 7)];
-            [image release];
         }
     }
     if (!m_Cursor_RightArrow) {
-        m_Cursor_RightArrow = [NSCursor.arrowCursor retain];
+        m_Cursor_RightArrow = NSCursor.arrowCursor;
     }
     path = [bundle pathForResource:@"Cursor_Compass" ofType:@"png"];
     if (path) {
         image = [[NSImage alloc] initWithContentsOfFile:path];
         if (image) {
             m_Cursor_Compass = [[NSCursor alloc] initWithImage:image hotSpot:NSMakePoint(7, 7)];
-            [image release];
         }
     }
     if (!m_Cursor_Compass) {
-        m_Cursor_Compass = [NSCursor.arrowCursor retain];
+        m_Cursor_Compass = NSCursor.arrowCursor;
     }
     path = [bundle pathForResource:@"Cursor_Exchange" ofType:@"png"];
     if (path) {
         image = [[NSImage alloc] initWithContentsOfFile:path];
         if (image) {
             m_Cursor_Exchange = [[NSCursor alloc] initWithImage:image hotSpot:NSMakePoint(7, 7)];
-            [image release];
         }
     }
     if (!m_Cursor_Exchange) {
-        m_Cursor_Exchange = [NSCursor.arrowCursor retain];
+        m_Cursor_Exchange = NSCursor.arrowCursor;
     }
     path = [bundle pathForResource:@"leftright_cursor" ofType:@"png"];
     if (path) {
         image = [[NSImage alloc] initWithContentsOfFile:path];
         if (image) {
             m_Cursor_LeftRight = [[NSCursor alloc] initWithImage:image hotSpot:NSMakePoint(8, 8)];
-            [image release];
         }
     }
     if (!m_Cursor_LeftRight) {
-        m_Cursor_LeftRight = [NSCursor.resizeLeftRightCursor retain];
+        m_Cursor_LeftRight = NSCursor.resizeLeftRightCursor;
     }
     path = [bundle pathForResource:@"updown_cursor" ofType:@"png"];
     if (path) {
         image = [[NSImage alloc] initWithContentsOfFile:path];
         if (image) {
             m_Cursor_UpDown = [[NSCursor alloc] initWithImage:image hotSpot:NSMakePoint(8, 8)];
-            [image release];
         }
     }
     if (!m_Cursor_UpDown) {
-        m_Cursor_UpDown = [NSCursor.resizeUpDownCursor retain];
+        m_Cursor_UpDown = NSCursor.resizeUpDownCursor;
     }
     path = [bundle pathForResource:@"Cursor_Crosshair" ofType:@"png"];
     if (path) {
         image = [[NSImage alloc] initWithContentsOfFile:path];
         if (image) {
             m_Cursor_Crosshair = [[NSCursor alloc] initWithImage:image hotSpot:NSMakePoint(7, 7)];
-            [image release];
         }
     }
     if (!m_Cursor_Crosshair) {
-        m_Cursor_Crosshair = [NSCursor.crosshairCursor retain];
+        m_Cursor_Crosshair = NSCursor.crosshairCursor;
     }
     path = [bundle pathForResource:@"Cursor_HandPointer" ofType:@"png"];
     if (path) {
         image = [[NSImage alloc] initWithContentsOfFile:path];
         if (image) {
             m_Cursor_HandPointer = [[NSCursor alloc] initWithImage:image hotSpot:NSMakePoint(6, 0)];
-            [image release];
         }
     }
     if (!m_Cursor_HandPointer) {
-        m_Cursor_HandPointer = [NSCursor.pointingHandCursor retain];
+        m_Cursor_HandPointer = NSCursor.pointingHandCursor;
     }
     path = [bundle pathForResource:@"Cursor_DownArrow" ofType:@"png"];
     if (path) {
         image = [[NSImage alloc] initWithContentsOfFile:path];
         if (image) {
             m_Cursor_DownArrow = [[NSCursor alloc] initWithImage:image hotSpot:NSMakePoint(6, 0)];
-            [image release];
         }
     }
     if (!m_Cursor_DownArrow) {
-        m_Cursor_DownArrow = [NSCursor.arrowCursor retain];
+        m_Cursor_DownArrow = NSCursor.arrowCursor;
     }
 
     m_colorAndImageInited = true;
@@ -383,8 +364,8 @@ GR_CocoaGraphics::GR_CocoaGraphics(XAP_CocoaNSView* view, bool ownView)
     , m_pdfPageOpen(false)
     , m_pdfGStateSaved(false)
 {
-    if (m_ownView && m_view)
-        [m_view retain];
+    /* The view member is strong: it stays alive for this object either way. */
+    UT_UNUSED(m_ownView);
     _initColorAndImage();
 
     UT_ASSERT(m_view);
@@ -398,20 +379,12 @@ GR_CocoaGraphics::GR_CocoaGraphics(XAP_CocoaNSView* view, bool ownView)
     /* Screen resolution stays fixed. PDF export replaces it with 72 dpi. */
     m_screenResolution = lrintf(_getScreenResolution());
 
-    m_currentColor = [[NSColor blackColor] retain];
+    m_currentColor = [NSColor blackColor];
 
     m_cs = GR_Graphics::GR_COLORSPACE_COLOR;
     m_cursor = GR_CURSOR_INVALID;
     setCursor(GR_CURSOR_DEFAULT);
 }
-
-#ifndef RELEASEP
-#define RELEASEP(X)  \
-    do {             \
-        [X release]; \
-        X = nil;     \
-    } while (0)
-#endif
 
 GR_CocoaGraphics::~GR_CocoaGraphics()
 {
@@ -419,19 +392,11 @@ GR_CocoaGraphics::~GR_CocoaGraphics()
 
     _destroyFonts();
 
-    UT_std_vector_releaseall(m_cacheArray);
+    m_cacheArray.clear();
     UT_std_vector_sparsepurgeall(m_cacheRectArray);
 
-    [m_view setGraphics:nullptr];
-    if (m_ownView)
-        [m_view release];
-    [m_pdfSavedContext release];
-    [m_fontForGraphics release];
-    [m_currentColor release];
-
-    for (int i = 0; i < COUNT_3D_COLORS; i++) {
-        [m_3dColors[i] release];
-    }
+    if (m_view)
+        [m_view setGraphics:nullptr];
 }
 
 void GR_CocoaGraphics::fillNSRect(NSRect& aRect, NSColor* color)
@@ -453,8 +418,7 @@ void GR_CocoaGraphics::_beginPaint(void)
         m_CGContext = m_pdfContext;
         _resetContext();
         _setClipRectImpl(nullptr);
-        [m_pdfSavedContext release];
-        m_pdfSavedContext = [[NSGraphicsContext currentContext] retain];
+        m_pdfSavedContext = [NSGraphicsContext currentContext];
         NSGraphicsContext* pdfContext = [NSGraphicsContext graphicsContextWithCGContext:m_pdfContext flipped:NO];
         [NSGraphicsContext setCurrentContext:pdfContext];
         return;
@@ -481,7 +445,6 @@ void GR_CocoaGraphics::_endPaint(void)
 {
     if (m_pdfContext) {
         [NSGraphicsContext setCurrentContext:m_pdfSavedContext];
-        [m_pdfSavedContext release];
         m_pdfSavedContext = nil;
     } else if (m_CGContext) {
         ::CGContextRestoreGState(m_CGContext);
@@ -651,16 +614,14 @@ void GR_CocoaGraphics::drawChars(const UT_UCS4Char* pChars, int iCharOffset,
 
     NSFont* font = m_fontForGraphics;
     NSDictionary* attributes = [NSDictionary dictionaryWithObject:font forKey:NSFontAttributeName];
-    NSString* string = [[[NSString alloc]
+    NSString* string = [[NSString alloc]
         initWithBytes:(void*)begin
                length:(NSUInteger)iLength * sizeof(UT_UCS4Char)
-             encoding:NSUTF32LittleEndianStringEncoding]
-        autorelease];
+             encoding:NSUTF32LittleEndianStringEncoding];
     // NSLog(@"drawChars string=%@ font=%@", string, font);
-    NSAttributedString* attrString = [[[NSAttributedString alloc]
+    NSAttributedString* attrString = [[NSAttributedString alloc]
         initWithString:string
-            attributes:attributes]
-        autorelease];
+            attributes:attributes];
 
     CTLineRef ctLine = ::CTLineCreateWithAttributedString((CFAttributedStringRef)attrString);
 
@@ -694,10 +655,9 @@ void GR_CocoaGraphics::setFont(const GR_Font* pFont)
     const GR_CocoaFont* pUFont = static_cast<const GR_CocoaFont*>(pFont);
     UT_ASSERT(pUFont);
     m_pFont = pUFont;
-    [m_fontForGraphics release];
     NSFont* font = pUFont->getNSFont();
-    m_fontForGraphics = [[[NSFontManager sharedFontManager] convertFont:font
-                                                                 toSize:[font pointSize] * (getZoomPercentage() / 100.)] retain];
+    m_fontForGraphics = [[NSFontManager sharedFontManager] convertFont:font
+                                                                 toSize:[font pointSize] * (getZoomPercentage() / 100.)];
 }
 
 UT_uint32 GR_CocoaGraphics::getFontHeight(const GR_Font* fnt)
@@ -796,8 +756,7 @@ void GR_CocoaGraphics::getColor(UT_RGBColor& clr)
 void GR_CocoaGraphics::_setColor(NSColor* c)
 {
     UT_DEBUGMSG(("GR_CocoaGraphics::_setColor(NSColor*): setting NSColor\n"));
-    [m_currentColor release];
-    m_currentColor = [c retain];
+    m_currentColor = c;
 
     if (m_view.in_draw_rect) {
         _ASSERT_CG_CONTEXT;
@@ -1306,7 +1265,6 @@ GR_CocoaGraphics* GR_CocoaGraphics::createOffscreen(UT_sint32 width, UT_sint32 h
     if (!view)
         return nullptr;
     GR_CocoaGraphics* graphics = new GR_CocoaGraphics(view, true);
-    [view release];
     return graphics;
 }
 
@@ -1537,7 +1495,6 @@ GR_CocoaPatternImpl::GR_CocoaPatternImpl(NSImage* img)
 
 GR_CocoaPatternImpl::~GR_CocoaPatternImpl()
 {
-    [m_pattern release];
 }
 
 UT_ColorPatImpl* GR_CocoaPatternImpl::clone() const
@@ -1715,7 +1672,6 @@ void GR_CocoaGraphics::saveRectangle(UT_Rect& rect, UT_uint32 iIndx)
 
     // update cache arrays
     id oldObj = m_cacheArray[iIndx];
-    [oldObj release];
     m_cacheArray[iIndx] = cache;
 
     NSRect* old = m_cacheRectArray[iIndx];

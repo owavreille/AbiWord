@@ -36,6 +36,7 @@ AbiWord_test_LDADD = \
 	$(DEPS_LIBS)
 
 AbiWord_test_SOURCES = cocoa/test_main.cpp
+AbiWord_test_CXXFLAGS = -fobjc-arc
 
 testwrap.sh-stamp: cocoa/testwrap.sh
 	chmod a+x cocoa/testwrap.sh

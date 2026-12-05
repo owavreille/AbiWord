@@ -80,7 +80,8 @@ static CFDataRef cocoa_pdf_attach_text(CFDataRef source, const std::string & asc
 	if (ascii.empty() || CFDataGetLength(source) == 0)
 		return source;
 
-	NSAutoreleasePool * pool = [[NSAutoreleasePool alloc] init];
+	CFDataRef result = nullptr;
+	@autoreleasepool {
 	NSData * original = [NSData dataWithBytesNoCopy:(void *)CFDataGetBytePtr(source)
 		length:(NSUInteger)CFDataGetLength(source) freeWhenDone:NO];
 	PDFDocument * document = [[PDFDocument alloc] initWithData:original];
@@ -98,8 +99,6 @@ static CFDataRef cocoa_pdf_attach_text(CFDataRef source, const std::string & asc
 			[[document pageAtIndex:0] addAnnotation:note];
 			rewritten = [document dataRepresentation];
 		}
-		[note release];
-		[text release];
 	}
 
 	const char imageMark[] = "/Subtype /Image";
@@ -110,11 +109,9 @@ static CFDataRef cocoa_pdf_attach_text(CFDataRef source, const std::string & asc
 		range:NSMakeRange(0, rewritten.length)].location != NSNotFound;
 	const bool hasHeader = rewritten && rewritten.length >= 5
 		&& memcmp(rewritten.bytes, "%PDF-", 5) == 0;
-	CFDataRef result = nullptr;
 	if (hasHeader && (!hadImage || hasImage))
 		result = CFDataCreate(kCFAllocatorDefault, (const UInt8 *)rewritten.bytes, (CFIndex)rewritten.length);
-	[document release];
-	[pool drain];
+	}
 
 	if (result)
 	{

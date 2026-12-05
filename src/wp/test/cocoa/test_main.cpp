@@ -23,17 +23,18 @@
 #endif
 
 #import <Foundation/Foundation.h>
+#import <objc/runtime.h>
 
 #include "../xp/main.cpp"
 
 #include "ap_CocoaApp.h"
 
 static AP_CocoaApp * app = nullptr;
-static NSAutoreleasePool * s_pool = nil;
+static void * s_pool = nullptr;
 
 void init_platform(void)
 {
-	s_pool = [[NSAutoreleasePool alloc] init];
+	s_pool = objc_autoreleasePoolPush();
 	app = new AP_CocoaApp(PACKAGE);
 	if (app)
 		app->initialize();
@@ -46,6 +47,8 @@ void terminate_platform(void)
 		delete app;
 		app = nullptr;
 	}
-	[s_pool release];
-	s_pool = nil;
+	if (s_pool) {
+		objc_autoreleasePoolPop(s_pool);
+		s_pool = nullptr;
+	}
 }

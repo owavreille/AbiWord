@@ -86,4 +86,5 @@ libgr_la_SOURCES += \
 endif
 
 cocoa/gr_CocoaFont.lo: AM_CXXFLAGS += -fobjc-arc
+cocoa/gr_CocoaGraphics.lo: AM_CXXFLAGS += -fobjc-arc
 cocoa/gr_CocoaImage.lo: AM_CXXFLAGS += -fobjc-arc

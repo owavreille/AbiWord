@@ -348,10 +348,6 @@ public:
     virtual UT_ColorPatImpl* clone() const override;
 
 private:
-    /* Ownership stays in the MRC .cpp. A strong pointer here would make
-       every ARC translation unit emit a release. */
-#if __has_feature(objc_arc)
-    __unsafe_unretained
-#endif
+    /* Strong under ARC. The destructor in the ARC .cpp releases the copy. */
     NSImage* m_pattern;
 };

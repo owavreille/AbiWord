@@ -157,5 +157,6 @@ EXTRA_DIST = \
 	xp/t/ie_Table.t.cpp
 
 
+cocoa/ie_exp_PDF.lo: AM_CXXFLAGS += -fobjc-arc
 cocoa/ie_impexp_RegisterCocoa.lo: AM_CXXFLAGS += -fobjc-arc
 cocoa/ie_impGraphic_Cocoa.lo: AM_CXXFLAGS += -fobjc-arc
