@@ -112,7 +112,7 @@ void AP_CocoaDialog_Lists::runModal( XAP_Frame * /*pFrame*/)
 //
 	setNewListType(savedListType);
 	previewInvalidate();
-	[NSApp runModalForWindow:window];
+	XAP_CocoaRunModal(window);
 //
 //  We've finished here.
 //
@@ -220,7 +220,7 @@ void AP_CocoaDialog_Lists::destroy(void)
 	if(isModal())
 	{
 		setAnswer(AP_Dialog_Lists::a_QUIT);
-		[NSApp stopModal];
+		XAP_CocoaStopModal();
 	}
 	else
 	{
@@ -350,7 +350,7 @@ void  AP_CocoaDialog_Lists::applyClicked(void)
 	if(isModal())
 	{
 		setAnswer(AP_Dialog_Lists::a_OK);
-		[NSApp stopModal];
+		XAP_CocoaStopModal();
 	}
 }
 
@@ -671,6 +671,12 @@ void AP_CocoaDialog_Lists::_gatherData(void)
 	return [super initWithWindowNibName:@"ap_CocoaDialog_Lists"];
 }
 
+- (void)awakeFromNib
+{
+	_listActionMatrix = [XAP_CocoaRadioGroup groupByReplacingMatrix:_listActionMatrix];
+	_foldingMatrix = [XAP_CocoaRadioGroup groupByReplacingMatrix:_foldingMatrix];
+}
+
 - (void)setXAPOwner:(XAP_Dialog *)owner
 {
 	_xap = dynamic_cast<AP_CocoaDialog_Lists*>(owner);
@@ -807,7 +813,7 @@ void AP_CocoaDialog_Lists::_gatherData(void)
 {
 	UT_UNUSED(sender);
 	_xap->applyClicked();
-	// [NSApp stopModal];
+	// XAP_CocoaStopModal();
 }
 
 - (IBAction)cancelAction:(id)sender
@@ -894,9 +900,7 @@ void AP_CocoaDialog_Lists::_gatherData(void)
 
 - (IBAction)foldingChanged:(id)sender
 {
-	NSMatrix *m = sender;
-	
-	_xap->_foldingChanged([m selectedRow]);
+	_xap->_foldingChanged(XAP_CocoaRadioSelectedRow(sender));
 }
 
 

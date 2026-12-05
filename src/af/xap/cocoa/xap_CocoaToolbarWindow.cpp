@@ -78,64 +78,74 @@ static XAP_CocoaToolbarWindow_Controller * s_pSharedToolbar = nil;
 - (id)initWithWindow:(NSWindow *)window
 {
 	if (![super initWithWindow:window])
-	{
 		return nil;
-	}
-	m_windows = [[NSMutableArray alloc] initWithCapacity:4];
-	if (!m_windows)
-	{
-		[self release];
-		return nil;
-	}
 	m_SummaryID = @"";
-	[m_SummaryID retain];
-
-	m_bounds.size.height = 0;
 	NSNotificationCenter * NC = [NSNotificationCenter defaultCenter];
 	[NC addObserver:self selector:@selector(showToolbarNotification:) name:(XAP_CocoaFrameImpl::XAP_FrameNeedToolbar)    object:nil];
 	[NC addObserver:self selector:@selector(hideToolbarNotification:) name:(XAP_CocoaFrameImpl::XAP_FrameReleaseToolbar) object:nil];
-	[NC addObserver:self selector:@selector(_anchorCurrentToolbars:) name:NSWindowDidMoveNotification object:nil];
-	[NC addObserver:self selector:@selector(_anchorCurrentToolbars:) name:NSWindowDidResizeNotification object:nil];
 	return self;
 }
 
 - (void)dealloc
 {
-	if (m_windows)
-	{
-		[self removeAllToolbars];
-
-		[m_windows release];
-		m_windows = nullptr;
-	}
-	[m_SummaryID release];
-
+	[m_toolbar setDelegate:nil];
+	[self removeAllToolbars];
 	[[NSNotificationCenter defaultCenter] removeObserver:self];
-	[super dealloc];
+}
+
+- (void)_ensureToolbar
+{
+	if (m_toolbar)
+		return;
+	m_stack = [[NSStackView alloc] initWithFrame:NSZeroRect];
+	[m_stack setOrientation:NSUserInterfaceLayoutOrientationVertical];
+	[m_stack setAlignment:NSLayoutAttributeLeading];
+	[m_stack setSpacing:0];
+	[m_stack setDistribution:NSStackViewDistributionGravityAreas];
+	m_toolbar = [[NSToolbar alloc] initWithIdentifier:@"com.abisource.AbiWord.toolbars"];
+	[m_toolbar setDelegate:self];
+	[m_toolbar setAllowsUserCustomization:YES];
+	[m_toolbar setDisplayMode:NSToolbarDisplayModeIconOnly];
+	[m_toolbar setShowsBaselineSeparator:NO];
+}
+
+- (void)_installViews:(NSArray *)toolbars
+{
+	for (NSView * view in [[m_stack arrangedSubviews] copy])
+	{
+		[m_stack removeArrangedSubview:view];
+		[view removeFromSuperview];
+	}
+	for (NSView * view in toolbars)
+	{
+		[view setAutoresizingMask:NSViewNotSizable];
+		[view setContentHuggingPriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationVertical];
+		[view setContentCompressionResistancePriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationVertical];
+		[view invalidateIntrinsicContentSize];
+		[m_stack addArrangedSubview:view];
+	}
+	NSSize fit = [m_stack fittingSize];
+	if (fit.width < 1.0)
+		fit.width = 1.0;
+	if (fit.height < 1.0)
+		fit.height = 1.0;
+	[m_stack setFrame:NSMakeRect(0, 0, fit.width, fit.height)];
+	if (m_item)
+	{
+		[m_item setMinSize:fit];
+		[m_item setMaxSize:NSMakeSize(10000.0, fit.height)];
+		[m_item setVisibilityPriority:NSToolbarItemVisibilityPriorityHigh];
+	}
 }
 
 - (void)removeAllToolbars
 {
-	[m_SummaryID release];
 	m_SummaryID = @"";
-	[m_SummaryID retain];
-
-	m_bounds.size.height = 0;
-
-	unsigned count = [m_windows count];
-
-	for (unsigned i = 0; i < count; i++)
-	{
-		NSWindowController * window = (NSWindowController *) [m_windows objectAtIndex:i];
-		NSWindow * toolbarWindow = [window window];
-		NSWindow * parent = [toolbarWindow parentWindow];
-		if (parent)
-			[parent removeChildWindow:toolbarWindow];
-
-		[window close];
-		[window release];
-	}
-	[m_windows removeAllObjects];
+	NSWindow * doc = m_current ? [m_current window] : nil;
+	if (doc && m_toolbar && [doc toolbar] == m_toolbar)
+		[doc setToolbar:nil];
+	if (m_stack)
+		[self _installViews:@[]];
 }
 
 - (void)autoResize
@@ -153,9 +163,6 @@ static XAP_CocoaToolbarWindow_Controller * s_pSharedToolbar = nil;
 
 - (void)_showAllToolbars:(XAP_CocoaFrameController *)wframe
 {
-	/* orderFront: and setFrame:display: post window notifications that call
-	 * back into this method. A re-entrant pass would swap the same views again.
-	 */
 	if (m_showing)
 		return;
 	m_showing = YES;
@@ -168,136 +175,70 @@ static XAP_CocoaToolbarWindow_Controller * s_pSharedToolbar = nil;
 		return;
 	}
 
-	bool bNewConfiguration = true;
-
 	NSString * SummaryID = [wframe getToolbarSummaryID];
-	if ([m_SummaryID isEqualToString:SummaryID])
-		bNewConfiguration = false;
+	bool bNewConfiguration = ![m_SummaryID isEqualToString:SummaryID];
 	if (bNewConfiguration)
-	{
-		[self removeAllToolbars];
-
-		[m_SummaryID release];
-		m_SummaryID = [SummaryID retain];
-	}
+		m_SummaryID = SummaryID ? SummaryID : @"";
 
 	NSArray * toolbars = [wframe getToolbars];
-
-	unsigned count = [toolbars count];
-	if (!count)
-	{
-		m_showing = NO;
-		return;
-	}
+	[self _ensureToolbar];
+	[self _installViews:toolbars ? toolbars : @[]];
 
 	NSWindow * docWindow = [wframe window];
-	NSScreen * screen = [docWindow screen];
-	if (!screen)
-		screen = [NSScreen mainScreen];
-	NSRect visible = [screen visibleFrame];
-	NSRect docFrame = docWindow ? [docWindow frame] : visible;
-
-	CGFloat totalH = 0;
-	for (unsigned i = 0; i < count; i++)
-		totalH += NSHeight([[toolbars objectAtIndex:i] frame]);
-
-	/* Keep the stacked bars on screen, directly above the document window. */
-	CGFloat overflow = NSMaxY(docFrame) + totalH - NSMaxY(visible);
-	if (docWindow && overflow > 0.5)
+	if (docWindow)
 	{
-		CGFloat newH = docFrame.size.height - overflow;
-		if (newH < 240.0)
-			newH = 240.0;
-		docFrame.size.height = newH;
-		if (NSMaxY(docFrame) + totalH > NSMaxY(visible))
-			docFrame.origin.y = NSMaxY(visible) - totalH - docFrame.size.height;
-		if (docFrame.origin.y < visible.origin.y)
-			docFrame.origin.y = visible.origin.y;
-		if (!NSEqualRects(docFrame, [docWindow frame]))
-			[docWindow setFrame:docFrame display:YES];
-		docFrame = [docWindow frame];
+		[docWindow setToolbarStyle:NSWindowToolbarStyleUnified];
+		[docWindow setCollectionBehavior:([docWindow collectionBehavior] | NSWindowCollectionBehaviorFullScreenPrimary)];
+		if ([docWindow toolbar] != m_toolbar)
+			[docWindow setToolbar:m_toolbar];
+		[m_toolbar setVisible:YES];
+		[self _installViews:toolbars ? toolbars : @[]];
 	}
-
-	CGFloat y = NSMaxY(docFrame) + totalH;
-	CGFloat maxW = 0;
-
-	for (unsigned i = 0; i < count; i++)
-	{
-		NSView * view = [toolbars objectAtIndex:i];
-		NSRect viewFrame = [view frame];
-		y -= NSHeight(viewFrame);
-		if (NSWidth(viewFrame) > maxW)
-			maxW = NSWidth(viewFrame);
-
-		NSRect windowFrame;
-		windowFrame.size = viewFrame.size;
-		windowFrame.origin.x = docFrame.origin.x;
-		windowFrame.origin.y = y;
-		if (NSMaxX(windowFrame) > NSMaxX(visible))
-			windowFrame.origin.x = NSMaxX(visible) - NSWidth(windowFrame);
-		if (windowFrame.origin.x < visible.origin.x)
-			windowFrame.origin.x = visible.origin.x;
-
-		NSWindow * window = nil;
-		if (!bNewConfiguration && i < [m_windows count])
-		{
-			NSWindowController * controller = (NSWindowController *) [m_windows objectAtIndex:i];
-			window = [controller window];
-			NSView * contentView = [window contentView];
-			NSArray * current = [contentView subviews];
-			if (!([current count] == 1 && [current objectAtIndex:0] == view))
-				[contentView setSubviews:[NSArray arrayWithObject:view]];
-		}
-		else if (bNewConfiguration)
-		{
-			window = [[XAP_CocoaToolbarWindow alloc] initWithContentRect:windowFrame];
-			if (window)
-			{
-				NSWindowController * controller = [[NSWindowController alloc] initWithWindow:window];
-				[m_windows addObject:controller];
-				[window release];
-			}
-		}
-		if (!window)
-			continue;
-
-		[window setContentSize:viewFrame.size];
-		[window setContentMinSize:viewFrame.size];
-		[window setContentMaxSize:viewFrame.size];
-		[window setFrame:windowFrame display:YES];
-
-		NSRect local = NSMakeRect(0, 0, NSWidth(viewFrame), NSHeight(viewFrame));
-		[view setAutoresizingMask:NSViewNotSizable];
-		[view setAutoresizesSubviews:NO];
-		[view setFrame:local];
-		if ([view superview] != [window contentView])
-			[[window contentView] addSubview:view];
-
-		if (docWindow && [window parentWindow] != docWindow)
-		{
-			if ([window parentWindow])
-				[[window parentWindow] removeChildWindow:window];
-			[docWindow addChildWindow:window ordered:NSWindowAbove];
-		}
-		[window orderFront:self];
-	}
-
-	m_bounds = NSMakeRect(docFrame.origin.x, NSMaxY(docFrame), maxW, totalH);
 	m_showing = NO;
 }
 
 - (void)_anchorCurrentToolbars:(NSNotification *)notif
 {
-	if (!m_current || m_showing)
-		return;
-	if ([notif object] != [m_current window])
-		return;
-	[self _showAllToolbars:m_current];
+	UT_UNUSED(notif);
 }
 
 - (float)height
 {
-	return m_bounds.size.height;
+	return 0;
+}
+
+- (NSToolbarItem *)toolbar:(NSToolbar *)toolbar itemForItemIdentifier:(NSString *)itemIdentifier willBeInsertedIntoToolbar:(BOOL)flag
+{
+	UT_UNUSED(toolbar);
+	UT_UNUSED(flag);
+	if (![itemIdentifier isEqualToString:@"com.abisource.AbiWord.toolbar-stack"])
+		return nil;
+	NSToolbarItem * item = [[NSToolbarItem alloc] initWithItemIdentifier:itemIdentifier];
+	[item setLabel:@"Toolbars"];
+	[item setPaletteLabel:@"Toolbars"];
+	[item setView:m_stack];
+	NSSize fit = [m_stack fittingSize];
+	if (fit.width < 1.0)
+		fit.width = 1.0;
+	if (fit.height < 1.0)
+		fit.height = 1.0;
+	[item setMinSize:fit];
+	[item setMaxSize:NSMakeSize(10000.0, fit.height)];
+	[item setVisibilityPriority:NSToolbarItemVisibilityPriorityHigh];
+	m_item = item;
+	return item;
+}
+
+- (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar
+{
+	UT_UNUSED(toolbar);
+	return @[ @"com.abisource.AbiWord.toolbar-stack" ];
+}
+
+- (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar
+{
+	UT_UNUSED(toolbar);
+	return @[ @"com.abisource.AbiWord.toolbar-stack", NSToolbarFlexibleSpaceItemIdentifier ];
 }
 
 - (void)lock
@@ -334,17 +275,10 @@ static XAP_CocoaToolbarWindow_Controller * s_pSharedToolbar = nil;
 		NSLog(@"attempt to hide toolbar for a different frame.");
 		return;
 	}
+	NSWindow * doc = [m_current window];
+	if (doc && m_toolbar && [doc toolbar] == m_toolbar)
+		[m_toolbar setVisible:NO];
 	m_current = nil;
-
-	unsigned count = [m_windows count];
-	if (!count)
-		return;
-
-	for (unsigned i = 0; i < count; i++)
-	{
-		NSWindowController * controller = (NSWindowController *) [m_windows objectAtIndex:i];
-		[[controller window] orderOut:self];
-	}
 }
 
 @end

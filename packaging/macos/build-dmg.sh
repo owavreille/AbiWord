@@ -163,8 +163,25 @@ while queue:
             subprocess.run(["install_name_tool", "-change", dep, new_ref, target], check=False)
 PY
 
-# Signature ad-hoc obligatoire sur Apple Silicon
-codesign --force --deep --sign - "$APP"
+# Signature durcie. Sans CODESIGN_IDENTITY, signature ad hoc.
+IDENTITY="${CODESIGN_IDENTITY:--}"
+ENTITLEMENTS="$(cd "$(dirname "$0")" && pwd)/entitlements.plist"
+timestamp_args=()
+if [[ "$IDENTITY" != "-" ]]; then
+	timestamp_args=(--timestamp)
+fi
+sign_item() {
+	codesign --force --sign "$IDENTITY" --options runtime --entitlements "$ENTITLEMENTS" "${timestamp_args[@]}" "$1"
+}
+while IFS= read -r bin; do
+	[[ -n "$bin" ]] || continue
+	sign_item "$bin"
+done < <(find "$APP/Contents" -type f \( -name '*.dylib' -o -name '*.so' \) | sort)
+while IFS= read -r bin; do
+	[[ -n "$bin" ]] || continue
+	sign_item "$bin"
+done < <(find "$APP/Contents" -type d -name '*.framework' | sort)
+sign_item "$APP"
 codesign --verify --deep --strict "$APP"
 
 cp -R "$APP" "$DMGROOT/AbiWord.app"
@@ -178,5 +195,17 @@ hdiutil create \
 	-ov \
 	-format UDZO \
 	"$OUTFILE"
+
+if [[ "$IDENTITY" != "-" ]]; then
+	if [[ -n "${NOTARY_KEYCHAIN_PROFILE:-}" ]]; then
+		xcrun notarytool submit "$OUTFILE" --keychain-profile "$NOTARY_KEYCHAIN_PROFILE" --wait
+		xcrun stapler staple "$OUTFILE"
+	elif [[ -n "${APPLE_ID:-}" && -n "${APPLE_TEAM_ID:-}" && -n "${APPLE_APP_PASSWORD:-}" ]]; then
+		xcrun notarytool submit "$OUTFILE" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
+		xcrun stapler staple "$OUTFILE"
+	else
+		echo "Identité de signature sans identifiants de notarisation : le dmg n'est pas notarisé."
+	fi
+fi
 
 echo "DMG créé : $OUTFILE"

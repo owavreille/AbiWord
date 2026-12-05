@@ -1007,11 +1007,8 @@ void GR_CocoaGraphics::invertRect(const UT_Rect* pRect)
     // TODO handle invert. this is highlight.
 
     NSRect inverted = NSMakeRect(TDUX(pRect->left), _tduY(pRect->top), _tduR(pRect->width), _tduR(pRect->height));
-    [NSGraphicsContext saveGraphicsState];
-    [NSGraphicsContext.currentContext setCompositingOperation:NSCompositingOperationDifference];
-    [[NSColor whiteColor] set];
+    [[NSColor selectedContentBackgroundColor] set];
     [[NSBezierPath bezierPathWithRect:inverted] fill];
-    [NSGraphicsContext restoreGraphicsState];
 }
 
 void GR_CocoaGraphics::queueDraw(const UT_Rect* pRect)

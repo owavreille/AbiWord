@@ -28,6 +28,7 @@
 #import "xap_CocoaApp.h"
 #import "xap_CocoaAppController.h"
 #import "xap_CocoaToolPalette.h"
+#include "xap_CocoaDialog_Utilities.h"
 #import "xap_CocoaToolbar_Icons.h"
 
 #include "xap_Frame.h"
@@ -720,6 +721,13 @@ static PD_Style * _getStyle(const PP_AttrProp * pAttrProp, PD_Document * pDoc)
 	return @"??"; // ??
 }
 
+- (NSView *)outlineView:(NSOutlineView *)outlineView viewForTableColumn:(NSTableColumn *)tableColumn item:(id)item
+{
+	return XAP_CocoaTableTextView(outlineView, tableColumn,
+		[self outlineView:outlineView objectValueForTableColumn:tableColumn byItem:item],
+		[NSFont systemFontOfSize:10.0f], NO, nil);
+}
+
 - (void)outlineView:(NSOutlineView *)outlineView willDisplayCell:(id)cell forTableColumn:(NSTableColumn *)tableColumn item:(id)item
 {
 	UT_UNUSED(outlineView);
@@ -1031,7 +1039,9 @@ static XAP_CocoaToolPalette * s_instance = nil;
 			tooltip = pSS->getValue(m_ToolChest[i].ttipid);
 			if (tooltip)
 			{
-				[m_ToolChest[i].button setToolTip:[NSString stringWithUTF8String:tooltip]];
+				NSString * tip = [NSString stringWithUTF8String:tooltip];
+				[m_ToolChest[i].button setToolTip:tip];
+				[m_ToolChest[i].button setAccessibilityLabel:tip];
 			}
 		}
 		

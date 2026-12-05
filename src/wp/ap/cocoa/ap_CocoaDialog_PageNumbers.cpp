@@ -71,13 +71,13 @@ void AP_CocoaDialog_PageNumbers::event_OK(void)
 	m_align   = m_recentAlign;
 	m_control = m_recentControl;
 
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 void AP_CocoaDialog_PageNumbers::event_Cancel(void)
 {
 	m_answer = AP_Dialog_PageNumbers::a_CANCEL;
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 
@@ -126,7 +126,7 @@ void AP_CocoaDialog_PageNumbers::runModal(XAP_Frame * /*pFrame*/)
 	_updatePreview(m_recentAlign, m_recentControl);
 	event_previewInvalidate();
 
-	[NSApp runModalForWindow:window];
+	XAP_CocoaRunModal(window);
 
 	[m_dlg discardXAP];
 	[m_dlg close];
@@ -140,6 +140,12 @@ void AP_CocoaDialog_PageNumbers::runModal(XAP_Frame * /*pFrame*/)
 - (id)initFromNib
 {
 	return [super initWithWindowNibName:@"ap_CocoaDialog_PageNumbers"];
+}
+
+- (void)awakeFromNib
+{
+	_positionMatrix = [XAP_CocoaRadioGroup groupByReplacingMatrix:_positionMatrix];
+	_alignmentMatrix = [XAP_CocoaRadioGroup groupByReplacingMatrix:_alignmentMatrix];
 }
 
 -(void)discardXAP
@@ -194,7 +200,7 @@ void AP_CocoaDialog_PageNumbers::runModal(XAP_Frame * /*pFrame*/)
 
 - (IBAction)alignmentAction:(id)sender
 {
-	_xap->event_AlignChanged(static_cast<AP_Dialog_PageNumbers::tAlign>([[sender selectedCell] tag]));
+	_xap->event_AlignChanged(static_cast<AP_Dialog_PageNumbers::tAlign>([XAP_CocoaSenderCell(sender) tag]));
 }
 
 - (IBAction)cancelAction:(id)sender
@@ -211,7 +217,7 @@ void AP_CocoaDialog_PageNumbers::runModal(XAP_Frame * /*pFrame*/)
 
 - (IBAction)positionAction:(id)sender
 {
-	_xap->event_HdrFtrChanged(static_cast<AP_Dialog_PageNumbers::tControl>([[sender selectedCell] tag]));
+	_xap->event_HdrFtrChanged(static_cast<AP_Dialog_PageNumbers::tControl>([XAP_CocoaSenderCell(sender) tag]));
 }
 
 - (XAP_CocoaNSView*)preview

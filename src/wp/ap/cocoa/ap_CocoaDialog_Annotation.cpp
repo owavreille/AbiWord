@@ -60,7 +60,7 @@ void AP_CocoaDialog_Annotation::runModal(XAP_Frame *)
 	[m_dlg setXAPOwner:this];
 	NSWindow * window = [m_dlg window];
 
-	[NSApp runModalForWindow:window];
+	XAP_CocoaRunModal(window);
 	
 	[m_dlg discardXAP];
 	[m_dlg release];
@@ -127,14 +127,14 @@ void AP_CocoaDialog_Annotation::runModal(XAP_Frame *)
 	UT_UNUSED(sender);
 	_xap->setAnswer ( AP_Dialog_Annotation::a_OK ) ;
 	[self saveData];
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 - (IBAction)cancelAction:(id)sender
 {
 	UT_UNUSED(sender);
 	_xap->setAnswer ( AP_Dialog_Annotation::a_CANCEL ) ;
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 - (IBAction)replaceAction:(id)sender
@@ -142,7 +142,7 @@ void AP_CocoaDialog_Annotation::runModal(XAP_Frame *)
 	UT_UNUSED(sender);
 	_xap->setAnswer ( AP_Dialog_Annotation::a_APPLY ) ;
 	[self saveData];
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 @end

@@ -93,7 +93,7 @@ void AP_CocoaDialog_Spell::runModal(XAP_Frame * pFrame)
 			_showMisspelledWord();
 			
 			// run into the GTK event loop for this window
-			[NSApp runModalForWindow:window];
+			XAP_CocoaRunModal(window);
 			_purgeSuggestions();
 	 
 			if (m_bCancelled) {
@@ -216,7 +216,7 @@ void AP_CocoaDialog_Spell::event_Change()
 		changeWordWith(str.ucs4_str());
 	}
 	
-   [NSApp stopModal];
+   XAP_CocoaStopModal();
 }
 
 void AP_CocoaDialog_Spell::event_ChangeAll()
@@ -241,20 +241,20 @@ void AP_CocoaDialog_Spell::event_ChangeAll()
 		}
 	}
    
-   [NSApp stopModal];
+   XAP_CocoaStopModal();
 }
 
 void AP_CocoaDialog_Spell::event_Ignore()
 {
    ignoreWord();
-   [NSApp stopModal];
+   XAP_CocoaStopModal();
 }
 
 void AP_CocoaDialog_Spell::event_IgnoreAll()
 {
    addIgnoreAll();
    ignoreWord();
-   [NSApp stopModal];
+   XAP_CocoaStopModal();
 }
 
 void AP_CocoaDialog_Spell::event_AddToDict()
@@ -262,13 +262,13 @@ void AP_CocoaDialog_Spell::event_AddToDict()
    addToDict();
    
    ignoreWord();
-   [NSApp stopModal];
+   XAP_CocoaStopModal();
 }
 
 void AP_CocoaDialog_Spell::event_Cancel()
 {
    m_bCancelled = true;
-   [NSApp stopModal];
+   XAP_CocoaStopModal();
 }
 
 void AP_CocoaDialog_Spell::event_SuggestionSelected(int row, int /*column*/)

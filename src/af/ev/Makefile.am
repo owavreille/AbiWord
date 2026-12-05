@@ -115,3 +115,5 @@ libev_la_SOURCES += \
 	$(NULL)
 
 endif
+
+cocoa/ev_CocoaToolbar.lo: AM_CXXFLAGS += -fobjc-arc

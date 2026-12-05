@@ -256,7 +256,7 @@ void XAP_CocoaDialog_FontChooser::runModal(XAP_Frame * /*pFrame*/)
 		[m_dlg setTextColor:color];
 	}
 	else {
-		[m_dlg setTextColor:[[NSColor blackColor] colorUsingColorSpace:[NSColorSpace sRGBColorSpace]]];	
+		[m_dlg setTextColor:[NSColor labelColor]];	
 	}
 	
 	// Set color in the color selector
@@ -271,7 +271,7 @@ void XAP_CocoaDialog_FontChooser::runModal(XAP_Frame * /*pFrame*/)
 	}
 	else
 	{
-		[m_dlg setBgColor:[[NSColor whiteColor] colorUsingColorSpace:[NSColorSpace sRGBColorSpace]]];	
+		[m_dlg setBgColor:[NSColor textBackgroundColor]];	
 	}
 
 	// set the strikeout and underline check buttons
@@ -287,7 +287,7 @@ void XAP_CocoaDialog_FontChooser::runModal(XAP_Frame * /*pFrame*/)
 	
 	updatePreview();
 	// Run the dialog
-	[NSApp runModalForWindow:window];
+	XAP_CocoaRunModal(window);
 
 	[m_dlg discardXAP];
 	[m_dlg close];
@@ -337,14 +337,14 @@ void XAP_CocoaDialog_FontChooser::updatePreview(void)
 void XAP_CocoaDialog_FontChooser::_okAction(void)
 {
 	m_answer = XAP_Dialog_FontChooser::a_OK;
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 
 void XAP_CocoaDialog_FontChooser::_cancelAction(void)
 {
 	m_answer = XAP_Dialog_FontChooser::a_CANCEL;
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 /* callbacks to create / release the GR_Graphics when the window is loaded / released */

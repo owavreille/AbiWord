@@ -24,6 +24,7 @@
 
 #include "ut_types.h"
 #include "ap_Dialog_PageNumbers.h"
+#include "xap_CocoaDialog_Utilities.h"
 
 class XAP_CocoaFrame;
 class GR_CocoaGraphics;
@@ -71,8 +72,8 @@ private:
 	IBOutlet NSButtonCell *	_centerBtn;
 	IBOutlet NSButtonCell *	_rightBtn;
 
-	IBOutlet NSMatrix *		_positionMatrix;
-	IBOutlet NSMatrix *		_alignmentMatrix;
+	IBOutlet XAP_CocoaRadioGroup *		_positionMatrix;
+	IBOutlet XAP_CocoaRadioGroup *		_alignmentMatrix;
 
 	IBOutlet XAP_CocoaNSView *_preview;
 

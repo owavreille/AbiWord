@@ -73,7 +73,6 @@
 
 	[colorPanel setAction:nil];
 	[colorPanel setTarget:nil];
-	[super dealloc];
 }
 
 
@@ -271,9 +270,8 @@ EV_CocoaToolbar::EV_CocoaToolbar(AP_CocoaFrame * pCocoaFrame,
 EV_CocoaToolbar::~EV_CocoaToolbar(void)
 {
 	_releaseListener();
-	UT_ASSERT ([m_target retainCount] == 1);
-	[m_target release];
-	[m_wToolbar release];
+	m_target = nil;
+	m_wToolbar = nil;
 }
 
 
@@ -340,11 +338,14 @@ NSButton * EV_CocoaToolbar::_makeToolbarButton (int type, EV_Toolbar_Label * pLa
 		[btn setImage:wPixmap];
 
 		if (const char * szToolTip = pLabel->getToolTip())
-			[btn setToolTip:[NSString stringWithUTF8String:szToolTip]];
+		{
+			NSString * tip = [NSString stringWithUTF8String:szToolTip];
+			[btn setToolTip:tip];
+			[btn setAccessibilityLabel:tip];
+		}
 
 		[parent addSubview:btn];
 		[btn setFrame:btnFrame];
-		[btn release];
 	}
 	return btn;
 }
@@ -404,7 +405,6 @@ UT_sint32 EV_CocoaToolbar::destroy(void)
 {
 	if (m_wToolbar)
 		[m_wToolbar removeFromSuperview];
-	[m_wToolbar release];
 	m_wToolbar = nil;
 	return 0;
 }
@@ -427,6 +427,7 @@ void EV_CocoaToolbar::rebuildToolbar(UT_sint32 /*oldpos*/)
 }
 - (void)drawRect:(NSRect)aRect;
 - (void)layout;
+- (NSSize)intrinsicContentSize;
 @end
 
 @implementation EV_CocoaToolbarView
@@ -465,7 +466,11 @@ void EV_CocoaToolbar::rebuildToolbar(UT_sint32 /*oldpos*/)
 	m_lockingLayout = NO;
 
 	free(saved);
-	[subs release];
+}
+
+- (NSSize)intrinsicContentSize
+{
+	return [self frame].size;
 }
 
 @end
@@ -487,7 +492,6 @@ bool EV_CocoaToolbar::synthesize(void)
 	UT_uint32 nrLabelItemsInLayout = m_pToolbarLayout->getLayoutItemCount();
 	UT_ASSERT(nrLabelItemsInLayout > 0);
 
-	NSAutoreleasePool* pool = [[NSAutoreleasePool alloc] init];
 
 	NSRect viewBounds;
 	viewBounds.origin.x = 0.0f;
@@ -726,7 +730,6 @@ bool EV_CocoaToolbar::synthesize(void)
 			UT_ASSERT(box);
 			[box setBoxType:NSBoxSeparator];
 			[m_wToolbar addSubview:box];
-			[box release];
 			break;
 		}
 
@@ -738,10 +741,9 @@ bool EV_CocoaToolbar::synthesize(void)
 	viewBounds.size.height = getToolbarHeight();
 
 	[m_wToolbar setFrame:viewBounds];
+	[m_wToolbar invalidateIntrinsicContentSize];
 	for (NSView * sub in [m_wToolbar subviews])
 		[sub setAutoresizingMask:NSViewNotSizable];
-
-	[pool release];
 	//TODO here we should add the toolbar
 	return true;
 }
@@ -960,7 +962,6 @@ bool EV_CocoaToolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 						else {
 							[item selectItemWithObjectValue:value];
 						}
-						[value release];
 					}
 				}
 				break;

@@ -96,7 +96,7 @@ void AP_CocoaDialog_InsertHyperlink::runModal(XAP_Frame * /*pFrame*/)
 	  [m_pBookmarks addString:[NSString stringWithUTF8String:getNthExistingBookmark(i).c_str()]];
 	}
 	[m_dlg setDataSource:m_pBookmarks];
-	[NSApp runModalForWindow:window];
+	XAP_CocoaRunModal(window);
 
 	[m_dlg discardXAP];
 	[m_dlg close];
@@ -116,13 +116,13 @@ void AP_CocoaDialog_InsertHyperlink::event_OK(void)
 		setAnswer(AP_Dialog_InsertHyperlink::a_CANCEL);
 	}
 		
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 void AP_CocoaDialog_InsertHyperlink::event_Cancel(void)
 {
 	setAnswer(AP_Dialog_InsertHyperlink::a_CANCEL);
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 

@@ -25,6 +25,7 @@
 #define AP_COCOADIALOG_ToggleCase_H
 
 #include <Cocoa/Cocoa.h>
+#include "xap_CocoaDialog_Utilities.h"
 
 #include "ap_Dialog_ToggleCase.h"
 
@@ -35,7 +36,7 @@ class AP_CocoaDialog_ToggleCase;
 	IBOutlet NSButton *		_okBtn;
 	IBOutlet NSButton *		_cancelBtn;
 
-	IBOutlet NSMatrix *		_caseMatrix;
+	IBOutlet XAP_CocoaRadioGroup *		_caseMatrix;
 
 	IBOutlet NSButtonCell *	_initialBtn;
 	IBOutlet NSButtonCell *	_lowerBtn;

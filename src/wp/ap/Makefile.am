@@ -1350,3 +1350,5 @@ BUILT_SOURCES = ap_wp_sidebar.cpp \
 
 CLEANFILES = \
 	$(BUILT_SOURCES)
+
+cocoa/ap_CocoaTool.lo: AM_CXXFLAGS += -fobjc-arc

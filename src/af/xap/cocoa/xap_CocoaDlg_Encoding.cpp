@@ -100,7 +100,7 @@ void XAP_CocoaDialog_Encoding::runModal(XAP_Frame * /*pFrame*/)
 	[m_dlg setDataSource:m_dataSource];
 	
 
-	[NSApp runModalForWindow:window];
+	XAP_CocoaRunModal(window);
 	[m_dlg close];
 
 	[m_dataSource release];
@@ -118,13 +118,13 @@ void XAP_CocoaDialog_Encoding::event_OK(void)
 	
 	_setEncoding (_getAllEncodings()[row]);
 	_setAnswer (XAP_Dialog_Encoding::a_OK);
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 void XAP_CocoaDialog_Encoding::event_Cancel(void)
 {
 	_setAnswer (XAP_Dialog_Encoding::a_CANCEL);
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 /*****************************************************************/

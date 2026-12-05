@@ -67,7 +67,7 @@ void AP_CocoaDialog_HdrFtr::runModal(XAP_Frame * /*pFrame*/)
 	NSWindow * window = [m_dlg window];
 	UT_ASSERT(window);
 
-	[NSApp runModalForWindow:window];
+	XAP_CocoaRunModal(window);
 
 	[m_dlg discardXAP];
 	[m_dlg close];
@@ -79,13 +79,13 @@ void AP_CocoaDialog_HdrFtr::runModal(XAP_Frame * /*pFrame*/)
 void AP_CocoaDialog_HdrFtr::eventOk (void)
 {
 	setAnswer (a_OK);
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 void AP_CocoaDialog_HdrFtr::eventCancel (void)
 {
 	setAnswer(a_CANCEL);
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 /*!

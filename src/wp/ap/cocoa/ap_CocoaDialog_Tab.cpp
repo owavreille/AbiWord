@@ -84,7 +84,7 @@ void AP_CocoaDialog_Tab::runModal(XAP_Frame * pFrame)
 	[[m_dlg _lookupWidget:id_LIST_TAB] setDataSource:m_dataSource];
     _populateWindowData();
 	
-	[NSApp runModalForWindow:win];
+	XAP_CocoaRunModal(win);
 
 	switch (m_answer)
 	{
@@ -111,13 +111,13 @@ void AP_CocoaDialog_Tab::runModal(XAP_Frame * pFrame)
 void AP_CocoaDialog_Tab::event_OK(void)
 {
     m_answer = AP_Dialog_Tab::a_OK;
-    [NSApp stopModal];
+    XAP_CocoaStopModal();
 }
 
 void AP_CocoaDialog_Tab::event_Cancel(void)
 {
     m_answer = AP_Dialog_Tab::a_CANCEL;
-    [NSApp stopModal];
+    XAP_CocoaStopModal();
 }
 
 
@@ -302,6 +302,11 @@ void AP_CocoaDialog_Tab::_clearList()
 	return [super initWithWindowNibName:@"ap_CocoaDialog_Tab"];
 }
 
+- (void)awakeFromNib
+{
+	XAP_CocoaReplaceRadioMatricesInView([[self window] contentView]);
+}
+
 - (void)dealloc
 {
 	DELETEP(_proxy);
@@ -398,13 +403,13 @@ void AP_CocoaDialog_Tab::_clearList()
 
 - (IBAction)alignmentAction:(id)sender
 {
-	_proxy->alignmentAction([sender selectedCell]);
+	_proxy->alignmentAction(XAP_CocoaSenderCell(sender));
 }
 
 
 - (IBAction)leaderAction:(id)sender
 {
-	_proxy->leaderAction([sender selectedCell]);
+	_proxy->leaderAction(XAP_CocoaSenderCell(sender));
 }
 
 - (IBAction)positionEditAction:(id)sender

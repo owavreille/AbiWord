@@ -33,8 +33,8 @@ class AP_CocoaDialog_Break;
 @interface AP_CocoaDialog_BreakController : NSWindowController <XAP_CocoaDialogProtocol>
 {
 @public
-    IBOutlet NSMatrix *m_insertRadioBtns;
-	IBOutlet NSMatrix *m_sectionBreakBtns;
+    IBOutlet XAP_CocoaRadioGroup *m_insertRadioBtns;
+	IBOutlet XAP_CocoaRadioGroup *m_sectionBreakBtns;
 	IBOutlet NSBox *m_insertGrp;
 	IBOutlet NSBox *m_sectionBrkGrp;
 	IBOutlet NSButtonCell *m_pgBrkBtn;

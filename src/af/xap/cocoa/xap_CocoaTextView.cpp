@@ -54,6 +54,8 @@ static NSRect cocoa_view_rect_on_screen(NSView* view, NSRect rect)
 		return nil;
 	}
 	m_hasMarkedText = NO;
+	[self setAccessibilityRole:NSAccessibilityTextAreaRole];
+	[self setAccessibilityLabel:@"Document"];
 	return self;
 }
 

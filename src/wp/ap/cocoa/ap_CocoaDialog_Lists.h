@@ -46,7 +46,7 @@ class AP_CocoaDialog_Lists;
     IBOutlet NSStepper *_labelAlignStepper;
     IBOutlet NSTextField *_levelDelimData;
     IBOutlet NSTextField *_levelDelimLabel;
-	IBOutlet NSMatrix *_listActionMatrix;
+	IBOutlet XAP_CocoaRadioGroup *_listActionMatrix;
     IBOutlet XAP_CocoaNSView *_preview;
     IBOutlet NSBox *_previewBox;
     IBOutlet NSButton *_setDefaultBtn;
@@ -65,7 +65,7 @@ class AP_CocoaDialog_Lists;
 	IBOutlet NSTabView	*_mainTab;
 
 	IBOutlet NSBox *_hideTextLabel;
-	IBOutlet NSMatrix *_foldingMatrix;
+	IBOutlet XAP_CocoaRadioGroup *_foldingMatrix;
 	IBOutlet NSCell	*_noFoldingBtn;
 	IBOutlet NSCell	*_foldLevel1Btn;
 	IBOutlet NSCell	*_foldLevel2Btn;

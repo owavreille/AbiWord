@@ -44,14 +44,14 @@ void XAP_CocoaDialog_Password::event_Ok ()
 	
 	setPassword (pass);
 	setAnswer(XAP_Dialog_Password::a_OK);
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 void XAP_CocoaDialog_Password::event_Cancel ()
 {
 	UT_DEBUGMSG(("cancel\n"));
 	setAnswer(XAP_Dialog_Password::a_Cancel);
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 XAP_Dialog * XAP_CocoaDialog_Password::static_constructor(XAP_DialogFactory * pFactory,
@@ -82,7 +82,7 @@ void XAP_CocoaDialog_Password::runModal(XAP_Frame * /*pFrame*/)
 	NSWindow * window = [m_dlg window];
 	UT_ASSERT(window);
 
-	[NSApp runModalForWindow:window];
+	XAP_CocoaRunModal(window);
 
 	[m_dlg discardXAP];
 	[m_dlg close];

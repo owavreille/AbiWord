@@ -38,6 +38,42 @@ NSString* LocalizedString (const XAP_StringSet * pSS, XAP_String_Id stringId);
 void AppendLocalizedMenuItem (NSPopUpButton* menu, const XAP_StringSet * pSS, XAP_String_Id stringId, int tag);
 void _convertLabelToMac (char * buf, size_t bufSize, const char * label);
 
+/* Shows the window as a sheet of the document window and returns when
+ * XAP_CocoaStopModal() closes that sheet. */
+void XAP_CocoaRunModal(NSWindow * window);
+void XAP_CocoaStopModal(void);
+
+@interface XAP_CocoaRadioGroup : NSView
+{
+	NSInteger m_cols;
+	NSInteger m_rows;
+}
++ (XAP_CocoaRadioGroup *)groupByReplacingMatrix:(id)matrix;
+- (NSCell *)selectedCell;
+- (void)selectCellWithTag:(NSInteger)tag;
+- (void)selectCell:(NSCell *)cell;
+- (NSInteger)selectedColumn;
+- (NSInteger)selectedRow;
+- (void)setEnabled:(BOOL)enabled;
+@end
+
+NSInteger XAP_CocoaRadioSelectedRow(id sender);
+NSCell * XAP_CocoaSenderCell(id sender);
+void XAP_CocoaReplaceRadioMatricesInView(NSView * view);
+
+/* Labeled field that replaces one NSForm row. */
+@interface XAP_CocoaFormRow : NSControl
+{
+	NSTextField * m_label;
+	NSTextField * m_field;
+}
+- (void)setTitle:(NSString *)title;
+- (NSString *)title;
+@end
+
+NSArray * XAP_CocoaReplaceForm(id form);
+NSView * XAP_CocoaTableTextView(NSTableView * table, NSTableColumn * column, id value, NSFont * font, BOOL drawsBackground, NSColor * background);
+
 @protocol XAP_CocoaDialogProtocol
 
 /* load the nib for the CocoaDialog */

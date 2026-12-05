@@ -30,7 +30,7 @@
 	NSString *	m_description;
 	NSString *	m_icon_name;
 
-	id <XAP_CocoaPlugin_ToolProvider>	m_provider;
+	__unsafe_unretained id <XAP_CocoaPlugin_ToolProvider>	m_provider;
 
 	unsigned	m_toolbarID;
 }

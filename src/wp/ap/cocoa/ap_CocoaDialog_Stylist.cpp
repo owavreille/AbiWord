@@ -132,7 +132,7 @@ void AP_CocoaDialog_Stylist::event_Close(void)
 	{
 		m_bDialogClosed = true; // we may need to destroy()
 		setStyleValid(false);
-		[NSApp stopModal];
+		XAP_CocoaStopModal();
 	}
 	else
 	{
@@ -231,7 +231,7 @@ void AP_CocoaDialog_Stylist::runModal(XAP_Frame * /*pFrame*/)
 
 	[window orderFront:m_dlg];
 
-	[NSApp runModalForWindow:window];
+	XAP_CocoaRunModal(window);
 
 	m_bModal = false;
 
@@ -274,7 +274,7 @@ void  AP_CocoaDialog_Stylist::event_Apply(void)
 	if (m_bModal)
 	{
 		setStyleValid(true);
-		[NSApp stopModal];
+		XAP_CocoaStopModal();
 	}
 	else
 	{
@@ -514,6 +514,13 @@ void  AP_CocoaDialog_Stylist::_populateWindowData(void)
 	UT_UNUSED(outlineView);
 	UT_UNUSED(tableColumn);
 	return [(StyleNode *)item value];
+}
+
+- (NSView *)outlineView:(NSOutlineView *)outlineView viewForTableColumn:(NSTableColumn *)tableColumn item:(id)item
+{
+	return XAP_CocoaTableTextView(outlineView, tableColumn,
+		[self outlineView:outlineView objectValueForTableColumn:tableColumn byItem:item],
+		[NSFont systemFontOfSize:10.0f], NO, nil);
 }
 
 - (void)outlineView:(NSOutlineView *)outlineView willDisplayCell:(id)cell forTableColumn:(NSTableColumn *)tableColumn item:(id)item

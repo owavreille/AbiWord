@@ -69,7 +69,7 @@ static void cocoa_set_zoom_percent(XAP_Frame * frame, UT_uint32 next)
 	if (![super initWithFrame:windowFrame]) {
 		return nil;
 	}
-    m_name = [name retain];
+    m_name = name;
 	m_pFrame = frame;
 	m_pGR = nullptr;
 	m_drawable = nullptr;
@@ -85,13 +85,10 @@ static void cocoa_set_zoom_percent(XAP_Frame * frame, UT_uint32 next)
 
 - (void)dealloc
 {
-	[_eventDelegate release];
 	[[NSNotificationCenter defaultCenter] removeObserver:self];
-    [m_name release];
 	if (m_layer) {
 		::CGLayerRelease(m_layer);
 	}
-	[super dealloc];
 }
 
 - (BOOL)acceptsFirstResponder
@@ -253,14 +250,12 @@ static void cocoa_set_zoom_percent(XAP_Frame * frame, UT_uint32 next)
 
 - (void)setCursor:(NSCursor*)cursor
 {
-	[_cursor release];
-	_cursor = [cursor retain];
+	_cursor = cursor;
 }
 
 - (void)setEventDelegate:(NSObject <XAP_MouseEventDelegate>*)delegate
 {
-	[_eventDelegate release];
-	_eventDelegate = [delegate retain];
+	_eventDelegate = delegate;
 }
 
 - (void)hasBeenResized:(NSNotification*)notif

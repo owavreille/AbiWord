@@ -22,6 +22,7 @@
 #define AP_COCOADIALOG_GOTO_H
 
 #import <Cocoa/Cocoa.h>
+#include "xap_CocoaDialog_Utilities.h"
 
 #include "ap_Dialog_Goto.h"
 class XAP_CocoaFrame;
@@ -56,7 +57,7 @@ private:
     IBOutlet NSButton *backBtn;
     IBOutlet NSButton *forwardBtn;
     IBOutlet NSButton *jumpToBtn;
-	IBOutlet NSMatrix *_typeMatrix;
+	IBOutlet XAP_CocoaRadioGroup *_typeMatrix;
 	IBOutlet NSButtonCell *_pageRadio;
 	IBOutlet NSButtonCell *_lineRadio;
 	IBOutlet NSButtonCell *_bookmarkRadio;

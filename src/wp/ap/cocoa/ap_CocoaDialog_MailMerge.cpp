@@ -137,6 +137,15 @@ void AP_CocoaDialog_MailMerge::setFieldList()
 	return self;
 }
 
+- (void)awakeFromNib
+{
+	NSArray * rows = XAP_CocoaReplaceForm(oFieldName);
+	if ([rows count]) {
+		oFieldName = [rows objectAtIndex:0];
+		oFieldNameCell = oFieldName;
+	}
+}
+
 - (void)dealloc
 {
 	if (m_AvailableFields)
@@ -247,6 +256,12 @@ void AP_CocoaDialog_MailMerge::setFieldList()
 	UT_UNUSED(aTableView);
 	UT_UNUSED(aTableColumn);
 	return [m_AvailableFields objectAtIndex:rowIndex];
+}
+
+- (NSView *)tableView:(NSTableView *)aTableView viewForTableColumn:(NSTableColumn *)aTableColumn row:(NSInteger)rowIndex
+{
+	return XAP_CocoaTableTextView(aTableView, aTableColumn,
+		[self tableView:aTableView objectValueForTableColumn:aTableColumn row:rowIndex], nil, NO, nil);
 }
 
 /* NSTableView delegate methods

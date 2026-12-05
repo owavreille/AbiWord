@@ -88,9 +88,7 @@ XAP_CocoaFrameImpl::XAP_CocoaFrameImpl(XAP_CocoaFrameImpl * f)
 XAP_CocoaFrameImpl::~XAP_CocoaFrameImpl(void)
 {
 	// only delete the things we created...
-	if 	(m_frameController != nil) {
-		[m_frameController release];
-	}
+	m_frameController = nil;
 
 	DELETEP(m_pCocoaPopup);
 }
@@ -444,9 +442,6 @@ EV_Menu* XAP_CocoaFrameImpl::_getMainMenu()
 
 void XAP_CocoaFrameImpl::_setController (XAP_CocoaFrameController * ctrl)
 {
-	if ((m_frameController) && (ctrl != m_frameController)){
-		[m_frameController release];
-	}
 	m_frameController = ctrl; 
 }
 
@@ -562,7 +557,7 @@ void XAP_CocoaFrameImpl::setToolbarRect(const NSRect &r)
 {
 	UT_DEBUGMSG (("Cocoa: createFrom:frame\n"));
 	XAP_CocoaFrameController *obj = [[XAP_CocoaFrameController alloc] initWith:frame];
-	return [obj autorelease];
+	return obj;
 }
 
 - (id)initWith:(XAP_CocoaFrameImpl *)frame

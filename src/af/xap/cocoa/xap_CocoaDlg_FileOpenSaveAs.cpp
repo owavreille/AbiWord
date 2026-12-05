@@ -514,6 +514,6 @@ void XAP_CocoaDialog_FileOpenSaveAs::_setSelectedFileType(UT_sint32 type)
     //		[m_panel setPanelCanOrderOut:NO];
 
     //		m_bIgnoreCancel = true;
-    //		[NSApp stopModal];
+    //		XAP_CocoaStopModal();
     //	}
 }

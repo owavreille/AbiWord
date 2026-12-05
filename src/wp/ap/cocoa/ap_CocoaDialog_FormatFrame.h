@@ -26,6 +26,7 @@
 
 #import "xap_CocoaToolbar_Icons.h"
 #import "ap_Dialog_FormatFrame.h"
+#include "xap_CocoaDialog_Utilities.h"
 
 
 class XAP_CocoaFrame;
@@ -98,19 +99,19 @@ private:
 	IBOutlet NSTextField *		_bgColorLabel;
 	IBOutlet NSTextField *		_borderColorLabel;
 
-	IBOutlet NSFormCell *		_borderNumber;
-	IBOutlet NSFormCell *		_rightBorderNumber;
-	IBOutlet NSFormCell *		_leftBorderNumber;
-	IBOutlet NSFormCell *		_topBorderNumber;
-	IBOutlet NSFormCell *		_bottomBorderNumber;
+	IBOutlet XAP_CocoaFormRow *		_borderNumber;
+	IBOutlet XAP_CocoaFormRow *		_rightBorderNumber;
+	IBOutlet XAP_CocoaFormRow *		_leftBorderNumber;
+	IBOutlet XAP_CocoaFormRow *		_topBorderNumber;
+	IBOutlet XAP_CocoaFormRow *		_bottomBorderNumber;
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
-	IBOutlet NSForm *			_borderNumberForm;
-	IBOutlet NSForm *			_rightBorderNumberForm;
-	IBOutlet NSForm *			_leftBorderNumberForm;
-	IBOutlet NSForm *			_topBorderNumberForm;
-	IBOutlet NSForm *			_bottomBorderNumberForm;
+	IBOutlet XAP_CocoaFormRow *			_borderNumberForm;
+	IBOutlet XAP_CocoaFormRow *			_rightBorderNumberForm;
+	IBOutlet XAP_CocoaFormRow *			_leftBorderNumberForm;
+	IBOutlet XAP_CocoaFormRow *			_topBorderNumberForm;
+	IBOutlet XAP_CocoaFormRow *			_bottomBorderNumberForm;
 #pragma clang diagnostic pop
 
 	IBOutlet NSStepper *		_borderStepper;

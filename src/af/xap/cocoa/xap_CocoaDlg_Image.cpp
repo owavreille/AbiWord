@@ -58,7 +58,7 @@
 	IBOutlet NSButton *			_preserveAspectBtn;
 
 	IBOutlet NSBox *		_textWrapLabel;
-	IBOutlet NSMatrix *			_textWrapMatrix;
+	IBOutlet XAP_CocoaRadioGroup *			_textWrapMatrix;
 	IBOutlet NSButtonCell *		_textWrapInline;
 	IBOutlet NSButtonCell *		_textWrapFloat;
 	IBOutlet NSButtonCell *		_textWrapRight;
@@ -66,13 +66,13 @@
 	IBOutlet NSButtonCell *		_textWrapBoth;
 
 	IBOutlet NSBox *		_imagePlaceLabel;
-	IBOutlet NSMatrix *			_imagePlaceMatrix;
+	IBOutlet XAP_CocoaRadioGroup *			_imagePlaceMatrix;
 	IBOutlet NSButtonCell *		_imagePlaceNearest;
 	IBOutlet NSButtonCell *		_imagePlaceColumn;
 	IBOutlet NSButtonCell *		_imagePlacePage;
 
 	IBOutlet NSBox *            _typeTextWrapBox;
-	IBOutlet NSMatrix *         _typeTextWrapMatrix;
+	IBOutlet XAP_CocoaRadioGroup *         _typeTextWrapMatrix;
 	IBOutlet NSButtonCell *     _typeTextWrapSquare;
 	IBOutlet NSButtonCell *     _typeTextWrapTight;
 
@@ -114,13 +114,13 @@ void XAP_CocoaDialog_Image::event_Ok ()
 	setWrapping([m_dlg textWrap]);
 	setPositionTo([m_dlg imagePlacement]);
 	setTightWrap([m_dlg tightWrap]);
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 void XAP_CocoaDialog_Image::event_Cancel ()
 {  
 	setAnswer(XAP_Dialog_Image::a_Cancel);
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 void XAP_CocoaDialog_Image::aspectCheckbox()
@@ -331,7 +331,7 @@ void XAP_CocoaDialog_Image::runModal(XAP_Frame * /*pFrame*/)
 	setPositionToGUI();
 	wrappingChanged();
 
-	[NSApp runModalForWindow:window];
+	XAP_CocoaRunModal(window);
 
 	[m_dlg discardXAP];
 	[m_dlg close];
@@ -349,6 +349,13 @@ void XAP_CocoaDialog_Image::runModal(XAP_Frame * /*pFrame*/)
 		return nil;
 	}
 	return self;
+}
+
+- (void)awakeFromNib
+{
+	_textWrapMatrix = [XAP_CocoaRadioGroup groupByReplacingMatrix:_textWrapMatrix];
+	_imagePlaceMatrix = [XAP_CocoaRadioGroup groupByReplacingMatrix:_imagePlaceMatrix];
+	_typeTextWrapMatrix = [XAP_CocoaRadioGroup groupByReplacingMatrix:_typeTextWrapMatrix];
 }
 
 -(void)discardXAP

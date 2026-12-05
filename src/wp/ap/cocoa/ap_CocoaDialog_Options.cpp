@@ -84,7 +84,7 @@ void AP_CocoaDialog_Options::runModal(XAP_Frame * pFrame)
 		
 		_populateWindowData();
 
-		[NSApp runModalForWindow:[ctrl window]];
+		XAP_CocoaRunModal([ctrl window]);
 
 		[ctrl close];
 		[ctrl release];
@@ -546,7 +546,7 @@ void AP_CocoaDialog_Options::_populateWindowData(void)
 - (IBAction)closeClicked:(id)sender
 {
 	UT_UNUSED(sender);
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 - (void)setXAPOwner:(AP_CocoaDialog_Options *)owner

@@ -70,7 +70,7 @@ void XAP_CocoaDialog_History::runModal(XAP_Frame * /*pFrame*/)
 	
 	_populateWindowData();  
 
-	[NSApp runModalForWindow:window];
+	XAP_CocoaRunModal(window);
 
 	[m_dlg close];
 	[m_dlg release];
@@ -86,14 +86,14 @@ void XAP_CocoaDialog_History::_populateWindowData(void)
 void XAP_CocoaDialog_History::event_OK()
 {
 	m_answer = a_OK;
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 
 void XAP_CocoaDialog_History::event_Cancel()
 {
 	m_answer = a_CANCEL;
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 
@@ -196,6 +196,12 @@ static void addCol(NSTableView *table, XAP_CocoaDialog_History* xap, int idx)
 	NSString *s = [NSString stringWithUTF8String:_xap->getListValue(rowIndex, col).c_str()];
 
 	return s;
+}
+
+- (NSView *)tableView:(NSTableView *)aTableView viewForTableColumn:(NSTableColumn *)aTableColumn row:(NSInteger)rowIndex
+{
+	return XAP_CocoaTableTextView(aTableView, aTableColumn,
+		[self tableView:aTableView objectValueForTableColumn:aTableColumn row:rowIndex], nil, NO, nil);
 }
 
 

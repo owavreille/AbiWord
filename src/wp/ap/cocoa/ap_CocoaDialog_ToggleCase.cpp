@@ -68,7 +68,7 @@ void AP_CocoaDialog_ToggleCase::runModal(XAP_Frame * /*pFrame*/)
 	[m_dlg setXAPOwner:this];
 	window = [m_dlg window];
 	
-	[NSApp runModalForWindow:window];
+	XAP_CocoaRunModal(window);
 	
 	[m_dlg close];
 	[m_dlg release];
@@ -84,6 +84,7 @@ void AP_CocoaDialog_ToggleCase::runModal(XAP_Frame * /*pFrame*/)
 
 - (void)awakeFromNib
 {
+	_caseMatrix = [XAP_CocoaRadioGroup groupByReplacingMatrix:_caseMatrix];
 
 	switch (_xap->getCase()) {
 	case CASE_SENTENCE:
@@ -164,14 +165,14 @@ void AP_CocoaDialog_ToggleCase::runModal(XAP_Frame * /*pFrame*/)
 		break;
 	}
 	_xap->setAnswer(_xap->a_OK);
-    [NSApp stopModal];
+    XAP_CocoaStopModal();
 }
 
 - (IBAction)cancelAction:(id)sender
 {
 	UT_UNUSED(sender);
 	_xap->setAnswer(_xap->a_CANCEL);
-    [NSApp stopModal];
+    XAP_CocoaStopModal();
 }
 
 @end

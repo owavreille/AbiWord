@@ -79,7 +79,7 @@ void AP_CocoaDialog_Paragraph::runModal(XAP_Frame * pFrame)
 	// HACK: the first arg gets ignored
 	_syncControls(id_MENU_ALIGNMENT, true);
 
-	[NSApp runModalForWindow:window];
+	XAP_CocoaRunModal(window);
 	
 	
 	[m_dlg close];
@@ -109,19 +109,19 @@ void AP_CocoaDialog_Paragraph::_deleteGC(void)
 void AP_CocoaDialog_Paragraph::event_OK(void)
 {
 	m_answer = AP_Dialog_Paragraph::a_OK;
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 void AP_CocoaDialog_Paragraph::event_Cancel(void)
 {
 	m_answer = AP_Dialog_Paragraph::a_CANCEL;
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 void AP_CocoaDialog_Paragraph::event_Tabs(void)
 {
 	m_answer = AP_Dialog_Paragraph::a_TABS;
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 void AP_CocoaDialog_Paragraph::event_MenuChanged(id sender)
@@ -146,19 +146,7 @@ void AP_CocoaDialog_Paragraph::event_MenuChanged(id sender)
 
 void AP_CocoaDialog_Paragraph::event_EditChanged(id sender)
 {
-	tControl idc = (tControl)-1;
-	
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-	if ([sender isKindOfClass:[NSForm class]]) {
-#pragma clang diagnostic pop
-		int idx = [sender indexOfSelectedItem];
-		UT_ASSERT (idx != -1);
-		idc = (tControl)[[sender cellAtRow:idx column:0] tag];
-	}
-	else {
-		idc = (tControl)[sender tag];
-	}
+	tControl idc = (tControl)[sender tag];
 	
 	// this function will massage the contents for proper
 	// formatting for spinbuttons that need it.  for example,
@@ -361,6 +349,22 @@ int AP_CocoaDialog_Paragraph::_tCheckStateToNS(AP_CocoaDialog_Paragraph::tCheckS
 - (id) initFromNib
 {
 	return [super initWithWindowNibName:@"ap_CocoaDialog_Paragraph"];
+}
+
+- (void)awakeFromNib
+{
+	id indent = [(NSCell *)_indentLeftFormCell controlView];
+	NSArray * rows = XAP_CocoaReplaceForm(indent);
+	if ([rows count] > 0)
+		_indentLeftFormCell = [rows objectAtIndex:0];
+	if ([rows count] > 1)
+		_indentRightFormCell = [rows objectAtIndex:1];
+	id spacing = [(NSCell *)_spacingBeforeFormCell controlView];
+	rows = XAP_CocoaReplaceForm(spacing);
+	if ([rows count] > 0)
+		_spacingBeforeFormCell = [rows objectAtIndex:0];
+	if ([rows count] > 1)
+		_spacingAfterFormCell = [rows objectAtIndex:1];
 }
 
 - (void)setXAPOwner:(XAP_Dialog*)owner

@@ -68,7 +68,7 @@ void AP_CocoaDialog_Break::runModal(XAP_Frame * /*pFrame*/)
 	// Populate the window's data items
 	_populateWindowData();
 	
-	[NSApp runModalForWindow:win];
+	XAP_CocoaRunModal(win);
 
 	_storeWindowData();
 	[m_dlg close];
@@ -98,6 +98,12 @@ void AP_CocoaDialog_Break::_storeWindowData(void)
 		m_xap = nullptr;
 	}
 	return self;
+}
+
+- (void)awakeFromNib
+{
+	m_insertRadioBtns = [XAP_CocoaRadioGroup groupByReplacingMatrix:m_insertRadioBtns];
+	m_sectionBreakBtns = [XAP_CocoaRadioGroup groupByReplacingMatrix:m_sectionBreakBtns];
 }
 
 - (void)setXAPOwner:(XAP_Dialog *)owner
@@ -131,7 +137,7 @@ void AP_CocoaDialog_Break::_storeWindowData(void)
 	UT_UNUSED(sender);
 	UT_ASSERT(m_xap);
 	m_xap->_setAnswer(AP_Dialog_Break::a_CANCEL);
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 - (IBAction)okAction:(id)sender
@@ -172,7 +178,7 @@ void AP_CocoaDialog_Break::_storeWindowData(void)
 	m_xap->_setBreakType(type);
 	m_xap->_setAnswer(AP_Dialog_Break::a_OK);
 
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 

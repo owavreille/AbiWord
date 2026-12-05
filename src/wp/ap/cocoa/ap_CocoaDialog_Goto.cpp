@@ -112,6 +112,11 @@ void AP_CocoaDialog_Goto::notifyActiveFrame(XAP_Frame * /*pFrame*/)
 	return self;
 }
 
+- (void)awakeFromNib
+{
+	_typeMatrix = [XAP_CocoaRadioGroup groupByReplacingMatrix:_typeMatrix];
+}
+
 -(void)discardXAP
 {
 	_xap = nullptr;
@@ -251,7 +256,7 @@ void AP_CocoaDialog_Goto::notifyActiveFrame(XAP_Frame * /*pFrame*/)
 
 - (IBAction)selectedType:(id)sender
 {
-	int selected = [sender selectedRow];
+	int selected = (int)XAP_CocoaRadioSelectedRow(sender);
 	switch(selected) {
 	case 0:
 		[_pageNum setEnabled:YES];

@@ -72,7 +72,7 @@ void AP_CocoaDialog_InsertBookmark::runModal(XAP_Frame * /*pFrame*/)
 	NSWindow * window = [m_dlg window];
 	UT_ASSERT(window);
 
-	[NSApp runModalForWindow:window];
+	XAP_CocoaRunModal(window);
 
 	[m_dlg discardXAP];
 	[m_dlg close];
@@ -91,13 +91,13 @@ void AP_CocoaDialog_InsertBookmark::event_OK(void)
 		setAnswer(AP_Dialog_InsertBookmark::a_CANCEL);
 	}
 		
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 void AP_CocoaDialog_InsertBookmark::event_Cancel(void)
 {
 	setAnswer(AP_Dialog_InsertBookmark::a_CANCEL);
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 

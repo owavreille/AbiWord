@@ -19,6 +19,7 @@
 
 #include "ut_types.h"
 #import "xap_Cocoa_NSTableUtils.h"
+#include "xap_CocoaDialog_Utilities.h"
 
 
 @implementation XAP_StringListDataSource
@@ -51,6 +52,12 @@
 	UT_UNUSED(tableView);
 	UT_UNUSED(tableColumn);
 	return [_array objectAtIndex:row];
+}
+
+- (NSView *)tableView:(NSTableView *)tableView viewForTableColumn:(NSTableColumn *)tableColumn row:(NSInteger)row
+{
+	return XAP_CocoaTableTextView(tableView, tableColumn,
+		[self tableView:tableView objectValueForTableColumn:tableColumn row:row], nil, NO, nil);
 }
 
 - (void)insertString:(NSString*)string atIndex:(int)index

@@ -74,7 +74,7 @@ void XAP_CocoaDialog_Zoom::runModal(XAP_Frame * pFrame)
 	
 	_populateWindowData();
 
-	[NSApp runModalForWindow:window];
+	XAP_CocoaRunModal(window);
 	
 	_storeWindowData();
 	
@@ -89,7 +89,7 @@ void XAP_CocoaDialog_Zoom::runModal(XAP_Frame * pFrame)
 void XAP_CocoaDialog_Zoom::event_Close(void)
 {
 	m_answer = XAP_Dialog_Zoom::a_CANCEL;
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 void XAP_CocoaDialog_Zoom::event_Radio200Clicked(void)
@@ -313,7 +313,12 @@ void XAP_CocoaDialog_Zoom::_storeWindowData(void)
 	_xap->event_SpinPercentChanged();
 }
 
-- (NSMatrix*)zoomMatrix
+- (void)awakeFromNib
+{
+	_zoomMatrix = [XAP_CocoaRadioGroup groupByReplacingMatrix:_zoomMatrix];
+}
+
+- (XAP_CocoaRadioGroup*)zoomMatrix
 {
 	return _zoomMatrix;
 }

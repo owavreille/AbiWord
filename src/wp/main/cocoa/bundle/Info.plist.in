@@ -45,7 +45,7 @@
 			<string>AbiWord Template</string>
 			<key>LSItemContentTypes</key>
 			<array>
-				<string>com.abisource.abiword.document</string>
+				<string>com.abisource.abiword.template</string>
 			</array>
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
@@ -72,7 +72,7 @@
 			<string>Compressed AbiWord Document</string>
 			<key>LSItemContentTypes</key>
 			<array>
-				<string>com.abisource.abiword.document</string>
+				<string>com.abisource.abiword.document.compressed</string>
 			</array>
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
@@ -421,8 +421,6 @@
 	</array>
 	<key>CFBundleExecutable</key>
 	<string>AbiWord</string>
-	<key>CFBundleGetInfoString</key>
-	<string>AbiWord @VERSION@</string>
 	<key>CFBundleIconFile</key>
 	<string>AbiWord.icns</string>
 	<key>CFBundleIdentifier</key>
@@ -431,8 +429,6 @@
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>@VERSION@</string>
-	<key>CFBundleSignature</key>
-	<string>ABIW</string>
 	<key>CFBundleVersion</key>
 	<string>@VERSION@</string>
 	<key>LSMinimumSystemVersion</key>
@@ -458,11 +454,49 @@
 				<key>public.filename-extension</key>
 				<array>
 					<string>abw</string>
-					<string>awt</string>
-					<string>zabw</string>
-					<string>bzabw</string>
 					<string>bak~</string>
 					<string>saved</string>
+				</array>
+				<key>public.mime-type</key>
+				<string>application/x-abiword</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.content</string>
+				<string>public.xml</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>AbiWord Template</string>
+			<key>UTTypeIdentifier</key>
+			<string>com.abisource.abiword.template</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>awt</string>
+				</array>
+				<key>public.mime-type</key>
+				<string>application/x-abiword</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.content</string>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Compressed AbiWord Document</string>
+			<key>UTTypeIdentifier</key>
+			<string>com.abisource.abiword.document.compressed</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>zabw</string>
+					<string>bzabw</string>
 				</array>
 				<key>public.mime-type</key>
 				<string>application/x-abiword</string>

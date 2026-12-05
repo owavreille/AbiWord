@@ -109,7 +109,7 @@ void XAP_CocoaDialog_WindowMore::runModal(XAP_Frame * pFrame)
 	[m_dlg setDataSource:m_dataSource];
 	
 
-	[NSApp runModalForWindow:window];
+	XAP_CocoaRunModal(window);
 	[m_dlg close];
 
 	[m_dataSource release];
@@ -126,13 +126,13 @@ void XAP_CocoaDialog_WindowMore::event_OK(void)
 		m_ndxSelFrame = (UT_uint32) row;
 	
 	m_answer = XAP_Dialog_WindowMore::a_OK;
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 void XAP_CocoaDialog_WindowMore::event_Cancel(void)
 {
 	m_answer = XAP_Dialog_WindowMore::a_CANCEL;
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 void XAP_CocoaDialog_WindowMore::event_DoubleClick(void)

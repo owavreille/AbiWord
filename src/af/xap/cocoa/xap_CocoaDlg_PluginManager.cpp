@@ -75,7 +75,7 @@ void XAP_CocoaDialog_PluginManager::runModal(XAP_Frame * pFrame)
 
 		NSWindow * window = [pDialog window];
 
-		[NSApp runModalForWindow:window];
+		XAP_CocoaRunModal(window);
 
 		[pDialog close];
 		[pDialog release];
@@ -369,7 +369,7 @@ void XAP_CocoaDialog_PluginManager::runModal(XAP_Frame * pFrame)
 - (IBAction)closeAction:(id)sender
 {
 	UT_UNUSED(sender);
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 - (IBAction)installAction:(id)sender
@@ -418,6 +418,12 @@ void XAP_CocoaDialog_PluginManager::runModal(XAP_Frame * pFrame)
 	XAP_CocoaPluginReference * pRef = (XAP_CocoaPluginReference *) [m_PluginRefs objectAtIndex:rowIndex];
 
 	return [pRef entry];
+}
+
+- (NSView *)tableView:(NSTableView *)aTableView viewForTableColumn:(NSTableColumn *)aTableColumn row:(NSInteger)rowIndex
+{
+	return XAP_CocoaTableTextView(aTableView, aTableColumn,
+		[self tableView:aTableView objectValueForTableColumn:aTableColumn row:rowIndex], nil, NO, nil);
 }
 
 @end

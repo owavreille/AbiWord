@@ -21,6 +21,7 @@
 #pragma once
 
 #include "ap_Dialog_Paragraph.h"
+#include "xap_CocoaDialog_Utilities.h"
 
 class GR_CocoaGraphics;
 class XAP_CocoaFrame;
@@ -37,8 +38,8 @@ class AP_CocoaDialog_Paragraph;
     IBOutlet NSButton *_cancelBtn;
     IBOutlet NSButton *_dontHyphenBtn;
     IBOutlet NSBox *_indentationBox;
-    IBOutlet NSFormCell *_indentLeftFormCell;
-    IBOutlet NSFormCell *_indentRightFormCell;
+    IBOutlet XAP_CocoaFormRow *_indentLeftFormCell;
+    IBOutlet XAP_CocoaFormRow *_indentRightFormCell;
     IBOutlet NSButton *_keepNextBtn;
     IBOutlet NSButton *_keepsLinesBtn;
     IBOutlet NSTextField *_lineSpacingLabel;
@@ -50,8 +51,8 @@ class AP_CocoaDialog_Paragraph;
     IBOutlet XAP_CocoaNSView *_preview;
     IBOutlet NSBox *_previewBox;
     IBOutlet NSButton *_rtlDominantBtn;
-    IBOutlet NSFormCell *_spacingAfterFormCell;
-    IBOutlet NSFormCell *_spacingBeforeFormCell;
+    IBOutlet XAP_CocoaFormRow *_spacingAfterFormCell;
+    IBOutlet XAP_CocoaFormRow *_spacingBeforeFormCell;
     IBOutlet NSBox *_spacingBox;
     IBOutlet NSTextField *_specialLabel;
     IBOutlet NSPopUpButton *_specialPopup;

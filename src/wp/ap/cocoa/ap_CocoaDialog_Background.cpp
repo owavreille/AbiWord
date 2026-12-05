@@ -57,7 +57,7 @@ void AP_CocoaDialog_Background::runModal(XAP_Frame * /*pFrame*/)
 		{
 			[dlg setXAPOwner:this];
 
-			[NSApp runModalForWindow:[dlg window]];
+			XAP_CocoaRunModal([dlg window]);
 
 			[dlg close];
 			[dlg release];
@@ -178,7 +178,7 @@ void AP_CocoaDialog_Background::runModal(XAP_Frame * /*pFrame*/)
 
 	[[NSColorPanel sharedColorPanel] orderOut:self];
 
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 - (IBAction)aOK:(id)sender
@@ -189,7 +189,7 @@ void AP_CocoaDialog_Background::runModal(XAP_Frame * /*pFrame*/)
 
 	[[NSColorPanel sharedColorPanel] orderOut:self];
 
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 @end

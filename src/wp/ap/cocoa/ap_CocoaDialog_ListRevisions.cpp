@@ -118,6 +118,12 @@ static const NSString * COMMENT_COL_ID = @"comment";
 	return [line objectAtIndex:idx];
 }
 
+- (NSView *)tableView:(NSTableView *)tableView viewForTableColumn:(NSTableColumn *)tableColumn row:(NSInteger)row
+{
+	return XAP_CocoaTableTextView(tableView, tableColumn,
+		[self tableView:tableView objectValueForTableColumn:tableColumn row:row], nil, NO, nil);
+}
+
 @end
 
 /*****************************************************************/
@@ -147,13 +153,13 @@ void AP_CocoaDialog_ListRevisions::event_Cancel()
 {
 	m_iId = 0 ;
 	m_answer = AP_Dialog_ListRevisions::a_CANCEL ;
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 void AP_CocoaDialog_ListRevisions::event_OK()
 {
 	m_answer = AP_Dialog_ListRevisions::a_OK ;
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 void AP_CocoaDialog_ListRevisions::event_Select(int idx)
@@ -201,7 +207,7 @@ void AP_CocoaDialog_ListRevisions::runModal(XAP_Frame * /*pFrame*/)
 	}
 	[m_dlg setDataSource:m_dataSource];
 
-	[NSApp runModalForWindow:window];
+	XAP_CocoaRunModal(window);
 
 	[m_dlg discardXAP];
 	[m_dlg close];

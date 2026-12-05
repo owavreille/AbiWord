@@ -59,7 +59,7 @@ void XAP_CocoaDialog_Language::runModal(XAP_Frame * /*pFrame*/)
 
 	[m_dlg setXAPOwner:this];
 
-	[NSApp runModalForWindow:[m_dlg window]];
+	XAP_CocoaRunModal([m_dlg window]);
 
 	int index = [m_dlg indexOfSelectedLanguage];
 
@@ -205,7 +205,7 @@ if (m_Selection)
 	}
 	m_SelectionIndex = -1;
 
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 - (IBAction)aOK:(id)sender
@@ -213,7 +213,7 @@ if (m_Selection)
 	UT_UNUSED(sender);
 	m_bApplyToDocument = ([_documentDefaultBtn state] == NSControlStateValueOn) ? YES : NO;
 
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 - (IBAction)aLanguageTable:(id)sender
@@ -252,6 +252,12 @@ if (m_Selection)
 	UT_UNUSED(aTableView);
 	UT_UNUSED(aTableColumn);
 	return [m_Languages objectAtIndex:((unsigned) rowIndex)];
+}
+
+- (NSView *)tableView:(NSTableView *)aTableView viewForTableColumn:(NSTableColumn *)aTableColumn row:(NSInteger)rowIndex
+{
+	return XAP_CocoaTableTextView(aTableView, aTableColumn,
+		[self tableView:aTableView objectValueForTableColumn:aTableColumn row:rowIndex], nil, NO, nil);
 }
 
 @end

@@ -263,6 +263,35 @@ void AP_CocoaDialog_FormatFrame::_storeWindowData(void)
 	return self;
 }
 
+- (void)awakeFromNib
+{
+	NSArray * rows = XAP_CocoaReplaceForm(_borderNumberForm);
+	if ([rows count]) {
+		_borderNumberForm = [rows objectAtIndex:0];
+		_borderNumber = _borderNumberForm;
+	}
+	rows = XAP_CocoaReplaceForm(_rightBorderNumberForm);
+	if ([rows count]) {
+		_rightBorderNumberForm = [rows objectAtIndex:0];
+		_rightBorderNumber = _rightBorderNumberForm;
+	}
+	rows = XAP_CocoaReplaceForm(_leftBorderNumberForm);
+	if ([rows count]) {
+		_leftBorderNumberForm = [rows objectAtIndex:0];
+		_leftBorderNumber = _leftBorderNumberForm;
+	}
+	rows = XAP_CocoaReplaceForm(_topBorderNumberForm);
+	if ([rows count]) {
+		_topBorderNumberForm = [rows objectAtIndex:0];
+		_topBorderNumber = _topBorderNumberForm;
+	}
+	rows = XAP_CocoaReplaceForm(_bottomBorderNumberForm);
+	if ([rows count]) {
+		_bottomBorderNumberForm = [rows objectAtIndex:0];
+		_bottomBorderNumber = _bottomBorderNumberForm;
+	}
+}
+
 - (void)dealloc
 {
 	// 
@@ -330,7 +359,7 @@ void AP_CocoaDialog_FormatFrame::_storeWindowData(void)
 - (IBAction)borderThicknessField:(id)sender
 {
 	NSStepper * stepper = nil;
-	NSFormCell * field = nil;
+	XAP_CocoaFormRow * field = nil;
 	float thickness = 0;
 	std::string sThick;
 
@@ -408,7 +437,7 @@ void AP_CocoaDialog_FormatFrame::_storeWindowData(void)
 - (IBAction)borderThicknessStepper:(id)sender
 {
 	NSStepper * stepper = nil;
-	NSFormCell * field = nil;
+	XAP_CocoaFormRow * field = nil;
 	float thickness = 0;
 
 	switch ([sender tag])

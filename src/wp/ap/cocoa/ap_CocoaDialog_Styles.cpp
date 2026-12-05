@@ -205,7 +205,7 @@ void AP_CocoaDialog_Styles::runModal(XAP_Frame * pFrame)
 	event_paraPreviewExposed();
 	event_charPreviewExposed();
 
-	[NSApp runModalForWindow:window];
+	XAP_CocoaRunModal(window);
 	
 	[m_dlg discardXAP];
 	[m_dlg close];
@@ -231,7 +231,7 @@ void AP_CocoaDialog_Styles::event_Apply(void)
 void AP_CocoaDialog_Styles::event_Close(void)
 {
 	m_answer = AP_Dialog_Styles::a_CANCEL;
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 
@@ -374,7 +374,7 @@ void AP_CocoaDialog_Styles::event_Modify_OK(void)
 
 	// TODO save out state of radio items
 	m_answer = AP_Dialog_Styles::a_OK;
-	[NSApp endSheet:[m_modifyDlg window]];
+	[[m_dlg window] endSheet:[m_modifyDlg window]];
 }
 
 /*!
@@ -490,7 +490,7 @@ void AP_CocoaDialog_Styles::event_styleType(void)
 void AP_CocoaDialog_Styles::event_Modify_Cancel(void)
 {
 	m_answer = AP_Dialog_Styles::a_CANCEL;
-	[NSApp endSheet:[m_modifyDlg window]];
+	[[m_dlg window] endSheet:[m_modifyDlg window]];
 }
 
 

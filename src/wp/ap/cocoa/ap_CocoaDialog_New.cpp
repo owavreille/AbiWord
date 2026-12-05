@@ -70,7 +70,7 @@ void AP_CocoaDialog_New::runModal(XAP_Frame * pFrame)
 	// Populate the window's data items
 //	_populateWindowData();
 	
-	[NSApp runModalForWindow:win];
+	XAP_CocoaRunModal(win);
 
 //	_storeWindowData();
 	[m_dlg close];
@@ -96,13 +96,13 @@ void AP_CocoaDialog_New::event_Ok ()
 		setOpenType(AP_Dialog_New::open_Template);
 	}
 
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 void AP_CocoaDialog_New::event_Cancel ()
 {
 	setAnswer (AP_Dialog_New::a_CANCEL);
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 void AP_CocoaDialog_New::event_ToggleOpenExisting ()

@@ -72,6 +72,8 @@ AP_CocoaTopRuler::~AP_CocoaTopRuler(void)
 
 void AP_CocoaTopRuler::setView(AV_View * pView)
 {
+	[m_wTopRuler setAccessibilityRole:NSAccessibilityRulerRole];
+	[m_wTopRuler setAccessibilityLabel:@"Horizontal ruler"];
 	AP_TopRuler::setView(pView);
 
 	if (m_delegate)

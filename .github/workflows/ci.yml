@@ -239,7 +239,7 @@ jobs:
           export CPPFLAGS="-I/tmp/wv-prefix/include -I$BREW_PREFIX/include -I$BREW_PREFIX/opt/jpeg-turbo/include"
           export LDFLAGS="-L/tmp/wv-prefix/lib -L$BREW_PREFIX/lib -L$BREW_PREFIX/opt/jpeg-turbo/lib"
           export CFLAGS="-O2 -g -fstack-protector-strong"
-          export CXXFLAGS="-O2 -g -fstack-protector-strong"
+          export CXXFLAGS="-O2 -g -fstack-protector-strong -Wdeprecated-declarations"
           NOCONFIGURE=1 ./autogen.sh
           ./configure \
             --prefix=/ \

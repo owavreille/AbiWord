@@ -70,7 +70,7 @@ void XAP_CocoaDialog_DocComparison::runModal(XAP_Frame * /*pFrame*/)
 	
 	_populateWindowData();  
 
-	[NSApp runModalForWindow:window];
+	XAP_CocoaRunModal(window);
 	[m_dlg close];
 	[m_dlg release];
 	m_dlg = nil;
@@ -124,7 +124,7 @@ void XAP_CocoaDialog_DocComparison::_populateWindowData(void)
 - (IBAction)okAction:(id)sender
 {
 	UT_UNUSED(sender);
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 - (void)populate

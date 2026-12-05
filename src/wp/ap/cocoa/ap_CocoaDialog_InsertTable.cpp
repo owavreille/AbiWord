@@ -68,7 +68,7 @@ void AP_CocoaDialog_InsertTable::runModal(XAP_Frame * /*pFrame*/)
 
 	_populateWindowData();
 
-	[NSApp runModalForWindow:window];
+	XAP_CocoaRunModal(window);
 
 	_storeWindowData();
 
@@ -82,14 +82,14 @@ void AP_CocoaDialog_InsertTable::runModal(XAP_Frame * /*pFrame*/)
 void AP_CocoaDialog_InsertTable::event_OK()
 {
 	m_answer = AP_Dialog_InsertTable::a_OK;
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 
 void AP_CocoaDialog_InsertTable::event_Cancel()
 {
 	m_answer = AP_Dialog_InsertTable::a_CANCEL;
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 
@@ -113,6 +113,11 @@ void AP_CocoaDialog_InsertTable::_storeWindowData(void)
 - (id)initFromNib
 {
 	return [super initWithWindowNibName:@"ap_CocoaDialog_InsertTable"];
+}
+
+- (void)awakeFromNib
+{
+	_radioMatrix = [XAP_CocoaRadioGroup groupByReplacingMatrix:_radioMatrix];
 }
 
 -(void)discardXAP

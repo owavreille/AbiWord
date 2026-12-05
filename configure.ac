@@ -368,24 +368,6 @@ if test "$abi_cv_gio" = "yes"; then
 	opt_pkgs="$opt_pkgs $gio_req"
 fi
 
-AC_ARG_WITH([darwinports],
-	[AS_HELP_STRING([--with-darwinports], [(Mac OSX only) add `/opt/local' prefix to CPP/LDFLAGS])], 
-[
-        if test "x$withval" != "xno"; then
-            CPPFLAGS="$CPPFLAGS -I/opt/local/include"
-            LDFLAGS="$LDFLAGS -headerpad_max_install_names -L/opt/local/lib"
-        fi
-])
-
-AC_ARG_WITH([fink],
-	[AS_HELP_STRING([--with-fink], [(Mac OSX only) add `/sw' prefix to CPP/LDFLAGS])], 
-[
-        if test "x$withval" != "xno"; then
-                CPPFLAGS="$CPPFLAGS -I/sw/include"
-                LDFLAGS="$LDFLAGS -L/sw/lib"
-        fi
-])
-
 AC_ARG_WITH([abisdk],
 	[AS_HELP_STRING([--with-abisdk], [(Mac OSX only) use the AbiSDK])], 
 [
@@ -694,7 +676,7 @@ if test "$TOOLKIT" = "win"; then
 	SYSTEM_CFLAGS="-mthreads"
 elif test "$TOOLKIT" = "cocoa"; then
 	deps_pkgs="$deps_pkgs $cocoa_pkgs"
-	SYSTEM_CFLAGS="-mmacosx-version-min=14.0 $PNG_CFLAGS"
+	SYSTEM_CFLAGS="-mmacosx-version-min=14.0 -Wdeprecated-declarations $PNG_CFLAGS"
 	SYSTEM_LIBS="-framework Cocoa -framework CoreText -framework CoreGraphics -framework PDFKit -framework UniformTypeIdentifiers $PNG_LIBS -lz -ljpeg"
 elif test "$TOOLKIT" = "qt"; then
         deps_pkgs="$deps_pkgs $qt_pkgs"

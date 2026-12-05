@@ -14,8 +14,9 @@ bytes=$(stat -f%z "$DMG")
 size=$(python3 -c 'import sys; print(f"{int(sys.argv[1]):,}".replace(",", " "))' "$bytes")
 printf '%s  %s\n' "$digest" "$base" > "${DMG}.sha256"
 
+macos_ver=$(sw_vers -productVersion)
 notes=$(cat <<EOF
-Image disque macOS (Apple Silicon / arm64) construite sur macOS 15.
+Image disque macOS (Apple Silicon / arm64) construite sur macOS ${macos_ver}.
 
 Code source du binaire : \`${SOURCE_SHA}\`.
 Image disque : \`${base}\` (${size} octets).

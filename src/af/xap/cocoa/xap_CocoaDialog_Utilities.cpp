@@ -18,6 +18,7 @@
  */
 
 #import <Cocoa/Cocoa.h>
+#import <objc/runtime.h>
 
 #include "xap_CocoaDialog_Utilities.h"
 
@@ -30,9 +31,10 @@ void _SetNSControlLabel (id control, const char *label)
 
 	str = [[NSString alloc] initWithUTF8String:buf];
 
-	if ([control isKindOfClass:[NSButton class]] 
+	if ([control isKindOfClass:[NSButton class]]
 		|| [control isKindOfClass:[NSBox class]]
-		|| [control isKindOfClass:[NSCell class]]) {
+		|| [control isKindOfClass:[NSCell class]]
+		|| [control isKindOfClass:[XAP_CocoaFormRow class]]) {
 		[control setTitle:str];
 	}
 	else if ([control isKindOfClass:[NSTabViewItem class]]) {
@@ -139,4 +141,349 @@ void _convertLabelToMac (char * buf, size_t bufSize, const char * label)
 		}
 	}
 	*dst = 0;
+}
+
+static NSMutableArray * s_sheetParents = nil;
+static NSMutableArray * s_sheets = nil;
+
+static void xap_modalEnsure(void)
+{
+	if (!s_sheetParents) {
+		s_sheetParents = [[NSMutableArray alloc] init];
+		s_sheets = [[NSMutableArray alloc] init];
+	}
+}
+
+static NSWindow * xap_hostWindow(NSWindow * sheet)
+{
+	if ([s_sheets count])
+		return [s_sheets lastObject];
+	NSWindow * key = [NSApp keyWindow];
+	if (key && key != sheet && [key isVisible])
+		return key;
+	NSWindow * main = [NSApp mainWindow];
+	if (main && main != sheet)
+		return main;
+	for (NSWindow * window in [NSApp windows]) {
+		if (window != sheet && [window isVisible] && [window canBecomeMainWindow])
+			return window;
+	}
+	return nil;
+}
+
+void XAP_CocoaRunModal(NSWindow * window)
+{
+	NSWindow * parent = xap_hostWindow(window);
+	if (!parent || [parent attachedSheet]) {
+		[window makeKeyAndOrderFront:nil];
+		[NSApp runModalForWindow:window];
+		return;
+	}
+	xap_modalEnsure();
+	[s_sheetParents addObject:parent];
+	[s_sheets addObject:window];
+	[parent beginSheet:window completionHandler:^(NSModalResponse) {
+		CFRunLoopStop(CFRunLoopGetCurrent());
+	}];
+	CFRunLoopRun();
+	if ([s_sheets count] && [s_sheets lastObject] == window) {
+		[s_sheets removeLastObject];
+		[s_sheetParents removeLastObject];
+	}
+	[window orderOut:nil];
+}
+
+void XAP_CocoaStopModal(void)
+{
+	if ([s_sheets count]) {
+		NSWindow * sheet = [s_sheets lastObject];
+		NSWindow * parent = [s_sheetParents lastObject];
+		[parent endSheet:sheet];
+		return;
+	}
+	[NSApp stopModal];
+}
+
+@implementation XAP_CocoaRadioGroup
+
++ (XAP_CocoaRadioGroup *)groupByReplacingMatrix:(id)control
+{
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+	NSMatrix * matrix = control;
+	if (![matrix isKindOfClass:[NSMatrix class]] || ![matrix superview])
+		return (XAP_CocoaRadioGroup *)matrix;
+
+	NSView * parent = [matrix superview];
+	XAP_CocoaRadioGroup * group = [[XAP_CocoaRadioGroup alloc] initWithFrame:[matrix frame]];
+	[group setAutoresizingMask:[matrix autoresizingMask]];
+	NSInteger cols = [matrix numberOfColumns];
+	NSInteger rows = [matrix numberOfRows];
+	if (cols < 1)
+		cols = 1;
+	group->m_cols = cols;
+	group->m_rows = rows > 0 ? rows : 1;
+	id target = [matrix target];
+	SEL action = [matrix action];
+	NSInteger index = 0;
+	for (NSInteger row = 0; row < rows; row++) {
+		for (NSInteger col = 0; col < [matrix numberOfColumns]; col++) {
+			NSCell * cell = [matrix cellAtRow:row column:col];
+			if (!cell)
+				continue;
+			NSButton * button = [[NSButton alloc] initWithFrame:[matrix cellFrameAtRow:row column:col]];
+			[button setCell:cell];
+			[button setButtonType:NSButtonTypeRadio];
+			[button setTarget:target];
+			[button setAction:action];
+			[button setAutoresizingMask:NSViewNotSizable];
+			objc_setAssociatedObject(button, @selector(selectedRow), @(index), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+			[group addSubview:button];
+			[button release];
+			index++;
+		}
+	}
+	[parent addSubview:group positioned:NSWindowAbove relativeTo:matrix];
+	[matrix removeFromSuperview];
+#pragma clang diagnostic pop
+	return [group autorelease];
+}
+
+- (NSButton *)xap_selectedButton
+{
+	for (NSView * sub in [self subviews]) {
+		if ([sub isKindOfClass:[NSButton class]] && [(NSButton *)sub state] == NSControlStateValueOn)
+			return (NSButton *)sub;
+	}
+	return nil;
+}
+
+- (NSCell *)selectedCell
+{
+	return [[self xap_selectedButton] cell];
+}
+
+- (void)selectCellWithTag:(NSInteger)tag
+{
+	for (NSView * sub in [self subviews]) {
+		if (![sub isKindOfClass:[NSButton class]])
+			continue;
+		NSButton * button = (NSButton *)sub;
+		[button setState:[[button cell] tag] == tag ? NSControlStateValueOn : NSControlStateValueOff];
+	}
+}
+
+- (void)selectCell:(NSCell *)cell
+{
+	for (NSView * sub in [self subviews]) {
+		if (![sub isKindOfClass:[NSButton class]])
+			continue;
+		NSButton * button = (NSButton *)sub;
+		[button setState:[button cell] == cell ? NSControlStateValueOn : NSControlStateValueOff];
+	}
+}
+
+- (NSInteger)xap_selectedIndex
+{
+	NSButton * button = [self xap_selectedButton];
+	NSNumber * index = objc_getAssociatedObject(button, @selector(selectedRow));
+	return index ? [index integerValue] : 0;
+}
+
+- (NSInteger)selectedColumn
+{
+	NSInteger cols = m_cols > 0 ? m_cols : 1;
+	return [self xap_selectedIndex] % cols;
+}
+
+- (NSInteger)selectedRow
+{
+	NSInteger cols = m_cols > 0 ? m_cols : 1;
+	return [self xap_selectedIndex] / cols;
+}
+
+- (void)setEnabled:(BOOL)enabled
+{
+	for (NSView * sub in [self subviews]) {
+		if ([sub isKindOfClass:[NSControl class]])
+			[(NSControl *)sub setEnabled:enabled];
+	}
+}
+
+@end
+
+static XAP_CocoaRadioGroup * xap_radioGroup(id sender)
+{
+	if ([sender isKindOfClass:[XAP_CocoaRadioGroup class]])
+		return sender;
+	if ([[sender superview] isKindOfClass:[XAP_CocoaRadioGroup class]])
+		return (XAP_CocoaRadioGroup *)[sender superview];
+	return nil;
+}
+
+NSInteger XAP_CocoaRadioSelectedRow(id sender)
+{
+	XAP_CocoaRadioGroup * group = xap_radioGroup(sender);
+	return group ? [group selectedRow] : 0;
+}
+
+NSCell * XAP_CocoaSenderCell(id sender)
+{
+	if ([sender isKindOfClass:[NSCell class]])
+		return sender;
+	if ([sender respondsToSelector:@selector(cell)])
+		return [sender cell];
+	if ([sender respondsToSelector:@selector(selectedCell)])
+		return [sender selectedCell];
+	return nil;
+}
+
+void XAP_CocoaReplaceRadioMatricesInView(NSView * view)
+{
+	for (NSView * sub in [[view subviews] copy]) {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+		if ([sub isKindOfClass:[NSMatrix class]])
+			[XAP_CocoaRadioGroup groupByReplacingMatrix:sub];
+		else
+			XAP_CocoaReplaceRadioMatricesInView(sub);
+#pragma clang diagnostic pop
+	}
+}
+
+@implementation XAP_CocoaFormRow
+
+- (id)initWithFrame:(NSRect)frame
+{
+	if (!(self = [super initWithFrame:frame]))
+		return nil;
+	CGFloat labelW = MIN(90.0, NSWidth(frame) * 0.42);
+	m_label = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, labelW, NSHeight(frame))];
+	[m_label setEditable:NO];
+	[m_label setBezeled:NO];
+	[m_label setDrawsBackground:NO];
+	[m_label setBordered:NO];
+	[m_label setAlignment:NSTextAlignmentRight];
+	[m_label setAutoresizingMask:NSViewHeightSizable];
+	[self addSubview:m_label];
+	m_field = [[NSTextField alloc] initWithFrame:NSMakeRect(labelW + 6.0, 0, NSWidth(frame) - labelW - 6.0, NSHeight(frame))];
+	[m_field setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
+	[m_field setTarget:self];
+	[m_field setAction:@selector(xapFieldChanged:)];
+	[self addSubview:m_field];
+	return self;
+}
+
+- (void)dealloc
+{
+	[m_label release];
+	[m_field release];
+	[super dealloc];
+}
+
+- (void)setTitle:(NSString *)title
+{
+	[m_label setStringValue:title ? title : @""];
+}
+
+- (NSString *)title
+{
+	return [m_label stringValue];
+}
+
+- (NSString *)stringValue
+{
+	return [m_field stringValue];
+}
+
+- (void)setStringValue:(NSString *)value
+{
+	[m_field setStringValue:value ? value : @""];
+}
+
+- (void)setEnabled:(BOOL)enabled
+{
+	[super setEnabled:enabled];
+	[m_field setEnabled:enabled];
+}
+
+- (BOOL)acceptsFirstResponder
+{
+	return YES;
+}
+
+- (BOOL)becomeFirstResponder
+{
+	return [m_field becomeFirstResponder];
+}
+
+- (IBAction)xapFieldChanged:(id)sender
+{
+	(void)sender;
+	[NSApp sendAction:[self action] to:[self target] from:self];
+}
+
+@end
+
+NSArray * XAP_CocoaReplaceForm(id control)
+{
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+	NSForm * form = control;
+	if (![form isKindOfClass:[NSForm class]] || ![form superview])
+		return nil;
+	NSView * parent = [form superview];
+	NSMutableArray * rows = [NSMutableArray array];
+	NSInteger count = [form numberOfRows];
+	id target = [form target];
+	SEL action = [form action];
+	for (NSInteger row = 0; row < count; row++) {
+		NSFormCell * cell = [form cellAtRow:row column:0];
+		NSRect frame = [form cellFrameAtRow:row column:0];
+		frame.origin.x += NSMinX([form frame]);
+		frame.origin.y += NSMinY([form frame]);
+		XAP_CocoaFormRow * field = [[XAP_CocoaFormRow alloc] initWithFrame:frame];
+		[field setTitle:[cell title]];
+		[field setStringValue:[cell stringValue]];
+		[field setTag:[cell tag]];
+		[field setTarget:target];
+		[field setAction:action];
+		[field setAutoresizingMask:[form autoresizingMask]];
+		[parent addSubview:field];
+		[rows addObject:field];
+		[field release];
+	}
+	[form removeFromSuperview];
+#pragma clang diagnostic pop
+	return rows;
+}
+
+NSView * XAP_CocoaTableTextView(NSTableView * table, NSTableColumn * column, id value, NSFont * font, BOOL drawsBackground, NSColor * background)
+{
+	NSString * ident = [column identifier];
+	if (![ident length])
+		ident = @"abi-cell";
+	NSTextField * view = [table makeViewWithIdentifier:ident owner:nil];
+	if (!view) {
+		view = [[NSTextField alloc] initWithFrame:NSZeroRect];
+		[view setIdentifier:ident];
+		[view setBordered:NO];
+		[view setBezeled:NO];
+		[view setEditable:NO];
+		[view setSelectable:NO];
+		[view setLineBreakMode:NSLineBreakByTruncatingTail];
+		[view autorelease];
+	}
+	[view setDrawsBackground:drawsBackground];
+	if (drawsBackground && background)
+		[view setBackgroundColor:background];
+	if (font)
+		[view setFont:font];
+	if ([value isKindOfClass:[NSString class]])
+		[view setStringValue:value];
+	else if (value)
+		[view setStringValue:[value description]];
+	else
+		[view setStringValue:@""];
+	return view;
 }

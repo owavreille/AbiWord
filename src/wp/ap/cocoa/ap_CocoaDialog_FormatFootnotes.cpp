@@ -19,6 +19,7 @@
  */
 
 #import <Cocoa/Cocoa.h>
+#include "xap_CocoaDialog_Utilities.h"
 
 #include <stdlib.h>
 #include <time.h>
@@ -70,7 +71,7 @@ void AP_CocoaDialog_FormatFootnotes::runModal(XAP_Frame * pFrame)
 	UT_ASSERT(window);
 	refreshVals();
 
-	[NSApp runModalForWindow:window];
+	XAP_CocoaRunModal(window);
 
 	[m_dlg discardXAP];
 	[m_dlg close];
@@ -81,14 +82,14 @@ void AP_CocoaDialog_FormatFootnotes::runModal(XAP_Frame * pFrame)
 void AP_CocoaDialog_FormatFootnotes::event_OK(void)
 {
 	setAnswer(AP_Dialog_FormatFootnotes::a_OK);
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 
 void AP_CocoaDialog_FormatFootnotes::event_Cancel(void)
 {
 	setAnswer(AP_Dialog_FormatFootnotes::a_CANCEL);
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 

@@ -66,7 +66,7 @@ void XAP_CocoaDialog_About::runModal(XAP_Frame * )
 	[m_dlg setXAPOwner:this];
 	NSWindow *win = [m_dlg window];		// force the window to be loaded.
 
-	[NSApp runModalForWindow:win];
+	XAP_CocoaRunModal(win);
 
 	[m_dlg discardXAP];
 	[m_dlg close];
@@ -75,7 +75,7 @@ void XAP_CocoaDialog_About::runModal(XAP_Frame * )
 
 void XAP_CocoaDialog_About::event_OK(void)
 {
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 void XAP_CocoaDialog_About::event_URL(void)

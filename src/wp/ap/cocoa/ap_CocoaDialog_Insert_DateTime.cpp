@@ -102,7 +102,7 @@ void AP_CocoaDialog_Insert_DateTime::runModal(XAP_Frame * /*pFrame*/)
 	[m_dlg setDataSource:m_dataSource];
 	
 
-	[NSApp runModalForWindow:window];
+	XAP_CocoaRunModal(window);
 	[m_dlg close];
 
 	[m_dataSource release];
@@ -118,13 +118,13 @@ void AP_CocoaDialog_Insert_DateTime::event_OK(void)
 	m_iFormatIndex = row;
 	
 	m_answer = AP_Dialog_Insert_DateTime::a_OK;
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 void AP_CocoaDialog_Insert_DateTime::event_Cancel(void)
 {
 	m_answer = AP_Dialog_Insert_DateTime::a_CANCEL;
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 

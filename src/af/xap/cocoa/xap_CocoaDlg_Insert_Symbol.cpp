@@ -570,28 +570,16 @@ static unichar s_remap[224] = {
 - (id)tableView:(NSTableView *)aTableView objectValueForTableColumn:(NSTableColumn *)aTableColumn row:(NSInteger)rowIndex
 {
 	UT_UNUSED(aTableView);
-	NSString * identifier = [aTableColumn identifier];
-
-	const char * cid = [identifier UTF8String];
-
-	NSTextFieldCell * cell = (NSTextFieldCell *) [aTableColumn dataCell];
+	const char * cid = [[aTableColumn identifier] UTF8String];
+	if (!cid || !*cid)
+		return @"";
 
 	if (*cid == '-')
 		{
-			[cell setFont:[NSFont labelFontOfSize:12.0f]];
-
-			[cell setDrawsBackground:YES];
-			[cell setBackgroundColor:[NSColor separatorColor]];
-
 			if (m_OffsetString[rowIndex])
 				return m_OffsetString[rowIndex];
 			return @"?x";
 		}
-
-	if (m_CurrentFont)
-		[cell setFont:m_CurrentFont];
-	else
-		[cell setFont:[NSFont labelFontOfSize:12.0f]];
 
 	int columnIndex;
 
@@ -600,21 +588,30 @@ static unichar s_remap[224] = {
 	else
 		columnIndex = (int) ((*cid) - 'A') + 10;
 
-	if ((columnIndex == m_Symbol_lo) && (rowIndex == m_Symbol_hi))
-		{
-			[cell setDrawsBackground:YES];
-			[cell setBackgroundColor:[NSColor separatorColor]];
-		}
-	else
-		{
-			[cell setDrawsBackground:NO];
-		}
-
 	int index = rowIndex * 16 + columnIndex;
 
 	if (m_SymbolWidth[index])
 		return m_bRemapGlyphs ? m_Remap_String[index] : m_SymbolString[index];
 	return @"";
+}
+
+- (NSView *)tableView:(NSTableView *)aTableView viewForTableColumn:(NSTableColumn *)aTableColumn row:(NSInteger)rowIndex
+{
+	const char * cid = [[aTableColumn identifier] UTF8String];
+	BOOL header = (cid && *cid == '-');
+	int columnIndex = 0;
+	if (!header && cid)
+		{
+			if (((*cid) >= '0') && ((*cid) <= '9'))
+				columnIndex = (int) ((*cid) - '0');
+			else
+				columnIndex = (int) ((*cid) - 'A') + 10;
+		}
+	BOOL highlight = (!header && columnIndex == m_Symbol_lo && rowIndex == m_Symbol_hi);
+	NSFont * font = (header || !m_CurrentFont) ? [NSFont labelFontOfSize:12.0f] : m_CurrentFont;
+	return XAP_CocoaTableTextView(aTableView, aTableColumn,
+		[self tableView:aTableView objectValueForTableColumn:aTableColumn row:rowIndex],
+		font, header || highlight, [NSColor separatorColor]);
 }
 
 /* NSTableView delegate methods

@@ -516,3 +516,7 @@ EXTRA_DIST = \
 	cocoa/xap_GenericListChooser_Controller.nib \
 	$(rc2files) \
 	$(curfiles)
+
+cocoa/xap_CocoaFrame.lo: AM_CXXFLAGS += -fobjc-arc
+cocoa/xap_CocoaFrameImpl.lo: AM_CXXFLAGS += -fobjc-arc
+cocoa/xap_CocoaToolbarWindow.lo: AM_CXXFLAGS += -fobjc-arc

@@ -24,6 +24,7 @@
 #define AP_COCOADIALOG_INSERTTABLE_H
 
 #import <Cocoa/Cocoa.h>
+#include "xap_CocoaDialog_Utilities.h"
 
 #include "ap_Dialog_InsertTable.h"
 
@@ -65,7 +66,7 @@ private:
     IBOutlet NSTextField *_numOfColData;
     IBOutlet NSTextField *_numOfColLabel;
     IBOutlet NSStepper *_numOfColStepper;
-	IBOutlet NSMatrix *_radioMatrix;
+	IBOutlet XAP_CocoaRadioGroup *_radioMatrix;
     IBOutlet NSTextField *_numOfRowData;
     IBOutlet NSTextField *_numOfRowLabel;
     IBOutlet NSStepper *_numOfRowStepper;

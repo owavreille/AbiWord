@@ -80,7 +80,7 @@ void AP_CocoaDialog_Field::runModal(XAP_Frame * /*pFrame*/)
 
 	[m_dlg setTypeList:m_typeList andFieldList:m_fieldList];
 
-	[NSApp runModalForWindow:window];
+	XAP_CocoaRunModal(window);
 
 	[m_dlg discardXAP];
 	[m_dlg close];
@@ -102,7 +102,7 @@ void AP_CocoaDialog_Field::event_OK(void)
 	if (idx == -1)
 	{
 		m_answer = AP_Dialog_Field::a_CANCEL;
-		[NSApp stopModal];
+		XAP_CocoaStopModal();
 		return;
 	}
 	m_iTypeIndex = idx;
@@ -113,7 +113,7 @@ void AP_CocoaDialog_Field::event_OK(void)
 	if (idx == -1)
 	{
 		m_answer = AP_Dialog_Field::a_CANCEL;
-		[NSApp stopModal];
+		XAP_CocoaStopModal();
 		return;
 	}
 
@@ -140,13 +140,13 @@ void AP_CocoaDialog_Field::event_OK(void)
 	setParameter([[m_dlg extraParam] UTF8String]);
 
 	m_answer = AP_Dialog_Field::a_OK;
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 void AP_CocoaDialog_Field::event_Cancel(void)
 {
 	m_answer = AP_Dialog_Field::a_CANCEL;
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 void AP_CocoaDialog_Field::types_changed(int row)

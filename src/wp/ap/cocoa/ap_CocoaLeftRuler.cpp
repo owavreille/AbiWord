@@ -77,6 +77,8 @@ XAP_CocoaNSView * AP_CocoaLeftRuler::createWidget(void)
 
 void AP_CocoaLeftRuler::setView(AV_View * pView)
 {
+	[m_wLeftRuler setAccessibilityRole:NSAccessibilityRulerRole];
+	[m_wLeftRuler setAccessibilityLabel:@"Vertical ruler"];
 	AP_LeftRuler::setView(pView);
 
 	if (m_delegate)

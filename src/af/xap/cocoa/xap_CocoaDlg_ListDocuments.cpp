@@ -86,13 +86,13 @@ XAP_CocoaDialog_ListDocuments::~XAP_CocoaDialog_ListDocuments(void)
 void XAP_CocoaDialog_ListDocuments::event_OK(void)
 {
 	_setSelDocumentIndx([m_dlg selected]);
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 
 void XAP_CocoaDialog_ListDocuments::event_Cancel(void)
 {
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 
@@ -130,7 +130,7 @@ void XAP_CocoaDialog_ListDocuments::runModal(XAP_Frame * /*pFrame*/)
 	[m_dlg setDataSource:m_dataSource];
 	
 
-	[NSApp runModalForWindow:window];
+	XAP_CocoaRunModal(window);
 	[m_dlg close];
 
 	[m_dataSource release];

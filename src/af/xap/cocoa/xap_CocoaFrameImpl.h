@@ -40,7 +40,7 @@ class XAP_CocoaFrameImpl;
     IBOutlet XAP_CocoaNSStatusBar *statusBar;
 	NSView <NSTextInputClient> *m_textView;
 }
-+ (XAP_CocoaFrameController*)createFrom:(XAP_CocoaFrameImpl *)frame;
++ (XAP_CocoaFrameController*)createFrom:(XAP_CocoaFrameImpl *)frame NS_RETURNS_NOT_RETAINED;
 - (id)initWith:(XAP_CocoaFrameImpl *)frame;
 - (NSView *)getMainView;
 - (XAP_CocoaNSStatusBar *)getStatusBar;
@@ -113,7 +113,7 @@ public:
 	void                        _setController (XAP_CocoaFrameController * ctrl);
 	XAP_CocoaFrameController *	_getController () { return m_frameController; };
 	virtual NSString *			_getNibName () = 0;
-	virtual XAP_CocoaFrameController *_createController() = 0;
+	virtual XAP_CocoaFrameController *_createController() NS_RETURNS_RETAINED = 0;
 	static void				setToolbarRect(const NSRect &r);
 protected:
 	virtual void				_createDocumentWindow() = 0;

@@ -21,6 +21,7 @@
  */
 
 #import <Cocoa/Cocoa.h>
+#include "xap_CocoaDialog_Utilities.h"
 
 #include <stdlib.h>
 #include <time.h>
@@ -89,7 +90,7 @@ void AP_CocoaDialog_MetaData::runModal(XAP_Frame * /*pFrame*/)
 	SET_ENTRY_TXT(Rights);
 	SET_ENTRY_TXT(Description);
 	
-	[NSApp runModalForWindow:window];
+	XAP_CocoaRunModal(window);
 
 	[m_dlg close];
 	[m_dlg release];
@@ -113,14 +114,14 @@ void AP_CocoaDialog_MetaData::okAction(void)
 	GRAB_ENTRY_TEXT(Rights);
 	GRAB_ENTRY_TEXT(Description);
 
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 
 void AP_CocoaDialog_MetaData::cancelAction(void)
 {
 	setAnswer(AP_Dialog_MetaData::a_CANCEL);
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 

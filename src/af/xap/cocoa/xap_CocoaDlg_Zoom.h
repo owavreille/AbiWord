@@ -24,6 +24,7 @@
 #define XAP_COCOADIALOG_ZOOM_H
 
 #import <Cocoa/Cocoa.h>
+#include "xap_CocoaDialog_Utilities.h"
 
 #include "xap_Dlg_Zoom.h"
 
@@ -41,7 +42,7 @@ class XAP_CocoaDialog_Zoom;
     IBOutlet NSButtonCell *_zoom200Btn;
     IBOutlet NSButtonCell *_zoom75Btn;
     IBOutlet NSBox *_zoomBox;
-	IBOutlet NSMatrix	*_zoomMatrix;
+	IBOutlet XAP_CocoaRadioGroup	*_zoomMatrix;
 	IBOutlet NSButton *_closeBtn;
 	XAP_CocoaDialog_Zoom*	_xap;
 }
@@ -55,7 +56,7 @@ class XAP_CocoaDialog_Zoom;
 - (IBAction)zoomPercentAction:(id)sender;
 - (IBAction)zoomChangedAction:(id)sender;
 
-- (NSMatrix*)zoomMatrix;
+- (XAP_CocoaRadioGroup*)zoomMatrix;
 - (int)percentValue;
 - (void)setPercentValue:(int)value;
 - (void)_enablePercentSpin:(BOOL)enable;

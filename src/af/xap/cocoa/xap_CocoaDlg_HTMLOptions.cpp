@@ -55,7 +55,7 @@ void XAP_CocoaDialog_HTMLOptions::runModal (XAP_Frame * /*pFrame*/)
 	UT_ASSERT(window);
 
 	refreshStates ();
-	[NSApp runModalForWindow:window];
+	XAP_CocoaRunModal(window);
 
 	[m_dlg close];
 	[m_dlg release];
@@ -142,7 +142,7 @@ void XAP_CocoaDialog_HTMLOptions::refreshStates ()
 void XAP_CocoaDialog_HTMLOptions::event_OK ()
 {
 	m_bShouldSave = true;
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 void XAP_CocoaDialog_HTMLOptions::event_SaveSettings ()
@@ -160,7 +160,7 @@ void XAP_CocoaDialog_HTMLOptions::event_RestoreSettings ()
 void XAP_CocoaDialog_HTMLOptions::event_Cancel ()
 {
 	m_bShouldSave = false;
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 

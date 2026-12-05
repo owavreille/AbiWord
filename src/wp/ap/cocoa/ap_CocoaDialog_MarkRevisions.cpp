@@ -62,13 +62,13 @@ void AP_CocoaDialog_MarkRevisions::event_OK ()
 {
 	m_answer = AP_Dialog_MarkRevisions::a_OK;
 	setComment2 ([[m_dlg comment] UTF8String]);
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 void AP_CocoaDialog_MarkRevisions::event_Cancel ()
 {
 	m_answer = AP_Dialog_MarkRevisions::a_CANCEL ;
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 void AP_CocoaDialog_MarkRevisions::event_FocusToggled ()
@@ -133,7 +133,7 @@ void AP_CocoaDialog_MarkRevisions::runModal(XAP_Frame * /*pFrame*/)
 
 	event_FocusToggled();
 
-	[NSApp runModalForWindow:window];
+	XAP_CocoaRunModal(window);
 
 	[m_dlg discardXAP];
 	[m_dlg close];

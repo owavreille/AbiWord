@@ -100,7 +100,7 @@ void AP_CocoaDialog_Columns::runModal(XAP_Frame * pFrame)
 
 	event_Toggle(getColumns());
 
-	[NSApp runModalForWindow:window];
+	XAP_CocoaRunModal(window);
 
 	setColumnOrder ([m_dlg columnRTLOrder]);
 
@@ -140,7 +140,7 @@ void AP_CocoaDialog_Columns::event_Toggle( UT_uint32 icolumns)
 void AP_CocoaDialog_Columns::event_OK(void)
 {
 	m_answer = AP_Dialog_Columns::a_OK;
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 
@@ -186,7 +186,7 @@ void AP_CocoaDialog_Columns::doSpaceAfterEntry(void)
 void AP_CocoaDialog_Columns::event_Cancel(void)
 {
 	m_answer = AP_Dialog_Columns::a_CANCEL;
-	[NSApp stopModal];
+	XAP_CocoaStopModal();
 }
 
 void AP_CocoaDialog_Columns::incrMaxHeight(bool bIncrement)
