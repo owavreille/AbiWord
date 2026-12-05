@@ -67,6 +67,9 @@ jobs:
           cppcheck \
             --library=windows \
             '-DABI_PLUGIN_DECLARE(name)=' \
+            '-DGSF_CLASS(Prefix,prefix,class_init,instance_init,parent)=' \
+            '-DGSF_CLASS_FULL(Prefix,prefix,class_init,instance_init,base_init,base_finalize,class_finalize,parent,flags,ifaces)=' \
+            '-DGSF_INTERFACE(init,type)=' \
             --std=c++17 \
             --language=c++ \
             --inline-suppr \
@@ -83,6 +86,9 @@ jobs:
           cppcheck \
             --library=windows \
             '-DABI_PLUGIN_DECLARE(name)=' \
+            '-DGSF_CLASS(Prefix,prefix,class_init,instance_init,parent)=' \
+            '-DGSF_CLASS_FULL(Prefix,prefix,class_init,instance_init,base_init,base_finalize,class_finalize,parent,flags,ifaces)=' \
+            '-DGSF_INTERFACE(init,type)=' \
             --enable=warning,performance,portability \
             --std=c++17 \
             --language=c++ \
