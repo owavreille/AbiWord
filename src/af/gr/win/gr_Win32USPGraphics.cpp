@@ -1829,8 +1829,12 @@ void GR_Win32USPGraphics::measureRenderedCharWidths(GR_RenderInfo & ri)
 	UT_uint32 iCount = iAdvSize;
 	ABC stABC;
 
-	int * pAdvances = &iAdvances[0];
-	GOFFSET * pGoffsets = &stGoffsets[0];
+	int * pAdvances = iAdvances;
+	GOFFSET * pGoffsets = stGoffsets;
+	// Heap copies stay distinct from the automatic buffers. delete[] must
+	// never see iAdvances or stGoffsets.
+	int * pHeapAdvances = nullptr;
+	GOFFSET * pHeapGoffsets = nullptr;
 
 	bool bAdjustAdvances = false;
 	
@@ -1848,8 +1852,10 @@ void GR_Win32USPGraphics::measureRenderedCharWidths(GR_RenderInfo & ri)
 		if(iCount <= RI.m_iIndicesCount)
 		{
 			iCount = RI.m_iIndicesCount + 1;
-			pAdvances = new int[iCount];
-			pGoffsets = new GOFFSET[iCount];
+			pHeapAdvances = new int[iCount];
+			pHeapGoffsets = new GOFFSET[iCount];
+			pAdvances = pHeapAdvances;
+			pGoffsets = pHeapGoffsets;
 		}
 		
 		
@@ -1982,11 +1988,8 @@ void GR_Win32USPGraphics::measureRenderedCharWidths(GR_RenderInfo & ri)
 	
 	RI.m_bRejustify = true;
 
-	if(iCount != iAdvSize)
-	{
-		delete[] pAdvances;
-		delete[] pGoffsets;
-	}
+	delete[] pHeapAdvances;
+	delete[] pHeapGoffsets;
 	
 	if(hRes)
 	{
