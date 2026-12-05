@@ -39,6 +39,7 @@
 #include "ie_types.h"
 
 #include "ap_Menu_Id.h"
+#include "ap_EditMethods.h"
 
 struct EV_CocoaKeyEquiv
 {
@@ -527,17 +528,15 @@ static XAP_CocoaAppController * XAP_AppController_Instance = nil;
 	}
 
 	XAP_App * pApp = XAP_App::getApp();
-	XAP_Frame * pNewFrame = pApp->newFrame();
+	if (!pApp)
+		return NO;
 
-	bool result = (UT_OK == pNewFrame->loadDocument(path.c_str(), IEFT_Unknown));
-	/*
-	 * TODO: check what we should really do now
-	 */
-	if (result)
-	{
-		pNewFrame->show();
-	}
-	return (result ? YES : NO);
+	/* Reuse an open document, or the blank window, and report a failed load. */
+	XAP_Frame * current = [self currentFrame];
+	if (!current && pApp->getFrameCount() > 0)
+		current = pApp->getFrame(0);
+	const UT_Error error = fileOpen(current, path.c_str(), IEFT_Unknown);
+	return (UT_IS_IE_SUCCESS(error) ? YES : NO);
 }
 
 - (BOOL)application:(NSApplication *)theApplication openTempFile:(NSString *)filename

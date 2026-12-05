@@ -157,7 +157,10 @@ void AP_CocoaDialog_Spell::_showMisspelledWord(void)
 					         [NSString stringWithUTF8String:str.utf8_str()]]];
 	}
 
-	float offset = static_cast<float>(iLengthPre + iLength) / static_cast<float>(iLengthPre + iLength + iLengthPost);
+	const UT_sint32 total = iLengthPre + iLength + iLengthPost;
+	float offset = 0.0f;
+	if (total > 0)
+		offset = static_cast<float>(iLengthPre + iLength) / static_cast<float>(total);
 
 	[m_dlg setMisspelled:attrStr scroll:offset];
 
@@ -376,29 +379,20 @@ void AP_CocoaDialog_Spell::event_ReplacementChanged()
 
 - (void)setMisspelled:(NSAttributedString*)attr scroll:(float)offset
 {
-	[_unknownData setString:@""];
-
-	if (attr) {
-		[_unknownData setEditable:YES];
-		[[_unknownData textStorage] setAttributedString:attr];
-		[_unknownData setEditable:NO];
-
-		NSClipView * clipView = (NSClipView *) [_unknownData superview];
-
-		NSRect textFrame = [_unknownData bounds];
-		NSRect clipFrame = [clipView bounds];
-
-		textFrame.origin.x = 0.0f;
-		textFrame.origin.y = offset * textFrame.size.height - clipFrame.size.height / 2.0f;
-
-		if (textFrame.origin.y > textFrame.size.height - clipFrame.size.height)
-			textFrame.origin.y = textFrame.size.height - clipFrame.size.height;
-
-		if (textFrame.origin.y < 0)
-			textFrame.origin.y = 0;
-
-		[clipView scrollToPoint:textFrame.origin];
+	if (!attr || [attr length] == 0) {
+		[_unknownData setString:@""];
+		return;
 	}
+
+	[_unknownData setEditable:YES];
+	[[_unknownData textStorage] setAttributedString:attr];
+	[_unknownData setEditable:NO];
+	[_unknownData setSelectedRange:NSMakeRange([attr length], 0)];
+
+	NSUInteger index = (NSUInteger)llround(offset * (double)[attr length]);
+	if (index >= [attr length])
+		index = [attr length] - 1;
+	[_unknownData scrollRangeToVisible:NSMakeRange(index, 1)];
 }
 
 

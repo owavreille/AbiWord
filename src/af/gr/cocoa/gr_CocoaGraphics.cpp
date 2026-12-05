@@ -1629,27 +1629,77 @@ void GR_Font::s_getGenericFontProperties(const char* szFontName,
     FontPitchEnum* pfp,
     bool* pbTrueType)
 {
-    // describe in generic terms the named font.
-
-    // Note: most of the unix font handling code is in abi/src/af/xap/unix
-    // Note: rather than in the graphics class.  i'm not sure this matters,
-    // Note: but it is just different....
-
-    // TODO add code to map the given font name into one of the
-
-    *pff = FF_Unknown;
-
-    NSFont* nsfont = [[NSFontManager sharedFontManager] fontWithFamily:[NSString stringWithUTF8String:szFontName]
-                                                                traits:0
-                                                                weight:5
-                                                                  size:(CGFloat)12.0];
-
-    if ([[NSFontManager sharedFontManager] traitsOfFont:nsfont] == NSFixedPitchFontMask) {
-        *pfp = FP_Fixed;
-    } else {
+    if (pff)
+        *pff = FF_Unknown;
+    if (pfp)
         *pfp = FP_Variable;
+    if (pbTrueType)
+        *pbTrueType = true;
+    if (!szFontName || !szFontName[0])
+        return;
+
+    if (g_ascii_strcasecmp(szFontName, "serif") == 0) {
+        if (pff)
+            *pff = FF_Roman;
+        return;
     }
-    *pbTrueType = true; // consider that they are all TT fonts. we don't care
+    if (g_ascii_strcasecmp(szFontName, "sans-serif") == 0) {
+        if (pff)
+            *pff = FF_Swiss;
+        return;
+    }
+    if (g_ascii_strcasecmp(szFontName, "monospace") == 0) {
+        if (pff)
+            *pff = FF_Modern;
+        if (pfp)
+            *pfp = FP_Fixed;
+        return;
+    }
+    if (g_ascii_strcasecmp(szFontName, "cursive") == 0) {
+        if (pff)
+            *pff = FF_Script;
+        return;
+    }
+    if (g_ascii_strcasecmp(szFontName, "fantasy") == 0) {
+        if (pff)
+            *pff = FF_Decorative;
+        return;
+    }
+
+    NSString* name = [NSString stringWithUTF8String:szFontName];
+    if (!name)
+        return;
+    NSFontManager* manager = [NSFontManager sharedFontManager];
+    NSFont* nsfont = [manager fontWithFamily:name traits:0 weight:5 size:(CGFloat)12.0];
+    if (!nsfont)
+        nsfont = [NSFont fontWithName:name size:(CGFloat)12.0];
+    if (!nsfont)
+        return;
+
+    const NSFontTraitMask traits = [manager traitsOfFont:nsfont];
+    if (pfp)
+        *pfp = (traits & NSFixedPitchFontMask) ? FP_Fixed : FP_Variable;
+    if (!pff)
+        return;
+
+    /* The class constants are signed. The trait mask is unsigned. */
+    const uint32_t family = static_cast<uint32_t>(traits) & static_cast<uint32_t>(NSFontFamilyClassMask);
+    if (family == static_cast<uint32_t>(NSFontOldStyleSerifsClass)
+        || family == static_cast<uint32_t>(NSFontTransitionalSerifsClass)
+        || family == static_cast<uint32_t>(NSFontModernSerifsClass)
+        || family == static_cast<uint32_t>(NSFontClarendonSerifsClass)
+        || family == static_cast<uint32_t>(NSFontSlabSerifsClass)
+        || family == static_cast<uint32_t>(NSFontFreeformSerifsClass))
+        *pff = FF_Roman;
+    else if (family == static_cast<uint32_t>(NSFontSansSerifClass))
+        *pff = FF_Swiss;
+    else if (family == static_cast<uint32_t>(NSFontScriptsClass))
+        *pff = FF_Script;
+    else if (family == static_cast<uint32_t>(NSFontOrnamentalsClass)
+        || family == static_cast<uint32_t>(NSFontSymbolicClass))
+        *pff = FF_Decorative;
+    if ((traits & NSFixedPitchFontMask) && *pff != FF_Script && *pff != FF_Decorative)
+        *pff = FF_Modern;
 }
 
 GR_Image* GR_CocoaGraphics::genImageFromRectangle(const UT_Rect& r)
