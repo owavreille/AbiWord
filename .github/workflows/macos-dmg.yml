@@ -57,8 +57,8 @@ jobs:
             --enable-static \
             --disable-shared
           make -j"$(sysctl -n hw.ncpu)"
-          mkdir -p /tmp/wv-prefix/share/wv/wingdingfont /tmp/wv-prefix/share/wv/patterns /tmp/wv-prefix/lib/pkgconfig /tmp/wv-prefix/include/wv
-          make install
+          mkdir -p /tmp/wv-prefix/bin /tmp/wv-prefix/lib/pkgconfig /tmp/wv-prefix/include/wv /tmp/wv-prefix/share/wv/wingdingfont /tmp/wv-prefix/share/wv/patterns /tmp/wv-prefix/share/man/man1
+          make MKDIR_P="mkdir -p" install
 
       - name: Configurer et compiler AbiWord (Cocoa)
         run: |
