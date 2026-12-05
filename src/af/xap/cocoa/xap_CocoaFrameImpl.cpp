@@ -568,8 +568,52 @@ void XAP_CocoaFrameImpl::setToolbarRect(const NSRect &r)
 	}
 	m_frame = frame;
 	[[self window] setAcceptsMouseMovedEvents:YES];		/* can't we set that from IB (FIXME) */
+	[[self window] registerForDraggedTypes:@[NSPasteboardTypeFileURL]];
 	[[self window] makeFirstResponder:self];
 	return self;
+}
+
+- (NSArray<NSURL *> *)_droppedFileURLs:(id<NSDraggingInfo>)sender
+{
+	NSArray * urls = [[sender draggingPasteboard] readObjectsForClasses:@[[NSURL class]]
+		options:@{ NSPasteboardURLReadingFileURLsOnlyKey: @YES }];
+	return urls ? urls : @[];
+}
+
+- (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)sender
+{
+	for (NSURL * url in [self _droppedFileURLs:sender]) {
+		NSNumber * isDir = nil;
+		if ([url isFileURL] && !([url getResourceValue:&isDir forKey:NSURLIsDirectoryKey error:nil] && [isDir boolValue]))
+			return NSDragOperationCopy;
+	}
+	return NSDragOperationNone;
+}
+
+- (BOOL)prepareForDragOperation:(id<NSDraggingInfo>)sender
+{
+	return [self draggingEntered:sender] != NSDragOperationNone;
+}
+
+- (BOOL)performDragOperation:(id<NSDraggingInfo>)sender
+{
+	XAP_CocoaAppController * controller = (XAP_CocoaAppController *)[NSApp delegate];
+	if (!controller)
+		return NO;
+	BOOL opened = NO;
+	for (NSURL * url in [self _droppedFileURLs:sender]) {
+		NSNumber * isDir = nil;
+		if (![url isFileURL])
+			continue;
+		if ([url getResourceValue:&isDir forKey:NSURLIsDirectoryKey error:nil] && [isDir boolValue])
+			continue;
+		NSString * path = [url path];
+		if ([path length] == 0)
+			continue;
+		if ([controller application:NSApp openFile:path])
+			opened = YES;
+	}
+	return opened;
 }
 
 - (NSView *)getMainView

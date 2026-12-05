@@ -652,13 +652,17 @@ bool EV_CocoaToolbar::synthesize(void)
 						for (UT_uint32 m=0; m < items; m++)
 						{
 							const char * sz = v->getNthItem(m);
-							
+							if (!sz)
+								continue;
+
 							if (popupButton && AP_fontMenuIsSeparator(sz))
 							{
 								[[popupButton menu] addItem:[NSMenuItem separatorItem]];
 								continue;
 							}
-							NSString * str = [NSString stringWithUTF8String:sz];	// autoreleased
+							NSString * str = [NSString stringWithUTF8String:sz];
+							if (!str)
+								continue;
 							if (comboBox)
 								[comboBox addItemWithObjectValue:str];
 							else
@@ -888,7 +892,9 @@ bool EV_CocoaToolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 									PD_Style *pStyle = pStyles->getNthItem(k);
 									const char * name;
 									if (pStyle && (name = pStyle->getName())) {
-										[styles addObject:[NSString stringWithUTF8String:name]];
+										NSString * title = [NSString stringWithUTF8String:name];
+										if (title)
+											[styles addObject:title];
 									}
 								}
 								DELETEP(pStyles);
@@ -1054,8 +1060,8 @@ void EV_CocoaToolbar::refillFontMenu(void)
 					continue;
 				if (AP_fontMenuIsSeparator(sz))
 					[[button menu] addItem:[NSMenuItem separatorItem]];
-				else
-					[button addItemWithTitle:[NSString stringWithUTF8String:sz]];
+				else if (NSString * title = [NSString stringWithUTF8String:sz])
+					[button addItemWithTitle:title];
 			}
 		}
 	}
