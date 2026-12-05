@@ -244,17 +244,14 @@ if test "x$want_boost" = "xyes"; then
         # execute ACTION-IF-NOT-FOUND (if present):
         ifelse([$3], , :, [$3])
     else
-        dnl Boost headers use 0 as a null pointer. Treat a non-default
-        dnl include directory as a system path so the warning stays on
-        dnl AbiWord sources. -isystem /usr/include makes include_next miss
-        dnl stdlib.h, so those prefixes stay ordinary -I flags.
+        dnl Boost headers use 0 as a null pointer. A Homebrew prefix is not
+        dnl a compiler default, so it can be a system include and the warning
+        dnl stays on AbiWord sources. -isystem on /usr/include or the MinGW
+        dnl sysroot makes include_next miss stdlib.h, so those stay -I.
         boost_cppflags_rewritten=
         for boost_flag in $BOOST_CPPFLAGS; do
           case $boost_flag in
-            -I/usr/include|-I/usr/include/|-I/usr/local/include|-I/usr/local/include/)
-              boost_cppflags_rewritten="$boost_cppflags_rewritten $boost_flag"
-              ;;
-            -I*)
+            -I/opt/*|-I/home/linuxbrew/*|-I*/homebrew/*)
               boost_cppflags_rewritten="$boost_cppflags_rewritten -isystem ${boost_flag#-I}"
               ;;
             *)

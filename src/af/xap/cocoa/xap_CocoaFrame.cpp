@@ -47,6 +47,7 @@
 #include "gr_CocoaGraphics.h"
 #include "gr_Painter.h"
 #include "gr_CoreGraphicsUtils.h"
+#include "xap_Dlg_Zoom.h"
 
 
 @implementation XAP_CocoaNSView
@@ -355,6 +356,25 @@
 		scrollBy(AV_SCROLLCMD_LINEUP, deltaY);
 	else if (deltaY < 0)
 		scrollBy(AV_SCROLLCMD_LINEDOWN, deltaY);
+}
+
+- (void)magnifyWithEvent:(NSEvent *)theEvent
+{
+	if (!m_pFrame)
+		return;
+	double factor = 1.0 + [theEvent magnification];
+	if (factor < 0.1)
+		factor = 0.1;
+	UT_uint32 current = m_pFrame->getZoomPercentage();
+	UT_uint32 next = static_cast<UT_uint32>(current * factor + 0.5);
+	if (next < XAP_DLG_ZOOM_MINIMUM_ZOOM)
+		next = XAP_DLG_ZOOM_MINIMUM_ZOOM;
+	if (next > XAP_DLG_ZOOM_MAXIMUM_ZOOM)
+		next = XAP_DLG_ZOOM_MAXIMUM_ZOOM;
+	if (next == current)
+		return;
+	m_pFrame->setZoomType(XAP_Frame::z_PERCENT);
+	m_pFrame->quickZoom(next);
 }
 
 @end
