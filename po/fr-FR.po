@@ -1247,6 +1247,9 @@ msgid ""
 "Please download and install it from http://www.microsoft.com/en-us/download/"
 "details.aspx?id=4237"
 msgstr ""
+"AbiWord a besoin du fichier %s.dll\n"
+"Veuillez le télécharger et l'installer depuis http://www.microsoft.com/en-us/"
+"download/details.aspx?id=4237"
 
 #. MENU_STATUSLINE_TOOLS_REVISIONS_ACCEPT_REVISION
 #: po/tmp/ap_String_Id.h

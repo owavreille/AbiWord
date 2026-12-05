@@ -40,6 +40,10 @@
 #include <gtk/gtk.h>
 #endif
 
+#if !defined(TOOLKIT_WIN) && defined(HAVE_LIBSECRET)
+#include <libsecret/secret.h>
+#endif
+
 #ifdef TOOLKIT_WIN
 #include <windows.h>
 #include <wincrypt.h>
@@ -266,6 +270,78 @@ std::string unprotect_api_key(const std::string & stored, bool & wasPlaintext)
 	FreeLibrary(crypt32);
 	return plain;
 }
+#elif defined(HAVE_LIBSECRET)
+const char * LIBSECRET_MARKER = "libsecret:";
+
+const SecretSchema * llm_secret_schema()
+{
+	static SecretSchema schema;
+	static bool initialized = false;
+	if (!initialized)
+	{
+		std::memset(&schema, 0, sizeof(schema));
+		schema.name = "com.abisource.AbiWord.LLM";
+		schema.flags = SECRET_SCHEMA_NONE;
+		schema.attributes[0].name = "key";
+		schema.attributes[0].type = SECRET_SCHEMA_ATTRIBUTE_STRING;
+		initialized = true;
+	}
+	return &schema;
+}
+
+bool store_secret_api_key(const std::string & plain)
+{
+	GError * err = nullptr;
+	if (plain.empty())
+	{
+		secret_password_clear_sync(
+			llm_secret_schema(), nullptr, &err,
+			"key", KEY_API,
+			nullptr);
+		if (err)
+			g_error_free(err);
+		return true;
+	}
+	const gboolean ok = secret_password_store_sync(
+		llm_secret_schema(),
+		SECRET_COLLECTION_DEFAULT,
+		"AbiWord LLM API Key",
+		plain.c_str(),
+		nullptr,
+		&err,
+		"key", KEY_API,
+		nullptr);
+	if (err)
+	{
+		g_error_free(err);
+		return false;
+	}
+	return ok != FALSE;
+}
+
+bool lookup_secret_api_key(std::string & out)
+{
+	GError * err = nullptr;
+	gchar * pw = secret_password_lookup_sync(
+		llm_secret_schema(), nullptr, &err,
+		"key", KEY_API,
+		nullptr);
+	if (err)
+	{
+		g_error_free(err);
+		return false;
+	}
+	if (pw)
+	{
+		out.assign(pw);
+		secret_password_free(pw);
+	}
+	else
+	{
+		out.clear();
+	}
+	return true;
+}
 #endif
 
 ABI_LLM_Settings load_settings()
@@ -289,6 +365,22 @@ ABI_LLM_Settings load_settings()
 				root->savePrefsFile();
 		}
 	}
+#elif defined(HAVE_LIBSECRET)
+	if (storedKey == LIBSECRET_MARKER || storedKey.empty())
+	{
+		lookup_secret_api_key(settings.apiKey);
+	}
+	else
+	{
+		// Transparently migrate legacy plaintext API key into the system keyring.
+		settings.apiKey = storedKey;
+		if (prefs && store_secret_api_key(settings.apiKey))
+		{
+			prefs->setValue(KEY_API, LIBSECRET_MARKER);
+			if (XAP_Prefs * root = XAP_App::getApp()->getPrefs())
+				root->savePrefsFile();
+		}
+	}
 #else
 	settings.apiKey = storedKey;
 #endif
@@ -308,6 +400,20 @@ void save_settings(const ABI_LLM_Settings & settings)
 	prefs->setValue(KEY_MODEL, settings.model);
 #ifdef TOOLKIT_WIN
 	prefs->setValue(KEY_API, protect_api_key(settings.apiKey));
+#elif defined(HAVE_LIBSECRET)
+	if (settings.apiKey.empty())
+	{
+		store_secret_api_key(std::string());
+		prefs->setValue(KEY_API, std::string());
+	}
+	else if (store_secret_api_key(settings.apiKey))
+	{
+		prefs->setValue(KEY_API, LIBSECRET_MARKER);
+	}
+	else
+	{
+		prefs->setValue(KEY_API, settings.apiKey);
+	}
 #else
 	prefs->setValue(KEY_API, settings.apiKey);
 #endif
