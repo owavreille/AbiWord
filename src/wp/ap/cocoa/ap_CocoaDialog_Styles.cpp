@@ -28,6 +28,7 @@
 #include "ut_debugmsg.h"
 
 #include "xap_CocoaDialog_Utilities.h"
+#include "xap_Frame.h"
 
 #include "xap_App.h"
 #include "xap_CocoaApp.h"
@@ -379,6 +380,15 @@ void AP_CocoaDialog_Styles::event_Modify_OK(void)
 /*!
  * fill the properties vector with the values the given style.
  */
+static void s_stylesTell(XAP_Frame * frame, const char * message)
+{
+	if (!frame)
+		return;
+	frame->showMessageBox(message && message[0] ? message : "",
+		XAP_Dialog_MessageBox::b_O,
+		XAP_Dialog_MessageBox::a_OK);
+}
+
 void AP_CocoaDialog_Styles::new_styleName(void)
 {
 	static char message[200];
@@ -388,25 +398,21 @@ void AP_CocoaDialog_Styles::new_styleName(void)
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Styles_DefNone, label);
 	if(psz && (label == psz))
 	{
-			// TODO: do a real error dialog
 		std::string label1, label2;
 		pSS->getValueUTF8(AP_STRING_ID_DLG_Styles_ErrNotTitle1, label1);
 		pSS->getValueUTF8(AP_STRING_ID_DLG_Styles_ErrNotTitle2, label2);
 		snprintf(message, sizeof(message), "%s%s%s", label1.c_str(), psz, label2.c_str());
-		//FIXME
-		//messageBoxOK((const char *) message);
+		s_stylesTell(getFrame(), message);
 		return;
 	}
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Styles_DefCurrent, label);
 	if(psz && (label == psz))
 	{
-			// TODO: do a real error dialog
 		std::string label1, label2;
 		pSS->getValueUTF8(AP_STRING_ID_DLG_Styles_ErrNotTitle1, label1);
 		pSS->getValueUTF8(AP_STRING_ID_DLG_Styles_ErrNotTitle2, label2);
 		snprintf(message, sizeof(message), "%s%s%s", label1.c_str(), psz, label2.c_str());
-		//FIXME
-		//messageBoxOK((const char *) message);
+		s_stylesTell(getFrame(), message);
 		return;
 	}
 
@@ -564,7 +570,8 @@ void AP_CocoaDialog_Styles::event_ModifyClicked(void)
 	
 	if (!pStyle)
 	{
-		// TODO: error message - nothing selected
+		const XAP_StringSet * pSS = m_pApp->getStringSet();
+		s_stylesTell(getFrame(), pSS->getValue(AP_STRING_ID_DLG_Styles_ErrNoStyle));
 		return;
 	}
 //
@@ -585,7 +592,7 @@ void AP_CocoaDialog_Styles::event_ModifyClicked(void)
 
 void  AP_CocoaDialog_Styles::setModifyDescription( const char * desc)
 {
-	[m_dlg setStyleDescription:[NSString stringWithUTF8String:desc]];
+	[m_dlg setStyleDescription:[NSString stringWithUTF8String:(desc ? desc : "")]];
 }
 
 bool  AP_CocoaDialog_Styles::_populateModify(void)
@@ -602,8 +609,7 @@ bool  AP_CocoaDialog_Styles::_populateModify(void)
 		szCurrentStyle= getCurrentStyle();
 		if(!szCurrentStyle)
 		{
-			// TODO: change me to use a real messagebox
-			//messageBoxOK( pSS->getValue(AP_STRING_ID_DLG_Styles_ErrNoStyle));
+			s_stylesTell(getFrame(), pSS->getValue(AP_STRING_ID_DLG_Styles_ErrNoStyle));
 			m_answer = AP_Dialog_Styles::a_CANCEL;
 			return false;
 		}
@@ -628,8 +634,7 @@ bool  AP_CocoaDialog_Styles::_populateModify(void)
 			getDoc()->getStyle(szCurrentStyle,&pStyle);
 		if(!pStyle)
 		{
-			// TODO: do a real error dialog
-//			messageBoxOK( pSS->getValue(AP_STRING_ID_DLG_Styles_ErrStyleNot));
+			s_stylesTell(getFrame(), pSS->getValue(AP_STRING_ID_DLG_Styles_ErrStyleNot));
 			m_answer = AP_Dialog_Styles::a_CANCEL;
 			return false;
 		}

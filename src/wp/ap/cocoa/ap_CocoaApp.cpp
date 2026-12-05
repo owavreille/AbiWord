@@ -532,6 +532,17 @@ static const char * aszFormatsAccepted[] = { XAP_CocoaClipboard::XAP_CLIPBOARD_R
   paste from the system clipboard using the best-for-us format
   that is present.  try to get the content in the order listed.
 */
+/* Pasteboard bytes are not C strings. Stop at a NUL without reading past iLen. */
+static UT_uint32 s_clipboardTextLength(const unsigned char * data, UT_uint32 len)
+{
+	if (!data || len == 0)
+		return 0;
+	const void * end = memchr(data, '\0', len);
+	if (!end)
+		return len;
+	return static_cast<UT_uint32>(static_cast<const unsigned char *>(end) - data);
+}
+
 // FIXME: this code is butt ugly.
 void AP_CocoaApp::pasteFromClipboard(PD_DocumentRange * pDocRange, bool /*bUseClipboard*/,
 									bool bHonorFormatting)
@@ -561,7 +572,7 @@ void AP_CocoaApp::pasteFromClipboard(PD_DocumentRange * pDocRange, bool /*bUseCl
 	
     if (strcmp(szFormatFound, XAP_CocoaClipboard::XAP_CLIPBOARD_RTF) == 0)
     {
-		iLen = UT_MIN(iLen,strlen((const char *)pData));
+		iLen = s_clipboardTextLength(pData, iLen);
 		UT_DEBUGMSG(("PasteFromClipboard: pasting %d bytes in format [%s].\n",iLen,szFormatFound));
 
 		IE_Imp_RTF * pImpRTF = new IE_Imp_RTF(pDocRange->m_pDoc);
@@ -571,7 +582,7 @@ void AP_CocoaApp::pasteFromClipboard(PD_DocumentRange * pDocRange, bool /*bUseCl
 	else if (   (strcmp(szFormatFound, XAP_CocoaClipboard::XAP_CLIPBOARD_TEXTPLAIN_8BIT) == 0)
 		   || (strcmp(szFormatFound, XAP_CocoaClipboard::XAP_CLIPBOARD_STRING) == 0))
     {
-		iLen = UT_MIN(iLen,strlen((const char *)pData));
+		iLen = s_clipboardTextLength(pData, iLen);
 		UT_DEBUGMSG(("PasteFromClipboard: pasting %d bytes in format [%s].\n",iLen,szFormatFound));
 
 		IE_Imp_Text * pImpText = new IE_Imp_Text(pDocRange->m_pDoc);
@@ -596,6 +607,7 @@ void AP_CocoaApp::pasteFromClipboard(PD_DocumentRange * pDocRange, bool /*bUseCl
 		  {
 			  UT_DEBUGMSG(("DOM: could not construct importer (%d)\n", 
 						   error));
+			  FREEP(pData);
 			  return;
 		  }
 		  
@@ -604,10 +616,16 @@ void AP_CocoaApp::pasteFromClipboard(PD_DocumentRange * pDocRange, bool /*bUseCl
 		  {
 			  UT_DEBUGMSG(("DOM: could not import graphic (%d)\n", error));
 			  DELETEP(pIEG);
+			  FREEP(pData);
 			  return;
 		  }
 		  
 		  bytes = nullptr;
+		  if (!pFrame || !pFrame->getCurrentView()) {
+			  DELETEP(pIEG);
+			  FREEP(pData);
+			  return;
+		  }
 		  FV_View * pView = static_cast<FV_View*>(pFrame->getCurrentView());
 		  
 		  UT_UTF8String newName = UT_UTF8String_sprintf ( "paste_image_%d", UT_newNumber() ) ;
@@ -618,6 +636,7 @@ void AP_CocoaApp::pasteFromClipboard(PD_DocumentRange * pDocRange, bool /*bUseCl
 		  if (error)
 		  {
 			  UT_DEBUGMSG(("DOM: could not insert graphic (%d)\n", error));
+			  FREEP(pData);
 			  return;
 		  }
 	}

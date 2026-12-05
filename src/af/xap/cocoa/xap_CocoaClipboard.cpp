@@ -76,8 +76,12 @@ bool XAP_CocoaClipboard::getClipboardData(const char** formatAccepted, void ** p
 		if (pbType) {
 			NSData* data = [pb dataForType:pbType];
 			if (data) {
-				*pLen = [data length];
+				*pLen = static_cast<UT_uint32>([data length]);
+				if (*pLen == 0)
+					return false;
 				*ppData = g_try_malloc(*pLen);
+				if (!*ppData)
+					return false;
 				memcpy(*ppData, [data bytes], *pLen);
 				*szFormatFound = *current;
 				return true;
@@ -139,7 +143,8 @@ NSString *XAP_CocoaClipboard::_abi2ns_cbType(const char *cbType)
 	if (strcmp(cbType, XAP_CLIPBOARD_RTF) == 0) {
 		pbType = NSPasteboardTypeRTF;
 	}
-	else if (strcmp(cbType, XAP_CLIPBOARD_TEXTPLAIN_8BIT) == 0) {
+	else if (strcmp(cbType, XAP_CLIPBOARD_TEXTPLAIN_8BIT) == 0
+			|| strcmp(cbType, XAP_CLIPBOARD_STRING) == 0) {
 		pbType = NSPasteboardTypeString;
 	}
 	else if (strcmp(cbType, XAP_CLIPBOARD_IMAGE) == 0) {
