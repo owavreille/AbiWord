@@ -104,12 +104,11 @@ private:
     GsfInfile* m_pGsfInfile;
     ODi_Office_Styles* m_pStyles;
     ODi_Abi_Data& m_rAbiData;
+    ODi_ElementStack* m_pElementStack;
     ODi_FontFaceDecls m_fontFaceDecls;
 
     // Used by the current listener state to signal state changes, etc.
     ODi_ListenerStateAction m_stateAction;
-
-    ODi_ElementStack* m_pElementStack;
 
     enum ODi_StreamListenerAction {
         ODI_NONE,
