@@ -166,7 +166,7 @@ void AP_CocoaDialog_FormatFrame::_populateWindowData(void)
 
 		float bca = m_borderColor.m_bIsTransparent ? 0.0f : 1.0f;
 
-		[m_dlg setBorderColor:[NSColor colorWithCalibratedRed:bcr green:bcg blue:bcb alpha:bca]];
+		[m_dlg setBorderColor:[NSColor colorWithSRGBRed:bcr green:bcg blue:bcb alpha:bca]];
 
 		int bsr = getRightToggled()  ? NSControlStateValueOn : NSControlStateValueOff;
 		int bsl = getLeftToggled()   ? NSControlStateValueOn : NSControlStateValueOff;
@@ -187,7 +187,7 @@ void AP_CocoaDialog_FormatFrame::_populateWindowData(void)
 
 		value = borderThicknessRight();
 
-		[m_dlg  setRightBorderState:bsr borderColor:[NSColor colorWithCalibratedRed:bcr green:bcg blue:bcb alpha:bca] borderThickness:thickness stepperValue:value];
+		[m_dlg  setRightBorderState:bsr borderColor:[NSColor colorWithSRGBRed:bcr green:bcg blue:bcb alpha:bca] borderThickness:thickness stepperValue:value];
 
 		bcr = static_cast<float>(borderColorLeft().m_red) / 255.0f;
 		bcg = static_cast<float>(borderColorLeft().m_grn) / 255.0f;
@@ -199,7 +199,7 @@ void AP_CocoaDialog_FormatFrame::_populateWindowData(void)
 
 		value = borderThicknessLeft();
 
-		[m_dlg   setLeftBorderState:bsl borderColor:[NSColor colorWithCalibratedRed:bcr green:bcg blue:bcb alpha:bca] borderThickness:thickness stepperValue:value];
+		[m_dlg   setLeftBorderState:bsl borderColor:[NSColor colorWithSRGBRed:bcr green:bcg blue:bcb alpha:bca] borderThickness:thickness stepperValue:value];
 
 		bcr = static_cast<float>(borderColorTop().m_red) / 255.0f;
 		bcg = static_cast<float>(borderColorTop().m_grn) / 255.0f;
@@ -211,7 +211,7 @@ void AP_CocoaDialog_FormatFrame::_populateWindowData(void)
 
 		value = borderThicknessTop();
 
-		[m_dlg    setTopBorderState:bst borderColor:[NSColor colorWithCalibratedRed:bcr green:bcg blue:bcb alpha:bca] borderThickness:thickness stepperValue:value];
+		[m_dlg    setTopBorderState:bst borderColor:[NSColor colorWithSRGBRed:bcr green:bcg blue:bcb alpha:bca] borderThickness:thickness stepperValue:value];
 
 		bcr = static_cast<float>(borderColorBottom().m_red) / 255.0f;
 		bcg = static_cast<float>(borderColorBottom().m_grn) / 255.0f;
@@ -223,7 +223,7 @@ void AP_CocoaDialog_FormatFrame::_populateWindowData(void)
 
 		value = borderThicknessBottom();
 
-		[m_dlg setBottomBorderState:bsb borderColor:[NSColor colorWithCalibratedRed:bcr green:bcg blue:bcb alpha:bca] borderThickness:thickness stepperValue:value];
+		[m_dlg setBottomBorderState:bsb borderColor:[NSColor colorWithSRGBRed:bcr green:bcg blue:bcb alpha:bca] borderThickness:thickness stepperValue:value];
 
 		bcr = static_cast<float>(backgroundColor().m_red) / 255.0f;
 		bcg = static_cast<float>(backgroundColor().m_grn) / 255.0f;
@@ -231,7 +231,7 @@ void AP_CocoaDialog_FormatFrame::_populateWindowData(void)
 
 		bca = backgroundColor().m_bIsTransparent ? 0.0f : 1.0f;
 
-		[m_dlg setBackgroundColor:[NSColor colorWithCalibratedRed:bcr green:bcg blue:bcb alpha:bca]];
+		[m_dlg setBackgroundColor:[NSColor colorWithSRGBRed:bcr green:bcg blue:bcb alpha:bca]];
 
 		[m_dlg setWrapState:(getWrapping() ? NSControlStateValueOn : NSControlStateValueOff)];
 

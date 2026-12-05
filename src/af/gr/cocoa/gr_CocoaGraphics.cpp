@@ -776,7 +776,7 @@ NSColor* GR_CocoaGraphics::_utRGBColorToNSColor(const UT_RGBColor& clr)
     g = (CGFloat)clr.m_grn / 255.0f;
     b = (CGFloat)clr.m_blu / 255.0f;
     UT_DEBUGMSG(("converting color r=%lf, g=%lf, b=%lf from %d, %d, %d\n", r, g, b, clr.m_red, clr.m_grn, clr.m_blu));
-    NSColor* c = [NSColor colorWithDeviceRed:r green:g blue:b alpha:1.0 /*(clr.m_bIsTransparent ? 0.0 : 1.0)*/];
+    NSColor* c = [NSColor colorWithSRGBRed:r green:g blue:b alpha:1.0 /*(clr.m_bIsTransparent ? 0.0 : 1.0)*/];
     return c;
 }
 
@@ -1548,7 +1548,7 @@ void GR_CocoaGraphics::_utNSColorToRGBColor(NSColor* c, UT_RGBColor& clr)
 
         clr.setPattern(new GR_CocoaPatternImpl(img));
     } else {
-        NSColor * rgb = [c colorUsingColorSpace:[NSColorSpace deviceRGBColorSpace]];
+        NSColor * rgb = [c colorUsingColorSpace:[NSColorSpace sRGBColorSpace]];
         CGFloat r = 0, g = 0, b = 0, a = 0;
         if (rgb)
             [rgb getRed:&r green:&g blue:&b alpha:&a];

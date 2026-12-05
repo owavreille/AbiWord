@@ -1975,7 +1975,7 @@ static XAP_CocoaToolPalette * s_instance = nil;
 				float b = static_cast<float>(rgb.m_blu) / 255;
 				float a = 1;
 
-				[oColor_FG setColor:[NSColor colorWithDeviceRed:r green:g blue:b alpha:a]];
+				[oColor_FG setColor:[NSColor colorWithSRGBRed:r green:g blue:b alpha:a]];
 			}
 			else
 			{
@@ -1993,7 +1993,7 @@ static XAP_CocoaToolPalette * s_instance = nil;
 				float b = 1;
 				float a = 0;
 
-				[oColor_BG setColor:[NSColor colorWithDeviceRed:r green:g blue:b alpha:a]];
+				[oColor_BG setColor:[NSColor colorWithSRGBRed:r green:g blue:b alpha:a]];
 			}
 			else
 			{
@@ -2012,7 +2012,7 @@ static XAP_CocoaToolPalette * s_instance = nil;
 					float b = static_cast<float>(rgb.m_blu) / 255;
 					float a = 1;
 
-					[oColor_BG setColor:[NSColor colorWithDeviceRed:r green:g blue:b alpha:a]];
+					[oColor_BG setColor:[NSColor colorWithSRGBRed:r green:g blue:b alpha:a]];
 				}
 				else
 				{

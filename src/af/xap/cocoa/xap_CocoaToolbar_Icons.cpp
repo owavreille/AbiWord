@@ -89,7 +89,7 @@ static NSPoint s_ButtonMenuPoint[3] = {
 {
 	if ([self state] == NSControlStateValueOn)
 	{
-		[[NSColor colorWithCalibratedWhite:0.0f alpha:0.25] set];
+		[[NSColor colorWithWhite:0.0f alpha:0.25] set];
 
 		NSBezierPath * path = [NSBezierPath bezierPath];
 

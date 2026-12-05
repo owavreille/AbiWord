@@ -138,7 +138,7 @@ void AP_CocoaDialog_Background::runModal(XAP_Frame * /*pFrame*/)
 			b = c.m_blu / 255.0f;
 			a = 1;
 		}
-	[oColorWell setColor:[NSColor colorWithDeviceRed:r green:g blue:b alpha:a]];
+	[oColorWell setColor:[NSColor colorWithSRGBRed:r green:g blue:b alpha:a]];
 
 	if ([[NSColorPanel sharedColorPanel] isVisible])
 		{
@@ -164,7 +164,7 @@ void AP_CocoaDialog_Background::runModal(XAP_Frame * /*pFrame*/)
 	float b = 1;
 	float a = 0;
 
-	[oColorWell setColor:[NSColor colorWithDeviceRed:r green:g blue:b alpha:a]];
+	[oColorWell setColor:[NSColor colorWithSRGBRed:r green:g blue:b alpha:a]];
 
 	if (_xap)
 		_xap->setColor(nullptr);
