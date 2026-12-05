@@ -581,24 +581,43 @@ void GR_CocoaGraphics::_drawSpacedTextLine(CTLineRef ctLine,
     CGFloat x, CGFloat y, int length,
     int* charWidths)
 {
-    CFArrayRef glyphRuns = ::CTLineGetGlyphRuns(ctLine);
-    // NSLog(@"drawSpacedLine: glyphCount %ld, run count %lu, {%lf, %lf}", (long)::CTLineGetGlyphCount(ctLine), [(id)glyphRuns count], x, y);
-    CFIndex runIndex = 0;
-    for (int i = 0; i < length;) {
+    /* Each AbiWord width belongs to one character. A ligature, or a run
+     * whose glyphs are not stored inline, must not index that array.
+     */
+    CFArrayRef glyphRuns = ctLine ? ::CTLineGetGlyphRuns(ctLine) : nullptr;
+    const CFIndex runCount = glyphRuns ? ::CFArrayGetCount(glyphRuns) : 0;
+    if (!charWidths || length <= 0 || !m_fontForGraphics || runCount == 0
+        || ::CTLineGetGlyphCount(ctLine) != length) {
+        _drawTextLine(ctLine, x, y);
+        return;
+    }
+
+    int i = 0;
+    for (CFIndex runIndex = 0; runIndex < runCount; ++runIndex) {
         CTRunRef currentRun = (CTRunRef)::CFArrayGetValueAtIndex(glyphRuns, runIndex);
-        UT_ASSERT(currentRun != nullptr);
-        CFIndex runGlyphCount = ::CTRunGetGlyphCount(currentRun);
-        runIndex++;
-        CFIndex indexInRun = 0;
+        if (!currentRun)
+            break;
+        const CFIndex runGlyphCount = ::CTRunGetGlyphCount(currentRun);
+        if (runGlyphCount <= 0)
+            continue;
+        if (i + static_cast<int>(runGlyphCount) > length)
+            break;
+
         const CGGlyph* glyphs = ::CTRunGetGlyphsPtr(currentRun);
+        std::unique_ptr<CGGlyph[]> ownedGlyphs;
+        if (!glyphs) {
+            ownedGlyphs.reset(new CGGlyph[runGlyphCount]);
+            ::CTRunGetGlyphs(currentRun, CFRangeMake(0, runGlyphCount), ownedGlyphs.get());
+            glyphs = ownedGlyphs.get();
+        }
 
         std::unique_ptr<CGPoint[]> points(new CGPoint[runGlyphCount]);
-        for (int inRun = 0; inRun < runGlyphCount; inRun++) {
-            points[inRun] = ::NSMakePoint(x, y);
-            x += TDUX(charWidths[i + inRun]);
+        for (CFIndex inRun = 0; inRun < runGlyphCount; ++inRun) {
+            points[inRun] = ::CGPointMake(x, y);
+            x += TDUX(charWidths[i + static_cast<int>(inRun)]);
         }
-        ::CTFontDrawGlyphs((CTFontRef)m_fontForGraphics, glyphs + indexInRun, points.get(), runGlyphCount, m_CGContext);
-        i += runGlyphCount;
+        ::CTFontDrawGlyphs((CTFontRef)m_fontForGraphics, glyphs, points.get(), runGlyphCount, m_CGContext);
+        i += static_cast<int>(runGlyphCount);
     }
 }
 
@@ -614,17 +633,27 @@ void GR_CocoaGraphics::drawChars(const UT_UCS4Char* pChars, int iCharOffset,
     const UT_UCS4Char* begin = pChars + iCharOffset;
 
     NSFont* font = m_fontForGraphics;
-    NSDictionary* attributes = [NSDictionary dictionaryWithObject:font forKey:NSFontAttributeName];
+    if (!font || iLength <= 0)
+        return;
+
+    NSMutableDictionary* attributes = [NSMutableDictionary dictionaryWithObject:font forKey:NSFontAttributeName];
+    /* Per-character widths assume one glyph per character. */
+    if (pCharWidths)
+        [attributes setObject:@0 forKey:(__bridge NSString*)kCTLigatureAttributeName];
     NSString* string = [[NSString alloc]
         initWithBytes:(void*)begin
                length:(NSUInteger)iLength * sizeof(UT_UCS4Char)
              encoding:NSUTF32LittleEndianStringEncoding];
+    if (!string)
+        return;
     // NSLog(@"drawChars string=%@ font=%@", string, font);
     NSAttributedString* attrString = [[NSAttributedString alloc]
         initWithString:string
             attributes:attributes];
 
     CTLineRef ctLine = ::CTLineCreateWithAttributedString((CFAttributedStringRef)attrString);
+    if (!ctLine)
+        return;
 
     GR_CGStateSave state(m_CGContext);
     ::CGContextSetShouldAntialias(m_CGContext, true);
