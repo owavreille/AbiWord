@@ -29,6 +29,7 @@
 #include "ev_EditBinding.h"
 #include "ev_EditEventMapper.h"
 #include "gr_CocoaGraphics.h"
+#include "xap_App.h"
 #include "xav_View.h"
 
 EV_CocoaMouse::EV_CocoaMouse(EV_EditEventMapper * pEEM)
@@ -109,19 +110,17 @@ void EV_CocoaMouse::mouseClick(AV_View* pView, NSEvent* e, NSView *hitView)
 	state = _convertModifierState ([e modifierFlags], rightBtn);
 	emb = _convertMouseButton ([e buttonNumber], rightBtn);
 
+	NSInteger clicks = 1;
 	NSEventType evtType = [e type];
 	switch (evtType) {
 	case NSEventTypeLeftMouseDown:
 	case NSEventTypeRightMouseDown:
 	case NSEventTypeOtherMouseDown:
-		switch ([e clickCount]) {
-		case 1:
-			mop = EV_EMO_SINGLECLICK;
-			break;
-		default:	/* in case of triple click */
-			mop = EV_EMO_DOUBLECLICK;
-			break;
-		}
+		clicks = [e clickCount];
+		/* A third click selects the line, a fourth the paragraph.
+		 * The binding table only has single and double columns.
+		 */
+		mop = (clicks <= 1) ? EV_EMO_SINGLECLICK : EV_EMO_DOUBLECLICK;
 		break;
 	default:
 		// TODO decide something better to do here....
@@ -135,8 +134,21 @@ void EV_CocoaMouse::mouseClick(AV_View* pView, NSEvent* e, NSView *hitView)
 		pt.y = [hitView bounds].size.height - pt.y;
 	}
 	UT_DEBUGMSG(("Mouse click at x=%f y=%f\n", pt.x, pt.y));
-	emc = pView->getMouseContext(static_cast<UT_sint32>(pG->tluD(pt.x)), 
-										static_cast<UT_sint32>(pG->tluD(pt.y)));
+	UT_sint32 xLayout = static_cast<UT_sint32>(pG->tluD(pt.x));
+	UT_sint32 yLayout = static_cast<UT_sint32>(pG->tluD(pt.y));
+	emc = pView->getMouseContext(xLayout, yLayout);
+
+	if (clicks >= 3 && emb == EV_EMB_BUTTON1 && emc == EV_EMC_TEXT) {
+		const char * name = (clicks >= 4) ? "selectBlock" : "selectLine";
+		EV_EditMethodContainer * container = XAP_App::getApp()->getEditMethodContainer();
+		EV_EditMethod * line = container ? container->findEditMethodByName(name) : nullptr;
+		if (line) {
+			m_clickState = EV_EMO_DOUBLECLICK;
+			m_contextState = emc;
+			invokeMouseMethod(pView, line, xLayout, yLayout);
+			return;
+		}
+	}
 	
 	m_clickState = mop;					// remember which type of click
 	m_contextState = emc;				// remember context of click
