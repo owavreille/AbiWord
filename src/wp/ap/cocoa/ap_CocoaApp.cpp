@@ -358,8 +358,12 @@ bool AP_CocoaApp::initialize(void)
 		UT_ASSERT(pBuiltinStringSet);
 		m_pStringSet = pBuiltinStringSet;
 
+		/* useenvlocale keeps the interface on the macOS language. A
+		 * StringSet saved on an earlier launch must not freeze it.
+		 */
+		bool followSystem = m_prefs && m_prefs->getUseEnvLocale();
 		std::string requested;
-		if (getPrefsValue(AP_PREF_KEY_StringSet, requested))
+		if (!followSystem && getPrefsValue(AP_PREF_KEY_StringSet, requested))
 			requested = s_normalizeAbiLocale(requested.c_str());
 		else
 			requested.clear();
@@ -375,12 +379,6 @@ bool AP_CocoaApp::initialize(void)
 			{
 				pDiskStringSet->setFallbackStringSet(m_pStringSet);
 				m_pStringSet = pDiskStringSet;
-				if (lang != requested && m_prefs)
-				{
-					XAP_PrefsScheme * scheme = m_prefs->getCurrentScheme();
-					if (scheme)
-						scheme->setValue(AP_PREF_KEY_StringSet, lang);
-				}
 				UT_DEBUGMSG(("Using StringSet [%s]\n", path.c_str()));
 			}
 			else
@@ -411,8 +409,11 @@ bool AP_CocoaApp::initialize(void)
     ///////////////////////////////////////////////////////////////////////
 
 	std::string menuLabelSetName;
-	if (getPrefsValue(AP_PREF_KEY_StringSet, menuLabelSetName) && !menuLabelSetName.empty()) {
+	bool followSystemMenu = m_prefs && m_prefs->getUseEnvLocale();
+	if (!followSystemMenu && getPrefsValue(AP_PREF_KEY_StringSet, menuLabelSetName) && !menuLabelSetName.empty()) {
 		;
+	} else if (m_pStringSet && m_pStringSet->getLanguageName() && m_pStringSet->getLanguageName()[0]) {
+		menuLabelSetName = m_pStringSet->getLanguageName();
 	} else {
 		menuLabelSetName = AP_PREF_DEFAULT_StringSet;
 	}

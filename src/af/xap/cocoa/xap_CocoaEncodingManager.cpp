@@ -26,9 +26,12 @@
 
 #include <glib.h>
 
+#import <Foundation/Foundation.h>
+
 #include "xap_CocoaEncodingManager.h"
 #include "ut_assert.h"
 #include "ut_debugmsg.h"
+#include "ut_locale.h"
 #include "ut_string.h"
 
 /* We source this file in order not to replace symbols in gnome-libs.
@@ -442,6 +445,55 @@ const char* XAP_CocoaEncodingManager::getLanguageISOTerritory() const
   return LanguageISOTerritory; 
 }
 
+/* Launch Services and a shell with LANG=C.UTF-8 do not carry the
+ * language chosen in System Settings. AppKit does.
+ */
+static bool s_localeIsNeutral(const char * locname)
+{
+	if (!locname || !locname[0])
+		return true;
+	if (strcmp(locname, "C") == 0 || strncmp(locname, "C.", 2) == 0)
+		return true;
+	if (strcmp(locname, "POSIX") == 0 || strncmp(locname, "POSIX.", 6) == 0)
+		return true;
+	return false;
+}
+
+static bool s_applySystemLanguage(void)
+{
+	static char langBuf[16];
+	static char terrBuf[8];
+	NSArray * preferred = [NSLocale preferredLanguages];
+	for (NSString * tag in preferred) {
+		if (![tag isKindOfClass:[NSString class]])
+			continue;
+		NSArray * parts = [tag componentsSeparatedByString:@"-"];
+		NSString * lang = [[parts firstObject] lowercaseString];
+		if ([lang length] < 2 || [lang isEqualToString:@"c"])
+			continue;
+		snprintf(langBuf, sizeof(langBuf), "%s", [lang UTF8String]);
+		LanguageISOName = langBuf;
+		LanguageISOTerritory = "";
+		NSString * terr = nil;
+		if ([parts count] >= 2 && [(NSString *)parts[1] length] == 2)
+			terr = [(NSString *)parts[1] uppercaseString];
+		else if ([parts count] >= 3 && [(NSString *)parts[2] length] == 2)
+			terr = [(NSString *)parts[2] uppercaseString];
+		if (!terr) {
+			const char * fallback = UT_getFallBackStringSetLocale(langBuf);
+			const char * dash = fallback ? strchr(fallback, '-') : nullptr;
+			if (dash && dash[1])
+				terr = [[NSString stringWithUTF8String:dash + 1] uppercaseString];
+		}
+		if ([terr length] == 2) {
+			snprintf(terrBuf, sizeof(terrBuf), "%s", [terr UTF8String]);
+			LanguageISOTerritory = terrBuf;
+		}
+		return true;
+	}
+	return false;
+}
+
 void  XAP_CocoaEncodingManager::initialize()
 {	
 	const GList* lst = g_i18n_get_language_list ("LANG");
@@ -453,9 +505,9 @@ void  XAP_CocoaEncodingManager::initialize()
 	LanguageISOName = "en";
 	LanguageISOTerritory = "US";
 	
-	if (!*locname || !strcmp(locname,"C"))
-	{ 	/* paranoic case - broken system */
-		; /*already initialized*/
+	if (s_localeIsNeutral(locname))
+	{
+		s_applySystemLanguage();
 	}
 	else
 	{
