@@ -1,12 +1,14 @@
-# AbiWord 3.1 pour Windows
+# AbiWord 3.1 pour Windows, Linux et Macos
 
-Portage non officiel d'AbiWord pour Windows 64 bits, y compris Windows 11.
+Portage non officiel d'AbiWord pour Windows 64 bits, y compris Windows 11, linux et MacOS.
 Le programme reste sous licence GPL-2.0-or-later. Le nom AbiWord appartient
 au projet d'origine, dont le site est [abisource.com](https://www.abisource.com/).
 
 Installateur Windows : [AbiWord 3.1 pour Windows](https://github.com/owavreille/AbiWord/releases/tag/v3.1-windows)
 
 Paquet Linux (`.deb` amd64) : [AbiWord 3.1 pour Linux](https://github.com/owavreille/AbiWord/releases/tag/v3.1-linux)
+
+Fichier Macos (`.dmg` arm64) : [AbiWord 3.1 pour Macos](https://github.com/owavreille/AbiWord/releases/tag/v3.1-macos)
 
 ## Version actuelle
 
@@ -52,9 +54,42 @@ L'import `.doc` lit ces documents par wv 1.2.9. Le plancher d'API reste celui de
 demande les droits d'administrateur parce qu'il copie les fichiers dans
 `Program Files`.
 
-La signature Authenticode de l'exécutable et de l'installateur peut être
-appliquée via un certificat PKCS#12 fourni par `WINDOWS_CERT_BASE64` et
-`WINDOWS_CERT_PASSWORD`, ou manuellement après construction.
+La signature Authenticode de l'exécutable et de l'installateur est appliquée
+par le job `package-windows` lorsque deux secrets d'Actions du dépôt sont
+définis. Sans eux, la construction continue et la ligne Signature du tableau
+reste « non signée ».
+
+Pour certifier les exécutables au prochain push sur `main` :
+
+1. Exporter le certificat de signature de code au format PKCS#12 (`.pfx`),
+   protégé par un mot de passe. Ce fichier et ce mot de passe restent hors
+   du dépôt.
+2. Encoder le PKCS#12 en base64. Les retours à la ligne sont acceptés :
+
+   ```sh
+   base64 < certificat.pfx
+   ```
+
+3. Ouvrir le dépôt sur GitHub, puis **Settings**, **Secrets and variables**,
+   **Actions**, **New repository secret**. Créer ces deux secrets au niveau
+   du dépôt :
+
+   | Nom | Valeur |
+   | --- | --- |
+   | `WINDOWS_CERT_BASE64` | le PKCS#12 encodé en base64 |
+   | `WINDOWS_CERT_PASSWORD` | le mot de passe du PKCS#12 |
+
+4. Pousser sur `main`, ou relancer le workflow
+   [CI / Builds multiplateformes](.github/workflows/ci.yml). Le job signe
+   lors d'un push ou d'une publication. Pendant une pull request, il laisse
+   les binaires tels quels.
+
+`packaging/windows/sign-windows.sh` décode le certificat dans un fichier
+temporaire, signe `abiword.exe` et les DLL du dossier de distribution, puis
+l'installateur NSIS. La signature est Authenticode SHA-256, horodatée, puis
+vérifiée. Quand elle est acceptée, la publication réécrit la ligne Signature
+en « Authenticode SHA-256, horodatée ». L'image disque macOS est assemblée
+à part, par `packaging/macos/build-dmg.sh`.
 
 L'installateur Windows est construit depuis ce dépôt par le workflow
 public [CI / Builds multiplateformes](.github/workflows/ci.yml),
