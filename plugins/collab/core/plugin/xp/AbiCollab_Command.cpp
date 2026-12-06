@@ -29,13 +29,9 @@
 #include "xap_App.h"
 #include "xap_Frame.h"
 
-#ifndef _WIN32
+#if defined(TOOLKIT_GTK_ALL)
 #include "ap_UnixApp.h"
 #include "ap_UnixFrame.h"
-
-#else
-// any windows stuff needed here?
-
 #endif
 #include "gr_DrawArgs.h"
 

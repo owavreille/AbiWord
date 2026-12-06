@@ -29,6 +29,7 @@
 #else
 # include <asio.hpp>
 #endif
+#include "asio_compat.h"
 
 #include <sync/xp/Synchronizer.h>
 #include "Session.h"

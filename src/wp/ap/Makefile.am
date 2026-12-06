@@ -477,6 +477,7 @@ libap_la_SOURCES += \
 	cocoa/ap_CocoaDialog_Replace.cpp \
 	cocoa/ap_CocoaDialog_RDFEditor.h \
 	cocoa/ap_CocoaDialog_RDFEditor.cpp \
+	cocoa/ap_CocoaRDFSemanticItem.cpp \
 	cocoa/ap_CocoaDialog_RDFQuery.h \
 	cocoa/ap_CocoaDialog_RDFQuery.cpp \
 	cocoa/ap_CocoaDialog_SplitCells.h \
@@ -1396,6 +1397,7 @@ cocoa/ap_CocoaDialog_PageSetup.lo: AM_CXXFLAGS += -fobjc-arc
 cocoa/ap_CocoaDialog_Paragraph.lo: AM_CXXFLAGS += -fobjc-arc
 cocoa/ap_CocoaDialog_Replace.lo: AM_CXXFLAGS += -fobjc-arc
 cocoa/ap_CocoaDialog_RDFEditor.lo: AM_CXXFLAGS += -fobjc-arc
+cocoa/ap_CocoaRDFSemanticItem.lo: AM_CXXFLAGS += -fobjc-arc
 cocoa/ap_CocoaDialog_RDFQuery.lo: AM_CXXFLAGS += -fobjc-arc
 cocoa/ap_CocoaDialog_SplitCells.lo: AM_CXXFLAGS += -fobjc-arc
 cocoa/ap_CocoaDialog_Styles.lo: AM_CXXFLAGS += -fobjc-arc

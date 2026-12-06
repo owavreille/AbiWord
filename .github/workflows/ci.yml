@@ -260,7 +260,14 @@ jobs:
           ./configure \
             --prefix=/ \
             --with-boost="$BREW_PREFIX" \
-            --enable-plugins="opendocument openxml sdw llm"
+            --enable-plugins="opendocument openxml sdw collab epub llm" \
+            --enable-collab-backend-tcp \
+            --disable-collab-backend-service \
+            --disable-collab-backend-telepathy \
+            --disable-collab-backend-xmpp \
+            --disable-collab-backend-sugar \
+            --disable-collab-backend-sip \
+            --enable-clipart
           make -j"$(sysctl -n hw.ncpu)"
 
       - name: Lancer la suite Cocoa

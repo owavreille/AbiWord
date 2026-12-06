@@ -49,6 +49,13 @@ ui_win32 += \
 	dialogs/win/ap_Win32Res_DlgCollaborationShare.rc2
 endif
 
+if TOOLKIT_COCOA
+libcore_la_SOURCES += \
+	dialogs/cocoa/ap_CocoaDialog_Collaboration.cpp
+
+dialogs/cocoa/ap_CocoaDialog_Collaboration.lo: AM_CXXFLAGS += -x objective-c++ -fobjc-arc
+endif
+
 if TOOLKIT_GTK_ALL
 libcore_la_SOURCES += \
 	dialogs/unix/ap_UnixDialog_CollaborationAccounts.cpp \

@@ -42,12 +42,13 @@ flatpak
 Flatpak
 =======
 
-We support flatpak:
+The manifest follows the current Flatpak builder guide: pinned GNOME 51
+runtime, application id property, and a local directory source. Install the
+Flathub remote once, then build and install for the current user:
 
-To build:
-
-$ flatpak-builder --force-clean --repo=repo abiword flatpak/com.abisource.AbiWord.json
+$ flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+$ flatpak-builder --force-clean --user --install-deps-from=flathub --repo=repo --install /tmp/abiword-flatpak flatpak/com.abisource.AbiWord.json
 
 To run:
 
-$ flatpak-builder --run abiword flatpak/com.abisource.AbiWord.json abiword
+$ flatpak run com.abisource.AbiWord

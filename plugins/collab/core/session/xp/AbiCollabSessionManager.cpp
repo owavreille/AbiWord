@@ -25,6 +25,10 @@
 #include "config.h"
 #endif
 
+#if defined(TOOLKIT_COCOA)
+#include <CoreFoundation/CoreFoundation.h>
+#endif
+
 #include "ut_assert.h"
 #include "ut_debugmsg.h"
 #include "xap_App.h"
@@ -343,7 +347,7 @@ void AbiCollabSessionManager::loadProfile()
 	UT_DEBUGMSG(("AbiCollabSessionManager::loadProfile()\n"));
 
 	gchar *s = g_build_filename(XAP_App::getApp()->getUserPrivateDirectory(), 
-								"AbiCollab.Profile", (void*)0);
+								"AbiCollab.Profile", nullptr);
 	UT_UTF8String profile(s);
 	FREEP(s);
 
@@ -537,10 +541,11 @@ void AbiCollabSessionManager::storeProfile()
 			GsfOutput* out = UT_go_file_create (uri, &error);
 			if (out)
 			{
-				gsf_output_write(out, 
-							strlen(reinterpret_cast<const char*>(const_cast<const xmlChar*>(doc->content))), 
-							reinterpret_cast<const guint8*>(const_cast<const xmlChar*>(doc->content))
-						);
+				const xmlChar * content = xmlBufferContent(doc);
+				const int length = xmlBufferLength(doc);
+				if (content && length > 0)
+					gsf_output_write(out, static_cast<size_t>(length),
+							reinterpret_cast<const guint8 *>(content));
 				gsf_output_close(out);
 				g_object_unref(G_OBJECT(out));
 			}
@@ -1553,12 +1558,15 @@ void AbiCollabSessionManager::_deleteSession(AbiCollab* pSession)
 	UT_return_if_fail(pSession);
 	// wait for all async actions to complete
 	// TODO: some sort of feedback to the user would be nice
+#if defined(TOOLKIT_WIN)
 	bool caughtQuit = false;
 	while (m_asyncSessionOps[pSession] > 0)
 		caughtQuit |= _nullUpdate();
-#if defined(TOOLKIT_WIN)
 	if (caughtQuit)
 		PostQuitMessage(0);
+#else
+	while (m_asyncSessionOps[pSession] > 0)
+		_nullUpdate();
 #endif
 	DELETEP(pSession);
 }
@@ -1569,12 +1577,15 @@ void AbiCollabSessionManager::_deleteAccount(AccountHandler* pHandler)
 	UT_return_if_fail(pHandler);
 	// wait for all async actions to complete
 	// TODO: some sort of feedback to the user would be nice
+#if defined(TOOLKIT_WIN)
 	bool caughtQuit = false;
 	while (m_asyncAccountOps[pHandler] > 0)
 		caughtQuit |= _nullUpdate();
-#if defined(TOOLKIT_WIN)
 	if (caughtQuit)
 		PostQuitMessage(0);
+#else
+	while (m_asyncAccountOps[pHandler] > 0)
+		_nullUpdate();
 #endif
 	DELETEP(pHandler);
 }
@@ -1604,7 +1615,8 @@ bool AbiCollabSessionManager::_nullUpdate()
 		}
 		usleep(1000*10);
 #elif defined(TOOLKIT_COCOA)
-#warning _nullUpdate needs implementation for Cocoa
+	/* Let Boost.Asio finish the accept or connect that this wait is blocking on. */
+	CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.01, true);
 #else
 #error unknown platform
 #endif

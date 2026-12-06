@@ -89,7 +89,7 @@ ConnectResult TCPAccountHandler::connect()
 	UT_return_val_if_fail(!m_bConnected, CONNECT_ALREADY_CONNECTED);
 	UT_return_val_if_fail(!m_thread, CONNECT_INTERNAL_ERROR);
 	m_io_service.reset();
-	m_thread = new std::thread(boost::bind(&boost::asio::io_service::run, &m_io_service));
+	m_thread = new std::thread([this]() { m_io_service.run(); });
 
 	// set up the connection
 	if (getProperty("server") == "")
@@ -126,17 +126,31 @@ ConnectResult TCPAccountHandler::connect()
 		try
 		{
 			boost::asio::ip::tcp::resolver resolver(m_io_service);
+#if BOOST_VERSION >= 108700
+			const boost::asio::ip::tcp::resolver::results_type results =
+				resolver.resolve(getProperty("server"), getProperty("port"));
+#else
 			boost::asio::ip::tcp::resolver::query query(getProperty("server"), getProperty("port"));
-			boost::asio::ip::tcp::resolver::iterator iterator(resolver.resolve(query));
+			const boost::asio::ip::tcp::resolver::iterator results_begin = resolver.resolve(query);
+			const boost::asio::ip::tcp::resolver::iterator results_end;
+#endif
 
 			bool connected = false;
 			std::shared_ptr<Session> session_ptr(new Session(m_io_service, std::bind(&TCPAccountHandler::handleEvent, this, std::placeholders::_1)));
-			while (iterator != boost::asio::ip::tcp::resolver::iterator())
+#if BOOST_VERSION >= 108700
+			for (const boost::asio::ip::tcp::resolver::results_type::value_type & entry : results)
+#else
+			for (boost::asio::ip::tcp::resolver::iterator iterator = results_begin; iterator != results_end; ++iterator)
+#endif
 			{
 				try
 				{
 					UT_DEBUGMSG(("Attempting to connect...\n"));
+#if BOOST_VERSION >= 108700
+					session_ptr->connect(entry.endpoint());
+#else
 					session_ptr->connect(iterator);
+#endif
 					UT_DEBUGMSG(("Connected!\n"));
 					connected = true;
 					break;
@@ -148,7 +162,6 @@ ConnectResult TCPAccountHandler::connect()
 					// may have been opened by the connect() call.
 					try { session_ptr->getSocket().close(); } catch(...) {}
 				}
-				iterator++;
 			}
 
 			if (!connected)

@@ -51,6 +51,117 @@ static NSPoint s_ButtonMenuPoint[3] = {
 	{	23.0f,	26.0f	}
 };
 
+static void abiHslToRgb(float hue, float saturation, float lightness, float *red, float *green, float *blue);
+
+static BOOL xap_viewIsDark(NSView *view)
+{
+	NSAppearance *appearance = [view effectiveAppearance];
+	if (!appearance)
+		appearance = [NSApp effectiveAppearance];
+	NSAppearanceName match = [appearance bestMatchFromAppearancesWithNames:@[
+		NSAppearanceNameAqua, NSAppearanceNameDarkAqua]];
+	return [match isEqualToString:NSAppearanceNameDarkAqua];
+}
+
+/* The inactive icon keeps its silhouette. Saturation drops, and the
+ * lightness stays in a band that reads on a dark titlebar, below the
+ * colored active icon.
+ */
+static void xap_drawQuietIcon(NSImage *image, NSRect dest, NSView *view)
+{
+	const CGFloat scale = view.window ? view.window.backingScaleFactor : 2.0;
+	const NSInteger width = (NSInteger)(NSWidth(dest) * scale + 0.5);
+	const NSInteger height = (NSInteger)(NSHeight(dest) * scale + 0.5);
+	if (width < 1 || height < 1)
+		return;
+
+	NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:nullptr
+		pixelsWide:width pixelsHigh:height bitsPerSample:8 samplesPerPixel:4
+		hasAlpha:YES isPlanar:NO colorSpaceName:NSCalibratedRGBColorSpace
+		bytesPerRow:0 bitsPerPixel:0];
+	NSGraphicsContext *ctx = rep ? [NSGraphicsContext graphicsContextWithBitmapImageRep:rep] : nil;
+	if (!ctx) {
+		[image drawInRect:dest fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:0.55];
+		return;
+	}
+
+	[NSGraphicsContext saveGraphicsState];
+	[NSGraphicsContext setCurrentContext:ctx];
+	[image drawInRect:NSMakeRect(0, 0, width, height)
+			 fromRect:NSZeroRect
+			operation:NSCompositingOperationSourceOver
+			 fraction:1.0];
+	[NSGraphicsContext restoreGraphicsState];
+
+	const NSBitmapFormat format = [rep bitmapFormat];
+	const BOOL premul = (format & NSBitmapFormatAlphaNonpremultiplied) == 0;
+	const BOOL alphaFirst = (format & NSBitmapFormatAlphaFirst) != 0;
+	unsigned char *base = [rep bitmapData];
+	const NSInteger rowBytes = [rep bytesPerRow];
+	if (!base || [rep samplesPerPixel] != 4) {
+		[image drawInRect:dest fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:0.55];
+		return;
+	}
+
+	for (NSInteger y = 0; y < height; y++) {
+		unsigned char *row = base + y * rowBytes;
+		for (NSInteger x = 0; x < width; x++) {
+			unsigned char *px = row + x * 4;
+			const int alphaIndex = alphaFirst ? 0 : 3;
+			const int redIndex = alphaFirst ? 1 : 0;
+			const unsigned char alpha = px[alphaIndex];
+			if (alpha < 8)
+				continue;
+			const float alphaUnit = alpha / 255.0f;
+			float red = px[redIndex] / 255.0f;
+			float green = px[redIndex + 1] / 255.0f;
+			float blue = px[redIndex + 2] / 255.0f;
+			if (premul && alpha < 255) {
+				red /= alphaUnit;
+				green /= alphaUnit;
+				blue /= alphaUnit;
+			}
+			const float peak = red > green ? (red > blue ? red : blue) : (green > blue ? green : blue);
+			const float floor = red < green ? (red < blue ? red : blue) : (green < blue ? green : blue);
+			float lightness = (peak + floor) * 0.5f;
+			float hue = 0.0f;
+			float saturation = 0.0f;
+			const float delta = peak - floor;
+			if (delta > 0.001f) {
+				saturation = lightness > 0.5f ? delta / (2.0f - peak - floor) : delta / (peak + floor);
+				if (peak == red)
+					hue = (green - blue) / delta + (green < blue ? 6.0f : 0.0f);
+				else if (peak == green)
+					hue = (blue - red) / delta + 2.0f;
+				else
+					hue = (red - green) / delta + 4.0f;
+				hue /= 6.0f;
+			}
+			saturation *= 0.22f;
+			lightness = 0.46f + lightness * 0.28f;
+			float quietRed, quietGreen, quietBlue;
+			abiHslToRgb(hue, saturation, lightness, &quietRed, &quietGreen, &quietBlue);
+			const float quietAlpha = alphaUnit * 0.92f;
+			auto store = [&](float channel) {
+				float value = premul ? channel * quietAlpha : channel;
+				if (value < 0.0f)
+					value = 0.0f;
+				if (value > 1.0f)
+					value = 1.0f;
+				return (unsigned char)(value * 255.0f + 0.5f);
+			};
+			px[redIndex] = store(quietRed);
+			px[redIndex + 1] = store(quietGreen);
+			px[redIndex + 2] = store(quietBlue);
+			px[alphaIndex] = (unsigned char)(quietAlpha * 255.0f + 0.5f);
+		}
+	}
+
+	NSImage *quiet = [[NSImage alloc] initWithSize:dest.size];
+	[quiet addRepresentation:rep];
+	[quiet drawInRect:dest fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1.0];
+}
+
 @implementation XAP_CocoaToolbarButton
 
 - (id)initWithFrame:(NSRect)frameRect
@@ -87,9 +198,15 @@ static NSPoint s_ButtonMenuPoint[3] = {
 
 - (void)drawRect:(NSRect)aRect
 {
+	/* A black wash marks the pressed state on a light bar. On a dark
+	 * bar the same wash disappears, so the pressed icon looks idle.
+	 */
 	if ([self state] == NSControlStateValueOn)
 	{
-		[[NSColor colorWithWhite:0.0f alpha:0.25] set];
+		if (xap_viewIsDark(self))
+			[[NSColor colorWithWhite:1.0f alpha:0.32f] set];
+		else
+			[[NSColor colorWithWhite:0.0f alpha:0.25f] set];
 
 		NSBezierPath * path = [NSBezierPath bezierPath];
 
@@ -104,7 +221,16 @@ static NSPoint s_ButtonMenuPoint[3] = {
 		[path closePath];
 		[path fill];
 	}
-	[super drawRect:aRect];
+	/* Stock disabled drawing embosses toward black and the icon vanishes
+	 * on the dark titlebar. Draw a gray, still-legible copy instead.
+	 * A light bar keeps AppKit's own inactive image.
+	 */
+	if (![self isEnabled] && xap_viewIsDark(self) && [self image]) {
+		NSRect imageRect = [[self cell] imageRectForBounds:[self bounds]];
+		xap_drawQuietIcon([self image], imageRect, self);
+	} else {
+		[super drawRect:aRect];
+	}
 
 	if (m_menu)
 	{

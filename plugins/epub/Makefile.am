@@ -39,13 +39,9 @@ epub_la_SOURCES = \
 	exp/xp/ie_exp_EPUB_Sniffer.cpp \
 	exp/xp/ie_exp_EPUB_Sniffer.h \
 	exp/xp/ie_exp_EPUB_EPUB3Writer.cpp \
-	exp/xp/ie_exp_EPUB_EPUB3Writer.h
-
-if !TOOLKIT_COCOA
-epub_la_SOURCES += \
+	exp/xp/ie_exp_EPUB_EPUB3Writer.h \
 	dialogs/xp/ap_Dialog_EpubExportOptions.cpp \
 	dialogs/xp/ap_Dialog_EpubExportOptions.h
-endif
 
 if TOOLKIT_GTK_ALL
 epub_la_SOURCES += \
@@ -63,6 +59,12 @@ ap_Win32Res_EpubExportOptions.lo: ap_Win32Res_EpubExportOptions.rc $(libwin_la_O
 endif
 
 if TOOLKIT_COCOA
+epub_la_SOURCES += \
+	dialogs/cocoa/ap_CocoaDialog_EpubExportOptions.cpp \
+	dialogs/cocoa/ap_CocoaDialog_EpubExportOptions.h
+
+dialogs/cocoa/ap_CocoaDialog_EpubExportOptions.lo: AM_CXXFLAGS += -x objective-c++ -fobjc-arc
+
 install-data-hook:
 	install_name_tool -change $(ABIWORD_LIBDIR)/libabiword-@ABIWORD_SERIES@.dylib \
 		@executable_path/../Frameworks/libabiword-@ABIWORD_SERIES@.dylib \

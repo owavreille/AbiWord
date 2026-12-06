@@ -257,8 +257,9 @@ s'appliquent, `packaging/windows/wv-1.2.9-bounds.patch` et
 une option que le `cp` de macOS refuse.
 
 AbiWord est ensuite configuré dans l'arbre des sources, avec les greffons
-`opendocument`, `openxml`, `sdw` et `llm`. Ce port n'inclut pas la
-collaboration TCP. L'export PDF est écrit par Core Graphics, dans un
+`opendocument`, `openxml`, `sdw`, `collab`, `epub` et `llm`. La
+collaboration est le backend TCP, les images clipart sont installées, et
+l'export EPUB ouvre son dialogue d'options. L'export PDF est écrit par Core Graphics, dans un
 contexte à 72 points par pouce, et non par Cairo. Avant l'image disque,
 `make check` lance la même suite XP que Linux et Windows, via
 `src/wp/test/cocoa/testwrap.sh` et `AP_CocoaApp`, y compris les tests
@@ -281,8 +282,13 @@ périmètre de l'installateur :
 make -j"$(nproc)"
 ```
 
-Le flatpak reste celui du fichier [README](README) :
+Le manifeste `flatpak/com.abisource.AbiWord.json` suit le guide actuel :
+runtime GNOME 51, propriété `id`, permissions Wayland et GVFS d'une
+application GTK, et les sources de cet arbre. Le dépôt Flathub s'ajoute
+une fois. La construction s'installe pour l'utilisateur :
 
 ```sh
-flatpak-builder --force-clean --repo=repo abiword flatpak/com.abisource.AbiWord.json
+flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak-builder --force-clean --user --install-deps-from=flathub --repo=repo --install /tmp/abiword-flatpak flatpak/com.abisource.AbiWord.json
+flatpak run com.abisource.AbiWord
 ```

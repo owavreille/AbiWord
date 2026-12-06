@@ -1,21 +1,17 @@
 {
-  "app-id" : "com.abisource.AbiWord",
+  "id" : "com.abisource.AbiWord",
   "runtime" : "org.gnome.Platform",
-  "runtime-version" : "master",
+  "runtime-version" : "51",
   "sdk" : "org.gnome.Sdk",
   "command" : "abiword",
-  "desktop-file-name-prefix" : "(Dev) ",
-  "tags" : [
-    "unstable"
-  ],
   "finish-args" : [
     "--share=ipc",
     "--socket=fallback-x11",
     "--socket=wayland",
-    "--filesystem=home",
+    "--device=dri",
     "--share=network",
+    "--filesystem=home",
     "--talk-name=org.gtk.vfs.*",
-    "--filesystem=xdg-run/gvfs",
     "--filesystem=xdg-run/gvfsd"
   ],
   "build-options" : {
@@ -271,7 +267,7 @@
       "sources" : [
         {
           "type" : "archive",
-          "url" : "http://www.frodo.looijaard.name/system/files/software/psiconv/psiconv-0.9.9.tar.gz",
+          "url" : "https://www.frodo.looijaard.name/system/files/software/psiconv/psiconv-0.9.9.tar.gz",
           "sha256" : "6d51fe79b502a1e277bea275a574ae2db5b1b9d7daef703a8fa3635ae02a8bb0"
         },
         {
@@ -357,6 +353,7 @@
     },
     {
       "name" : "abiword",
+      "buildsystem" : "autotools",
       "config-opts" : [
         "--enable-plugins=auto"
       ],
@@ -365,15 +362,8 @@
       ],
       "sources" : [
         {
-          "type" : "git",
-          "url" : "https://gitlab.gnome.org/World/AbiWord.git",
-          "branch": "main"
-        },
-        {
-          "type" : "shell",
-          "commands" : [
-            "NOCONFIGURE=1 ./autogen.sh"
-          ]
+          "type" : "dir",
+          "path" : ".."
         }
       ]
     }

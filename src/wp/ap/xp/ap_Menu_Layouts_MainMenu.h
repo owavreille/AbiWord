@@ -190,7 +190,7 @@ BeginLayout(Main,0)
 
 		MenuItem(AP_MENU_ID_INSERT_FILE)
 
-#if defined(TOOLKIT_GTK_ALL) && !XAP_SIMPLE_MENU
+#if (defined(TOOLKIT_GTK_ALL) || defined(TOOLKIT_COCOA)) && !XAP_SIMPLE_MENU
 		MenuItem(AP_MENU_ID_INSERT_CLIPART)
 #endif
 		MenuItem(AP_MENU_ID_INSERT_GRAPHIC)

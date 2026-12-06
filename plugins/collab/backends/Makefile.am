@@ -117,7 +117,15 @@ libbackends_la_SOURCES += \
 	tcp/unix/TCPUnixAccountHandler.h
 endif
 
+if TOOLKIT_COCOA
 libbackends_la_SOURCES += \
+	tcp/cocoa/TCPCocoaAccountHandler.cpp \
+	tcp/cocoa/TCPCocoaAccountHandler.h
+tcp/cocoa/TCPCocoaAccountHandler.lo: AM_CXXFLAGS += -x objective-c++ -fobjc-arc
+endif
+
+libbackends_la_SOURCES += \
+	tcp/xp/asio_compat.h \
 	tcp/xp/IOServerHandler.h \
 	tcp/xp/Session.h \
 	tcp/xp/TCPAccountHandler.cpp \

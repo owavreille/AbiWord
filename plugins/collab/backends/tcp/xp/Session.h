@@ -23,6 +23,7 @@
 #include <functional>
 #include <memory>
 
+#include <boost/version.hpp>
 #include <boost/bind/bind.hpp>
 #include <sync/xp/lock.h>
 #include <sync/xp/Synchronizer.h>
@@ -51,10 +52,17 @@ public:
 	Session(const Session&) = delete;
 	Session& operator=(const Session&) = delete;
 
-	void connect(boost::asio::ip::tcp::resolver::iterator& iterator)
+	void connect(const boost::asio::ip::tcp::endpoint & endpoint)
+	{
+		socket.connect(endpoint);
+	}
+
+#if BOOST_VERSION < 108700
+	void connect(boost::asio::ip::tcp::resolver::iterator & iterator)
 	{
 		socket.connect(*iterator);
 	}
+#endif
 
 	// TODO: don't expose this
 	boost::asio::ip::tcp::socket& getSocket()

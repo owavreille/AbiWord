@@ -33,6 +33,7 @@ void objc_autoreleasePoolPop(void *pool);
 
 #include "../xp/main.cpp"
 
+#include "pd_DocumentRDF.h"
 #include "ap_CocoaApp.h"
 #include "ap_Dialog_Id.h"
 #include "xap_DialogFactory.h"
@@ -162,4 +163,25 @@ TFTEST_MAIN("The Cocoa factory builds the dialogs shared with the other ports")
 		if (dialog)
 			factory->releaseDialog(dialog);
 	}
+}
+
+TFTEST_MAIN("The Cocoa RDF factory creates semantic items")
+{
+	PD_SemanticItemFactory::PD_ResultBindings_t bindings;
+	bindings.push_back(std::map< std::string, std::string >());
+	PD_SemanticItemFactory::PD_ResultBindings_t::iterator it = bindings.begin();
+	PD_DocumentRDFHandle rdf;
+	PD_SemanticItemFactory * factory = PD_DocumentRDF::getSemanticItemFactory();
+	TFPASS(factory != nullptr);
+	if (!factory)
+		return;
+	PD_RDFContact * contact = factory->createContact(rdf, it);
+	PD_RDFEvent * event = factory->createEvent(rdf, it);
+	PD_RDFLocation * location = factory->createLocation(rdf, it, false);
+	TFPASS(contact != nullptr);
+	TFPASS(event != nullptr);
+	TFPASS(location != nullptr);
+	delete contact;
+	delete event;
+	delete location;
 }

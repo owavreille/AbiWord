@@ -1,7 +1,4 @@
 
-if TOOLKIT_COCOA
-SUBDIRS =
-else
 SUBDIRS = backends core
 
 if TOOLKIT_WIN
@@ -23,6 +20,9 @@ collab_la_LDFLAGS = \
 	-avoid-version \
 	-module \
 	-no-undefined
+if TOOLKIT_COCOA
+collab_la_LDFLAGS += -headerpad_max_install_names
+endif
 
 collab_la_SOURCES = 
 nodist_EXTRA_collab_la_SOURCES = dummy.cpp
@@ -43,4 +43,9 @@ test_collab_SOURCES = \
 EXTRA_DIST = \
 	plugin.m4
 
-endif # TOOLKIT_COCOA
+if TOOLKIT_COCOA
+install-data-hook:
+	install_name_tool -change $(ABIWORD_LIBDIR)/libabiword-@ABIWORD_SERIES@.dylib \
+		@executable_path/../Frameworks/libabiword-@ABIWORD_SERIES@.dylib \
+		$(DESTDIR)/$(plugindir)/collab.so
+endif
