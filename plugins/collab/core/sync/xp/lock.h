@@ -36,9 +36,9 @@ public:
 	mutex()
 	{
 #ifdef _WIN32
-		repr = CreateMutex(0, FALSE, 0);
+		repr = CreateMutex(nullptr, FALSE, nullptr);
 #else
-		pthread_mutex_init(&repr, NULL);
+		pthread_mutex_init(&repr, nullptr);
 #endif
 	}
 

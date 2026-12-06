@@ -19,6 +19,8 @@ if test -f ltmain.sh; then
 fi
 if test -f configure; then
 	perl -i.bak -pe 's/-Wl,-single_module conftest\.c(?:\s+2>conftest\.err)?/-Wl,-single_module conftest.c >conftest.err 2>\&1/g' configure
+	perl -i.bak -0pe 's/(if test -s conftest\.err && \$GREP single_module conftest\.err; then\n)\s*cat conftest\.err >&5/$1\t  :/g' configure
+	perl -i.bak -pe 's/`-Wunused`/-Wunused/g' configure
 	rm -f configure.bak
 fi
 

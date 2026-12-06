@@ -252,7 +252,8 @@ static char * s_stripDangerousChars(const char *s)
 	
 	for(j = 0, k = 0; j < strlen(s); )
 	{
-	    if(s[j] < ' ' && s[j] >= 0 && s[j] != '\t' && s[j] != '\n' && s[j] != '\r')
+	    const unsigned char c = static_cast<unsigned char>(s[j]);
+	    if(c < ' ' && c != '\t' && c != '\n' && c != '\r')
 	    {
 	        j++;
 	    }
