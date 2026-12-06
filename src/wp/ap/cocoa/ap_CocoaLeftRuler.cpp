@@ -150,9 +150,11 @@ void AP_CocoaLeftRuler::getWidgetPosition(int * x, int * y)
 	NSPoint pt = [theEvent locationInWindow];
 	pt = [sender convertPoint:pt fromView:nil];
 	GR_CocoaGraphics* pGr = dynamic_cast<GR_CocoaGraphics*>(_xap->getGraphics());
-	if (!pGr->_isFlipped()) {
+	/* The ruler view keeps a bottom-left origin. Layout Y grows downward,
+	 * the same way the document view measures a click.
+	 */
+	if (![sender isFlipped])
 		pt.y = [sender bounds].size.height - pt.y;
-	}
 	_xap->mousePress(ems, emb, (UT_uint32)pGr->tluD(pt.x), (UT_uint32)pGr->tluD(pt.y));
 }
 
@@ -168,9 +170,11 @@ void AP_CocoaLeftRuler::getWidgetPosition(int * x, int * y)
 	NSPoint pt = [theEvent locationInWindow];
 	pt = [sender convertPoint:pt fromView:nil];
 	GR_CocoaGraphics* pGr = dynamic_cast<GR_CocoaGraphics*>(_xap->getGraphics());
-	if (!pGr->_isFlipped()) {
+	/* The ruler view keeps a bottom-left origin. Layout Y grows downward,
+	 * the same way the document view measures a click.
+	 */
+	if (![sender isFlipped])
 		pt.y = [sender bounds].size.height - pt.y;
-	}
 	_xap->mouseMotion(ems,(UT_sint32)pGr->tluD(pt.x), (UT_sint32)pGr->tluD(pt.y));
 }
 
@@ -188,9 +192,11 @@ void AP_CocoaLeftRuler::getWidgetPosition(int * x, int * y)
 	NSPoint pt = [theEvent locationInWindow];
 	pt = [sender convertPoint:pt fromView:nil];
 	GR_CocoaGraphics* pGr = dynamic_cast<GR_CocoaGraphics*>(_xap->getGraphics());
-	if (!pGr->_isFlipped()) {
+	/* The ruler view keeps a bottom-left origin. Layout Y grows downward,
+	 * the same way the document view measures a click.
+	 */
+	if (![sender isFlipped])
 		pt.y = [sender bounds].size.height - pt.y;
-	}
 	_xap->mouseRelease(ems, emb, (UT_sint32)pGr->tluD(pt.x), (UT_sint32)pGr->tluD(pt.y));
 }
 @end
