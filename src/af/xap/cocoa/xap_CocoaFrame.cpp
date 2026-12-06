@@ -76,6 +76,7 @@ static void cocoa_set_zoom_percent(XAP_Frame * frame, UT_uint32 next)
 	m_layer = nullptr;
 	m_layer_needs_resize = false;
 	m_drawDepth = 0;
+	m_resizeDepth = 0;
 	_cursor = [NSCursor arrowCursor];
 	if (frame) {
 		[[NSNotificationCenter defaultCenter] addObserver:self
@@ -311,6 +312,13 @@ static void cocoa_set_zoom_percent(XAP_Frame * frame, UT_uint32 next)
 - (void)hasBeenResized:(NSNotification*)notif
 {
 	UT_UNUSED(notif);
+	/* setYScrollRange changes this frame and posts the same notification.
+	 * Whole-page zoom then measures the window again and never returns.
+	 * One nested pass lets the scrollbars settle.
+	 */
+	if (m_resizeDepth > 1)
+		return;
+	m_resizeDepth++;
 	if (m_pGR && m_pFrame) {
 		AV_View* pView = m_pFrame->getCurrentView();
 		NSRect rect = self.bounds;
@@ -322,6 +330,7 @@ static void cocoa_set_zoom_percent(XAP_Frame * frame, UT_uint32 next)
 	if (m_layer) {
 		m_layer_needs_resize = true;
 	}
+	m_resizeDepth--;
 }
 
 

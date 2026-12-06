@@ -103,21 +103,25 @@ bool EV_CocoaMenuPopup::refreshMenu(AV_View * /*pView*/)
 
 - (void)menuSelected:(id)sender
 {
-	if ([sender isKindOfClass:[NSMenuItem class]])
+	if (![sender isKindOfClass:[NSMenuItem class]])
 	{
-		XAP_Menu_Id menuid = static_cast<XAP_Menu_Id>([sender tag]);
+		UT_DEBUGMSG(("[EV_CocoaMenuTarget -menuSelected:] (ignored)\n"));
+		return;
+	}
 
+	/* AppKit runs this from NSMenuTrackingSession, before tracking returns.
+	 * Ordering the window or opening a sheet on that stack aborts or never
+	 * receives clicks. The command runs on the next main-queue turn.
+	 */
+	XAP_Menu_Id menuid = static_cast<XAP_Menu_Id>([sender tag]);
+	EV_CocoaMenu * menu = m_menu;
+	dispatch_async(dispatch_get_main_queue(), ^{
 		UT_DEBUGMSG(("[EV_CocoaMenuTarget -menuSelected:] (menu-id=%d)\n", (int) menuid));
-
-		if (!m_menu->menuEvent(menuid))
+		if (!menu->menuEvent(menuid))
 		{
 			UT_DEBUGMSG(("[EV_CocoaMenuTarget -menuSelected:] (menu-id=%d) - failed!\n", (int) menuid));
 		}
-	}
-	else
-	{
-		UT_DEBUGMSG(("[EV_CocoaMenuTarget -menuSelected:] (ignored)\n"));
-	}
+	});
 }
 
 - (BOOL)validateMenuItem:(NSMenuItem *)menuItem
@@ -264,46 +268,40 @@ bool EV_CocoaMenuPopup::refreshMenu(AV_View * /*pView*/)
 
 - (void)menuSelected:(id)sender
 {
-	int tag = [sender tag];
-	if (tag >= 0) {
-		if (XAP_Frame * pFrame = XAP_App::getApp()->getLastFocussedFrame()) {
-			if (AV_View * pView = pFrame->getCurrentView()) {
-				const XAP_App * app = XAP_App::getApp();
-				const EV_Toolbar_ActionSet * pToolbarActionSet = app->getToolbarActionSet();
-				UT_ASSERT(pToolbarActionSet);
-				if (!pToolbarActionSet)
-					return;
-				
-				const EV_EditMethodContainer * pEditMethodContainer = app->getEditMethodContainer();
-				UT_ASSERT(pEditMethodContainer);
-				if (!pEditMethodContainer)
-					return;
-				
-				const EV_Toolbar_Action * pAction = pToolbarActionSet->getAction(AP_TOOLBAR_ID_FMT_FONT);
-				UT_ASSERT(pAction);
-				if (!pAction)
-					return;
-				
-				const char * szMethodName = pAction->getMethodName();
-				if (!szMethodName)
-					return;
-				
-				EV_EditMethod * pEM = pEditMethodContainer->findEditMethodByName(szMethodName);
-				if (!pEM)
-					return;
-				
-				NSString * font_name = [m_Fonts objectAtIndex:tag];
-				
-				UT_UCS4String selection([font_name UTF8String]);
-				
-				const UT_UCS4Char * pData = selection.ucs4_str();
-				UT_uint32 dataLength = static_cast<UT_uint32>(selection.length());
-				
-				EV_EditMethodCallData emcd(pData, dataLength);
-				pEM->Fn(pView, &emcd);
-			}
-		}
-	}
+	NSInteger tag = [sender tag];
+	if (tag < 0 || (NSUInteger)tag >= [m_Fonts count])
+		return;
+	NSString * font_name = [m_Fonts objectAtIndex:(NSUInteger)tag];
+	/* Same menu-tracking constraint as EV_CocoaMenuTarget. */
+	dispatch_async(dispatch_get_main_queue(), ^{
+		XAP_Frame * pFrame = XAP_App::getApp()->getLastFocussedFrame();
+		if (!pFrame)
+			return;
+		AV_View * pView = pFrame->getCurrentView();
+		if (!pView)
+			return;
+		const XAP_App * app = XAP_App::getApp();
+		const EV_Toolbar_ActionSet * pToolbarActionSet = app->getToolbarActionSet();
+		if (!pToolbarActionSet)
+			return;
+		const EV_EditMethodContainer * pEditMethodContainer = app->getEditMethodContainer();
+		if (!pEditMethodContainer)
+			return;
+		const EV_Toolbar_Action * pAction = pToolbarActionSet->getAction(AP_TOOLBAR_ID_FMT_FONT);
+		if (!pAction)
+			return;
+		const char * szMethodName = pAction->getMethodName();
+		if (!szMethodName)
+			return;
+		EV_EditMethod * pEM = pEditMethodContainer->findEditMethodByName(szMethodName);
+		if (!pEM)
+			return;
+		UT_UCS4String selection([font_name UTF8String]);
+		const UT_UCS4Char * pData = selection.ucs4_str();
+		UT_uint32 dataLength = static_cast<UT_uint32>(selection.length());
+		EV_EditMethodCallData emcd(pData, dataLength);
+		pEM->Fn(pView, &emcd);
+	});
 }
 
 - (BOOL)validateMenuItem:(NSMenuItem *)menuItem

@@ -59,6 +59,7 @@ class XAP_Drawable;
 	NSCursor* _cursor;
 	bool _in_draw_rect;
 	int m_drawDepth;
+	int m_resizeDepth;
 	XAP_Frame* m_pFrame;
 	GR_CocoaGraphics* m_pGR;
 	XAP_Drawable* m_drawable;
