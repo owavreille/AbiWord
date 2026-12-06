@@ -15,6 +15,7 @@ mkdir -p \
 	"$DEST/lib/enchant-2" \
 	"$DEST/share/abiword-3.1/strings" \
 	"$DEST/share/abiword-3.1/templates" \
+	"$DEST/share/abiword-3.1/clipart" \
 	"$DEST/share/hunspell" \
 	"$DEST/share/enchant-2"
 
@@ -30,6 +31,8 @@ cp "$BUILDDIR/plugins/collab/.libs/collab.dll" \
 	"$DEST/lib/abiword-3.1/plugins/"
 cp "$BUILDDIR/plugins/llm/.libs/llm.dll" \
 	"$DEST/lib/abiword-3.1/plugins/"
+cp "$BUILDDIR/plugins/epub/.libs/epub.dll" \
+	"$DEST/lib/abiword-3.1/plugins/"
 if [[ -d "$PREFIX/etc/fonts" ]]; then
 	mkdir -p "$DEST/etc/fonts"
 	cp -a "$PREFIX/etc/fonts/." "$DEST/etc/fonts/"
@@ -43,6 +46,7 @@ ROOT=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)
 cp "$ROOT/src/wp/ap/win/ToolbarIcons/LICENSE.icons.txt" "$DEST/share/abiword-3.1/"
 cp "$ROOT"/user/wp/system.profile* "$DEST/share/abiword-3.1/"
 cp "$ROOT"/user/wp/templates/normal.awt* "$DEST/share/abiword-3.1/templates/"
+cp "$ROOT"/user/wp/clipart/*.png "$DEST/share/abiword-3.1/clipart/"
 
 cp "$PREFIX/lib/enchant-2/enchant_hunspell.dll" "$DEST/lib/enchant-2/"
 ordering=$(find "$PREFIX/share" -name enchant.ordering -print -quit)
@@ -136,6 +140,7 @@ copy_tree "$DEST/lib/abiword-3.1/plugins/openxml.dll"
 copy_tree "$DEST/lib/abiword-3.1/plugins/sdw.dll"
 copy_tree "$DEST/lib/abiword-3.1/plugins/collab.dll"
 copy_tree "$DEST/lib/abiword-3.1/plugins/llm.dll"
+copy_tree "$DEST/lib/abiword-3.1/plugins/epub.dll"
 copy_tree "$DEST/lib/enchant-2/enchant_hunspell.dll"
 
 STRIP=${STRIP:-x86_64-w64-mingw32-strip}

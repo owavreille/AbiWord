@@ -45,8 +45,8 @@ certutil -hashfile AbiWord-3.1-windows-x64-setup.exe SHA256
 Le résultat doit être exactement le SHA-256 ci-dessus.
 
 Ce binaire contient le programme, l'export PDF par Cairo, les greffons
-OpenDocument, OpenXML, StarOffice (`.sdw`), collaboration TCP et assistant
-LLM (`libcurl`), la correction Enchant/Hunspell et les dictionnaires
+OpenDocument, OpenXML, StarOffice (`.sdw`), EPUB, collaboration TCP et assistant
+LLM (`libcurl`), les images clipart, la correction Enchant/Hunspell et les dictionnaires
 embarqués. L'enregistrement
 `.doc` écrit un document Word 97 (flux OLE `WordDocument` et `1Table`).
 L'import `.doc` lit ces documents par wv 1.2.9. Le plancher d'API reste celui de Windows
@@ -185,18 +185,19 @@ SPARQL. AbiWord est ensuite configuré ainsi :
   --host=x86_64-w64-mingw32 \
   --prefix=/usr/x86_64-w64-mingw32/sys-root/mingw \
   --with-boost=/usr/x86_64-w64-mingw32/sys-root/mingw \
-  --enable-plugins="opendocument openxml sdw collab llm" \
+  --enable-plugins="opendocument openxml sdw collab epub llm" \
   --enable-collab-backend-tcp \
   --disable-collab-backend-service \
   --disable-collab-backend-telepathy \
   --disable-collab-backend-xmpp \
   --disable-collab-backend-sugar \
   --disable-collab-backend-sip \
+  --enable-clipart \
   --with-redland
 ```
 
 `packaging/windows/stage-dist.sh` rassemble `abiword.exe`,
-`libabiword-3.1.dll`, les cinq greffons, les dictionnaires Hunspell et
+`libabiword-3.1.dll`, les greffons, les images clipart, les dictionnaires Hunspell et
 les bibliothèques MinGW. L'installateur est produit sur Ubuntu par NSIS
 3.13 (`packaging/windows/abiword.nsi`). Ses pages sont en français et en
 anglais. La licence des icônes Colibre (CC0) et des dessins originaux est

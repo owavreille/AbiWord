@@ -18,10 +18,13 @@
  */
 
 #include <windows.h>
+#include <commdlg.h>
 
 #include "ut_string.h"
 #include "ut_assert.h"
 #include "ut_debugmsg.h"
+#include "ut_go_file.h"
+#include "ut_Win32LocaleString.h"
 
 #include "xap_App.h"
 #include "xap_Win32App.h"
@@ -56,32 +59,50 @@ XAP_Win32Dialog_ClipArt::~XAP_Win32Dialog_ClipArt(void)
 void XAP_Win32Dialog_ClipArt::runModal(XAP_Frame * pFrame)
 {
 	UT_return_if_fail(pFrame);
+	setAnswer(XAP_Dialog_ClipArt::a_CANCEL);
 
-/*
-	NOTE: This template can be used to create a working stub for a 
-	new dialog on this platform.  To do so:
-	
-	1.  Copy this file (and its associated header file) and rename 
-		them accordingly. 
+	const XAP_StringSet * pSS = XAP_App::getApp()->getStringSet();
+	UT_Win32LocaleString title;
+	if (pSS)
+		title.fromUTF8(pSS->getValue(XAP_STRING_ID_DLG_CLIPART_Title));
 
-	2.  Do a case sensitive global replace on the words Stub and STUB
-		in both files. 
+	wchar_t file[MAX_PATH];
+	file[0] = 0;
+	static const wchar_t filter[] =
+		L"Images (*.png;*.jpg;*.jpeg;*.gif;*.tif;*.tiff;*.bmp)\0"
+		L"*.png;*.jpg;*.jpeg;*.gif;*.tif;*.tiff;*.bmp\0";
 
-	3.  Add stubs for any required methods expected by the XP class. 
-		If the build fails because you didn't do this step properly,
-		you've just broken the donut rule.  
+	UT_Win32LocaleString initial;
+	const char * dir = getInitialDir();
+	if (dir && *dir)
+		initial.fromUTF8(dir);
 
-	4.	Replace this useless comment with specific instructions to 
-		whoever's porting your dialog so they know what to do.
-		Skipping this step may not cost you any donuts, but it's 
-		rude.  
+	XAP_Win32FrameImpl * impl = static_cast<XAP_Win32FrameImpl *>(pFrame->getFrameImpl());
 
-	This file should *only* be used for stubbing out platforms which 
-	you don't know how to implement.  When implementing a new dialog 
-	for your platform, you're probably better off starting with code
-	from another working dialog.  
-*/	
+	OPENFILENAMEW ofn;
+	memset(&ofn, 0, sizeof(ofn));
+	ofn.lStructSize = sizeof(ofn);
+	ofn.hwndOwner = impl ? impl->getTopLevelWindow() : nullptr;
+	ofn.lpstrFile = file;
+	ofn.nMaxFile = MAX_PATH;
+	ofn.lpstrFilter = filter;
+	ofn.nFilterIndex = 1;
+	ofn.Flags = OFN_NOCHANGEDIR | OFN_HIDEREADONLY | OFN_EXPLORER | OFN_FILEMUSTEXIST;
+	if (dir && *dir)
+		ofn.lpstrInitialDir = initial.c_str();
+	if (pSS)
+		ofn.lpstrTitle = title.c_str();
 
-	UT_ASSERT_HARMLESS(UT_NOT_IMPLEMENTED);
+	if (!GetOpenFileNameW(&ofn))
+		return;
+
+	UT_Win32LocaleString path;
+	path.fromLocale(file);
+	char * uri = UT_go_filename_to_uri(path.utf8_str().utf8_str());
+	if (!uri)
+		return;
+	setGraphicName(uri);
+	FREEP(uri);
+	setAnswer(XAP_Dialog_ClipArt::a_OK);
 }
 

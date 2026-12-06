@@ -386,13 +386,14 @@ jobs:
             --host=x86_64-w64-mingw32 \
             --prefix=/usr/x86_64-w64-mingw32/sys-root/mingw \
             --with-boost=/usr/x86_64-w64-mingw32/sys-root/mingw \
-            --enable-plugins="opendocument openxml sdw collab llm" \
+            --enable-plugins="opendocument openxml sdw collab epub llm" \
             --enable-collab-backend-tcp \
             --disable-collab-backend-service \
             --disable-collab-backend-telepathy \
             --disable-collab-backend-xmpp \
             --disable-collab-backend-sugar \
             --disable-collab-backend-sip \
+            --enable-clipart \
             --with-redland \
             lt_cv_deplibs_check_method=pass_all \
             lt_cv_to_host_file_cmd=func_convert_file_noop
