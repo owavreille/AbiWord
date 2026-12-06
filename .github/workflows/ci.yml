@@ -78,6 +78,8 @@ jobs:
             '-DSeparator()=' \
             '-DEndSubMenu()=' \
             '-DEndLayout()=' \
+            '-DAPF_MENU_LAYOUTS_MAIN_MENU=<stddef.h>' \
+            '-DAPF_MENU_LAYOUTS_EMBEDDED_MENU=<stddef.h>' \
             --std=c++17 \
             --language=c++ \
             --inline-suppr \
@@ -105,6 +107,8 @@ jobs:
             '-DSeparator()=' \
             '-DEndSubMenu()=' \
             '-DEndLayout()=' \
+            '-DAPF_MENU_LAYOUTS_MAIN_MENU=<stddef.h>' \
+            '-DAPF_MENU_LAYOUTS_EMBEDDED_MENU=<stddef.h>' \
             --enable=warning,performance,portability \
             --std=c++17 \
             --language=c++ \
