@@ -73,5 +73,5 @@ endif # TOOLKIT_COCOA
 
 EXTRA_DIST = \
 	dialogs/win/ap_Win32Res_EpubExportOptions.rc \
-	dialogs/win/ap_Win32Res_EpubExportOptions.rc2
+	dialogs/win/ap_Win32Res_EpubExportOptions.rc2 \
 	plugin.m4
