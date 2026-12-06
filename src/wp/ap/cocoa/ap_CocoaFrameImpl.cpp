@@ -32,6 +32,7 @@
 
 #import "xav_View.h"
 #import "xap_CocoaApp.h"
+#import "xap_CocoaDialog_Utilities.h"
 #import "xap_CocoaTextView.h"
 #import "xap_CocoaToolbarWindow.h"
 
@@ -631,6 +632,20 @@ void AP_CocoaFrameImpl::giveFocus()
 {
 	UT_DEBUGMSG (("Cocoa: @AP_CocoaFrameController initWith:frame\n"));
 	return [super initWith:frame];
+}
+
+- (void)awakeFromNib
+{
+	[super awakeFromNib];
+	/* The vertical ruler view is in the nib even when its logic object
+	 * has not called setView yet. Name both rulers here. */
+	const XAP_StringSet * pSS = XAP_App::getApp() ? XAP_App::getApp()->getStringSet() : nullptr;
+	NSString * horizontal = pSS ? LocalizedString(pSS, XAP_STRING_ID_ACCESSIBILITY_HorizontalRuler) : nil;
+	NSString * vertical = pSS ? LocalizedString(pSS, XAP_STRING_ID_ACCESSIBILITY_VerticalRuler) : nil;
+	[hRuler setAccessibilityRole:NSAccessibilityRulerRole];
+	[vRuler setAccessibilityRole:NSAccessibilityRulerRole];
+	[hRuler setAccessibilityLabel:[horizontal length] ? horizontal : @"Horizontal ruler"];
+	[vRuler setAccessibilityLabel:[vertical length] ? vertical : @"Vertical ruler"];
 }
 
 

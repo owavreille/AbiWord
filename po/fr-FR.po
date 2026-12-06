@@ -9936,6 +9936,21 @@ msgstr "Connexion vers %s:%s"
 msgid "Direct Connection (TCP)"
 msgstr "Connexion directe (TCP)"
 
+#. ACCESSIBILITY_Document
+#: po/tmp/xap_String_Id.h
+msgid "Document"
+msgstr "Document"
+
+#. ACCESSIBILITY_HorizontalRuler
+#: po/tmp/xap_String_Id.h
+msgid "Horizontal ruler"
+msgstr "Règle horizontale"
+
+#. ACCESSIBILITY_VerticalRuler
+#: po/tmp/xap_String_Id.h
+msgid "Vertical ruler"
+msgstr "Règle verticale"
+
 #~ msgid "About G&NOME Office"
 #~ msgstr "A propos de G&NOME Office"
 

@@ -31,6 +31,7 @@
 #include "ev_CocoaMouse.h"
 
 #include "xap_App.h"
+#include "xap_CocoaDialog_Utilities.h"
 #include "xap_CocoaFrame.h"
 #include "xap_Frame.h"
 
@@ -77,7 +78,9 @@ XAP_CocoaNSView * AP_CocoaLeftRuler::createWidget(void)
 void AP_CocoaLeftRuler::setView(AV_View * pView)
 {
 	[m_wLeftRuler setAccessibilityRole:NSAccessibilityRulerRole];
-	[m_wLeftRuler setAccessibilityLabel:@"Vertical ruler"];
+	const XAP_StringSet * pSS = XAP_App::getApp() ? XAP_App::getApp()->getStringSet() : nullptr;
+	NSString * rulerLabel = pSS ? LocalizedString(pSS, XAP_STRING_ID_ACCESSIBILITY_VerticalRuler) : nil;
+	[m_wLeftRuler setAccessibilityLabel:[rulerLabel length] ? rulerLabel : @"Vertical ruler"];
 	AP_LeftRuler::setView(pView);
 
 	if (m_delegate)

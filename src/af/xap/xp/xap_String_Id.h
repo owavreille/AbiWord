@@ -656,3 +656,7 @@ dcl(DLG_DocComparison_Diverging, "diverging after version %d of %s")
 dcl(DLG_DocComparison_DivergingPos, "diverging after document position %d")
 dcl(DLG_DocComparison_TestSkipped, "(test skipped)")
 dcl(DLG_DocComparison_Different, "different")
+
+dcl(ACCESSIBILITY_Document, "Document")
+dcl(ACCESSIBILITY_HorizontalRuler, "Horizontal ruler")
+dcl(ACCESSIBILITY_VerticalRuler, "Vertical ruler")

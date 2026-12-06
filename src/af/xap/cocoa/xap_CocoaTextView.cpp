@@ -30,6 +30,7 @@
 #include "ev_NamedVirtualKey.h"
 
 #include "xap_App.h"
+#include "xap_CocoaDialog_Utilities.h"
 #include "xap_CocoaTextView.h"
 #include "xap_CocoaToolPalette.h"
 #include "xap_Frame.h"
@@ -55,7 +56,9 @@ static NSRect cocoa_view_rect_on_screen(NSView* view, NSRect rect)
 	}
 	m_hasMarkedText = NO;
 	[self setAccessibilityRole:NSAccessibilityTextAreaRole];
-	[self setAccessibilityLabel:@"Document"];
+	const XAP_StringSet * pSS = XAP_App::getApp() ? XAP_App::getApp()->getStringSet() : nullptr;
+	NSString * documentLabel = pSS ? LocalizedString(pSS, XAP_STRING_ID_ACCESSIBILITY_Document) : nil;
+	[self setAccessibilityLabel:[documentLabel length] ? documentLabel : @"Document"];
 	[self setCursor:[NSCursor IBeamCursor]];
 	NSTrackingArea * tracking = [[NSTrackingArea alloc] initWithRect:NSZeroRect
 		options:(NSTrackingMouseMoved | NSTrackingActiveInKeyWindow | NSTrackingInVisibleRect)
