@@ -152,7 +152,15 @@ jobs:
           NOCONFIGURE=1 ./autogen.sh
           mkdir -p build-tests
           cd build-tests
-          ../configure --enable-plugins="opendocument openxml sdw llm"
+          ../configure \
+            --enable-plugins="opendocument openxml sdw collab epub llm" \
+            --enable-collab-backend-tcp \
+            --disable-collab-backend-service \
+            --disable-collab-backend-telepathy \
+            --disable-collab-backend-xmpp \
+            --disable-collab-backend-sugar \
+            --disable-collab-backend-sip \
+            --enable-clipart
           make -j"$(nproc)"
           set +e
           xvfb-run -a make check
@@ -198,7 +206,15 @@ jobs:
           NOCONFIGURE=1 ./autogen.sh
           mkdir -p build-sanitizers
           cd build-sanitizers
-          ../configure --enable-plugins="opendocument openxml sdw llm"
+          ../configure \
+            --enable-plugins="opendocument openxml sdw collab epub llm" \
+            --enable-collab-backend-tcp \
+            --disable-collab-backend-service \
+            --disable-collab-backend-telepathy \
+            --disable-collab-backend-xmpp \
+            --disable-collab-backend-sugar \
+            --disable-collab-backend-sip \
+            --enable-clipart
           make -j"$(nproc)"
           set +e
           xvfb-run -a make check
@@ -712,13 +728,14 @@ jobs:
           cd build-linux
           ../configure \
             --prefix=/usr \
-            --enable-plugins="opendocument openxml sdw collab llm" \
+            --enable-plugins="opendocument openxml sdw collab epub llm" \
             --enable-collab-backend-tcp \
             --disable-collab-backend-service \
             --disable-collab-backend-telepathy \
             --disable-collab-backend-xmpp \
             --disable-collab-backend-sugar \
             --disable-collab-backend-sip \
+            --enable-clipart \
             --with-redland
           make -j"$(nproc)"
 

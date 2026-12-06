@@ -219,8 +219,9 @@ avec `-w`, pour que ses propres avertissements n'apparaissent pas.
 ### Paquet Linux (`.deb`)
 
 C'est le job `package-linux` de [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
-Il compile AbiWord sur Ubuntu 24.04 (`--prefix=/usr` avec les cinq greffons
-`opendocument`, `openxml`, `sdw`, `collab` TCP et `llm`, plus Redland), lance
+Il compile AbiWord sur Ubuntu 24.04 (`--prefix=/usr` avec les greffons
+`opendocument`, `openxml`, `sdw`, `collab` TCP, `epub` et `llm`, les
+images clipart, plus Redland), lance
 la suite `make check` sous Xvfb, assemble le paquet via
 `packaging/linux/build-deb.sh` puis vérifie son installation (`apt-get install`)
 et la conversion CLI en DOCX/ODT. Un push sur `main` publie le `.deb` et son
@@ -236,7 +237,15 @@ Cairo, Enchant et les bibliothèques d'image habituelles.
 ```sh
 NOCONFIGURE=1 ./autogen.sh
 mkdir build-tests && cd build-tests
-../configure --enable-plugins="opendocument openxml sdw llm"
+../configure \
+  --enable-plugins="opendocument openxml sdw collab epub llm" \
+  --enable-collab-backend-tcp \
+  --disable-collab-backend-service \
+  --disable-collab-backend-telepathy \
+  --disable-collab-backend-xmpp \
+  --disable-collab-backend-sugar \
+  --disable-collab-backend-sip \
+  --enable-clipart
 make -j"$(nproc)"
 xvfb-run -a make check
 ```
@@ -276,9 +285,14 @@ greffons détecte ceux qui peuvent être construits. Pour retrouver le
 périmètre de l'installateur :
 
 ```sh
-../configure --enable-plugins="opendocument openxml sdw collab llm" \
+../configure --enable-plugins="opendocument openxml sdw collab epub llm" \
   --enable-collab-backend-tcp \
-  --disable-collab-backend-service
+  --disable-collab-backend-service \
+  --disable-collab-backend-telepathy \
+  --disable-collab-backend-xmpp \
+  --disable-collab-backend-sugar \
+  --disable-collab-backend-sip \
+  --enable-clipart
 make -j"$(nproc)"
 ```
 
