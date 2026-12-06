@@ -183,14 +183,21 @@ bool ev_CocoaKeyboard::keyPressEvent(AV_View* pView, NSEvent* e)
                      [[e characters] UTF8String], state));
 
 	unsigned int modifierFlags = [e modifierFlags];
-	if (modifierFlags & NSEventModifierFlagShift)
+	/* Command is the shortcut modifier on macOS. The binding table stores
+	 * those shortcuts in the Control column, and Shift is already part of
+	 * the character, so a shifted Command key must not set both bits.
+	 */
+	bool command = (modifierFlags & NSEventModifierFlagCommand) != 0;
+	if ((modifierFlags & NSEventModifierFlagShift) && !command)
 		state |= EV_EMS_SHIFT;
-	if (modifierFlags & NSEventModifierFlagControl)
+	if ((modifierFlags & NSEventModifierFlagControl) || command)
 		state |= EV_EMS_CONTROL;
 	if (modifierFlags & NSEventModifierFlagOption)
 		state |= EV_EMS_ALT;
 
 	NSString *characters = [e characters];
+	if (command && [characters length] == 0)
+		characters = [e charactersIgnoringModifiers];
 	int uLength = [characters length];
 	UT_DEBUGMSG(("num of chars %d\n", uLength));
 	if (uLength <= 0)

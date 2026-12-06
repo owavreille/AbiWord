@@ -530,6 +530,24 @@ void XAP_CocoaFrameImpl::setToolbarRect(const NSRect &r)
 - (void)keyDown:(NSEvent *)theEvent
 {
 	xxx_UT_DEBUGMSG(("keyDown in window '%s'\n", [[[self window] title] UTF8String]));
+	/* Menu equivalents are consumed before this window sees the event.
+	 * Command shortcuts that have no menu item, such as zoom, still
+	 * live in the binding table. Arrows and Delete keep their own selectors.
+	 */
+	NSEventModifierFlags flags = [theEvent modifierFlags];
+	if (flags & NSEventModifierFlagCommand) {
+		NSString * chars = [theEvent charactersIgnoringModifiers];
+		if ([chars length] == 1) {
+			unichar c = [chars characterAtIndex:0];
+			if (c >= 0x20 && c != 0x7f && c < 0xF700) {
+				XAP_Frame * pFrame = m_frame ? m_frame->getFrame() : nullptr;
+				AV_View * pView = pFrame ? pFrame->getCurrentView() : nullptr;
+				ev_CocoaKeyboard * keyboard = pView ? static_cast<ev_CocoaKeyboard *>(pFrame->getKeyboard()) : nullptr;
+				if (keyboard && keyboard->keyPressEvent(pView, theEvent))
+					return;
+			}
+		}
+	}
 	[m_textView interpretKeyEvents:[NSArray arrayWithObject:theEvent]];
 }
 
