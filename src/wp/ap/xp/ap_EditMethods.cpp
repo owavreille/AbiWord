@@ -9636,31 +9636,11 @@ static bool s_doPageSetupDlg (FV_View * pView)
 		pDoc->setPageSizeFromFile(attr);
 	}
 
-	// I am not entirely sure about this; perhaps the units should only be modifiable
-	// through the prefs dialogue, not through the page setup
-	XAP_Prefs * pPrefs = pApp->getPrefs();
-	if(!pPrefs)
-	{
-		UT_ASSERT_HARMLESS(pPrefs);
-		DELETEP(pDialog);
-		return false;
-	}
-
-	XAP_PrefsScheme *pPrefsScheme = pPrefs->getCurrentScheme(true);
-	if(!pPrefsScheme)
-	{
-		UT_ASSERT_HARMLESS(pPrefsScheme);
-		DELETEP(pDialog);
-		return false;
-	}
-
-	//
-	// Recover ppView
-	//
+	/* Margin units belong to this document. The ruler keeps the unit chosen
+	 * in Options, so confirming a Letter page does not switch a metric ruler
+	 * to inches.
+	 */
 	FV_View * ppView = static_cast<FV_View *>(pFrame->getCurrentView());
-	//
-	// Now gather all the margin properties...
-	//
 
 	UT_String szLeftMargin;
 	UT_String szTopMargin;
@@ -9670,9 +9650,6 @@ static bool s_doPageSetupDlg (FV_View * pView)
 	UT_String szHeaderMargin;
 
 	final_margu = pDialog->getMarginUnits();
-
-	pPrefsScheme->setValue(static_cast<const gchar *>(AP_PREF_KEY_RulerUnits),
-						   static_cast<const gchar *>(UT_dimensionName(final_margu)));
 
 	dTopMargin = static_cast<double>(pDialog->getMarginTop());
 	dBottomMargin = static_cast<double>(pDialog->getMarginBottom());

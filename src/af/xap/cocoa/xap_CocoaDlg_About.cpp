@@ -37,6 +37,10 @@
 
 #import "xap_Cocoa_ResourceIDs.h"
 
+/* The same sidebar mark the Windows and GTK about boxes draw from memory. */
+extern unsigned char g_pngSidebar[];
+extern unsigned long g_pngSidebar_sizeof;
+
 
 /*****************************************************************/
 
@@ -126,8 +130,12 @@ void XAP_CocoaDialog_About::event_URL(void)
 	NSScrollView * scrollView = (NSScrollView *) [clipView superview]; // Not sure why this is necessary...
 	[scrollView reflectScrolledClipView:clipView];
 
-	NSImage*	image = [NSImage imageNamed:XAP_COCOA_ABOUT_SIDEBAR_RESOURCE_NAME];
+	NSData * png = [NSData dataWithBytes:g_pngSidebar length:(NSUInteger)g_pngSidebar_sizeof];
+	NSImage * image = [[NSImage alloc] initWithData:png];
+	if (!image)
+		image = [NSImage imageNamed:XAP_COCOA_ABOUT_SIDEBAR_RESOURCE_NAME];
 	[m_imageView setImage:image];
+	[m_imageView setImageScaling:NSImageScaleProportionallyUpOrDown];
 }
 
 - (IBAction)okBtnAction:(id)sender
