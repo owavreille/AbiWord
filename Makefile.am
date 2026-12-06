@@ -36,14 +36,11 @@ endif
 
 EXTRA_DIST = \
 	AUTHORS.md \
-	BiDiReadme.txt \
-	BUILD.TXT \
 	COPYING	\
 	COPYRIGHT.TXT \
 	INSTALL \
 	NEWS \
 	README \
-	ChangeLog \
 	com.abisource.AbiWord.desktop \
 	abiword.keys \
 	abiword.png \

@@ -119,6 +119,37 @@ sha256sum -c abiword_3.1.0-1_amd64.deb.sha256
 sudo apt install ./abiword_3.1.0-1_amd64.deb
 ```
 
+### Image disque macOS (`.dmg`)
+
+Une image disque Apple Silicon (`AbiWord-3.1.0-macos-arm64.dmg`) et son condensat
+`AbiWord-3.1.0-macos-arm64.dmg.sha256` sont publiés sur la release
+[v3.1-macos](https://github.com/owavreille/AbiWord/releases/tag/v3.1-macos).
+Un push sur `main` reconstruit cette image et réécrit sa taille, son
+condensat et son commit dans le tableau.
+
+Elle est compilée sur macOS 15 arm64. Le plancher est macOS 14.0.
+L'interface est Cocoa. L'export PDF est écrit par Core Graphics, à
+72 points par pouce. Les greffons embarqués sont OpenDocument, OpenXML,
+StarOffice (`.sdw`) et l'assistant LLM (`libcurl`).
+
+| | |
+| --- | --- |
+| Fichier macOS | `AbiWord-3.1.0-macos-arm64.dmg` |
+| Taille de l'image | 18 368 046 octets |
+| SHA-256 de l'image | `7f411fb3b21e26f045edcab4d5f870e5e6d93af1f8ec47109c8f1aae9fa4838c` |
+| Code source de l'image | `c17abc2a3514fa3e170a9341899e11f2fd1e96e5` |
+
+Le même condensat est joint à la release dans `AbiWord-3.1.0-macos-arm64.dmg.sha256`.
+
+Pour le vérifier après le téléchargement :
+
+```sh
+shasum -a 256 -c AbiWord-3.1.0-macos-arm64.dmg.sha256
+```
+
+Le résultat doit être exactement le SHA-256 ci-dessus. L'installation
+consiste à ouvrir l'image disque et à glisser `AbiWord.app` dans `Applications`.
+
 ## Objectifs
 
 Ce portage a quatre buts.
@@ -135,9 +166,7 @@ l'installateur.
 ## Compilation
 
 Le fichier [README](README) d'origine décrit l'arbre des sources et le
-flatpak. `docs/build/BUILD.TXT` décrit les anciennes méthodes du projet
-(GTK 2, Visual C++, NSIS 2). Les binaires de ce dépôt se construisent autrement,
-de cinq façons.
+flatpak. Les binaires de ce dépôt se construisent de cinq façons.
 
 ### Installateur Windows
 

@@ -16,9 +16,8 @@ ac-helpers
 	Autoconf macros used by the autoconfiscated build system (configure).
 
 docs
-	Documents related to the project.  Includes specifications,
-	design documents, and the like.  You should also find instructions
-	for how to build the tree in here, within the "build" subdirectory.
+	Specifications and notes that still describe the current code.
+	Build instructions for this tree are in README.md.
 
 po
 	Localized strings for each locale we support, in PO format, as well
