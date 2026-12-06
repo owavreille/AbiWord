@@ -9626,6 +9626,56 @@ msgctxt "STYLE_NONE"
 msgid "None"
 msgstr "Brez"
 
+#. MENU_LABEL_MAC_HIDE
+#: po/tmp/xap_String_Id.h
+msgid "Hide %s"
+msgstr "Skrij %s"
+
+#. MENU_LABEL_MAC_HIDE_OTHERS
+#: po/tmp/xap_String_Id.h
+msgid "Hide Others"
+msgstr "Skrij ostale"
+
+#. MENU_LABEL_MAC_SHOW_ALL
+#: po/tmp/xap_String_Id.h
+msgid "Show All"
+msgstr "Pokaži vse"
+
+#. MENU_LABEL_MAC_QUIT_KEEP
+#: po/tmp/xap_String_Id.h
+msgid "Quit and Keep Windows"
+msgstr "Končaj in ohrani okna"
+
+#. MENU_LABEL_MAC_MINIMIZE
+#: po/tmp/xap_String_Id.h
+msgid "Minimize"
+msgstr "Pomanjšaj"
+
+#. MENU_LABEL_MAC_BRING_ALL
+#: po/tmp/xap_String_Id.h
+msgid "Bring All to Front"
+msgstr "Prenesi vse v ospredje"
+
+#. MENU_LABEL_MAC_PANELS
+#: po/tmp/xap_String_Id.h
+msgid "Panels"
+msgstr "Plošče"
+
+#. MENU_LABEL_MAC_PREVIEW
+#: po/tmp/xap_String_Id.h
+msgid "Preview Panel"
+msgstr "Plošča predogleda"
+
+#. MENU_LABEL_MAC_PALETTE
+#: po/tmp/xap_String_Id.h
+msgid "Tool Palette"
+msgstr "Paleta orodij"
+
+#. DLG_Print_Selection
+#: po/tmp/xap_String_Id.h
+msgid "Selection"
+msgstr "Izbor"
+
 #~ msgid "About G&NOME Office"
 #~ msgstr "O pisarni G&NOME"
 

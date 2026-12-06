@@ -98,6 +98,10 @@
 #include "ie_exp.h"
 #include "ie_exp_RTF.h"
 #include "ie_exp_Text.h"
+#include "ie_exp_HTML.h"
+#include "ie_imp_XHTML.h"
+
+#include <gsf/gsf-output-memory.h>
 
 #include "ie_imp.h"
 #include "ie_imp_RTF.h"
@@ -570,7 +574,9 @@ void AP_CocoaApp::copyToClipboard(PD_DocumentRange * pDocRange, bool /*bUseClipb
 {
 
     UT_ByteBuf bufRTF;
+    UT_ByteBuf bufHTML;
     UT_ByteBuf bufTEXT;
+    UT_ByteBuf bufODT;
 
 	// create RTF buffer to put on the clipboard
 		
@@ -581,6 +587,37 @@ void AP_CocoaApp::copyToClipboard(PD_DocumentRange * pDocRange, bool /*bUseClipb
 		DELETEP(pExpRtf);
 		UT_DEBUGMSG(("CopyToClipboard: copying %d bytes in RTF format.\n",bufRTF.getLength()));
     }
+
+	IE_Exp_HTML * pExpHtml = new IE_Exp_HTML(pDocRange->m_pDoc);
+	if (pExpHtml)
+	{
+		pExpHtml->set_HTML4(true);
+		pExpHtml->copyToBuffer(pDocRange, &bufHTML);
+		DELETEP(pExpHtml);
+	}
+	if (bufHTML.getLength() == 0)
+	{
+		pExpHtml = new IE_Exp_HTML(pDocRange->m_pDoc);
+		if (pExpHtml)
+		{
+			pExpHtml->set_HTML4(false);
+			pExpHtml->copyToBuffer(pDocRange, &bufHTML);
+			DELETEP(pExpHtml);
+		}
+	}
+
+	IEFileType ftODT = IE_Exp::fileTypeForMimetype(XAP_CocoaClipboard::XAP_CLIPBOARD_ODT);
+	if (ftODT != IEFT_Unknown)
+	{
+		IE_Exp * pODT = nullptr;
+		IEFileType genIEFT = IEFT_Unknown;
+		GsfOutput * outBuf = gsf_output_memory_new();
+		IE_Exp::constructExporter(pDocRange->m_pDoc, outBuf, ftODT, &pODT, &genIEFT);
+		if (pODT && genIEFT == ftODT)
+			pODT->copyToBuffer(pDocRange, &bufODT);
+		DELETEP(pODT);
+		g_object_unref(outBuf);
+	}
 
     // create raw 8bit text buffer to put on the clipboard
 		
@@ -604,14 +641,32 @@ void AP_CocoaApp::copyToClipboard(PD_DocumentRange * pDocRange, bool /*bUseClipb
     if (bufRTF.getLength() > 0) {
 		m_pClipboard->addData(XAP_CocoaClipboard::XAP_CLIPBOARD_RTF,(UT_Byte *)bufRTF.getPointer(0),bufRTF.getLength());
 	}
+    if (bufHTML.getLength() > 0) {
+		m_pClipboard->addData(XAP_CocoaClipboard::XAP_CLIPBOARD_HTML,(UT_Byte *)bufHTML.getPointer(0),bufHTML.getLength());
+	}
+    if (bufODT.getLength() > 0) {
+		m_pClipboard->addData(XAP_CocoaClipboard::XAP_CLIPBOARD_ODT,(UT_Byte *)bufODT.getPointer(0),bufODT.getLength());
+	}
     if (bufTEXT.getLength() > 0) {
 		m_pClipboard->addData(XAP_CocoaClipboard::XAP_CLIPBOARD_TEXTPLAIN_8BIT,(UT_Byte *)bufTEXT.getPointer(0),bufTEXT.getLength());
+	}
+	if (getLastFocussedFrame())
+	{
+		FV_View * pView = static_cast<FV_View *>(getLastFocussedFrame()->getCurrentView());
+		UT_ConstByteBufPtr png;
+		if (pView && !pView->isSelectionEmpty())
+			pView->saveSelectedImage(png);
+		if (png && png->getLength() > 0)
+			m_pClipboard->addData(XAP_CocoaClipboard::XAP_CLIPBOARD_IMAGE,
+				(UT_Byte *)png->getPointer(0), png->getLength());
 	}
 
     return;
 }
 
 static const char * aszFormatsAccepted[] = { XAP_CocoaClipboard::XAP_CLIPBOARD_RTF,
+											 XAP_CocoaClipboard::XAP_CLIPBOARD_HTML,
+											 XAP_CocoaClipboard::XAP_CLIPBOARD_ODT,
 											 XAP_CocoaClipboard::XAP_CLIPBOARD_STRING,
 											 XAP_CocoaClipboard::XAP_CLIPBOARD_TEXTPLAIN_8BIT,
 											 XAP_CocoaClipboard::XAP_CLIPBOARD_IMAGE,
@@ -668,6 +723,23 @@ void AP_CocoaApp::pasteFromClipboard(PD_DocumentRange * pDocRange, bool /*bUseCl
 		pImpRTF->pasteFromBuffer(pDocRange,pData,iLen);
 		DELETEP(pImpRTF);
     }
+	else if (strcmp(szFormatFound, XAP_CocoaClipboard::XAP_CLIPBOARD_HTML) == 0)
+	{
+		iLen = s_clipboardTextLength(pData, iLen);
+		IE_Imp_XHTML * pImpHTML = new IE_Imp_XHTML(pDocRange->m_pDoc);
+		pImpHTML->pasteFromBuffer(pDocRange, pData, iLen);
+		DELETEP(pImpHTML);
+	}
+	else if (strcmp(szFormatFound, XAP_CocoaClipboard::XAP_CLIPBOARD_ODT) == 0)
+	{
+		IEFileType ieft = IE_Imp::fileTypeForMimetype(XAP_CocoaClipboard::XAP_CLIPBOARD_ODT);
+		IE_Imp * pImp = nullptr;
+		if (ieft != IEFT_Unknown)
+			IE_Imp::constructImporter(pDocRange->m_pDoc, ieft, &pImp, nullptr);
+		if (pImp)
+			pImp->pasteFromBuffer(pDocRange, pData, iLen);
+		DELETEP(pImp);
+	}
 	else if (   (strcmp(szFormatFound, XAP_CocoaClipboard::XAP_CLIPBOARD_TEXTPLAIN_8BIT) == 0)
 		   || (strcmp(szFormatFound, XAP_CocoaClipboard::XAP_CLIPBOARD_STRING) == 0))
     {
@@ -983,7 +1055,30 @@ bool AP_CocoaApp::getCurrentSelection(const char** formatList,
 			goto ReturnThisBuffer;
 		}
 
-		// TODO add other formats as necessary
+		if (strcmp(formatList[j], XAP_CocoaClipboard::XAP_CLIPBOARD_HTML) == 0)
+		{
+			IE_Exp_HTML * pExpHtml = new IE_Exp_HTML(dr.m_pDoc);
+			if (!pExpHtml)
+				return false;
+			pExpHtml->set_HTML4(true);
+			pExpHtml->copyToBuffer(&dr, &m_selectionByteBuf);
+			DELETEP(pExpHtml);
+			goto ReturnThisBuffer;
+		}
+
+		if (strcmp(formatList[j], XAP_CocoaClipboard::XAP_CLIPBOARD_IMAGE) == 0)
+		{
+			FV_View * pFVView = static_cast<FV_View *>(m_pViewSelection);
+			UT_ConstByteBufPtr png;
+			if (pFVView)
+				pFVView->saveSelectedImage(png);
+			if (png && png->getLength() > 0)
+			{
+				m_selectionByteBuf.truncate(0);
+				m_selectionByteBuf.append(png->getPointer(0), png->getLength());
+				goto ReturnThisBuffer;
+			}
+		}
     }
 
     UT_DEBUGMSG(("Clipboard::getCurrentSelection: cannot create anything in one of requested formats.\n"));

@@ -22,7 +22,7 @@
 #include "config.h"
 #endif
 
-#import <Foundation/Foundation.h>
+#import <Cocoa/Cocoa.h>
 #import <objc/runtime.h>
 
 /* The symbols stay in libobjc. This SDK no longer declares them. */
@@ -34,12 +34,51 @@ void objc_autoreleasePoolPop(void *pool);
 #include "../xp/main.cpp"
 
 #include "ap_CocoaApp.h"
+#include "xap_Frame.h"
+#include "xap_CocoaFrameImpl.h"
+#include "xap_CocoaAppController.h"
+#include "tf_test.h"
 
 static AP_CocoaApp * app = nullptr;
 static void * s_pool = nullptr;
+static NSWindow * s_testWindow = nil;
+
+static bool s_instantiateNib(NSString * relativePath)
+{
+	NSString * src = [[[NSProcessInfo processInfo] environment] objectForKey:@"ABI_TEST_SRC_DIR"];
+	if (!src)
+		return false;
+	NSString * path = [[src stringByAppendingPathComponent:relativePath] stringByAppendingPathComponent:@"keyedobjects.nib"];
+	NSData * data = [NSData dataWithContentsOfFile:path];
+	NSNib * nib = data ? [[NSNib alloc] initWithNibData:data bundle:[NSBundle mainBundle]] : nil;
+	if (!nib)
+		return false;
+	NSArray * top = nil;
+	@try {
+		return [nib instantiateWithOwner:nil topLevelObjects:&top];
+	} @catch (NSException * exception) {
+		UT_UNUSED(exception);
+		return false;
+	}
+}
+
+static bool s_nibHasClass(NSString * relativePath, NSString * className)
+{
+	NSString * src = [[[NSProcessInfo processInfo] environment] objectForKey:@"ABI_TEST_SRC_DIR"];
+	if (!src)
+		return false;
+	NSString * path = [[src stringByAppendingPathComponent:relativePath] stringByAppendingPathComponent:@"keyedobjects.nib"];
+	NSData * data = [NSData dataWithContentsOfFile:path];
+	NSData * needle = [className dataUsingEncoding:NSUTF8StringEncoding];
+	if (!data || !needle)
+		return false;
+	return [data rangeOfData:needle options:0 range:NSMakeRange(0, [data length])].location != NSNotFound;
+}
 
 void init_platform(void)
 {
+	[XAP_CocoaApplication sharedApplication];
+	[NSApp setDelegate:(id<NSApplicationDelegate>)[XAP_CocoaAppController sharedAppController]];
 	s_pool = objc_autoreleasePoolPush();
 	app = new AP_CocoaApp(PACKAGE);
 	if (app)
@@ -48,6 +87,10 @@ void init_platform(void)
 
 void terminate_platform(void)
 {
+	if (s_testWindow) {
+		[s_testWindow orderOut:nil];
+		s_testWindow = nil;
+	}
 	if (app) {
 		app->shutdown();
 		delete app;
@@ -57,4 +100,44 @@ void terminate_platform(void)
 		objc_autoreleasePoolPop(s_pool);
 		s_pool = nullptr;
 	}
+}
+
+#define TFSUITE "cocoa"
+
+TFTEST_MAIN("The Cocoa harness opens a document window")
+{
+	TFPASS(app != nullptr);
+	XAP_Frame * frame = app ? app->newFrame() : nullptr;
+	TFPASS(frame != nullptr);
+	if (frame)
+		frame->show();
+	if (frame && frame->getFrameImpl())
+		s_testWindow = static_cast<XAP_CocoaFrameImpl *>(frame->getFrameImpl())->getTopLevelWindow();
+	TFPASS(s_testWindow != nil);
+	if (s_testWindow) {
+		[s_testWindow displayIfNeeded];
+		[[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+	}
+	TFPASS(s_testWindow != nil && [s_testWindow isVisible]);
+	if (s_testWindow) {
+		[s_testWindow orderOut:nil];
+		s_testWindow = nil;
+	}
+	/* The frame stays alive until the process exits. Destroying it from
+	 * this harness faults inside AppKit after the window has already
+	 * been shown, which is the assertion this test exists to make. */
+	if (app && frame)
+		app->forgetFrame(frame);
+}
+
+TFTEST_MAIN("Dialog nibs no longer archive NSMatrix or NSForm")
+{
+	TFPASS(!s_nibHasClass(@"src/wp/ap/cocoa/ap_CocoaDialog_Break.nib", @"NSMatrix"));
+	TFPASS(!s_nibHasClass(@"src/wp/ap/cocoa/ap_CocoaDialog_Paragraph.nib", @"NSForm"));
+	TFPASS(!s_nibHasClass(@"src/af/xap/cocoa/xap_CocoaDlg_Image.nib", @"NSMatrix"));
+	TFPASS(!s_nibHasClass(@"src/af/xap/cocoa/xap_CocoaDlg_Image.nib", @"NSForm"));
+	TFPASS(s_nibHasClass(@"src/wp/ap/cocoa/ap_CocoaDialog_Break.nib", @"XAP_CocoaRadioGroup"));
+	TFPASS(s_nibHasClass(@"src/wp/ap/cocoa/ap_CocoaDialog_Paragraph.nib", @"XAP_CocoaFormRow"));
+	TFPASS(s_instantiateNib(@"src/wp/ap/cocoa/ap_CocoaDialog_Break.nib"));
+	TFPASS(s_instantiateNib(@"src/wp/ap/cocoa/ap_CocoaDialog_Paragraph.nib"));
 }

@@ -35,6 +35,7 @@
 #include "xap_CocoaToolProvider.h"
 #include "xap_App.h"
 #include "xap_Frame.h"
+#include "xap_CocoaDialog_Utilities.h"
 
 #include "ie_types.h"
 
@@ -712,6 +713,17 @@ static XAP_CocoaAppController * XAP_AppController_Instance = nil;
 	[self localizeApplicationMenuQuit:m_localizedQuit help:m_localizedHelp];
 }
 
+static NSString * xap_menuTitle(XAP_String_Id ident, NSString * fallback)
+{
+	XAP_App * app = XAP_App::getApp();
+	if (!app || !app->getStringSet())
+		return fallback;
+	NSString * value = LocalizedString(app->getStringSet(), ident);
+	if (!value || [value length] == 0)
+		return fallback;
+	return value;
+}
+
 - (void)localizeApplicationMenuQuit:(NSString *)quitTitle help:(NSString *)helpTitle
 {
 	if (m_localizingMenu)
@@ -745,9 +757,13 @@ static XAP_CocoaAppController * XAP_AppController_Instance = nil;
 			[menu setDelegate:self];
 	}
 
-	NSString * language = [[NSLocale preferredLanguages] firstObject];
-	BOOL french = [language hasPrefix:@"fr"];
 	NSString * quit = (m_localizedQuit && [m_localizedQuit length]) ? [NSString stringWithFormat:@"%@ %@", m_localizedQuit, appName] : nil;
+	NSString * hideFmt = xap_menuTitle(XAP_STRING_ID_MENU_LABEL_MAC_HIDE, @"Hide %s");
+	hideFmt = [hideFmt stringByReplacingOccurrencesOfString:@"%s" withString:@"%@"];
+	NSString * hide = [NSString stringWithFormat:hideFmt, appName];
+	NSString * hideOthers = xap_menuTitle(XAP_STRING_ID_MENU_LABEL_MAC_HIDE_OTHERS, @"Hide Others");
+	NSString * showAll = xap_menuTitle(XAP_STRING_ID_MENU_LABEL_MAC_SHOW_ALL, @"Show All");
+	NSString * quitKeep = xap_menuTitle(XAP_STRING_ID_MENU_LABEL_MAC_QUIT_KEEP, @"Quit and Keep Windows");
 
 	for (NSMenuItem * item in [menu itemArray])
 	{
@@ -755,26 +771,26 @@ static XAP_CocoaAppController * XAP_AppController_Instance = nil;
 		NSString * title = [item title] ?: @"";
 		NSString * actionName = action ? NSStringFromSelector(action) : @"";
 		BOOL keepWindows = [actionName rangeOfString:@"eepWindow"].location != NSNotFound
-			|| [title hasPrefix:@"Quit and Keep"];
-		if (keepWindows && french)
-			[item setTitle:@"Quitter et garder les fenêtres"];
+			|| [title hasPrefix:@"Quit and Keep"]
+			|| [title isEqualToString:quitKeep];
+		if (keepWindows)
+			[item setTitle:quitKeep];
 		else if (action == @selector(terminate:) && quit)
 			[item setTitle:quit];
-		else if (french && (action == @selector(hideOtherApplications:) || [title isEqualToString:@"Hide Others"]))
-			[item setTitle:@"Masquer les autres"];
-		else if (french && (action == @selector(hide:) || [title hasPrefix:@"Hide "]))
-			[item setTitle:[NSString stringWithFormat:@"Masquer %@", appName]];
-		else if (french && (action == @selector(unhideAllApplications:) || [title isEqualToString:@"Show All"]))
-			[item setTitle:@"Tout afficher"];
+		else if (action == @selector(hideOtherApplications:) || [title isEqualToString:@"Hide Others"])
+			[item setTitle:hideOthers];
+		else if (action == @selector(hide:) || [title hasPrefix:@"Hide "])
+			[item setTitle:hide];
+		else if (action == @selector(unhideAllApplications:) || [title isEqualToString:@"Show All"])
+			[item setTitle:showAll];
 	}
 	/* Changing Quit makes AppKit insert this item after the loop has started. */
-	if (french)
+	for (NSMenuItem * item in [menu itemArray])
 	{
-		for (NSMenuItem * item in [menu itemArray])
-		{
-			if ([[item title] hasPrefix:@"Quit and Keep"])
-				[item setTitle:@"Quitter et garder les fenêtres"];
-		}
+		NSString * title = [item title] ?: @"";
+		NSString * actionName = [item action] ? NSStringFromSelector([item action]) : @"";
+		if ([actionName rangeOfString:@"eepWindow"].location != NSNotFound || [title hasPrefix:@"Quit and Keep"])
+			[item setTitle:quitKeep];
 	}
 	m_localizingMenu = NO;
 }
@@ -797,33 +813,34 @@ static XAP_CocoaAppController * XAP_AppController_Instance = nil;
 
 - (void)localizeWindowMenu
 {
-	NSString * language = [[NSLocale preferredLanguages] firstObject];
-	if (![language hasPrefix:@"fr"])
-		return;
-
 	NSMenu * menu = oMenu_Window ? oMenu_Window : [NSApp windowsMenu];
 	if (menu && [menu delegate] == nil)
 		[menu setDelegate:self];
 
+	NSString * minimize = xap_menuTitle(XAP_STRING_ID_MENU_LABEL_MAC_MINIMIZE, @"Minimize");
+	NSString * bringAll = xap_menuTitle(XAP_STRING_ID_MENU_LABEL_MAC_BRING_ALL, @"Bring All to Front");
+	NSString * panels = xap_menuTitle(XAP_STRING_ID_MENU_LABEL_MAC_PANELS, @"Panels");
+	NSString * preview = xap_menuTitle(XAP_STRING_ID_MENU_LABEL_MAC_PREVIEW, @"Preview Panel");
+	NSString * palette = xap_menuTitle(XAP_STRING_ID_MENU_LABEL_MAC_PALETTE, @"Tool Palette");
+
 	for (NSMenuItem * item in [menu itemArray])
 	{
 		SEL action = [item action];
-		NSString * title = [item title] ?: @"";
-		if (action == @selector(performMiniaturize:) || [title isEqualToString:@"Minimize"])
-			[item setTitle:@"Minimiser"];
-		else if (action == @selector(arrangeInFront:) || [title isEqualToString:@"Bring All to Front"])
-			[item setTitle:@"Tout ramener au premier plan"];
-		else if ([title isEqualToString:@"Panels"])
-			[item setTitle:@"Panneaux"];
+		if (action == @selector(performMiniaturize:))
+			[item setTitle:minimize];
+		else if (action == @selector(arrangeInFront:))
+			[item setTitle:bringAll];
+		else if ([item submenu] == m_PanelMenu)
+			[item setTitle:panels];
 	}
-	[m_PanelMenu setTitle:@"Panneaux"];
+	[m_PanelMenu setTitle:panels];
 	for (NSMenuItem * item in [m_PanelMenu itemArray])
 	{
 		NSString * title = [item title] ?: @"";
-		if ([title isEqualToString:@"Preview Panel"])
-			[item setTitle:@"Panneau d'aperçu"];
-		else if ([title isEqualToString:@"Tool Palette"])
-			[item setTitle:@"Palette d'outils"];
+		if ([title isEqualToString:@"Preview Panel"] || [title isEqualToString:preview])
+			[item setTitle:preview];
+		else if ([title isEqualToString:@"Tool Palette"] || [title isEqualToString:palette])
+			[item setTitle:palette];
 	}
 }
 
@@ -886,15 +903,11 @@ static XAP_CocoaAppController * XAP_AppController_Instance = nil;
 
 - (void)appendPanelItem:(NSMenuItem *)item
 {
-	NSString * language = [[NSLocale preferredLanguages] firstObject];
-	if ([language hasPrefix:@"fr"])
-	{
-		NSString * title = [item title] ?: @"";
-		if ([title isEqualToString:@"Preview Panel"])
-			[item setTitle:@"Panneau d'aperçu"];
-		else if ([title isEqualToString:@"Tool Palette"])
-			[item setTitle:@"Palette d'outils"];
-	}
+	NSString * title = [item title] ?: @"";
+	if ([title isEqualToString:@"Preview Panel"])
+		[item setTitle:xap_menuTitle(XAP_STRING_ID_MENU_LABEL_MAC_PREVIEW, title)];
+	else if ([title isEqualToString:@"Tool Palette"])
+		[item setTitle:xap_menuTitle(XAP_STRING_ID_MENU_LABEL_MAC_PALETTE, title)];
 	[m_PanelMenu addItem:item];
 }
 

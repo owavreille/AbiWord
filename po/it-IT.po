@@ -9680,6 +9680,56 @@ msgctxt "STYLE_NONE"
 msgid "None"
 msgstr "Nessuno"
 
+#. MENU_LABEL_MAC_HIDE
+#: po/tmp/xap_String_Id.h
+msgid "Hide %s"
+msgstr "Nascondi %s"
+
+#. MENU_LABEL_MAC_HIDE_OTHERS
+#: po/tmp/xap_String_Id.h
+msgid "Hide Others"
+msgstr "Nascondi le altre"
+
+#. MENU_LABEL_MAC_SHOW_ALL
+#: po/tmp/xap_String_Id.h
+msgid "Show All"
+msgstr "Mostra tutto"
+
+#. MENU_LABEL_MAC_QUIT_KEEP
+#: po/tmp/xap_String_Id.h
+msgid "Quit and Keep Windows"
+msgstr "Esci e mantieni le finestre"
+
+#. MENU_LABEL_MAC_MINIMIZE
+#: po/tmp/xap_String_Id.h
+msgid "Minimize"
+msgstr "Contrai"
+
+#. MENU_LABEL_MAC_BRING_ALL
+#: po/tmp/xap_String_Id.h
+msgid "Bring All to Front"
+msgstr "Porta tutto in primo piano"
+
+#. MENU_LABEL_MAC_PANELS
+#: po/tmp/xap_String_Id.h
+msgid "Panels"
+msgstr "Pannelli"
+
+#. MENU_LABEL_MAC_PREVIEW
+#: po/tmp/xap_String_Id.h
+msgid "Preview Panel"
+msgstr "Pannello di anteprima"
+
+#. MENU_LABEL_MAC_PALETTE
+#: po/tmp/xap_String_Id.h
+msgid "Tool Palette"
+msgstr "Tavolozza strumenti"
+
+#. DLG_Print_Selection
+#: po/tmp/xap_String_Id.h
+msgid "Selection"
+msgstr "Selezione"
+
 #~ msgid "About G&NOME Office"
 #~ msgstr "Informazioni su G&NOME Office"
 

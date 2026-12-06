@@ -9799,6 +9799,56 @@ msgctxt "STYLE_NONE"
 msgid "None"
 msgstr "(ei tyyliä)"
 
+#. MENU_LABEL_MAC_HIDE
+#: po/tmp/xap_String_Id.h
+msgid "Hide %s"
+msgstr "Kätke %s"
+
+#. MENU_LABEL_MAC_HIDE_OTHERS
+#: po/tmp/xap_String_Id.h
+msgid "Hide Others"
+msgstr "Kätke muut"
+
+#. MENU_LABEL_MAC_SHOW_ALL
+#: po/tmp/xap_String_Id.h
+msgid "Show All"
+msgstr "Näytä kaikki"
+
+#. MENU_LABEL_MAC_QUIT_KEEP
+#: po/tmp/xap_String_Id.h
+msgid "Quit and Keep Windows"
+msgstr "Lopeta ja säilytä ikkunat"
+
+#. MENU_LABEL_MAC_MINIMIZE
+#: po/tmp/xap_String_Id.h
+msgid "Minimize"
+msgstr "Pienennä"
+
+#. MENU_LABEL_MAC_BRING_ALL
+#: po/tmp/xap_String_Id.h
+msgid "Bring All to Front"
+msgstr "Tuo kaikki eteen"
+
+#. MENU_LABEL_MAC_PANELS
+#: po/tmp/xap_String_Id.h
+msgid "Panels"
+msgstr "Paneelit"
+
+#. MENU_LABEL_MAC_PREVIEW
+#: po/tmp/xap_String_Id.h
+msgid "Preview Panel"
+msgstr "Esikatselupaneeli"
+
+#. MENU_LABEL_MAC_PALETTE
+#: po/tmp/xap_String_Id.h
+msgid "Tool Palette"
+msgstr "Työkalupaletti"
+
+#. DLG_Print_Selection
+#: po/tmp/xap_String_Id.h
+msgid "Selection"
+msgstr "Valinta"
+
 #~ msgid "About G&NOME Office"
 #~ msgstr "Tietoja G&NOME Office"
 

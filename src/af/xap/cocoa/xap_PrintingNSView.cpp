@@ -37,13 +37,44 @@
 	_printingDelegate = delegate;
 }
 
+- (void)setSelectionPagesFrom:(NSInteger)first to:(NSInteger)last
+{
+	_selectionFirst = first;
+	_selectionLast = last;
+}
+
+- (void)setSelectionCheckbox:(NSButton *)box
+{
+	_selectionBox = box;
+}
+
+- (BOOL)hasSelectionPages
+{
+	return _selectionFirst >= 1 && _selectionLast >= _selectionFirst;
+}
+
 
 - (BOOL)knowsPageRange:(NSRangePointer)range 
 {
 	UT_ASSERT(_printingDelegate);
-	
-	range->length = _printingDelegate->getPageCount();
-	range->location = 1;
+
+	NSInteger count = _printingDelegate->getPageCount();
+	if (count < 1)
+		count = 1;
+	NSInteger first = 1;
+	NSInteger last = count;
+	if (_selectionBox && [_selectionBox isEnabled]
+		&& [_selectionBox state] == NSControlStateValueOn
+		&& _selectionFirst >= 1 && _selectionLast >= _selectionFirst) {
+		first = _selectionFirst;
+		last = _selectionLast;
+		if (last > count)
+			last = count;
+		if (first > last)
+			first = 1;
+	}
+	range->location = static_cast<NSUInteger>(first);
+	range->length = static_cast<NSUInteger>(last - first + 1);
 
 	return YES;
 }

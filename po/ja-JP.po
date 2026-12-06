@@ -9650,6 +9650,56 @@ msgctxt "STYLE_NONE"
 msgid "None"
 msgstr "なし"
 
+#. MENU_LABEL_MAC_HIDE
+#: po/tmp/xap_String_Id.h
+msgid "Hide %s"
+msgstr "%sを隠す"
+
+#. MENU_LABEL_MAC_HIDE_OTHERS
+#: po/tmp/xap_String_Id.h
+msgid "Hide Others"
+msgstr "ほかを隠す"
+
+#. MENU_LABEL_MAC_SHOW_ALL
+#: po/tmp/xap_String_Id.h
+msgid "Show All"
+msgstr "すべてを表示"
+
+#. MENU_LABEL_MAC_QUIT_KEEP
+#: po/tmp/xap_String_Id.h
+msgid "Quit and Keep Windows"
+msgstr "終了してウインドウを残す"
+
+#. MENU_LABEL_MAC_MINIMIZE
+#: po/tmp/xap_String_Id.h
+msgid "Minimize"
+msgstr "しまう"
+
+#. MENU_LABEL_MAC_BRING_ALL
+#: po/tmp/xap_String_Id.h
+msgid "Bring All to Front"
+msgstr "すべてを手前に移動"
+
+#. MENU_LABEL_MAC_PANELS
+#: po/tmp/xap_String_Id.h
+msgid "Panels"
+msgstr "パネル"
+
+#. MENU_LABEL_MAC_PREVIEW
+#: po/tmp/xap_String_Id.h
+msgid "Preview Panel"
+msgstr "プレビューパネル"
+
+#. MENU_LABEL_MAC_PALETTE
+#: po/tmp/xap_String_Id.h
+msgid "Tool Palette"
+msgstr "ツールパレット"
+
+#. DLG_Print_Selection
+#: po/tmp/xap_String_Id.h
+msgid "Selection"
+msgstr "選択部分"
+
 #~ msgid "About G&NOME Office"
 #~ msgstr "GNOME オフィスについて(&N)"
 

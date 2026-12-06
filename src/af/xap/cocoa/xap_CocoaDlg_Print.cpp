@@ -37,8 +37,13 @@
 #include "xap_CocoaFrame.h"
 #import "xap_PrintingNSView.h"
 #include "fv_View.h"
+#include "fl_BlockLayout.h"
 #include "fl_DocLayout.h"
+#include "fp_Run.h"
+#include "fp_Line.h"
+#include "fp_Page.h"
 #include "ap_Strings.h"
+#include "xap_CocoaDialog_Utilities.h"
 #include "ap_CocoaFrame.h"
 #include "ap_PrintingDelegate.h"
 
@@ -101,6 +106,36 @@ void XAP_CocoaDialog_Print::runModal(XAP_Frame * /*pFrame*/)
 }
 
 
+@interface XAP_PrintSelectionAccessory : NSViewController <NSPrintPanelAccessorizing>
+@end
+
+@implementation XAP_PrintSelectionAccessory
+- (NSArray<NSDictionary<NSPrintPanelAccessorySummaryKey, NSString *> *> *)localizedSummaryItems
+{
+	return @[];
+}
+@end
+
+/* The print view has no selection. Page numbers come from the screen view. */
+static int s_pageAt(FV_View * view, PT_DocPosition pos)
+{
+	if (!view || pos == 0)
+		return 0;
+	fl_BlockLayout * block = view->getBlockAtPosition(pos);
+	if (!block)
+		return 0;
+	UT_sint32 x = 0, y = 0, x2 = 0, y2 = 0, height = 0;
+	bool direction = false;
+	fp_Run * run = block->findPointCoords(pos, false, x, y, x2, y2, height, direction);
+	if (!run || !run->getLine() || !run->getLine()->getPage())
+		return 0;
+	FL_DocLayout * layout = view->getLayout();
+	if (!layout)
+		return 0;
+	UT_sint32 index = layout->findPage(run->getLine()->getPage());
+	return index >= 0 ? static_cast<int>(index) + 1 : 0;
+}
+
 void XAP_CocoaDialog_Print::runPrint(XAP_Frame * /*pFrame*/, FV_View * pPrintView,
 							UT_sint32 /*iWidth*/, UT_sint32 /*iHeight*/)
 {
@@ -121,6 +156,21 @@ void XAP_CocoaDialog_Print::runPrint(XAP_Frame * /*pFrame*/, FV_View * pPrintVie
 	NSPrintOperation * op = [NSPrintOperation printOperationWithView:printingView printInfo:info];
 	if (m_szDocumentTitle && m_szDocumentTitle[0])
 		op.jobTitle = [NSString stringWithUTF8String:m_szDocumentTitle];
+	/* The system panel has no selection job. The accessory adds one. */
+	{
+		const XAP_StringSet * pSS = XAP_App::getApp()->getStringSet();
+		NSString * label = pSS ? LocalizedString(pSS, XAP_STRING_ID_DLG_Print_Selection) : @"Selection";
+		NSButton * box = [NSButton checkboxWithTitle:label target:nil action:nullptr];
+		[box setEnabled:[printingView hasSelectionPages]];
+		NSView * wrap = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 240, 28)];
+		[box setFrame:NSMakeRect(0, 2, 230, 22)];
+		[wrap addSubview:box];
+		XAP_PrintSelectionAccessory * accessory = [[XAP_PrintSelectionAccessory alloc] init];
+		[accessory setView:wrap];
+		[accessory setTitle:label];
+		[[op printPanel] addAccessoryController:accessory];
+		[printingView setSelectionCheckbox:box];
+	}
 	if (m_bBypassActualDialog) {
 		[op setShowsPrintPanel:NO];
 	}
@@ -157,8 +207,23 @@ bool s_doPrint(FV_View * pView, bool bTryToSuppressDialog,bool bPrintDirectly)
 				     ? doc->getFilename().c_str()
 				     : pFrame->getNonDecoratedTitle());
 	pDialog->setEnablePageRangeButton(true,1,pLayout->countPages());
-	/* The system panel pages through knowsPageRange:. It has no selection job. */
-	pDialog->setEnablePrintSelection(false);
+	int selectionFirst = 0;
+	int selectionLast = 0;
+	if (!pView->isSelectionEmpty()) {
+		PD_DocumentRange range;
+		pView->getDocumentRangeOfCurrentSelection(&range);
+		selectionFirst = s_pageAt(pView, range.m_pos1);
+		PT_DocPosition end = range.m_pos2;
+		if (end > range.m_pos1)
+			end--;
+		selectionLast = s_pageAt(pView, end);
+		if (selectionLast < selectionFirst) {
+			int swap = selectionFirst;
+			selectionFirst = selectionLast;
+			selectionLast = swap;
+		}
+	}
+	pDialog->setEnablePrintSelection(selectionFirst >= 1 && selectionLast >= selectionFirst);
 	pDialog->setEnablePrintToFile(true);
 	pDialog->setTryToBypassActualDialog(bTryToSuppressDialog);
 
@@ -186,6 +251,9 @@ bool s_doPrint(FV_View * pView, bool bTryToSuppressDialog,bool bPrintDirectly)
 
 //	const char *pDocName = ((doc->getFilename()) ? doc->getFilename() : pFrame->getNonDecoratedTitle());
 
+	GR_CocoaGraphics * cocoaGraphics = dynamic_cast<GR_CocoaGraphics *>(pGraphics);
+	XAP_PrintingNSView * printingView = (XAP_PrintingNSView *)cocoaGraphics->_getView();
+	[printingView setSelectionPagesFrom:selectionFirst to:selectionLast];
 	dynamic_cast<XAP_CocoaDialog_Print*>(pDialog)->runPrint(pFrame, pPrintView, 0, 0);
 
 //	s_actuallyPrint(doc, pGraphics, pPrintView, pDocName, nCopies, bCollate,

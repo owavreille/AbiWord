@@ -599,6 +599,24 @@ void XAP_CocoaFrameImpl::setToolbarRect(const NSRect &r)
 	return obj;
 }
 
+- (NSString *)windowNibPath
+{
+	NSString * name = [self windowNibName];
+	NSBundle * bundle = [NSBundle bundleForClass:[self class]];
+	NSString * path = name ? [bundle pathForResource:name ofType:@"nib"] : nil;
+	if (path)
+		return path;
+	/* The test harness is not an app bundle. The source nib is the window. */
+	NSString * src = [[[NSProcessInfo processInfo] environment] objectForKey:@"ABI_TEST_SRC_DIR"];
+	if (src && name) {
+		NSString * candidate = [[src stringByAppendingPathComponent:@"src/wp/ap/cocoa"]
+			stringByAppendingPathComponent:[name stringByAppendingPathExtension:@"nib"]];
+		if ([[NSFileManager defaultManager] fileExistsAtPath:[candidate stringByAppendingPathComponent:@"keyedobjects.nib"]])
+			return candidate;
+	}
+	return [super windowNibPath];
+}
+
 - (id)initWith:(XAP_CocoaFrameImpl *)frame
 {
 	UT_DEBUGMSG (("Cocoa: @XAP_CocoaFrameController initWith:frame\n"));

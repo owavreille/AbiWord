@@ -57,6 +57,13 @@ void XAP_CocoaStopModal(void);
 - (NSInteger)selectedColumn;
 - (NSInteger)selectedRow;
 - (void)setEnabled:(BOOL)enabled;
+- (void)xap_indexButtons;
+- (void)xap_selectButton:(NSButton *)chosen;
+@end
+
+/* Radio button archived in a nib. A click keeps a single selection,
+ * then forwards the button's own action. */
+@interface XAP_CocoaRadioButton : NSButton
 @end
 
 NSInteger XAP_CocoaRadioSelectedRow(id sender);

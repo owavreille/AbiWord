@@ -32,6 +32,20 @@ const char *	XAP_CocoaClipboard::XAP_CLIPBOARD_STRING			=		"STRING";
 const char *	XAP_CocoaClipboard::XAP_CLIPBOARD_COMPOUND_TEXT	=		"COMPOUND_TEXT";
 const char *	XAP_CocoaClipboard::XAP_CLIPBOARD_RTF 			=		"text/rtf";
 const char *	XAP_CocoaClipboard::XAP_CLIPBOARD_IMAGE 			=		"image/png";
+const char *	XAP_CocoaClipboard::XAP_CLIPBOARD_HTML			=		"text/html";
+const char *	XAP_CocoaClipboard::XAP_CLIPBOARD_ODT			=		"application/vnd.oasis.opendocument.text";
+
+static NSString * const s_odtUTI = @"org.oasis-open.opendocument.text";
+
+static NSData * s_pngFromTIFF(NSData * tiff)
+{
+	if (!tiff)
+		return nil;
+	NSBitmapImageRep * rep = [[NSBitmapImageRep alloc] initWithData:tiff];
+	if (!rep)
+		return nil;
+	return [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+}
 
 XAP_CocoaClipboard::XAP_CocoaClipboard()
 {
@@ -50,7 +64,13 @@ XAP_CocoaClipboard::~XAP_CocoaClipboard()
 void XAP_CocoaClipboard::prepareForText(void)
 {
 	NSPasteboard* pb = _getPasteboard();
-	[pb declareTypes:[NSArray arrayWithObjects:NSPasteboardTypeRTF, NSPasteboardTypeString, nil] owner:nil];
+	[pb declareTypes:@[NSPasteboardTypeRTF,
+		NSPasteboardTypeHTML,
+		@(XAP_CLIPBOARD_ODT),
+		s_odtUTI,
+		NSPasteboardTypeString,
+		NSPasteboardTypePNG,
+		NSPasteboardTypeTIFF] owner:nil];
 }
 
 bool XAP_CocoaClipboard::addData(const char* format, void* pData, UT_sint32 iNumBytes)
@@ -60,8 +80,23 @@ bool XAP_CocoaClipboard::addData(const char* format, void* pData, UT_sint32 iNum
 	if (strcmp(format, XAP_CLIPBOARD_RTF) == 0) {
 		[pb setData:data forType:NSPasteboardTypeRTF];
 	}
-	else if (strcmp(format, XAP_CLIPBOARD_TEXTPLAIN_8BIT) == 0) {
+	else if (strcmp(format, XAP_CLIPBOARD_TEXTPLAIN_8BIT) == 0
+			|| strcmp(format, XAP_CLIPBOARD_STRING) == 0) {
 		[pb setData:data forType:NSPasteboardTypeString];
+	}
+	else if (strcmp(format, XAP_CLIPBOARD_HTML) == 0) {
+		[pb setData:data forType:NSPasteboardTypeHTML];
+	}
+	else if (strcmp(format, XAP_CLIPBOARD_ODT) == 0) {
+		[pb setData:data forType:@(XAP_CLIPBOARD_ODT)];
+		[pb setData:data forType:s_odtUTI];
+	}
+	else if (strcmp(format, XAP_CLIPBOARD_IMAGE) == 0) {
+		[pb setData:data forType:NSPasteboardTypePNG];
+		NSImage * image = [[NSImage alloc] initWithData:data];
+		NSData * tiff = [image TIFFRepresentation];
+		if (tiff)
+			[pb setData:tiff forType:NSPasteboardTypeTIFF];
 	}
 	return true;
 }
@@ -73,7 +108,35 @@ bool XAP_CocoaClipboard::getClipboardData(const char** formatAccepted, void ** p
 	NSPasteboard* pb = _getPasteboard();
 	while (*current) {
 		pbType = _abi2ns_cbType(*current);
-		if (pbType) {
+		if (strcmp(*current, XAP_CLIPBOARD_IMAGE) == 0) {
+			NSData * png = [pb dataForType:NSPasteboardTypePNG];
+			if (!png)
+				png = s_pngFromTIFF([pb dataForType:NSPasteboardTypeTIFF]);
+			if (png && [png length] > 0) {
+				*pLen = static_cast<UT_uint32>([png length]);
+				*ppData = g_try_malloc(*pLen);
+				if (!*ppData)
+					return false;
+				memcpy(*ppData, [png bytes], *pLen);
+				*szFormatFound = *current;
+				return true;
+			}
+		}
+		else if (strcmp(*current, XAP_CLIPBOARD_ODT) == 0) {
+			NSData * odt = [pb dataForType:@(XAP_CLIPBOARD_ODT)];
+			if (!odt)
+				odt = [pb dataForType:s_odtUTI];
+			if (odt && [odt length] > 0) {
+				*pLen = static_cast<UT_uint32>([odt length]);
+				*ppData = g_try_malloc(*pLen);
+				if (!*ppData)
+					return false;
+				memcpy(*ppData, [odt bytes], *pLen);
+				*szFormatFound = *current;
+				return true;
+			}
+		}
+		else if (pbType) {
 			NSData* data = [pb dataForType:pbType];
 			if (data) {
 				*pLen = static_cast<UT_uint32>([data length]);
@@ -106,6 +169,14 @@ bool XAP_CocoaClipboard::hasFormat(const char* format)
 {
 	NSString *pbType = _abi2ns_cbType(format);
 	
+	if (strcmp(format, XAP_CLIPBOARD_IMAGE) == 0) {
+		NSString * found = [_getPasteboard() availableTypeFromArray:@[NSPasteboardTypePNG, NSPasteboardTypeTIFF]];
+		return found != nil;
+	}
+	if (strcmp(format, XAP_CLIPBOARD_ODT) == 0) {
+		NSString * found = [_getPasteboard() availableTypeFromArray:@[@(XAP_CLIPBOARD_ODT), s_odtUTI]];
+		return found != nil;
+	}
 	if (pbType) {
 		NSString * availableFormat = [_getPasteboard() availableTypeFromArray:[NSArray arrayWithObject:pbType]];
 
@@ -148,7 +219,13 @@ NSString *XAP_CocoaClipboard::_abi2ns_cbType(const char *cbType)
 		pbType = NSPasteboardTypeString;
 	}
 	else if (strcmp(cbType, XAP_CLIPBOARD_IMAGE) == 0) {
-		pbType = NSPasteboardTypeTIFF;
+		pbType = NSPasteboardTypePNG;
+	}
+	else if (strcmp(cbType, XAP_CLIPBOARD_HTML) == 0) {
+		pbType = NSPasteboardTypeHTML;
+	}
+	else if (strcmp(cbType, XAP_CLIPBOARD_ODT) == 0) {
+		pbType = @(XAP_CLIPBOARD_ODT);
 	}
 	return pbType;
 }

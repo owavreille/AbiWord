@@ -264,10 +264,37 @@ static NSCell * xap_sourceCell(NSButton * button)
 
 @end
 
+/* setState on a radio button calls back into the group. */
+static BOOL s_xapSelecting = NO;
+
+@implementation XAP_CocoaRadioButton
+
+- (void)setState:(NSInteger)value
+{
+	[super setState:value];
+	if (value != NSControlStateValueOn || s_xapSelecting)
+		return;
+	if ([[self superview] isKindOfClass:[XAP_CocoaRadioGroup class]])
+		[(XAP_CocoaRadioGroup *)[self superview] xap_selectButton:self];
+}
+
+- (BOOL)sendAction:(SEL)action to:(id)target
+{
+	if ([[self superview] isKindOfClass:[XAP_CocoaRadioGroup class]])
+		[(XAP_CocoaRadioGroup *)[self superview] xap_selectButton:self];
+	return [super sendAction:action to:target];
+}
+
+@end
+
 @implementation XAP_CocoaRadioGroup
 
 + (XAP_CocoaRadioGroup *)groupByReplacingMatrix:(id)control
 {
+	if ([control isKindOfClass:[XAP_CocoaRadioGroup class]]) {
+		[(XAP_CocoaRadioGroup *)control xap_indexButtons];
+		return control;
+	}
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 	NSMatrix * matrix = control;
@@ -371,6 +398,67 @@ static NSCell * xap_sourceCell(NSButton * button)
 	return YES;
 }
 
+- (void)xap_selectButton:(NSButton *)chosen
+{
+	if (m_syncing || !chosen)
+		return;
+	s_xapSelecting = YES;
+	m_syncing = YES;
+	for (NSView * sub in [self subviews]) {
+		if (![sub isKindOfClass:[NSButton class]])
+			continue;
+		NSButton * button = (NSButton *)sub;
+		NSInteger want = (button == chosen) ? NSControlStateValueOn : NSControlStateValueOff;
+		if ([button state] != want)
+			[button setState:want];
+		NSCell * source = xap_sourceCell(button);
+		if (source && [source state] != want)
+			[source setState:want];
+	}
+	m_syncing = NO;
+	s_xapSelecting = NO;
+}
+
+- (void)xap_indexButtons
+{
+	NSMutableArray * buttons = [NSMutableArray array];
+	for (NSView * sub in [self subviews]) {
+		if ([sub isKindOfClass:[NSButton class]])
+			[buttons addObject:sub];
+	}
+	[buttons sortUsingComparator:^NSComparisonResult(NSButton * a, NSButton * b) {
+		CGFloat ay = NSMinY([a frame]);
+		CGFloat by = NSMinY([b frame]);
+		if (fabs(ay - by) > 0.5)
+			return ay < by ? NSOrderedAscending : NSOrderedDescending;
+		CGFloat ax = NSMinX([a frame]);
+		CGFloat bx = NSMinX([b frame]);
+		if (fabs(ax - bx) < 0.5)
+			return NSOrderedSame;
+		return ax < bx ? NSOrderedAscending : NSOrderedDescending;
+	}];
+	NSInteger index = 0;
+	CGFloat firstY = CGFLOAT_MAX;
+	NSInteger firstRow = 0;
+	for (NSButton * button in buttons) {
+		CGFloat y = NSMinY([button frame]);
+		if (firstY == CGFLOAT_MAX)
+			firstY = y;
+		if (fabs(y - firstY) < 1.0)
+			firstRow++;
+		objc_setAssociatedObject(button, @selector(selectedRow), @(index), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+		index++;
+	}
+	if (m_cols < 1)
+		m_cols = firstRow > 0 ? firstRow : 1;
+	m_rows = (m_cols > 0) ? ((index + m_cols - 1) / m_cols) : index;
+}
+
+- (void)awakeFromNib
+{
+	[self xap_indexButtons];
+}
+
 - (void)xap_syncFromSourceCells
 {
 	for (NSView * sub in [self subviews]) {
@@ -426,7 +514,10 @@ static NSCell * xap_sourceCell(NSButton * button)
 {
 	NSButton * button = [self xap_selectedButton];
 	NSCell * cell = xap_sourceCell(button);
-	return cell ? cell : [button cell];
+	if (cell)
+		return cell;
+	/* Nib buttons are the outlets. Callers compare this pointer and read its tag. */
+	return (NSCell *)button;
 }
 
 - (void)selectCellWithTag:(NSInteger)tag
@@ -544,24 +635,72 @@ void XAP_CocoaReplaceRadioMatricesInView(NSView * view)
 
 @implementation XAP_CocoaFormRow
 
-- (id)initWithFrame:(NSRect)frame
+- (void)xap_buildFields
 {
-	if (!(self = [super initWithFrame:frame]))
-		return nil;
+	NSRect frame = [self bounds];
+	if (NSWidth(frame) < 1.0)
+		frame.size.width = 180.0;
+	if (NSHeight(frame) < 1.0)
+		frame.size.height = 22.0;
 	CGFloat labelW = MIN(90.0, NSWidth(frame) * 0.42);
 	m_label = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, labelW, NSHeight(frame))];
 	[m_label setEditable:NO];
+	[m_label setSelectable:NO];
 	[m_label setBezeled:NO];
 	[m_label setDrawsBackground:NO];
 	[m_label setBordered:NO];
 	[m_label setAlignment:NSTextAlignmentRight];
 	[m_label setAutoresizingMask:NSViewHeightSizable];
 	[self addSubview:m_label];
-	m_field = [[NSTextField alloc] initWithFrame:NSMakeRect(labelW + 6.0, 0, NSWidth(frame) - labelW - 6.0, NSHeight(frame))];
+	m_field = [[NSTextField alloc] initWithFrame:NSMakeRect(labelW + 6.0, 0, MAX(20.0, NSWidth(frame) - labelW - 6.0), NSHeight(frame))];
 	[m_field setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
 	[m_field setTarget:self];
 	[m_field setAction:@selector(xapFieldChanged:)];
 	[self addSubview:m_field];
+}
+
+- (void)xap_adoptFields
+{
+	if (m_label && m_field)
+		return;
+	NSMutableArray * fields = [NSMutableArray array];
+	for (NSView * sub in [self subviews]) {
+		if ([sub isKindOfClass:[NSTextField class]])
+			[fields addObject:sub];
+	}
+	if ([fields count] >= 2) {
+		m_label = fields[0];
+		m_field = fields[1];
+		[m_label setEditable:NO];
+		[m_label setSelectable:NO];
+		[m_label setBezeled:NO];
+		[m_label setDrawsBackground:NO];
+		[m_label setBordered:NO];
+		if (![m_field action]) {
+			[m_field setTarget:self];
+			[m_field setAction:@selector(xapFieldChanged:)];
+		}
+		return;
+	}
+	[self xap_buildFields];
+}
+
+- (id)initWithCoder:(NSCoder *)coder
+{
+	/* Subviews arrive with the keyed archive. awakeFromNib adopts them. */
+	return [super initWithCoder:coder];
+}
+
+- (void)awakeFromNib
+{
+	[self xap_adoptFields];
+}
+
+- (id)initWithFrame:(NSRect)frame
+{
+	if (!(self = [super initWithFrame:frame]))
+		return nil;
+	[self xap_buildFields];
 	return self;
 }
 
@@ -571,6 +710,7 @@ void XAP_CocoaReplaceRadioMatricesInView(NSView * view)
 
 - (void)setTitle:(NSString *)title
 {
+	[self xap_adoptFields];
 	[m_label setStringValue:title ? title : @""];
 }
 
@@ -581,11 +721,13 @@ void XAP_CocoaReplaceRadioMatricesInView(NSView * view)
 
 - (NSString *)stringValue
 {
+	[self xap_adoptFields];
 	return [m_field stringValue];
 }
 
 - (void)setStringValue:(NSString *)value
 {
+	[self xap_adoptFields];
 	[m_field setStringValue:value ? value : @""];
 }
 
@@ -615,6 +757,26 @@ void XAP_CocoaReplaceRadioMatricesInView(NSView * view)
 
 NSArray * XAP_CocoaReplaceForm(id control)
 {
+	if ([control isKindOfClass:[XAP_CocoaFormRow class]])
+		return @[control];
+	if ([control isKindOfClass:[NSView class]]) {
+		NSMutableArray * rows = [NSMutableArray array];
+		for (NSView * sub in [control subviews]) {
+			if ([sub isKindOfClass:[XAP_CocoaFormRow class]])
+				[rows addObject:sub];
+		}
+		if ([rows count]) {
+			[rows sortUsingComparator:^NSComparisonResult(NSView * a, NSView * b) {
+				CGFloat ay = NSMinY([a frame]);
+				CGFloat by = NSMinY([b frame]);
+				if (fabs(ay - by) < 0.5)
+					return NSOrderedSame;
+				/* An unflipped parent keeps the first row at the top. */
+				return ay > by ? NSOrderedAscending : NSOrderedDescending;
+			}];
+			return rows;
+		}
+	}
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 	NSForm * form = control;

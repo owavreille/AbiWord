@@ -352,6 +352,9 @@ int AP_CocoaDialog_Paragraph::_tCheckStateToNS(AP_CocoaDialog_Paragraph::tCheckS
 
 - (void)awakeFromNib
 {
+	/* A nib that already uses form rows connects the outlets directly. */
+	if (![_indentLeftFormCell isKindOfClass:[NSCell class]])
+		return;
 	id indent = [(NSCell *)_indentLeftFormCell controlView];
 	NSArray * rows = XAP_CocoaReplaceForm(indent);
 	if ([rows count] > 0)

@@ -53,6 +53,8 @@ static const char *	XAP_CLIPBOARD_STRING;
 static const char *	XAP_CLIPBOARD_COMPOUND_TEXT;
 static const char *	XAP_CLIPBOARD_RTF;
 static const char * XAP_CLIPBOARD_IMAGE;
+static const char * XAP_CLIPBOARD_HTML;
+static const char * XAP_CLIPBOARD_ODT;
 
 private:
 	static NSString *_abi2ns_cbType(const char *);

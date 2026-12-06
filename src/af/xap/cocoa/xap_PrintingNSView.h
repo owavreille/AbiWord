@@ -29,7 +29,14 @@ class XAP_PrintingDelegate;
 
 @interface XAP_PrintingNSView : XAP_CocoaNSView {
 	XAP_PrintingDelegate* _printingDelegate;
+	NSButton * _selectionBox;
+	NSInteger _selectionFirst;
+	NSInteger _selectionLast;
 }
 
 - (void)setPrintingDelegate:(XAP_PrintingDelegate*)delegate;
+/* first and last are 1-based document pages. 0 leaves the control off. */
+- (void)setSelectionPagesFrom:(NSInteger)first to:(NSInteger)last;
+- (void)setSelectionCheckbox:(NSButton *)box;
+- (BOOL)hasSelectionPages;
 @end

@@ -709,6 +709,15 @@ static PD_Style * _getStyle(const PP_AttrProp * pAttrProp, PD_Document * pDoc)
 
 @end
 
+static NSString * xap_paletteTitle(XAP_String_Id ident, NSString * fallback)
+{
+	XAP_App * app = XAP_App::getApp();
+	if (!app || !app->getStringSet())
+		return fallback;
+	NSString * value = LocalizedString(app->getStringSet(), ident);
+	return (value && [value length]) ? value : fallback;
+}
+
 @implementation XAP_CocoaPreviewPanel
 
 - (id)init
@@ -731,7 +740,7 @@ static PD_Style * _getStyle(const PP_AttrProp * pAttrProp, PD_Document * pDoc)
 
 	XAP_CocoaAppController * pController = (XAP_CocoaAppController *) [NSApp delegate];
 
-	if (NSMenuItem * item = [[NSMenuItem alloc] initWithTitle:@"Preview Panel" action:@selector(toggleVisibility:) keyEquivalent:@"I"])
+	if (NSMenuItem * item = [[NSMenuItem alloc] initWithTitle:xap_paletteTitle(XAP_STRING_ID_MENU_LABEL_MAC_PREVIEW, @"Preview Panel") action:@selector(toggleVisibility:) keyEquivalent:@"I"])
 	{
 		[item setTarget:self];
 		[pController appendPanelItem:item];
@@ -1003,7 +1012,7 @@ static NSString * xap_zoomCatalogValue(NSString * value)
 
 		[self setWindow:oPanel];
 
-		if (NSMenuItem * item = [[NSMenuItem alloc] initWithTitle:@"Tool Palette" action:@selector(toggleVisibility:) keyEquivalent:@"T"])
+		if (NSMenuItem * item = [[NSMenuItem alloc] initWithTitle:xap_paletteTitle(XAP_STRING_ID_MENU_LABEL_MAC_PALETTE, @"Tool Palette") action:@selector(toggleVisibility:) keyEquivalent:@"T"])
 		{
 			[item setTarget:self];
 			[pController appendPanelItem:item];
