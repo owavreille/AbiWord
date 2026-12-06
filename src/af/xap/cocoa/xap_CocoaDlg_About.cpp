@@ -91,6 +91,125 @@ void XAP_CocoaDialog_About::event_URL(void)
 
 @implementation XAP_CocoaDlg_AboutController
 
+/* The nib's text view is 246 pt wide, its scroller sits on top of the
+ * last glyphs, and the container does not track that width. Long GPL
+ * lines are therefore clipped. Lay the column out from the fonts.
+ */
+- (void)abiLayoutLicense
+{
+	NSView * content = [[self window] contentView];
+	if (!content || !m_licenseText)
+		return;
+
+	NSRect bounds = [content bounds];
+	const CGFloat margin = 16.0;
+	const CGFloat gap = 8.0;
+	CGFloat columnX = NSMaxX([m_imageView frame]) + gap;
+	CGFloat columnW = NSMaxX(bounds) - margin - columnX;
+	if (columnW < 80.0)
+		columnW = 80.0;
+
+	NSFont * titleFont = [NSFont boldSystemFontOfSize:22.0];
+	[m_appName setFont:titleFont];
+	[m_appName setBezeled:NO];
+	[m_appName setBordered:NO];
+	[m_appName setDrawsBackground:NO];
+	[m_appName setEditable:NO];
+	[m_appName setSelectable:NO];
+	[m_appName setAlignment:NSTextAlignmentCenter];
+	CGFloat titleH = ceil([titleFont ascender] - [titleFont descender]) + 4.0;
+
+	NSFont * versionFont = [NSFont systemFontOfSize:13.0];
+	[m_versionLabel setFont:versionFont];
+	[m_versionLabel setBezeled:NO];
+	[m_versionLabel setBordered:NO];
+	[m_versionLabel setDrawsBackground:NO];
+	[m_versionLabel setEditable:NO];
+	[m_versionLabel setSelectable:NO];
+	[m_versionLabel setAlignment:NSTextAlignmentCenter];
+	CGFloat versionH = ceil([versionFont ascender] - [versionFont descender]) + 4.0;
+
+	NSScrollView * scroll = [m_licenseText enclosingScrollView];
+	[scroll setHasHorizontalScroller:NO];
+	[scroll setHasVerticalScroller:YES];
+	[scroll setAutohidesScrollers:NO];
+	[scroll setScrollerStyle:NSScrollerStyleLegacy];
+	[scroll setBorderType:NSBezelBorder];
+	[scroll setDrawsBackground:YES];
+	[scroll setBackgroundColor:[NSColor textBackgroundColor]];
+
+	[m_licenseText setUsesRuler:NO];
+	[m_licenseText setRulerVisible:NO];
+	[m_licenseText setEditable:NO];
+	[m_licenseText setHorizontallyResizable:NO];
+	[m_licenseText setVerticallyResizable:YES];
+	[m_licenseText setAutoresizingMask:NSViewWidthSizable];
+	[m_licenseText setTextContainerInset:NSMakeSize(6.0, 4.0)];
+	[m_licenseText setBackgroundColor:[NSColor textBackgroundColor]];
+
+	NSTextContainer * box = [m_licenseText textContainer];
+	[box setWidthTracksTextView:NO];
+	[box setHeightTracksTextView:NO];
+	[box setLineFragmentPadding:2.0];
+	CGFloat inner = columnW - 28.0;
+	[m_licenseText setFrameSize:NSMakeSize(inner + 12.0, 2000.0)];
+	[box setContainerSize:NSMakeSize(inner, CGFLOAT_MAX)];
+	[m_licenseText setMinSize:NSMakeSize(inner, 0.0)];
+	[m_licenseText setMaxSize:NSMakeSize(inner, CGFLOAT_MAX)];
+
+	NSMutableParagraphStyle * style = [[NSMutableParagraphStyle alloc] init];
+	[style setLineBreakMode:NSLineBreakByWordWrapping];
+	NSDictionary * attrs = @{
+		NSFontAttributeName: [NSFont systemFontOfSize:12.0],
+		NSParagraphStyleAttributeName: style,
+		NSForegroundColorAttributeName: [NSColor textColor]
+	};
+	NSString * body = [m_licenseText string] ?: @"";
+	[[m_licenseText textStorage] setAttributedString:[[NSAttributedString alloc] initWithString:body attributes:attrs]];
+	[[m_licenseText layoutManager] ensureLayoutForTextContainer:box];
+	CGFloat textH = ceil(NSHeight([[m_licenseText layoutManager] usedRectForTextContainer:box])) + 16.0;
+	if (textH < 120.0)
+		textH = 120.0;
+
+	const CGFloat buttonH = 32.0;
+	CGFloat needed = margin + titleH + gap + versionH + gap + textH + gap + buttonH + margin;
+	CGFloat height = MIN(MAX(needed, NSHeight(bounds)), 720.0);
+	[[self window] setContentMinSize:NSMakeSize(NSWidth(bounds), height)];
+	[[self window] setContentMaxSize:NSMakeSize(NSWidth(bounds), height)];
+	[[self window] setContentSize:NSMakeSize(NSWidth(bounds), height)];
+	bounds = [content bounds];
+
+	CGFloat top = NSMaxY(bounds) - margin;
+	[m_appName setFrame:NSMakeRect(columnX, top - titleH, columnW, titleH)];
+	[m_versionLabel setFrame:NSMakeRect(columnX, NSMinY([m_appName frame]) - gap - versionH, columnW, versionH)];
+
+	CGFloat buttonY = margin;
+	CGFloat okW = 84.0;
+	CGFloat webW = MAX(80.0, columnW - okW - gap);
+	[m_webBtn setFrame:NSMakeRect(columnX, buttonY, webW, buttonH)];
+	[m_okBtn setFrame:NSMakeRect(columnX + webW + gap, buttonY, okW, buttonH)];
+
+	CGFloat textBottom = buttonY + buttonH + gap;
+	CGFloat textTop = NSMinY([m_versionLabel frame]) - gap;
+	[scroll setFrame:NSMakeRect(columnX, textBottom, columnW, MAX(40.0, textTop - textBottom))];
+	[scroll tile];
+	[box setWidthTracksTextView:YES];
+	NSSize visible = [scroll contentSize];
+	inner = visible.width - 12.0;
+	if (inner < 40.0)
+		inner = columnW - 28.0;
+	[box setContainerSize:NSMakeSize(inner, CGFLOAT_MAX)];
+	[m_licenseText setMinSize:NSMakeSize(inner, 0.0)];
+	[m_licenseText setMaxSize:NSMakeSize(inner, CGFLOAT_MAX)];
+	[m_licenseText setFrameSize:NSMakeSize(visible.width, MAX(visible.height, textH))];
+	[[m_licenseText layoutManager] ensureLayoutForTextContainer:box];
+	[m_licenseText scrollRangeToVisible:NSMakeRange(0, 0)];
+
+	NSRect image = [m_imageView frame];
+	image.origin.y = margin;
+	image.size.height = NSHeight(bounds) - margin * 2.0;
+	[m_imageView setFrame:image];
+}
 
 - (id)initFromNib
 {
@@ -121,8 +240,7 @@ void XAP_CocoaDialog_About::event_URL(void)
 	[m_versionLabel setStringValue:[NSString stringWithFormat:[NSString stringWithUTF8String:s.c_str()], XAP_App::s_szBuild_Version]];
 	NSString * gpl = [NSString stringWithFormat:@XAP_ABOUT_GPL_LONG_LF, app->getApplicationName()];
 	[m_licenseText setString:[NSString stringWithFormat:@"%s\n\n%@", XAP_ABOUT_COPYRIGHT, gpl]];
-	[m_licenseText setEditable:NO];
-	[m_licenseText scrollRangeToVisible:NSMakeRange(0, 0)];
+	[self abiLayoutLicense];
 
 	NSData * png = [NSData dataWithBytes:g_pngSidebar length:(NSUInteger)g_pngSidebar_sizeof];
 	NSImage * image = [[NSImage alloc] initWithData:png];
