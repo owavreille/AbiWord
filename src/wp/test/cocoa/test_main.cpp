@@ -34,6 +34,8 @@ void objc_autoreleasePoolPop(void *pool);
 #include "../xp/main.cpp"
 
 #include "ap_CocoaApp.h"
+#include "ap_Dialog_Id.h"
+#include "xap_DialogFactory.h"
 #include "xap_Frame.h"
 #include "xap_CocoaFrameImpl.h"
 #include "xap_CocoaAppController.h"
@@ -140,4 +142,24 @@ TFTEST_MAIN("Dialog nibs no longer archive NSMatrix or NSForm")
 	TFPASS(s_nibHasClass(@"src/wp/ap/cocoa/ap_CocoaDialog_Paragraph.nib", @"XAP_CocoaFormRow"));
 	TFPASS(s_instantiateNib(@"src/wp/ap/cocoa/ap_CocoaDialog_Break.nib"));
 	TFPASS(s_instantiateNib(@"src/wp/ap/cocoa/ap_CocoaDialog_Paragraph.nib"));
+}
+
+TFTEST_MAIN("The Cocoa factory builds the dialogs shared with the other ports")
+{
+	XAP_DialogFactory * factory = app ? app->getDialogFactory() : nullptr;
+	TFPASS(factory != nullptr);
+	if (!factory)
+		return;
+	const XAP_Dialog_Id ids[] = {
+		static_cast<XAP_Dialog_Id>(AP_DIALOG_ID_INSERTXMLID),
+		static_cast<XAP_Dialog_Id>(AP_DIALOG_ID_BORDER_SHADING),
+		static_cast<XAP_Dialog_Id>(AP_DIALOG_ID_RDF_QUERY),
+		static_cast<XAP_Dialog_Id>(AP_DIALOG_ID_RDF_EDITOR)
+	};
+	for (XAP_Dialog_Id id : ids) {
+		XAP_Dialog * dialog = factory->requestDialog(id);
+		TFPASS(dialog != nullptr);
+		if (dialog)
+			factory->releaseDialog(dialog);
+	}
 }

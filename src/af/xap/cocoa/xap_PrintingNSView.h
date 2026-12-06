@@ -32,6 +32,7 @@ class XAP_PrintingDelegate;
 	NSButton * _selectionBox;
 	NSInteger _selectionFirst;
 	NSInteger _selectionLast;
+	NSInteger _previewPage;
 }
 
 - (void)setPrintingDelegate:(XAP_PrintingDelegate*)delegate;
@@ -39,4 +40,6 @@ class XAP_PrintingDelegate;
 - (void)setSelectionPagesFrom:(NSInteger)first to:(NSInteger)last;
 - (void)setSelectionCheckbox:(NSButton *)box;
 - (BOOL)hasSelectionPages;
+/* 1-based page drawn when this view paints on screen. 0 keeps screen draws unused. */
+- (void)setPreviewPage:(NSInteger)page;
 @end

@@ -55,7 +55,7 @@ BeginLayout(Main,0)
 #ifdef ENABLE_PRINT
 		Separator()
 		MenuItem(AP_MENU_ID_FILE_PAGESETUP)
-#if defined(TOOLKIT_GTK_ALL) || defined (TOOLKIT_WIN)
+#if defined(TOOLKIT_GTK_ALL) || defined(TOOLKIT_WIN) || defined(TOOLKIT_COCOA)
 		MenuItem(AP_MENU_ID_FILE_PRINT_PREVIEW)
 #endif
 		MenuItem(AP_MENU_ID_FILE_PRINT)

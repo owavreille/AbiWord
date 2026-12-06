@@ -41,8 +41,10 @@ public:
 
 	virtual GR_Graphics * 	getPrinterGraphicsContext(void) override;
 	virtual void			releasePrinterGraphicsContext(GR_Graphics *) override;
+	virtual void			setPreview(bool preview) override;
 
 	static XAP_Dialog *		static_constructor(XAP_DialogFactory *, XAP_Dialog_Id id);
 private:
 	GR_CocoaGraphics*			m_pPrintGraphics;
+	bool						m_bPreview;
 };

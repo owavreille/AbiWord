@@ -418,6 +418,8 @@ libap_la_SOURCES += \
 	cocoa/ap_CocoaDialog_Annotation.cpp \
 	cocoa/ap_CocoaDialog_Background.h \
 	cocoa/ap_CocoaDialog_Background.cpp \
+	cocoa/ap_CocoaDialog_Border_Shading.h \
+	cocoa/ap_CocoaDialog_Border_Shading.cpp \
 	cocoa/ap_CocoaDialog_Break.h \
 	cocoa/ap_CocoaDialog_Break.cpp \
 	cocoa/ap_CocoaDialog_Columns.h \
@@ -443,6 +445,8 @@ libap_la_SOURCES += \
 	cocoa/ap_CocoaDialog_Insert_DateTime.cpp \
 	cocoa/ap_CocoaDialog_InsertHyperlink.h \
 	cocoa/ap_CocoaDialog_InsertHyperlink.cpp \
+	cocoa/ap_CocoaDialog_InsertXMLID.h \
+	cocoa/ap_CocoaDialog_InsertXMLID.cpp \
 	cocoa/ap_CocoaDialog_InsertTable.h \
 	cocoa/ap_CocoaDialog_InsertTable.cpp \
 	cocoa/ap_CocoaDialog_Latex.h \
@@ -471,6 +475,10 @@ libap_la_SOURCES += \
 	cocoa/ap_CocoaDialog_Paragraph.cpp \
 	cocoa/ap_CocoaDialog_Replace.h \
 	cocoa/ap_CocoaDialog_Replace.cpp \
+	cocoa/ap_CocoaDialog_RDFEditor.h \
+	cocoa/ap_CocoaDialog_RDFEditor.cpp \
+	cocoa/ap_CocoaDialog_RDFQuery.h \
+	cocoa/ap_CocoaDialog_RDFQuery.cpp \
 	cocoa/ap_CocoaDialog_SplitCells.h \
 	cocoa/ap_CocoaDialog_SplitCells.cpp \
 	cocoa/ap_CocoaDialog_Styles.h \
@@ -1358,6 +1366,7 @@ cocoa/ap_CocoaApp.lo: AM_CXXFLAGS += -fobjc-arc
 cocoa/ap_CocoaClipboard.lo: AM_CXXFLAGS += -fobjc-arc
 cocoa/ap_CocoaDialog_Annotation.lo: AM_CXXFLAGS += -fobjc-arc
 cocoa/ap_CocoaDialog_Background.lo: AM_CXXFLAGS += -fobjc-arc
+cocoa/ap_CocoaDialog_Border_Shading.lo: AM_CXXFLAGS += -fobjc-arc
 cocoa/ap_CocoaDialog_Break.lo: AM_CXXFLAGS += -fobjc-arc
 cocoa/ap_CocoaDialog_Columns.lo: AM_CXXFLAGS += -fobjc-arc
 cocoa/ap_CocoaDialogFactory.lo: AM_CXXFLAGS += -fobjc-arc
@@ -1371,6 +1380,7 @@ cocoa/ap_CocoaDialog_HdrFtr.lo: AM_CXXFLAGS += -fobjc-arc
 cocoa/ap_CocoaDialog_InsertBookmark.lo: AM_CXXFLAGS += -fobjc-arc
 cocoa/ap_CocoaDialog_Insert_DateTime.lo: AM_CXXFLAGS += -fobjc-arc
 cocoa/ap_CocoaDialog_InsertHyperlink.lo: AM_CXXFLAGS += -fobjc-arc
+cocoa/ap_CocoaDialog_InsertXMLID.lo: AM_CXXFLAGS += -fobjc-arc
 cocoa/ap_CocoaDialog_InsertTable.lo: AM_CXXFLAGS += -fobjc-arc
 cocoa/ap_CocoaDialog_Latex.lo: AM_CXXFLAGS += -fobjc-arc
 cocoa/ap_CocoaDialog_ListRevisions.lo: AM_CXXFLAGS += -fobjc-arc
@@ -1385,6 +1395,8 @@ cocoa/ap_CocoaDialog_PageNumbers.lo: AM_CXXFLAGS += -fobjc-arc
 cocoa/ap_CocoaDialog_PageSetup.lo: AM_CXXFLAGS += -fobjc-arc
 cocoa/ap_CocoaDialog_Paragraph.lo: AM_CXXFLAGS += -fobjc-arc
 cocoa/ap_CocoaDialog_Replace.lo: AM_CXXFLAGS += -fobjc-arc
+cocoa/ap_CocoaDialog_RDFEditor.lo: AM_CXXFLAGS += -fobjc-arc
+cocoa/ap_CocoaDialog_RDFQuery.lo: AM_CXXFLAGS += -fobjc-arc
 cocoa/ap_CocoaDialog_SplitCells.lo: AM_CXXFLAGS += -fobjc-arc
 cocoa/ap_CocoaDialog_Styles.lo: AM_CXXFLAGS += -fobjc-arc
 cocoa/ap_CocoaDialog_Stylist.lo: AM_CXXFLAGS += -fobjc-arc

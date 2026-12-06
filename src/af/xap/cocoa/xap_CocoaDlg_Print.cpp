@@ -59,7 +59,8 @@ XAP_Dialog * XAP_CocoaDialog_Print::static_constructor(XAP_DialogFactory * pFact
 XAP_CocoaDialog_Print::XAP_CocoaDialog_Print(XAP_DialogFactory * pDlgFactory,
 										   XAP_Dialog_Id dlgid)
 	: XAP_Dialog_Print(pDlgFactory,dlgid),
-		m_pPrintGraphics(nullptr)
+		m_pPrintGraphics(nullptr),
+		m_bPreview(false)
 {
 }
 
@@ -100,9 +101,137 @@ void XAP_CocoaDialog_Print::releasePrinterGraphicsContext(GR_Graphics * pGraphic
 
 /*****************************************************************/
 
-void XAP_CocoaDialog_Print::runModal(XAP_Frame * /*pFrame*/)
+void XAP_CocoaDialog_Print::setPreview(bool preview)
 {
-	UT_ASSERT_NOT_REACHED();
+	m_bPreview = preview;
+}
+
+@interface XAP_CocoaPrintPreviewController : NSWindowController <NSWindowDelegate>
+{
+	XAP_PrintingNSView * _page;
+	NSTextField * _label;
+	NSInteger _pageNumber;
+	NSInteger _pageCount;
+}
+- (instancetype)initWithPageView:(XAP_PrintingNSView *)page count:(NSInteger)count;
+@end
+
+@implementation XAP_CocoaPrintPreviewController
+
+- (instancetype)initWithPageView:(XAP_PrintingNSView *)page count:(NSInteger)count
+{
+	NSRect frame = NSMakeRect(0, 0, 720, 860);
+	NSWindow * window = [[NSWindow alloc] initWithContentRect:frame
+													styleMask:(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable)
+													  backing:NSBackingStoreBuffered
+														defer:NO];
+	self = [super initWithWindow:window];
+	if (!self)
+		return nil;
+	_page = page;
+	_pageCount = count > 0 ? count : 1;
+	_pageNumber = 1;
+	const XAP_StringSet * pSS = XAP_App::getApp()->getStringSet();
+	NSString * title = pSS ? LocalizedString(pSS, XAP_STRING_ID_DLG_UP_PrintPreviewTitle) : @"Print Preview";
+	[window setTitle:title];
+	[window setReleasedWhenClosed:NO];
+
+	NSView * content = [window contentView];
+	NSButton * previous = [NSButton buttonWithTitle:@"‹" target:self action:@selector(previousPage:)];
+	NSButton * next = [NSButton buttonWithTitle:@"›" target:self action:@selector(nextPage:)];
+	_label = [NSTextField labelWithString:@""];
+	[previous setFrame:NSMakeRect(16, 12, 36, 28)];
+	[_label setFrame:NSMakeRect(60, 14, 160, 22)];
+	[next setFrame:NSMakeRect(230, 12, 36, 28)];
+	NSScrollView * scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(12, 52, 696, 796)];
+	[scroll setHasVerticalScroller:YES];
+	[scroll setHasHorizontalScroller:YES];
+	[scroll setAutohidesScrollers:YES];
+	[scroll setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
+	[scroll setDocumentView:_page];
+	[content addSubview:previous];
+	[content addSubview:_label];
+	[content addSubview:next];
+	[content addSubview:scroll];
+	[self showPage];
+	return self;
+}
+
+- (void)showPage
+{
+	if (_pageNumber < 1)
+		_pageNumber = 1;
+	if (_pageNumber > _pageCount)
+		_pageNumber = _pageCount;
+	[_page setPreviewPage:_pageNumber];
+	[_page setNeedsDisplay:YES];
+	[_label setStringValue:[NSString stringWithFormat:@"%ld / %ld", (long)_pageNumber, (long)_pageCount]];
+}
+
+- (void)previousPage:(id)sender
+{
+	UT_UNUSED(sender);
+	_pageNumber--;
+	[self showPage];
+}
+
+- (void)nextPage:(id)sender
+{
+	UT_UNUSED(sender);
+	_pageNumber++;
+	[self showPage];
+}
+
+- (void)windowWillClose:(NSNotification *)notification
+{
+	UT_UNUSED(notification);
+	[NSApp stopModal];
+}
+
+@end
+
+void XAP_CocoaDialog_Print::runModal(XAP_Frame * pFrame)
+{
+	if (!m_bPreview || !pFrame) {
+		UT_ASSERT_NOT_REACHED();
+		return;
+	}
+	FV_View * screen = static_cast<FV_View *>(pFrame->getCurrentView());
+	if (!screen || !screen->getLayout())
+		return;
+	GR_Graphics * graphics = getPrinterGraphicsContext();
+	if (!graphics)
+		return;
+	PD_Document * doc = screen->getLayout()->getDocument();
+	FL_DocLayout * layout = new FL_DocLayout(doc, graphics);
+	FV_View * printView = new FV_View(XAP_App::getApp(), nullptr, layout);
+	printView->getLayout()->fillLayouts();
+	printView->getLayout()->formatAll();
+
+	GR_CocoaGraphics * cocoaGraphics = static_cast<GR_CocoaGraphics *>(graphics);
+	XAP_PrintingNSView * printingView = (XAP_PrintingNSView *)cocoaGraphics->_getView();
+	fp_PageSize ps = printView->getPageSize();
+	const CGFloat pageWidth = static_cast<CGFloat>(ps.Width(DIM_PT));
+	const CGFloat pageHeight = static_cast<CGFloat>(ps.Height(DIM_PT));
+	cocoaGraphics->setPortrait(ps.isPortrait());
+	[printingView setFrame:NSMakeRect(0, 0, pageWidth > 1 ? pageWidth : 612, pageHeight > 1 ? pageHeight : 792)];
+	[printingView setPrintingDelegate:(new AP_PrintingDelegate(printView))];
+
+	NSInteger pages = printView->getLayout()->countPages();
+	if (pages < 1)
+		pages = 1;
+	XAP_CocoaPrintPreviewController * preview = [[XAP_CocoaPrintPreviewController alloc] initWithPageView:printingView count:pages];
+	[preview.window setDelegate:preview];
+	[preview.window center];
+	[preview.window makeKeyAndOrderFront:nil];
+	[NSApp runModalForWindow:preview.window];
+	[preview.window orderOut:nil];
+
+	[printingView setPreviewPage:0];
+	[printingView setPrintingDelegate:nullptr];
+	[printingView removeFromSuperview];
+	delete printView;
+	delete layout;
 }
 
 

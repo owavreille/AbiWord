@@ -53,6 +53,11 @@
 	return _selectionFirst >= 1 && _selectionLast >= _selectionFirst;
 }
 
+- (void)setPreviewPage:(NSInteger)page
+{
+	_previewPage = page;
+}
+
 
 - (BOOL)knowsPageRange:(NSRangePointer)range 
 {
@@ -97,7 +102,8 @@
 	_in_draw_rect = true;
 	NSGraphicsContext * context = [NSGraphicsContext currentContext];
 	if (context && [context isDrawingToScreen]) {
-		UT_ASSERT_NOT_REACHED();
+		if (_previewPage >= 1 && _printingDelegate)
+			_printingDelegate->printPage((int)_previewPage);
 	} else if (_printingDelegate) {
 		/* PDFOperationWithView draws the view once and leaves currentPage at 0.
 		 * A paginated job numbers pages from 1. Page 0 would ask drawPage for -1.

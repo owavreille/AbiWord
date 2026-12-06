@@ -53,6 +53,8 @@
 #   include "xap_CocoaDlg_History.h"
 
 #	include "ap_CocoaDialog_Replace.h"
+#	include "ap_CocoaDialog_RDFQuery.h"
+#	include "ap_CocoaDialog_RDFEditor.h"
 #	include "ap_CocoaDialog_Break.h"
 #	include "ap_CocoaDialog_FormatFootnotes.h"
 #	include "ap_CocoaDialog_Goto.h"
@@ -71,10 +73,12 @@
 #	include "ap_CocoaDialog_Tab.h"
 #   include "ap_CocoaDialog_ToggleCase.h"
 #   include "ap_CocoaDialog_Background.h"
+#	include "ap_CocoaDialog_Border_Shading.h"
 #   include "ap_CocoaDialog_New.h"
 #   include "ap_CocoaDialog_HdrFtr.h"
 #	include "ap_CocoaDialog_InsertBookmark.h"
 #	include "ap_CocoaDialog_InsertHyperlink.h"
+#	include "ap_CocoaDialog_InsertXMLID.h"
 #	include "ap_CocoaDialog_MetaData.h"
 #	include "ap_CocoaDialog_MarkRevisions.h"
 #	include "ap_CocoaDialog_ListRevisions.h"
@@ -129,6 +133,7 @@
 	DeclareDialog(AP_DIALOG_ID_FIND,			AP_CocoaDialog_Replace)
 	DeclareDialog(AP_DIALOG_ID_HDRFTR,          AP_CocoaDialog_HdrFtr)
 	DeclareDialog(AP_DIALOG_ID_BACKGROUND,      AP_CocoaDialog_Background)
+	DeclareDialog(AP_DIALOG_ID_BORDER_SHADING,	AP_CocoaDialog_Border_Shading)
 	DeclareDialog(AP_DIALOG_ID_GOTO,			AP_CocoaDialog_Goto)
 	DeclareDialog(AP_DIALOG_ID_BREAK,			AP_CocoaDialog_Break)
 #ifdef ENABLE_SPELL
@@ -150,6 +155,7 @@
 
 	DeclareDialog(AP_DIALOG_ID_INSERTBOOKMARK,	AP_CocoaDialog_InsertBookmark)
 	DeclareDialog(AP_DIALOG_ID_INSERTHYPERLINK,	AP_CocoaDialog_InsertHyperlink)
+	DeclareDialog(AP_DIALOG_ID_INSERTXMLID,		AP_CocoaDialog_InsertXMLID)
 	DeclareDialog(AP_DIALOG_ID_METADATA,		AP_CocoaDialog_MetaData)
  	DeclareDialog(AP_DIALOG_ID_MARK_REVISIONS,	AP_CocoaDialog_MarkRevisions)
 	DeclareDialog(AP_DIALOG_ID_LIST_REVISIONS,	AP_CocoaDialog_ListRevisions)
@@ -166,9 +172,8 @@
 	DeclareDialog(AP_DIALOG_ID_LATEX,		AP_CocoaDialog_Latex)
 	DeclareDialog(AP_DIALOG_ID_ANNOTATION_PREVIEW,	AP_CocoaPreview_Annotation)
 
-//FIXME: TO BE IMPLEMENTED
-//	DeclareDialog(AP_DIALOG_ID_RDF_QUERY,			AP_CocoaDialog_RDFQuery)
-//	DeclareDialog(AP_DIALOG_ID_RDF_EDITOR,			AP_CocoaDialog_RDFEditor)
+	DeclareDialog(AP_DIALOG_ID_RDF_QUERY,		AP_CocoaDialog_RDFQuery)
+	DeclareDialog(AP_DIALOG_ID_RDF_EDITOR,		AP_CocoaDialog_RDFEditor)
 
     // ... also add new dialogs here ...
 
