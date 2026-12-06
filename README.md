@@ -135,9 +135,9 @@ StarOffice (`.sdw`) et l'assistant LLM (`libcurl`).
 | | |
 | --- | --- |
 | Fichier macOS | `AbiWord-3.1.0-macos-arm64.dmg` |
-| Taille de l'image | 18 368 046 octets |
-| SHA-256 de l'image | `7f411fb3b21e26f045edcab4d5f870e5e6d93af1f8ec47109c8f1aae9fa4838c` |
-| Code source de l'image | `c17abc2a3514fa3e170a9341899e11f2fd1e96e5` |
+| Taille de l'image | 18 868 808 octets |
+| SHA-256 de l'image | `8d8b46e6ef67eef5c91d5257c80f1844775126faa622c59434120f67dc1b9422` |
+| Code source de l'image | `51baedab54ef337c02853984f67c972e6d272fa1` |
 
 Le même condensat est joint à la release dans `AbiWord-3.1.0-macos-arm64.dmg.sha256`.
 
