@@ -29,6 +29,11 @@
 #include "xap_CocoaApp.h"
 #include "xap_Frame.h"
 
+/* Milliseconds the caret stays in one state. AppKit stores each phase in
+ * NSTextInsertionPointBlinkPeriodOn and Off. The timer toggles on each fire.
+ */
+UT_uint32 GR_CocoaCaretBlinkPhase(void);
+
 class GR_CocoaFont;
 
 @class XAP_CocoaNSView;

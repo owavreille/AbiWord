@@ -58,8 +58,9 @@
 {
 	UT_UNUSED(rect);
     // Drawing code here.
-	if ([NSGraphicsContext currentContextDrawingToScreen]) {
-		UT_ASSERT_NOT_REACHED();		
+	NSGraphicsContext * context = [NSGraphicsContext currentContext];
+	if (context && [context isDrawingToScreen]) {
+		UT_ASSERT_NOT_REACHED();
 	}
 	else {
 		_printingDelegate->printPage([[NSPrintOperation currentOperation] currentPage]);

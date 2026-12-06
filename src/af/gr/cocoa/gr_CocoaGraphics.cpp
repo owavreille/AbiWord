@@ -38,6 +38,23 @@
 
 #include "ut_assert.h"
 #include "ut_debugmsg.h"
+
+UT_uint32 GR_CocoaCaretBlinkPhase(void)
+{
+	NSUserDefaults * defaults = [NSUserDefaults standardUserDefaults];
+	id onValue = [defaults objectForKey:@"NSTextInsertionPointBlinkPeriodOn"];
+	id offValue = [defaults objectForKey:@"NSTextInsertionPointBlinkPeriodOff"];
+	NSInteger on = onValue ? [defaults integerForKey:@"NSTextInsertionPointBlinkPeriodOn"] : 0;
+	NSInteger off = offValue ? [defaults integerForKey:@"NSTextInsertionPointBlinkPeriodOff"] : 0;
+	/* No custom period on this Mac. 600 ms per phase was quicker than the
+	 * insertion point in TextEdit. One second in each state matches a calm caret.
+	 */
+	if (on < 1)
+		on = 1000;
+	if (off < 1)
+		off = 1000;
+	return (UT_uint32)((on + off) / 2);
+}
 #include "ut_misc.h"
 #include "ut_unicode.h"
 #include "ut_std_vector.h"

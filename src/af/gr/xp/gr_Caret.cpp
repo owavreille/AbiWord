@@ -229,6 +229,9 @@ UT_uint32 GR_Caret::_getCursorBlinkTime() const
 	return (blink/2);
 #elif defined(TOOLKIT_WIN)
 	return GetCaretBlinkTime ();
+#elif defined(TOOLKIT_COCOA)
+	extern UT_uint32 GR_CocoaCaretBlinkPhase(void);
+	return GR_CocoaCaretBlinkPhase();
 #else
 	return 600; // milliseconds
 #endif
