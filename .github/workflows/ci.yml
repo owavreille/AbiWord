@@ -71,6 +71,13 @@ jobs:
             '-DGSF_CLASS_FULL(Prefix,prefix,class_init,instance_init,base_init,base_finalize,class_finalize,parent,flags,ifaces)=' \
             '-DGSF_INTERFACE(init,type)=' \
             '-Ddcl(id,s)=' \
+            '-DDeclareDialog(id,cls)=' \
+            '-DBeginLayout(Name,Cxt)=' \
+            '-DMenuItem(id)=' \
+            '-DBeginSubMenu(id)=' \
+            '-DSeparator()=' \
+            '-DEndSubMenu()=' \
+            '-DEndLayout()=' \
             --std=c++17 \
             --language=c++ \
             --inline-suppr \
@@ -91,6 +98,13 @@ jobs:
             '-DGSF_CLASS_FULL(Prefix,prefix,class_init,instance_init,base_init,base_finalize,class_finalize,parent,flags,ifaces)=' \
             '-DGSF_INTERFACE(init,type)=' \
             '-Ddcl(id,s)=' \
+            '-DDeclareDialog(id,cls)=' \
+            '-DBeginLayout(Name,Cxt)=' \
+            '-DMenuItem(id)=' \
+            '-DBeginSubMenu(id)=' \
+            '-DSeparator()=' \
+            '-DEndSubMenu()=' \
+            '-DEndLayout()=' \
             --enable=warning,performance,portability \
             --std=c++17 \
             --language=c++ \
