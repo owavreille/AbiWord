@@ -441,8 +441,13 @@ static unichar s_remap[224] = {
 {
 	UT_UNUSED(sender);
 	NSArray * fonts = [[NSFontManager sharedFontManager] availableMembersOfFontFamily:[oFontFamily titleOfSelectedItem]];
+	NSInteger idx = [oFont indexOfSelectedItem];
+	if (idx < 0 || !fonts || (NSUInteger)idx >= [fonts count])
+		return;
 
-	NSArray * font = [fonts objectAtIndex:[oFont indexOfSelectedItem]];
+	NSArray * font = [fonts objectAtIndex:idx];
+	if (![font isKindOfClass:[NSArray class]] || [font count] == 0)
+		return;
 
 	if (m_CurrentFontName)
 		{

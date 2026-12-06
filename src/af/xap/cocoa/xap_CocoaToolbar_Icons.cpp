@@ -177,6 +177,144 @@ NSString * XAP_CocoaToolbar_Icons::getFilenameForIcon(NSString * iconName)
 }
 
 
+static void abiHslToRgb(float hue, float saturation, float lightness, float *red, float *green, float *blue)
+{
+	if (saturation <= 0.001f) {
+		*red = *green = *blue = lightness;
+		return;
+	}
+	const float q = lightness < 0.5f ? lightness * (1.0f + saturation) : lightness + saturation - lightness * saturation;
+	const float p = 2.0f * lightness - q;
+	auto channel = [&](float t) {
+		if (t < 0.0f)
+			t += 1.0f;
+		if (t > 1.0f)
+			t -= 1.0f;
+		if (t < 1.0f / 6.0f)
+			return p + (q - p) * 6.0f * t;
+		if (t < 0.5f)
+			return q;
+		if (t < 2.0f / 3.0f)
+			return p + (q - p) * (2.0f / 3.0f - t) * 6.0f;
+		return p;
+	};
+	*red = channel(hue + 1.0f / 3.0f);
+	*green = channel(hue);
+	*blue = channel(hue - 1.0f / 3.0f);
+}
+
+/* Colibre art is drawn for a light background: gray strokes near #3a3a38
+ * and dark purple or blue shapes. On a dark titlebar both disappear.
+ * Dark Aqua raises the lightness and keeps the hue. Aqua draws the file.
+ */
+static NSImage *abiNeutralLiftedCopy(NSImage *source, NSSize pointSize)
+{
+	const NSInteger scale = 2;
+	const NSInteger width = (NSInteger)(pointSize.width * scale + 0.5);
+	const NSInteger height = (NSInteger)(pointSize.height * scale + 0.5);
+	if (width < 1 || height < 1)
+		return source;
+
+	NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:nullptr
+		pixelsWide:width pixelsHigh:height bitsPerSample:8 samplesPerPixel:4
+		hasAlpha:YES isPlanar:NO colorSpaceName:NSCalibratedRGBColorSpace
+		bytesPerRow:0 bitsPerPixel:0];
+	NSGraphicsContext *ctx = rep ? [NSGraphicsContext graphicsContextWithBitmapImageRep:rep] : nil;
+	if (!ctx)
+		return source;
+
+	[NSGraphicsContext saveGraphicsState];
+	[NSGraphicsContext setCurrentContext:ctx];
+	[source drawInRect:NSMakeRect(0, 0, width, height)
+			  fromRect:NSZeroRect
+			 operation:NSCompositingOperationSourceOver
+			  fraction:1.0];
+	[NSGraphicsContext restoreGraphicsState];
+
+	const NSBitmapFormat format = [rep bitmapFormat];
+	const BOOL premul = (format & NSBitmapFormatAlphaNonpremultiplied) == 0;
+	const BOOL alphaFirst = (format & NSBitmapFormatAlphaFirst) != 0;
+	unsigned char *base = [rep bitmapData];
+	const NSInteger rowBytes = [rep bytesPerRow];
+	if (!base || [rep samplesPerPixel] != 4)
+		return source;
+
+	for (NSInteger y = 0; y < height; y++) {
+		unsigned char *row = base + y * rowBytes;
+		for (NSInteger x = 0; x < width; x++) {
+			unsigned char *px = row + x * 4;
+			const int alphaIndex = alphaFirst ? 0 : 3;
+			const int redIndex = alphaFirst ? 1 : 0;
+			const unsigned char alpha = px[alphaIndex];
+			if (alpha < 8)
+				continue;
+			const float alphaUnit = alpha / 255.0f;
+			float red = px[redIndex] / 255.0f;
+			float green = px[redIndex + 1] / 255.0f;
+			float blue = px[redIndex + 2] / 255.0f;
+			if (premul && alpha < 255) {
+				red /= alphaUnit;
+				green /= alphaUnit;
+				blue /= alphaUnit;
+			}
+			const float peak = red > green ? (red > blue ? red : blue) : (green > blue ? green : blue);
+			const float floor = red < green ? (red < blue ? red : blue) : (green < blue ? green : blue);
+			float lightness = (peak + floor) * 0.5f;
+			if (lightness >= 0.72f)
+				continue;
+			float hue = 0.0f;
+			float saturation = 0.0f;
+			const float delta = peak - floor;
+			if (delta > 0.001f) {
+				saturation = lightness > 0.5f ? delta / (2.0f - peak - floor) : delta / (peak + floor);
+				if (peak == red)
+					hue = (green - blue) / delta + (green < blue ? 6.0f : 0.0f);
+				else if (peak == green)
+					hue = (blue - red) / delta + 2.0f;
+				else
+					hue = (red - green) / delta + 4.0f;
+				hue /= 6.0f;
+			}
+			lightness = 0.72f;
+			float liftedRed, liftedGreen, liftedBlue;
+			abiHslToRgb(hue, saturation, lightness, &liftedRed, &liftedGreen, &liftedBlue);
+			auto store = [&](float channel) {
+				float value = premul ? channel * alphaUnit : channel;
+				if (value < 0.0f)
+					value = 0.0f;
+				if (value > 1.0f)
+					value = 1.0f;
+				return (unsigned char)(value * 255.0f + 0.5f);
+			};
+			px[redIndex] = store(liftedRed);
+			px[redIndex + 1] = store(liftedGreen);
+			px[redIndex + 2] = store(liftedBlue);
+		}
+	}
+
+	NSImage *lifted = [[NSImage alloc] initWithSize:pointSize];
+	[lifted addRepresentation:rep];
+	return lifted;
+}
+
+static NSImage *abiToolbarImageForAppearances(NSImage *source)
+{
+	NSSize size = [source size];
+	NSImage *dark = abiNeutralLiftedCopy(source, size);
+	NSImage *image = [NSImage imageWithSize:size flipped:NO drawingHandler:^BOOL(NSRect destination) {
+		NSAppearance *appearance = [NSAppearance currentDrawingAppearance];
+		if (!appearance)
+			appearance = [NSApp effectiveAppearance];
+		NSAppearanceName match = [appearance bestMatchFromAppearancesWithNames:@[
+			NSAppearanceNameAqua, NSAppearanceNameDarkAqua]];
+		NSImage *chosen = [match isEqualToString:NSAppearanceNameDarkAqua] ? dark : source;
+		[chosen drawInRect:destination fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1.0];
+		return YES;
+	}];
+	[image setCacheMode:NSImageCacheNever];
+	return image;
+}
+
 /*!
 	returns the pixmap for the named icon
 	
@@ -201,6 +339,7 @@ NSImage * XAP_CocoaToolbar_Icons::getPixmapForIcon(const char * szIconID)
 			NSString * base = [path lastPathComponent];
 			CGFloat targetSize = [base hasPrefix:@"menu_"] ? 16.0 : 24.0;
 			[pixmap setSize:NSMakeSize(targetSize, targetSize)];
+			pixmap = abiToolbarImageForAppearances(pixmap);
 		}
 		else
 		{

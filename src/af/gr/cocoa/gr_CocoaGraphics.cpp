@@ -441,9 +441,6 @@ void GR_CocoaGraphics::_beginPaint(void)
         [NSGraphicsContext setCurrentContext:pdfContext];
         return;
     }
-    if (!m_view.in_draw_rect) {
-        NSLog(@"Not in drawRect. BREAK HERE if you need.");
-    }
     NSGraphicsContext* context = NSGraphicsContext.currentContext;
     m_CGContext = context.CGContext;
     if (!m_CGContext) {

@@ -183,16 +183,27 @@ void XAP_CocoaRunModal(NSWindow * window)
 	xap_modalEnsure();
 	[s_sheetParents addObject:parent];
 	[s_sheets addObject:window];
-	/* A control click stops the run loop when tracking ends. That is not
-	 * the sheet closing. Wait until endSheet runs this handler.
+	/* Menu commands arrive from a block on the main queue. CFRunLoopRun
+	 * on that stack never calls nextEventMatchingMask:, so the sheet is
+	 * visible and the process sits in mach_msg. The hang report of
+	 * 6 Dec 2026 (220 s) is that wait. Pump AppKit events the same way
+	 * -[NSApplication run] does. A pop-up tracks inside sendEvent: and
+	 * returns here without closing the sheet; only endSheet does.
 	 */
 	__block BOOL ended = NO;
 	[parent beginSheet:window completionHandler:^(NSModalResponse) {
 		ended = YES;
-		CFRunLoopStop(CFRunLoopGetCurrent());
 	}];
-	while (!ended)
-		CFRunLoopRun();
+	while (!ended) {
+		@autoreleasepool {
+			NSEvent * event = [NSApp nextEventMatchingMask:NSEventMaskAny
+			                                      untilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]
+			                                         inMode:NSDefaultRunLoopMode
+			                                        dequeue:YES];
+			if (event)
+				[NSApp sendEvent:event];
+		}
+	}
 	if ([s_sheets count] && [s_sheets lastObject] == window) {
 		[s_sheets removeLastObject];
 		[s_sheetParents removeLastObject];

@@ -138,6 +138,8 @@ void XAP_CocoaDialog_FontChooser::fontRowChanged(void)
 	NSString *fontFamily;
 	
 	fontFamily = [m_dlg selectedFont];
+	if (!fontFamily)
+		return;
 	FREEP(m_currentFamily);
 	m_currentFamily = g_strdup([fontFamily UTF8String]);
 	addOrReplaceVecProp("font-family",m_currentFamily);
@@ -180,6 +182,8 @@ void XAP_CocoaDialog_FontChooser::sizeRowChanged(void)
 	static char szFontSize[60];
 	
 	fontSize = [m_dlg selectedSize];
+	if (!fontSize)
+		return;
 	
 	snprintf(szFontSize, sizeof(szFontSize), "%spt",
 				   (gchar *)XAP_EncodingManager::fontsizes_mapping.lookupByTarget([fontSize UTF8String]));
@@ -526,9 +530,10 @@ void XAP_CocoaDialog_FontChooser::_deleteGC(void)
 		_xap->fontRowChanged();
 	} 
 	else if (obj == _styleList) {
-		int idx;
-		idx = [_styleList selectedRow];
-		_xap->styleRowChanged(idx);
+		NSInteger idx = [_styleList selectedRow];
+		if (idx < 0)
+			return;
+		_xap->styleRowChanged((int)idx);
 	}
 	else if (obj == _sizeList) {
 		_xap->sizeRowChanged();	
@@ -586,8 +591,11 @@ void XAP_CocoaDialog_FontChooser::_deleteGC(void)
 
 -(NSString*)selectedFont
 {
-	int idx = [_fontList selectedRow];
-	return [[(XAP_StringListDataSource*)[_fontList dataSource] array] objectAtIndex:idx];
+	NSInteger idx = [_fontList selectedRow];
+	NSArray * fonts = [(XAP_StringListDataSource*)[_fontList dataSource] array];
+	if (idx < 0 || (NSUInteger)idx >= [fonts count])
+		return nil;
+	return [fonts objectAtIndex:idx];
 }
 
 
@@ -613,8 +621,11 @@ void XAP_CocoaDialog_FontChooser::_deleteGC(void)
 
 -(NSString*)selectedSize
 {
-	int idx = [_sizeList selectedRow];
-	return [[(XAP_StringListDataSource*)[_sizeList dataSource] array] objectAtIndex:idx];
+	NSInteger idx = [_sizeList selectedRow];
+	NSArray * sizes = [(XAP_StringListDataSource*)[_sizeList dataSource] array];
+	if (idx < 0 || (NSUInteger)idx >= [sizes count])
+		return nil;
+	return [sizes objectAtIndex:idx];
 }
 
 

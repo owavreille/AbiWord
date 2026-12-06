@@ -197,8 +197,11 @@ void AP_CocoaDialog_InsertHyperlink::event_Cancel(void)
 - (IBAction)selectBtn:(id)sender
 {
 	UT_UNUSED(sender);
-	int row = [_bookmarkList selectedRow];
-	[_hyperlinkValue setStringValue:[[_datasource array] objectAtIndex:row]];
+	NSInteger row = [_bookmarkList selectedRow];
+	NSArray * items = [_datasource array];
+	if (row < 0 || !items || (NSUInteger)row >= [items count])
+		return;
+	[_hyperlinkValue setStringValue:[items objectAtIndex:row]];
 }
 
 @end

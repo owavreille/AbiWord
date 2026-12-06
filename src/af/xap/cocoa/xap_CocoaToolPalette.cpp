@@ -767,6 +767,43 @@ static PD_Style * _getStyle(const PP_AttrProp * pAttrProp, PD_Document * pDoc)
 
 static XAP_CocoaToolPalette * s_instance = nil;
 
+static void xap_localizeComboValue(NSComboBox * box, NSString * english, NSString * localized)
+{
+	if (!box || ![localized length] || [localized isEqualToString:english])
+		return;
+	NSInteger idx = [box indexOfItemWithObjectValue:english];
+	if (idx < 0)
+		return;
+	[box removeItemAtIndex:idx];
+	[box insertItemWithObjectValue:localized atIndex:idx];
+}
+
+/* zoom() compares the catalogue string. A French "Page" must be sent as
+ * that catalogue value, not turned into the number 1.
+ */
+static NSString * xap_zoomCatalogValue(NSString * value)
+{
+	if (![value length])
+		return nil;
+	const XAP_StringSet * pSS = XAP_App::getApp() ? XAP_App::getApp()->getStringSet() : nullptr;
+	if (!pSS)
+		return nil;
+	struct {
+		XAP_String_Id id;
+		NSString * english;
+	} names[] = {
+		{ XAP_STRING_ID_TB_Zoom_PageWidth, @"Page Width" },
+		{ XAP_STRING_ID_TB_Zoom_WholePage, @"Whole Page" },
+		{ XAP_STRING_ID_TB_Zoom_Percent, @"Other..." }
+	};
+	for (unsigned i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+		NSString * catalog = LocalizedString(pSS, names[i].id);
+		if (([catalog length] && [value isEqualToString:catalog]) || [value isEqualToString:names[i].english])
+			return [catalog length] ? catalog : value;
+	}
+	return nil;
+}
+
 @implementation XAP_CocoaToolPalette
 
 + (XAP_CocoaToolPalette *)instance:(id)sender
@@ -1022,6 +1059,10 @@ static XAP_CocoaToolPalette * s_instance = nil;
 	{
 		[oZoom setToolTip:[NSString stringWithUTF8String:tooltip]];
 	}
+	/* The nib stores the English zoom names. The edit method compares the
+	 * catalogue, which is "Largeur" and "Page" in French. */
+	xap_localizeComboValue(oZoom, @"Page Width", LocalizedString(pSS, XAP_STRING_ID_TB_Zoom_PageWidth));
+	xap_localizeComboValue(oZoom, @"Whole Page", LocalizedString(pSS, XAP_STRING_ID_TB_Zoom_WholePage));
 
 	[self rebuildFontFamilyPopUp];
 
@@ -1322,9 +1363,8 @@ static XAP_CocoaToolPalette * s_instance = nil;
 	pEM->Fn(m_pViewCurrent, &emcd);
 }
 
-- (IBAction)aFontSize:(id)sender
+- (void)abiApplyFontSize:(NSString *)text
 {
-	UT_UNUSED(sender);
 	if (!m_pViewPrevious)
 	{
 		if (m_pFramePrevious) {
@@ -1363,7 +1403,7 @@ static XAP_CocoaToolPalette * s_instance = nil;
 
 	UT_DEBUGMSG(("XAP_CocoaToolPalette -aFontSize: have edit method\n"));
 
-	int size = [oFontSize intValue];
+	int size = [text intValue];
 
 	if (size < 1) {
 		size = 1;   // TODO: ??
@@ -1386,6 +1426,18 @@ static XAP_CocoaToolPalette * s_instance = nil;
 	if (m_pFramePrevious) {
 		m_pFramePrevious->raise();
 	}
+}
+
+- (IBAction)aFontSize:(id)sender
+{
+	UT_UNUSED(sender);
+	/* The combo list sends this action from the menu tracking session.
+	 * raise() on that stack aborts.
+	 */
+	NSString * text = [[oFontSize stringValue] copy];
+	dispatch_async(dispatch_get_main_queue(), ^{
+		[self abiApplyFontSize:text];
+	});
 }
 
 - (IBAction)aTB_click:(id)sender
@@ -1557,9 +1609,8 @@ static XAP_CocoaToolPalette * s_instance = nil;
 	}
 }
 
-- (IBAction)aZoom:(id)sender
+- (void)abiApplyZoom:(NSString *)value
 {
-	UT_UNUSED(sender);
 	if (!m_pViewPrevious)
 	{
 		if (m_pFramePrevious) {
@@ -1598,11 +1649,10 @@ static XAP_CocoaToolPalette * s_instance = nil;
 
 	UT_DEBUGMSG(("XAP_CocoaToolPalette -aZoom: have edit method\n"));
 
-	NSString * value = [oZoom stringValue];
-
-	if ([value isEqualToString:@"Whole Page"] || [value isEqualToString:@"Page Width"])
+	NSString * payload = xap_zoomCatalogValue(value);
+	if (payload)
 	{
-		UT_UCS4String selection([value UTF8String]);
+		UT_UCS4String selection([payload UTF8String]);
 
 		const UT_UCS4Char * pData = selection.ucs4_str();
 		UT_uint32 dataLength = static_cast<UT_uint32>(selection.length());
@@ -1612,7 +1662,7 @@ static XAP_CocoaToolPalette * s_instance = nil;
 	}
 	else
 	{
-		int size = [oZoom intValue];
+		int size = [value intValue];
 
 		if (size < 1) {
 			size = 1;    // TODO: ??
@@ -1635,6 +1685,16 @@ static XAP_CocoaToolPalette * s_instance = nil;
 	if (m_pFramePrevious) {
 		m_pFramePrevious->raise();
 	}
+}
+
+- (IBAction)aZoom:(id)sender
+{
+	UT_UNUSED(sender);
+	/* Same menu-tracking constraint as aFontSize:. */
+	NSString * text = [[oZoom stringValue] copy];
+	dispatch_async(dispatch_get_main_queue(), ^{
+		[self abiApplyZoom:text];
+	});
 }
 
 - (void)sync

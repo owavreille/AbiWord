@@ -327,6 +327,10 @@ NSButton * EV_CocoaToolbar::_makeToolbarButton (int type, EV_Toolbar_Label * pLa
 			static_cast<XAP_CocoaApp*>(XAP_App::getApp())->getToolbarIcons()->getPixmapForIcon(pLabel->getIconName());		// autoreleased
 		UT_ASSERT(wPixmap);
 		[btn setImage:wPixmap];
+		/* The stock disabled drawing embosses the icon toward black.
+		 * On the dark titlebar that drops a blue arrow to about 1.5:1.
+		 */
+		[[btn cell] setImageDimsWhenDisabled:NO];
 
 		if (const char * szToolTip = pLabel->getToolTip())
 		{

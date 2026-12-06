@@ -168,11 +168,9 @@ static void cocoa_set_zoom_percent(XAP_Frame * frame, UT_uint32 next)
 		NSGraphicsContext* gc = [NSGraphicsContext currentContext];
 		if (gc) {
 			CGContextRef context = gc.CGContext;
-			CGSize layerSize = ::CGLayerGetSize(m_layer);
 			GR_CGStateSave state(context);
 			::CGContextScaleCTM(context, 1.0, -1.0);
 			::CGContextTranslateCTM(context, 0, -self.bounds.size.height);
-			NSLog(@"layer size W=%lf, H=%lf", layerSize.width, layerSize.height);
 			::CGContextDrawLayerAtPoint(context, CGPointMake(0, 0), m_layer);
 		}
 		if (m_layer_needs_resize) {
