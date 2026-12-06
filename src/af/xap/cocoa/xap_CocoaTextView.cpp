@@ -92,17 +92,101 @@ static NSRect cocoa_view_rect_on_screen(NSView* view, NSRect rect)
 }
 
 
+/* Return and Tab arrive as text commands. The binding table still
+ * distinguishes Shift, Control and Option, which those selectors hide.
+ */
+- (const char *)abiCommandForReturn
+{
+	NSEvent * event = [NSApp currentEvent];
+	NSEventModifierFlags flags = 0;
+	if (event && [event type] == NSEventTypeKeyDown)
+		flags = [event modifierFlags];
+	if (flags & NSEventModifierFlagCommand)
+		return nullptr;
+	BOOL shift = (flags & NSEventModifierFlagShift) != 0;
+	BOOL control = (flags & NSEventModifierFlagControl) != 0;
+	BOOL option = (flags & NSEventModifierFlagOption) != 0;
+	if (option)
+		return (control || shift) ? nullptr : "insertSectionBreak";
+	if (control && shift)
+		return "insertColumnBreak";
+	if (control)
+		return "insertPageBreak";
+	if (shift)
+		return "insertLineBreak";
+	return "insertParagraphBreak";
+}
+
+- (void)abiDispatchReturn
+{
+	const char * method = [self abiCommandForReturn];
+	if (method)
+		[self invokeEditMethod:method];
+}
+
+- (BOOL)abiEventIsReturn
+{
+	NSEvent * event = [NSApp currentEvent];
+	if (!event || [event type] != NSEventTypeKeyDown)
+		return NO;
+	/* 36 is Return, 76 is the keypad Enter. */
+	return [event keyCode] == 36 || [event keyCode] == 76;
+}
+
 /* NSResponder methods */
 - (void)insertNewline:(id)sender
 {
 	UT_UNUSED(sender);
-	[self invokeEditMethod:"insertParagraphBreak"];
+	[self abiDispatchReturn];
+}
+
+- (void)insertLineBreak:(id)sender
+{
+	UT_UNUSED(sender);
+	[self abiDispatchReturn];
+}
+
+- (void)insertNewlineIgnoringFieldEditor:(id)sender
+{
+	UT_UNUSED(sender);
+	if ([self abiEventIsReturn])
+		[self abiDispatchReturn];
 }
 
 - (void)insertTab:(id)sender
 {
 	UT_UNUSED(sender);
 	[self invokeEditMethod:"insertTab"];
+}
+
+- (void)insertBacktab:(id)sender
+{
+	UT_UNUSED(sender);
+	[self invokeEditMethod:"insertTabShift"];
+}
+
+- (void)selectNextKeyView:(id)sender
+{
+	UT_UNUSED(sender);
+	[self invokeEditMethod:"insertTabCTL"];
+}
+
+- (void)selectPreviousKeyView:(id)sender
+{
+	UT_UNUSED(sender);
+	[self invokeEditMethod:"cycleWindows"];
+}
+
+- (void)insertTabIgnoringFieldEditor:(id)sender
+{
+	UT_UNUSED(sender);
+	[self invokeEditMethod:"cycleWindowsBck"];
+}
+
+- (void)cancelOperation:(id)sender
+{
+	UT_UNUSED(sender);
+	[self invokeEditMethod:"doEscape"];
 }
 
 - (void)deleteBackward:(id)sender
