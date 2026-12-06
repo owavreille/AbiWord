@@ -333,6 +333,8 @@ void AP_CocoaDialog_Tab::_clearList()
 	LocalizeControl(_setBtn, pSS, AP_STRING_ID_DLG_Tab_Button_Set);
 	LocalizeControl(_clearBtn, pSS, AP_STRING_ID_DLG_Tab_Button_Clear);
 	LocalizeControl(_clearAllBtn, pSS, AP_STRING_ID_DLG_Tab_Button_ClearAll);
+	LocalizeControl(_okBtn, pSS, XAP_STRING_ID_DLG_OK);
+	LocalizeControl(_cancelBtn, pSS, XAP_STRING_ID_DLG_Cancel);
 	LocalizeControl(_alignmentBox, pSS, AP_STRING_ID_DLG_Tab_Label_Alignment);
 	LocalizeControl(_leaderBox, pSS, AP_STRING_ID_DLG_Tab_Label_Leader);
 	LocalizeControl(_decimalCell, pSS, AP_STRING_ID_DLG_Tab_Radio_Decimal);

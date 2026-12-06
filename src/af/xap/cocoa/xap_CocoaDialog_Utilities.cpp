@@ -212,12 +212,46 @@ void XAP_CocoaStopModal(void)
 }
 
 static const char XAPRadioSourceCellKey = 0;
+static const char XAPRadioGroupKey = 0;
 
 static NSCell * xap_sourceCell(NSButton * button)
 {
 	id cell = objc_getAssociatedObject(button, &XAPRadioSourceCellKey);
 	return [cell isKindOfClass:[NSCell class]] ? (NSCell *)cell : nil;
 }
+
+@interface XAP_CocoaRadioGroup (XAPRadioSync)
+- (void)xap_cellTurnedOn:(NSCell *)cell;
+- (void)xap_cell:(NSCell *)cell enabled:(BOOL)enabled;
+@end
+
+/* The nib cell stays the object the dialog already holds. Its state has to
+ * move the visible button, because the dialog calls setState: on the cell.
+ */
+@interface XAP_CocoaRadioSourceCell : NSButtonCell
+@end
+
+@implementation XAP_CocoaRadioSourceCell
+
+- (void)setState:(NSInteger)value
+{
+	[super setState:value];
+	if (value != NSControlStateValueOn)
+		return;
+	id group = objc_getAssociatedObject(self, &XAPRadioGroupKey);
+	if ([group isKindOfClass:[XAP_CocoaRadioGroup class]])
+		[(XAP_CocoaRadioGroup *)group xap_cellTurnedOn:self];
+}
+
+- (void)setEnabled:(BOOL)enabled
+{
+	[super setEnabled:enabled];
+	id group = objc_getAssociatedObject(self, &XAPRadioGroupKey);
+	if ([group isKindOfClass:[XAP_CocoaRadioGroup class]])
+		[(XAP_CocoaRadioGroup *)group xap_cell:self enabled:enabled];
+}
+
+@end
 
 @implementation XAP_CocoaRadioGroup
 
@@ -242,8 +276,14 @@ static NSCell * xap_sourceCell(NSButton * button)
 	for (NSInteger row = 0; row < rows; row++) {
 		for (NSInteger col = 0; col < [matrix numberOfColumns]; col++) {
 			NSCell * cell = [matrix cellAtRow:row column:col];
-			if (!cell)
+			/* A disabled cell with no action is a grid spacer. The tab
+			 * alignment matrix uses one so the last row stays even.
+			 */
+			if (!cell || (![cell isEnabled] && ![cell action]))
 				continue;
+			if ([cell class] == [NSButtonCell class])
+				object_setClass(cell, [XAP_CocoaRadioSourceCell class]);
+			objc_setAssociatedObject(cell, &XAPRadioGroupKey, group, OBJC_ASSOCIATION_ASSIGN);
 			/* A modern NSButton draws its own title. Putting the matrix cell
 			 * in with setCell: leaves that title on the cell, so the button
 			 * is blank. Each cell also has its own action; the matrix often has none.
@@ -272,6 +312,46 @@ static NSCell * xap_sourceCell(NSButton * button)
 	[matrix removeFromSuperview];
 #pragma clang diagnostic pop
 	return group;
+}
+
+- (void)dealloc
+{
+	for (NSView * sub in [self subviews]) {
+		if (![sub isKindOfClass:[NSButton class]])
+			continue;
+		NSCell * cell = xap_sourceCell((NSButton *)sub);
+		if (cell)
+			objc_setAssociatedObject(cell, &XAPRadioGroupKey, nil, OBJC_ASSOCIATION_ASSIGN);
+	}
+}
+
+- (void)xap_cellTurnedOn:(NSCell *)cell
+{
+	if (m_syncing)
+		return;
+	m_syncing = YES;
+	for (NSView * sub in [self subviews]) {
+		if (![sub isKindOfClass:[NSButton class]])
+			continue;
+		NSButton * button = (NSButton *)sub;
+		NSCell * source = xap_sourceCell(button);
+		BOOL on = (source == cell);
+		[button setState:on ? NSControlStateValueOn : NSControlStateValueOff];
+		if (source && !on && [source state] != NSControlStateValueOff)
+			[source setState:NSControlStateValueOff];
+	}
+	m_syncing = NO;
+}
+
+- (void)xap_cell:(NSCell *)cell enabled:(BOOL)enabled
+{
+	for (NSView * sub in [self subviews]) {
+		if (![sub isKindOfClass:[NSButton class]])
+			continue;
+		NSButton * button = (NSButton *)sub;
+		if (xap_sourceCell(button) == cell)
+			[button setEnabled:enabled];
+	}
 }
 
 - (BOOL)isFlipped
@@ -314,6 +394,8 @@ static NSCell * xap_sourceCell(NSButton * button)
 	}
 	NSCell * cell = xap_sourceCell(chosen);
 	SEL action = cell ? [cell action] : nil;
+	if (cell)
+		[cell setState:NSControlStateValueOn];
 	if (!action)
 		return;
 	[chosen setTag:[cell tag]];
@@ -424,6 +506,11 @@ NSCell * XAP_CocoaSenderCell(id sender)
 {
 	if ([sender isKindOfClass:[NSCell class]])
 		return sender;
+	if ([sender isKindOfClass:[NSButton class]]) {
+		NSCell * source = xap_sourceCell((NSButton *)sender);
+		if (source)
+			return source;
+	}
 	if ([sender respondsToSelector:@selector(cell)])
 		return [sender cell];
 	if ([sender respondsToSelector:@selector(selectedCell)])
@@ -530,8 +617,15 @@ NSArray * XAP_CocoaReplaceForm(id control)
 	for (NSInteger row = 0; row < count; row++) {
 		NSFormCell * cell = [form cellAtRow:row column:0];
 		NSRect frame = [form cellFrameAtRow:row column:0];
-		frame.origin.x += NSMinX([form frame]);
-		frame.origin.y += NSMinY([form frame]);
+		NSRect formFrame = [form frame];
+		frame.origin.x += NSMinX(formFrame);
+		/* NSForm is flipped, so row 0 sits at the top. An unflipped parent
+		 * counts y from the bottom, which had swapped the rows.
+		 */
+		if ([parent isFlipped])
+			frame.origin.y += NSMinY(formFrame);
+		else
+			frame.origin.y = NSMinY(formFrame) + (NSHeight(formFrame) - NSMaxY(frame));
 		XAP_CocoaFormRow * field = [[XAP_CocoaFormRow alloc] initWithFrame:frame];
 		[field setTitle:[cell title]];
 		[field setStringValue:[cell stringValue]];

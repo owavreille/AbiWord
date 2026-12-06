@@ -47,6 +47,7 @@ void XAP_CocoaStopModal(void);
 {
 	NSInteger m_cols;
 	NSInteger m_rows;
+	BOOL m_syncing;
 }
 + (XAP_CocoaRadioGroup *)groupByReplacingMatrix:(id)matrix;
 - (NSCell *)selectedCell;
