@@ -463,11 +463,32 @@ void GR_CocoaGraphics::_endPaint(void)
         m_pdfSavedContext = nil;
     } else if (m_CGContext) {
         ::CGContextRestoreGState(m_CGContext);
-        if (m_view && !m_view.in_draw_rect) {
-            [m_view setNeedsDisplay:YES];
-        }
     }
     m_CGContext = nullptr;
+    /* Selecting text paints before AppKit has a context. Ask for a real
+     * draw once that paint ends, or the view keeps the blank bitmap.
+     */
+    if (!m_pdfContext && m_view && !m_view.in_draw_rect)
+        [m_view setNeedsDisplay:YES];
+}
+
+CGContextRef GR_CocoaGraphics::bindBitmapForReenteredPaint(CGContextRef bitmap)
+{
+    CGContextRef previous = m_CGContext;
+    m_CGContext = bitmap;
+    if (m_CGContext) {
+        ::CGContextSaveGState(m_CGContext);
+        _resetContext();
+        _setClipRectImpl(nullptr);
+    }
+    return previous;
+}
+
+void GR_CocoaGraphics::unbindBitmapForReenteredPaint(CGContextRef previous)
+{
+    if (m_CGContext)
+        ::CGContextRestoreGState(m_CGContext);
+    m_CGContext = previous;
 }
 
 bool GR_CocoaGraphics::queryProperties(GR_Graphics::Properties gp) const
@@ -1341,15 +1362,17 @@ void GR_CocoaGraphics::drawImage(GR_Image* pImg, UT_sint32 xDest, UT_sint32 yDes
 
 void GR_CocoaGraphics::flush(void)
 {
-    if (m_bIsDrawing || !m_view)
+    if (!m_view)
         return;
     /* displayIfNeeded does nothing unless the view is dirty. The caret
      * blink asks for a paint so it can stroke during drawRect.
      * A scroll is still clipped to the strip it uncovered. Presenting
      * that paint would copy white over the rest of the page.
+     * A selection paint is already active here. Displaying immediately
+     * would present a new bitmap while the page is drawn elsewhere.
      */
     [m_view setNeedsDisplay:YES];
-    if (m_pRect)
+    if (m_bIsDrawing || m_pRect || getPaintCount() > 0 || m_view.in_draw_rect)
         return;
     [m_view displayIfNeeded];
 }

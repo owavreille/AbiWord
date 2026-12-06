@@ -164,6 +164,12 @@ public:
     virtual bool endPrint(void) override;
 
     virtual void flush(void) override;
+    /* A selection redraw calls flush while a painter is still active.
+     * beginPaint only captures a context on the first paint, so drawRect
+     * has to point that paint at the bitmap it is about to present.
+     */
+    CGContextRef bindBitmapForReenteredPaint(CGContextRef bitmap);
+    void unbindBitmapForReenteredPaint(CGContextRef previous);
 
     virtual void setColorSpace(GR_Graphics::ColorSpace c) override;
     virtual GR_Graphics::ColorSpace getColorSpace(void) const override;

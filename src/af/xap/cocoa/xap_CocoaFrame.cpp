@@ -241,13 +241,21 @@ static void cocoa_set_zoom_percent(XAP_Frame * frame, UT_uint32 next)
 
 	/* The bitmap is the whole page. A clip left by the scrollbar's
 	 * strip would leave the rest of that bitmap white.
+	 * Word selection flushes while its painter is still active.
+	 * beginPaint will not pick up this bitmap, so bind it explicitly.
 	 */
 	m_pGR->setClipRect(nullptr);
+	CGContextRef suspendedPaint = nullptr;
+	const bool reenteredPaint = m_pGR->getPaintCount() > 0;
+	if (reenteredPaint)
+		suspendedPaint = m_pGR->bindBitmapForReenteredPaint(bitmap);
 	NSRect full = bounds;
 	if (m_drawable)
 		m_drawable->drawImmediate();
 	else
 		m_pGR->_callUpdateCallback(&full);
+	if (reenteredPaint)
+		m_pGR->unbindBitmapForReenteredPaint(suspendedPaint);
 
 	[NSGraphicsContext setCurrentContext:saved];
 
