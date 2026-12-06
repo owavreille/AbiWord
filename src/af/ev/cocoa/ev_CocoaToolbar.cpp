@@ -45,6 +45,7 @@
 #include "xap_CocoaFrameImpl.h"
 #include "gr_CocoaGraphics.h"
 #include "pd_Style.h"
+#include "pt_PieceTable.h"
 
 #import <Cocoa/Cocoa.h>
 #import "xap_CocoaToolbarWindow.h"
@@ -126,6 +127,11 @@
 {
 	if (!_xap || ![text length])
 		return;
+	if (tlbrID == AP_TOOLBAR_ID_FMT_STYLE) {
+		const char * key = pt_PieceTable::s_getUnlocalisedStyleName([text UTF8String]);
+		if (key)
+			text = [NSString stringWithUTF8String:key];
+	}
 	UT_UCS4String ucsText([text UTF8String]);
 	_xap->toolbarEvent(tlbrID, ucsText.ucs4_str(), (UT_uint32)ucsText.length());
 	if (XAP_Frame * pFrame = _xap->getFrame())
@@ -878,7 +884,9 @@ bool EV_CocoaToolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 									PD_Style *pStyle = pStyles->getNthItem(k);
 									const char * name;
 									if (pStyle && (name = pStyle->getName())) {
-										NSString * title = [NSString stringWithUTF8String:name];
+										std::string loc;
+										pt_PieceTable::s_getLocalisedStyleName(name, loc);
+										NSString * title = [NSString stringWithUTF8String:loc.c_str()];
 										if (title)
 											[styles addObject:title];
 									}
@@ -924,6 +932,11 @@ bool EV_CocoaToolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 							}
 						}
 						if (state) {
+							if (tlbrid == AP_TOOLBAR_ID_FMT_STYLE) {
+								std::string loc;
+								pt_PieceTable::s_getLocalisedStyleName([state UTF8String], loc);
+								state = [NSString stringWithUTF8String:loc.c_str()];
+							}
 							[popupButton selectItemWithTitle:state];
 						}
 						

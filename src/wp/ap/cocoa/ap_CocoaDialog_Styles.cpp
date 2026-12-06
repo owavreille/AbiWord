@@ -41,6 +41,7 @@
 #include "fl_BlockLayout.h"
 #include "fv_View.h"
 #include "pd_Style.h"
+#include "pt_PieceTable.h"
 #include "ut_string_class.h"
 
 #include "ap_CocoaDialog_Styles.h"
@@ -324,7 +325,9 @@ void AP_CocoaDialog_Styles::_populateCList(void)
 			(m_whichType == USED_STYLES && pStyle->isUsed()) ||
 			(m_whichType == USER_STYLES && pStyle->isUserDefined()))
 		{
-			[dataSource addString:[NSString stringWithUTF8String:name]];
+			std::string loc;
+			pt_PieceTable::s_getLocalisedStyleName(name, loc);
+			[dataSource addString:[NSString stringWithUTF8String:loc.c_str()]];
 		}
 	}
 	DELETEP(pStyles);
@@ -349,7 +352,7 @@ const char * AP_CocoaDialog_Styles::getCurrentStyle (void) const
 	}
 	NSString * szStyle = [[m_dlg->m_stylesDataSource array] objectAtIndex:m_whichRow];
 
-	return [szStyle UTF8String];
+	return pt_PieceTable::s_getUnlocalisedStyleName([szStyle UTF8String]);
 }
 
 
@@ -416,7 +419,7 @@ void AP_CocoaDialog_Styles::new_styleName(void)
 		return;
 	}
 
-	snprintf(m_newStyleName, sizeof(m_newStyleName), "%s", psz);
+	snprintf(m_newStyleName, sizeof(m_newStyleName), "%s", pt_PieceTable::s_getUnlocalisedStyleName(psz));
 	PP_addOrSetAttribute(PT_NAME_ATTRIBUTE_NAME, getNewStyleName(), m_vecAllAttribs);
 }
 
@@ -456,7 +459,7 @@ void AP_CocoaDialog_Styles::rebuildDeleteProps(void)
 void AP_CocoaDialog_Styles::event_basedOn(void)
 {
 	const char * psz = [[m_modifyDlg->_basedOnCombo stringValue] UTF8String];
-	snprintf((char *) m_basedonName, sizeof(m_basedonName), "%s", psz);
+	snprintf((char *) m_basedonName, sizeof(m_basedonName), "%s", pt_PieceTable::s_getUnlocalisedStyleName(psz));
 	PP_addOrSetAttribute("basedon", getBasedonName(), m_vecAllAttribs);
 	fillVecWithProps(getBasedonName(),false);
 	updateCurrentStyle();
@@ -469,7 +472,7 @@ void AP_CocoaDialog_Styles::event_basedOn(void)
 void AP_CocoaDialog_Styles::event_followedBy(void)
 {
 	const char * psz = [[m_modifyDlg->_followStyleCombo stringValue] UTF8String];
-	snprintf((char *) m_followedbyName, sizeof(m_followedbyName), "%s", psz);
+	snprintf((char *) m_followedbyName, sizeof(m_followedbyName), "%s", pt_PieceTable::s_getUnlocalisedStyleName(psz));
 	PP_addOrSetAttribute("followedby", getFollowedbyName(), m_vecAllAttribs);
 }
 
@@ -613,7 +616,9 @@ bool  AP_CocoaDialog_Styles::_populateModify(void)
 			m_answer = AP_Dialog_Styles::a_CANCEL;
 			return false;
 		}
-		[m_modifyDlg->_styleNameData setStringValue:[NSString stringWithUTF8String:getCurrentStyle()]];
+		std::string locName;
+		pt_PieceTable::s_getLocalisedStyleName(szCurrentStyle, locName);
+		[m_modifyDlg->_styleNameData setStringValue:[NSString stringWithUTF8String:locName.c_str()]];
 		[m_modifyDlg->_styleNameData setEditable:NO];
 	}
 	else {
@@ -669,13 +674,16 @@ bool  AP_CocoaDialog_Styles::_populateModify(void)
 		}
 		if(pFollowedByStyle && pcStyle == pFollowedByStyle)
 			szFollowedBy = name;
-		if(szCurrentStyle && strcmp(name,szCurrentStyle) != 0) {
-			[m_modifyDlg->_basedOnCombo addItemWithObjectValue:[NSString stringWithUTF8String:name]];
+		if (name) {
+			std::string loc;
+			pt_PieceTable::s_getLocalisedStyleName(name, loc);
+			NSString * shown = [NSString stringWithUTF8String:loc.c_str()];
+			if(szCurrentStyle && strcmp(name,szCurrentStyle) != 0)
+				[m_modifyDlg->_basedOnCombo addItemWithObjectValue:shown];
+			else if(szCurrentStyle == nullptr)
+				[m_modifyDlg->_basedOnCombo addItemWithObjectValue:shown];
+			[m_modifyDlg->_followStyleCombo addItemWithObjectValue:shown];
 		}
-		else if(szCurrentStyle == nullptr) {
-			[m_modifyDlg->_basedOnCombo addItemWithObjectValue:[NSString stringWithUTF8String:name]];
-		}
-		[m_modifyDlg->_followStyleCombo addItemWithObjectValue:[NSString stringWithUTF8String:name]];
 	}
 	DELETEP(pStyles);
 
@@ -696,12 +704,18 @@ bool  AP_CocoaDialog_Styles::_populateModify(void)
 //
 	if(!isNew())
 	{
-		if(pBasedOnStyle != nullptr)
-			[m_modifyDlg->_basedOnCombo setStringValue:[NSString stringWithUTF8String:szBasedOn]];
+		if(pBasedOnStyle != nullptr) {
+			std::string loc;
+			pt_PieceTable::s_getLocalisedStyleName(szBasedOn, loc);
+			[m_modifyDlg->_basedOnCombo setStringValue:[NSString stringWithUTF8String:loc.c_str()]];
+		}
 		else
 			[m_modifyDlg->_basedOnCombo setStringValue:LocalizedString(pSS, AP_STRING_ID_DLG_Styles_DefNone)];
-		if(pFollowedByStyle != nullptr)
-			[m_modifyDlg->_followStyleCombo setStringValue:[NSString stringWithUTF8String:szFollowedBy]];
+		if(pFollowedByStyle != nullptr) {
+			std::string loc;
+			pt_PieceTable::s_getLocalisedStyleName(szFollowedBy, loc);
+			[m_modifyDlg->_followStyleCombo setStringValue:[NSString stringWithUTF8String:loc.c_str()]];
+		}
 		else
 			[m_modifyDlg->_followStyleCombo setStringValue:LocalizedString(pSS, AP_STRING_ID_DLG_Styles_DefCurrent)];
 		const std::string & type = PP_getAttribute("type", m_vecAllAttribs);
@@ -844,6 +858,7 @@ void   AP_CocoaDialog_Styles::event_ModifyTabs()
 		LocalizeControl(_applyBtn, pSS, XAP_STRING_ID_DLG_Apply);
 		LocalizeControl(_closeBtn, pSS, XAP_STRING_ID_DLG_Close);
 		LocalizeControl(_availStylesBox, pSS, AP_STRING_ID_DLG_Styles_List);
+		LocalizeControl(_listLabel, pSS, AP_STRING_ID_DLG_Styles_List);
 		[_listCombo removeAllItems];
 		AppendLocalizedMenuItem(_listCombo, pSS, AP_STRING_ID_DLG_Styles_LBL_InUse, AP_CocoaDialog_Styles::USED_STYLES);
 		AppendLocalizedMenuItem(_listCombo, pSS, AP_STRING_ID_DLG_Styles_LBL_All, AP_CocoaDialog_Styles::ALL_STYLES);

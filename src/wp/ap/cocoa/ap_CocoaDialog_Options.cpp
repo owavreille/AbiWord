@@ -433,9 +433,13 @@ void AP_CocoaDialog_Options::_populateWindowData(void)
 	LocalizeControl(oBox_BiDiOptions,				pSS, AP_STRING_ID_DLG_Options_Label_BiDiOptions);
 	LocalizeControl(oBox_General,					pSS, AP_STRING_ID_DLG_Options_Label_General);
 	LocalizeControl(oBox_Ignore,					pSS, AP_STRING_ID_DLG_Options_Label_Ignore);
+	LocalizeControl(oBox_Dictionaries,				pSS, AP_STRING_ID_DLG_Options_Label_SpellDictionaries);
 	LocalizeControl(oBox_Grammar,                   pSS, AP_STRING_ID_DLG_Options_Label_Grammar);
 
 	LocalizeControl(m_checkbuttonAutoLoadPlugins,	pSS, AP_STRING_ID_DLG_Options_Label_CheckAutoLoadPlugins);
+	LocalizeControl(m_appStartup,					pSS, AP_STRING_ID_DLG_Options_Label_AppStartup);
+	LocalizeControl(m_boxAutoSave,					pSS, AP_STRING_ID_DLG_Options_Label_AutoSave);
+	LocalizeControl(m_checkbuttonAutoSaveFile,		pSS, AP_STRING_ID_DLG_Options_Label_AutoSaveCurrent);
 	LocalizeControl(oLabel_Minutes,					pSS, AP_STRING_ID_DLG_Options_Label_Minutes);
 	LocalizeControl(oLabel_WithExtension,			pSS, AP_STRING_ID_DLG_Options_Label_WithExtension);
 
@@ -450,6 +454,13 @@ void AP_CocoaDialog_Options::_populateWindowData(void)
 	LocalizeControl(m_checkbuttonSpellHideErrors,		pSS, AP_STRING_ID_DLG_Options_Label_SpellHighlightMisspelledWords);
 	LocalizeControl(m_checkbuttonSpellUppercase,		pSS, AP_STRING_ID_DLG_Options_Label_SpellUppercase);
 	LocalizeControl(m_checkbuttonSpellNumbers,			pSS, AP_STRING_ID_DLG_Options_Label_SpellNumbers);
+	LocalizeControl(m_checkbuttonSpellSuggest,		pSS, AP_STRING_ID_DLG_Options_Label_SpellSuggest);
+	LocalizeControl(m_checkbuttonSpellMainOnly,		pSS, AP_STRING_ID_DLG_Options_Label_SpellMainOnly);
+	LocalizeControl(m_checkbuttonSmartQuotes,		pSS, AP_STRING_ID_DLG_Options_Label_SmartQuotes);
+	LocalizeControl(m_checkbuttonCustomSmartQuotes,	pSS, AP_STRING_ID_DLG_Options_Label_CustomSmartQuotes);
+	LocalizeControl(m_labelOuterQuoteStyle,			pSS, AP_STRING_ID_DLG_Options_Label_OuterQuoteStyle);
+	LocalizeControl(m_labelInnerQuoteStyle,			pSS, AP_STRING_ID_DLG_Options_Label_InnerQuoteStyle);
+	LocalizeControl(oSwitch_ScreenColor,			pSS, AP_STRING_ID_DLG_Options_Label_ChooseForTransparent);
 
 	LocalizeControl(m_buttonDefaults,				pSS, AP_STRING_ID_DLG_Options_Btn_Default);
 	LocalizeControl(oButton_Close,					pSS,XAP_STRING_ID_DLG_Close);

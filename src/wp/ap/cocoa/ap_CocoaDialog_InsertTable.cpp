@@ -37,6 +37,8 @@
 #include "ap_Strings.h"
 #include "ap_Dialog_Id.h"
 #include "ap_Dialog_InsertTable.h"
+#include "ap_Prefs_SchemeIds.h"
+#include "ut_units.h"
 #include "ap_CocoaDialog_InsertTable.h"
 
 /*****************************************************************/
@@ -148,6 +150,20 @@ void AP_CocoaDialog_InsertTable::_storeWindowData(void)
 		LocalizeControl(_autofitBox,		pSS, AP_STRING_ID_DLG_InsertTable_AutoFit);
 		LocalizeControl(_autoColBtn,		pSS, AP_STRING_ID_DLG_InsertTable_AutoColSize);
 		LocalizeControl(_fixedColSizeBtn,	pSS, AP_STRING_ID_DLG_InsertTable_FixedColSize);
+
+		std::string rulerUnits;
+		UT_Dimension dim = DIM_CM;
+		if (XAP_App::getApp()->getPrefsValue(AP_PREF_KEY_RulerUnits, rulerUnits) && !rulerUnits.empty())
+			dim = UT_determineDimension(rulerUnits.c_str());
+		XAP_String_Id unitId = XAP_STRING_ID_DLG_Unit_cm;
+		switch (dim) {
+		case DIM_IN: unitId = XAP_STRING_ID_DLG_Unit_inch; break;
+		case DIM_MM: unitId = XAP_STRING_ID_DLG_Unit_mm; break;
+		case DIM_PI: unitId = XAP_STRING_ID_DLG_Unit_pica; break;
+		case DIM_PT: unitId = XAP_STRING_ID_DLG_Unit_points; break;
+		default: break;
+		}
+		LocalizeControl(_unitLabel, pSS, unitId);
 
 		[_numOfColData setIntValue:_xap->getNumCols()];
 		[_numOfRowData setIntValue:_xap->getNumRows()];

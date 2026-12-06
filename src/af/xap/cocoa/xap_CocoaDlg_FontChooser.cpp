@@ -415,6 +415,8 @@ void XAP_CocoaDialog_FontChooser::_deleteGC(void)
 		LocalizeControl(_textColorLabel,			pSS, XAP_STRING_ID_DLG_UFS_ColorTab);
 		LocalizeControl(_textHighlightColorLabel,	pSS, XAP_STRING_ID_DLG_UFS_BGColorTab);
 		LocalizeControl(_noHighlightColorButton,	pSS, XAP_STRING_ID_DLG_UFS_TransparencyCheck);
+		LocalizeControl(_hiddenButton,				pSS, XAP_STRING_ID_DLG_UFS_HiddenCheck);
+		LocalizeControl(_previewBox,				pSS, XAP_STRING_ID_DLG_UFS_SampleFrameLabel);
 		
 		m_fontDataSource = [[XAP_StringListDataSource alloc] init];
 		[m_fontDataSource loadFontList];

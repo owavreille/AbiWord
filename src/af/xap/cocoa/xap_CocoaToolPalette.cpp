@@ -46,6 +46,8 @@
 
 #include "pd_Document.h"
 #include "pd_Style.h"
+#include "pt_PieceTable.h"
+#include "ap_Strings.h"
 
 #include "pp_AttrProp.h"
 
@@ -941,36 +943,40 @@ static NSString * xap_zoomCatalogValue(NSString * value)
 
 	if (m_PaletteView)
 	{
-		// TODO: localise palette titles based on toolbar names
-
 		struct XAP_CocoaPaletteRef palette;
 
+		const XAP_StringSet * pSS = XAP_App::getApp()->getStringSet();
 		[oTitle_Standard setTag:1];
-		palette.Name  = @"Standard";
+		[oTitle_Standard setTitle:LocalizedString(pSS, AP_STRING_ID_TB_Standard)];
+		palette.Name  = [oTitle_Standard title];
 		palette.Title = oTitle_Standard;
 		palette.Box   = oBox_Standard;
 		[m_PaletteView addPalette:&palette];
 
 		[oTitle_Format setTag:1];
-		palette.Name  = @"Format";
+		[oTitle_Format setTitle:LocalizedString(pSS, AP_STRING_ID_TB_Format)];
+		palette.Name  = [oTitle_Format title];
 		palette.Title = oTitle_Format;
 		palette.Box   = oBox_Format;
 		[m_PaletteView addPalette:&palette];
 
 		[oTitle_Table setTag:0];
-		palette.Name  = @"Table";
+		[oTitle_Table setTitle:LocalizedString(pSS, AP_STRING_ID_TB_Table)];
+		palette.Name  = [oTitle_Table title];
 		palette.Title = oTitle_Table;
 		palette.Box   = oBox_Table;
 		[m_PaletteView addPalette:&palette];
 
 		[oTitle_Extra setTag:0];
-		palette.Name  = @"Extra";
+		[oTitle_Extra setTitle:LocalizedString(pSS, AP_STRING_ID_TB_Extra)];
+		palette.Name  = [oTitle_Extra title];
 		palette.Title = oTitle_Extra;
 		palette.Box   = oBox_Extra;
 		[m_PaletteView addPalette:&palette];
 
 		[oTitle_Properties setTag:0];
-		palette.Name  = @"Properties";
+		[oTitle_Properties setTitle:LocalizedString(pSS, AP_STRING_ID_DLG_COLLAB_Accounts_Properties)];
+		palette.Name  = [oTitle_Properties title];
 		palette.Title = oTitle_Properties;
 		palette.Box   = oBox_Properties;
 		[m_PaletteView addPalette:&palette];
@@ -1257,7 +1263,8 @@ static NSString * xap_zoomCatalogValue(NSString * value)
 
 	UT_DEBUGMSG(("XAP_CocoaToolPalette -aDocumentStyle: have edit method\n"));
 
-	UT_UCS4String selection([[oDocumentStyle titleOfSelectedItem] UTF8String]);
+	const char * styleKey = pt_PieceTable::s_getUnlocalisedStyleName([[oDocumentStyle titleOfSelectedItem] UTF8String]);
+	UT_UCS4String selection(styleKey ? styleKey : "");
 
 	const UT_UCS4Char * pData = selection.ucs4_str();
 	UT_uint32 dataLength = static_cast<UT_uint32>(selection.length());
@@ -1823,7 +1830,9 @@ static NSString * xap_zoomCatalogValue(NSString * value)
 			for (UT_uint32 k = 0; (pDoc->enumStyles(k, &szName, &pStyle)); k++) {
 				if (szName) {
 #if 1
-					[styles addObject:[NSString stringWithUTF8String:szName]];
+					std::string loc;
+					pt_PieceTable::s_getLocalisedStyleName(szName, loc);
+					[styles addObject:[NSString stringWithUTF8String:loc.c_str()]];
 #else
 					// TODO: Make style names reflect properties such as: font, size, alignment ??
 					NSString * name = [NSString stringWithUTF8String:szName];
@@ -1848,7 +1857,9 @@ static NSString * xap_zoomCatalogValue(NSString * value)
 
 				UT_ASSERT(szState);
 				if (szState) {
-					[oDocumentStyle selectItemWithTitle:[NSString stringWithUTF8String:szState]];
+					std::string loc;
+					pt_PieceTable::s_getLocalisedStyleName(szState, loc);
+					[oDocumentStyle selectItemWithTitle:[NSString stringWithUTF8String:loc.c_str()]];
 				}
 			}
 		}

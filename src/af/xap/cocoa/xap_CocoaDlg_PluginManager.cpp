@@ -315,6 +315,7 @@ void XAP_CocoaDialog_PluginManager::runModal(XAP_Frame * pFrame)
 	LocalizeControl([self window],		pSS, XAP_STRING_ID_DLG_PLUGIN_MANAGER_TITLE);
 
 	LocalizeControl(oCloseBtn,			pSS, XAP_STRING_ID_DLG_Close);
+	LocalizeControl(oInstallBtn,		pSS, XAP_STRING_ID_DLG_PLUGIN_MANAGER_INSTALL);
 
 	LocalizeControl(oNameLabel,			pSS, XAP_STRING_ID_DLG_PLUGIN_MANAGER_NAME);
 	LocalizeControl(oAuthorLabel,		pSS, XAP_STRING_ID_DLG_PLUGIN_MANAGER_AUTHOR);

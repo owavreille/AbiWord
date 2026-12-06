@@ -132,6 +132,8 @@ void AP_CocoaDialog_Lists::runModeless (XAP_Frame * /*pFrame*/)
 	m_pApp->rememberModelessId(sid, (XAP_Dialog_Modeless *) m_pDialog);
 
 	NSPanel* window = (NSPanel*)m_dlg.window;
+	ConstructWindowName();
+	[window setTitle:[NSString stringWithUTF8String:getWindowName()]];
 
 	// Populate the dialog
 	updateDialog();
@@ -709,7 +711,7 @@ void AP_CocoaDialog_Lists::_gatherData(void)
 	LocalizeControl([_mainTab tabViewItemAtIndex:0], pSS, AP_STRING_ID_DLG_Lists_PageProperties);
 	LocalizeControl([_mainTab tabViewItemAtIndex:1], pSS, AP_STRING_ID_DLG_Lists_PageFolding);
 	
-	LocalizeControl(_noFoldingBtn, pSS, AP_STRING_ID_DLG_Lists_FoldingLevelexp);
+	LocalizeControl(_hideTextLabel, pSS, AP_STRING_ID_DLG_Lists_FoldingLevelexp);
 	LocalizeControl(_noFoldingBtn, pSS, AP_STRING_ID_DLG_Lists_FoldingLevel0);
 	LocalizeControl(_foldLevel1Btn, pSS, AP_STRING_ID_DLG_Lists_FoldingLevel1);
 	LocalizeControl(_foldLevel2Btn, pSS, AP_STRING_ID_DLG_Lists_FoldingLevel2);

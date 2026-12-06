@@ -234,6 +234,7 @@ void AP_CocoaDialog_FormatTable::_storeWindowData(void)
 		const XAP_StringSet *pSS = XAP_App::getApp()->getStringSet();
 		_xap->ConstructWindowName();
 		[[self window] setTitle:[NSString stringWithUTF8String:_xap->getWindowName()]];
+		LocalizeControl(_applyBtn, pSS, XAP_STRING_ID_DLG_Apply);
 		LocalizeControl(_bgBox, pSS, AP_STRING_ID_DLG_FormatTable_Background);
 		LocalizeControl(_bgColorLabel, pSS, AP_STRING_ID_DLG_FormatTable_Color);
 		LocalizeControl(_borderBox, pSS, AP_STRING_ID_DLG_FormatTable_Borders);

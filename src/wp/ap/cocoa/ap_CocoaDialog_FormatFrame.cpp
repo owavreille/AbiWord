@@ -312,6 +312,8 @@ void AP_CocoaDialog_FormatFrame::_storeWindowData(void)
 		const XAP_StringSet * pSS = XAP_App::getApp()->getStringSet();
 
 		LocalizeControl([self window],		pSS, AP_STRING_ID_DLG_FormatFrameTitle);
+		LocalizeControl(_applyBtn,			pSS, XAP_STRING_ID_DLG_Apply);
+		LocalizeControl(_bgBox,			pSS, AP_STRING_ID_DLG_FormatFrame_Background);
 
 		LocalizeControl(_bgColorLabel,		pSS, AP_STRING_ID_DLG_FormatFrame_Color);
 		LocalizeControl(_borderBox,			pSS, AP_STRING_ID_DLG_FormatFrame_Borders);

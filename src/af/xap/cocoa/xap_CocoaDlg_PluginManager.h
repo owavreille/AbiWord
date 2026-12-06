@@ -72,6 +72,7 @@ class XAP_CocoaModule;
     : NSWindowController <XAP_CocoaDialogProtocol, NSTableViewDelegate, NSTableViewDataSource>
 {
 	IBOutlet NSButton *		oCloseBtn;
+	IBOutlet NSButton *		oInstallBtn;
 
 	IBOutlet NSTableView *	oPluginList;
 

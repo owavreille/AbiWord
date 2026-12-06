@@ -502,7 +502,7 @@ msgstr "Cac&her le texte"
 #. DLG_Options_Label_SpellHighlightMisspelledWords
 #: po/tmp/ap_String_Id.h
 msgid "&Highlight misspelled words"
-msgstr "Mettre en évidence les mots mals orthographiés"
+msgstr "Mettre en évidence les mots mal orthographiés"
 
 #. MENU_LABEL_INSERT_HYPERLINK
 #: po/tmp/ap_String_Id.h
@@ -1465,7 +1465,7 @@ msgstr "Enregistrement automatique"
 #. DLG_Options_Label_AutoSaveCurrent
 #: po/tmp/ap_String_Id.h
 msgid "Auto &save current file every"
-msgstr "Enregistrer le fichier courant aux"
+msgstr "Enregistrer le fichier courant toutes les"
 
 #. DLG_Options_Label_AutoSave
 #: po/tmp/ap_String_Id.h
@@ -3108,7 +3108,7 @@ msgstr "Enveloppe No. 10"
 #. MENU_LABEL_INSERT_EQUATION
 #: po/tmp/ap_String_Id.h
 msgid "Equation"
-msgstr "Equation"
+msgstr "Équation"
 
 #. FIELD_Error
 #: po/tmp/ap_String_Id.h
@@ -3203,7 +3203,7 @@ msgstr "Exporter les éléments sémantiques de lieux"
 #. TB_Extra
 #: po/tmp/ap_String_Id.h
 msgid "Extra"
-msgstr "Extra"
+msgstr "Supplémentaire"
 
 #. DLG_Field_Parameters
 #: po/tmp/ap_String_Id.h
@@ -3762,7 +3762,7 @@ msgstr "Image de fond"
 #. STYLE_IMPLIES_LIST
 #: po/tmp/ap_String_Id.h po/tmp/xap_String_Id.h
 msgid "Implies List"
-msgstr "Liste avec implies"
+msgstr "Liste d'implication"
 
 #. MENU_STATUSLINE_FILE_IMPORTSTYLES
 #: po/tmp/ap_String_Id.h
@@ -6264,7 +6264,7 @@ msgstr "Interligne simple"
 #. DLG_Options_TabLabel_SmartQuotes
 #: po/tmp/ap_String_Id.h
 msgid "Smart Quotes"
-msgstr "Guillemets intelligente"
+msgstr "Guillemets intelligents"
 
 #. MENU_LABEL_TABLE_SORT
 #: po/tmp/ap_String_Id.h
@@ -6488,7 +6488,7 @@ msgstr "&Styles"
 #. TB_Standard
 #: po/tmp/ap_String_Id.h
 msgid "Standard"
-msgstr "Standard"
+msgstr "Normale"
 
 #. DLG_Options_Label_ViewStandardTB
 #: po/tmp/ap_String_Id.h
@@ -9098,7 +9098,7 @@ msgstr "Russe, pré 1918"
 #. DLG_UFS_SampleFrameLabel
 #: po/tmp/xap_String_Id.h
 msgid "Sample"
-msgstr "Echantillon"
+msgstr "Échantillon"
 
 #. LANG_SC_IT
 #: po/tmp/xap_String_Id.h
