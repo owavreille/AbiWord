@@ -79,41 +79,50 @@ static struct EV_CocoaKeyEquiv KeyEquiv[] = {
 	{	static_cast<XAP_Menu_Id>(0),		nullptr,		0													}
 };
 
+/* The menu bar runs these actions inside NSMenuTrackingSession, before
+ * tracking returns. A modal sheet started on that stack never receives
+ * clicks: CFRunLoopRun waits forever and the application stops responding.
+ * The command runs on the next main-queue turn, after tracking has ended.
+ */
+static void XAP_CocoaDeferEditMethod(const char * methodName)
+{
+	NSString * name = [NSString stringWithUTF8String:methodName];
+	dispatch_async(dispatch_get_main_queue(), ^{
+		UT_UCS4String empty;
+		ev_EditMethod_invoke([name UTF8String], empty);
+	});
+}
+
 @implementation XAP_CocoaApplication
 
 - (void)terminate:(id)sender
 {
 	UT_UNUSED(sender);
-	UT_UCS4String ucs4_empty;
-	ev_EditMethod_invoke("querySaveAndExit", ucs4_empty);
+	XAP_CocoaDeferEditMethod("querySaveAndExit");
 }
 
 - (void)orderFrontStandardAboutPanel:(id)sender
 {
 	UT_UNUSED(sender);
-	UT_UCS4String ucs4_empty;
-	ev_EditMethod_invoke("dlgAbout", ucs4_empty);
+	XAP_CocoaDeferEditMethod("dlgAbout");
 }
 
 - (void)orderFrontPreferencesPanel:(id)sender
 {
 	UT_UNUSED(sender);
-	UT_UCS4String ucs4_empty;
-	ev_EditMethod_invoke("dlgOptions", ucs4_empty);
+	XAP_CocoaDeferEditMethod("dlgOptions");
 }
 
 - (void)showHelp:(id)sender
 {
 	UT_UNUSED(sender);
-	UT_UCS4String ucs4_empty; // Can we use this to override help-contents location? e.g., to bundle help files? [TODO]
-	ev_EditMethod_invoke("helpContents", ucs4_empty); // [TODO: this needs to be redireced to firstResponder]	
+	XAP_CocoaDeferEditMethod("helpContents");
 }
 
 - (void)openContextHelp:(id)sender
 {
 	UT_UNUSED(sender);
-	UT_UCS4String ucs4_empty; // Can we use this to override help-contents location? e.g., to bundle help files? [TODO]
-	ev_EditMethod_invoke("helpContents", ucs4_empty); // [TODO: this needs to be redireced to firstResponder]
+	XAP_CocoaDeferEditMethod("helpContents");
 }
 
 - (void)sendEvent:(NSEvent *)anEvent

@@ -119,16 +119,10 @@ void XAP_CocoaDialog_About::event_URL(void)
 	[m_appName setStringValue:[NSString stringWithUTF8String:app->getApplicationName()]];
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_ABOUT_Version, s);
 	[m_versionLabel setStringValue:[NSString stringWithFormat:[NSString stringWithUTF8String:s.c_str()], XAP_App::s_szBuild_Version]];
-	[m_licenseText insertText:[NSString stringWithFormat:@"%s\n\n%@", XAP_ABOUT_COPYRIGHT,
-					[NSString stringWithFormat:@XAP_ABOUT_GPL_LONG_LF, app->getApplicationName()]]
-			replacementRange:NSMakeRange(NSNotFound, 0)];
+	NSString * gpl = [NSString stringWithFormat:@XAP_ABOUT_GPL_LONG_LF, app->getApplicationName()];
+	[m_licenseText setString:[NSString stringWithFormat:@"%s\n\n%@", XAP_ABOUT_COPYRIGHT, gpl]];
 	[m_licenseText setEditable:NO];
-
-	NSClipView * clipView = (NSClipView *) [m_licenseText superview];
-	[clipView scrollToPoint:NSZeroPoint];
-
-	NSScrollView * scrollView = (NSScrollView *) [clipView superview]; // Not sure why this is necessary...
-	[scrollView reflectScrolledClipView:clipView];
+	[m_licenseText scrollRangeToVisible:NSMakeRange(0, 0)];
 
 	NSData * png = [NSData dataWithBytes:g_pngSidebar length:(NSUInteger)g_pngSidebar_sizeof];
 	NSImage * image = [[NSImage alloc] initWithData:png];
