@@ -36,6 +36,14 @@
 
 #include "ABI_LLM_Client.h"
 
+#ifdef TOOLKIT_COCOA
+bool abi_llm_cocoa_ask_settings(XAP_Frame * frame, ABI_LLM_Settings & settings);
+bool abi_llm_cocoa_ask_request(XAP_Frame * frame, std::string & question);
+bool abi_llm_cocoa_review_proposal(XAP_Frame * frame, const std::string & proposal);
+void abi_llm_cocoa_install_menus();
+void abi_llm_cocoa_remove_menus();
+#endif
+
 #ifdef TOOLKIT_GTK_ALL
 #include <gtk/gtk.h>
 #include "xap_UnixFrameImpl.h"
@@ -69,6 +77,7 @@ ABI_PLUGIN_DECLARE("LLM")
 
 namespace {
 
+#ifndef TOOLKIT_COCOA
 const char * MENU_LABEL_FR = "Assistant &LLM (configurer)";
 const char * MENU_LABEL_EN = "&LLM Assistant (Configure)";
 const char * MENU_TOOLTIP_FR = "Configurer le fournisseur, le mod\xc3\xa8le et la cl\xc3\xa9";
@@ -79,6 +88,7 @@ const char * MENU_ASK_TOOLTIP_FR = "Envoyer une demande \xc3\xa0 l'assistant LLM
 const char * MENU_ASK_TOOLTIP_EN = "Send a request to the LLM assistant";
 const char * g_registered_menu_label = nullptr;
 const char * g_registered_ask_menu_label = nullptr;
+#endif
 const char * CONFIG_METHOD = "llmConfigureAction";
 const char * ASK_METHOD = "llmAskAction";
 const char * STANDARD_TOOLBAR = "FileEditOps";
@@ -1310,6 +1320,23 @@ bool review_proposal(XAP_Frame * frame, const std::string & proposal)
 	return answer == IDOK;
 }
 
+#elif defined(TOOLKIT_COCOA)
+
+bool ask_settings(XAP_Frame * frame, ABI_LLM_Settings & settings)
+{
+	return abi_llm_cocoa_ask_settings(frame, settings);
+}
+
+bool ask_request(XAP_Frame * frame, std::string & question)
+{
+	return abi_llm_cocoa_ask_request(frame, question);
+}
+
+bool review_proposal(XAP_Frame * frame, const std::string & proposal)
+{
+	return abi_llm_cocoa_review_proposal(frame, proposal);
+}
+
 #else
 
 bool ask_settings(XAP_Frame * frame, ABI_LLM_Settings &)
@@ -1495,6 +1522,7 @@ void add_to_menus()
 	methods->addEditMethod(new EV_EditMethod(CONFIG_METHOD, llm_configure, 0, ""));
 	methods->addEditMethod(new EV_EditMethod(ASK_METHOD, llm_ask, 0, ""));
 
+#ifndef TOOLKIT_COCOA
 	XAP_Menu_Factory * factory = app->getMenuFactory();
 	g_registered_menu_label = tr_utf8(MENU_LABEL_EN, MENU_LABEL_FR);
 	g_registered_ask_menu_label = tr_utf8(MENU_ASK_LABEL_EN, MENU_ASK_LABEL_FR);
@@ -1511,6 +1539,7 @@ void add_to_menus()
 		askId, 0, 1, 0, 0, ASK_METHOD, nullptr, nullptr);
 	askAction->setIconName("Menu_AbiWord_Help");
 	app->getMenuActionSet()->addAction(askAction);
+#endif
 
 	app->getToolbarFactory()->addIconAfter(STANDARD_TOOLBAR, AP_TOOLBAR_ID_LLM, AP_TOOLBAR_ID_ZOOM);
 	app->getToolbarFactory()->addSpacerAfter(STANDARD_TOOLBAR, AP_TOOLBAR_ID_ZOOM);
@@ -1519,9 +1548,15 @@ void add_to_menus()
 	for (int i = 0; i < frames; ++i)
 	{
 		XAP_Frame * frame = app->getFrame(i);
+#ifndef TOOLKIT_COCOA
 		frame->rebuildMenus();
+#endif
 		frame->rebuildAllToolbars();
 	}
+#ifdef TOOLKIT_COCOA
+	abi_llm_cocoa_install_menus();
+	app->rebuildMenus();
+#endif
 }
 
 void remove_from_menus()
@@ -1529,21 +1564,30 @@ void remove_from_menus()
 	remove_method(CONFIG_METHOD);
 	remove_method(ASK_METHOD);
 	XAP_App * app = XAP_App::getApp();
+#ifdef TOOLKIT_COCOA
+	abi_llm_cocoa_remove_menus();
+#else
 	XAP_Menu_Factory * factory = app->getMenuFactory();
 	if (g_registered_ask_menu_label)
 		factory->removeMenuItem("Main", nullptr, g_registered_ask_menu_label);
 	g_registered_ask_menu_label = nullptr;
 	factory->removeMenuItem("Main", nullptr, g_registered_menu_label ? g_registered_menu_label : MENU_LABEL_FR);
 	g_registered_menu_label = nullptr;
+#endif
 	app->getToolbarFactory()->removeSpacerBefore(STANDARD_TOOLBAR, AP_TOOLBAR_ID_LLM);
 	app->getToolbarFactory()->removeIcon(STANDARD_TOOLBAR, AP_TOOLBAR_ID_LLM);
 	const int frames = app->getFrameCount();
 	for (int i = 0; i < frames; ++i)
 	{
 		XAP_Frame * frame = app->getFrame(i);
+#ifndef TOOLKIT_COCOA
 		frame->rebuildMenus();
+#endif
 		frame->rebuildAllToolbars();
 	}
+#ifdef TOOLKIT_COCOA
+	app->rebuildMenus();
+#endif
 }
 
 } // namespace

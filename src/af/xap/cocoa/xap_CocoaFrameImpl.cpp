@@ -279,6 +279,8 @@ void XAP_CocoaFrameImpl::_rebuildMenus()
 	EV_CocoaMenuBar * bar = dynamic_cast<XAP_CocoaApp *>(XAP_App::getApp())->getCocoaMenuBar();
 	if (bar)
 		bar->buildAppMenu();
+	XAP_CocoaAppController * controller = (XAP_CocoaAppController *)[NSApp delegate];
+	[controller reappendPluginMenuItems];
 }
 
 
