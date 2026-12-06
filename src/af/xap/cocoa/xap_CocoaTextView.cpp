@@ -201,6 +201,36 @@ static NSRect cocoa_view_rect_on_screen(NSView* view, NSRect rect)
 	[self invokeEditMethod:"delRight"];
 }
 
+- (void)delete:(id)sender
+{
+	UT_UNUSED(sender);
+	[self invokeEditMethod:"delRight"];
+}
+
+- (void)deleteWordBackward:(id)sender
+{
+	UT_UNUSED(sender);
+	[self invokeEditMethod:"delBOW"];
+}
+
+- (void)deleteWordForward:(id)sender
+{
+	UT_UNUSED(sender);
+	[self invokeEditMethod:"delEOW"];
+}
+
+- (void)deleteBackwardByDecomposingPreviousCharacter:(id)sender
+{
+	UT_UNUSED(sender);
+	[self invokeEditMethod:"delBOW"];
+}
+
+- (void)deleteToBeginningOfLine:(id)sender
+{
+	UT_UNUSED(sender);
+	[self invokeEditMethod:"delBOL"];
+}
+
 - (void)deleteToEndOfParagraph:(id)sender
 {
 	UT_UNUSED(sender);
@@ -276,6 +306,31 @@ static NSRect cocoa_view_rect_on_screen(NSView* view, NSRect rect)
 	UT_UNUSED(sender);
 	[self invokeEditMethod:"warpInsPtEOL"];
 }
+
+/* Command-Left and Command-Right use these names, not the line selectors above. */
+- (void)moveToLeftEndOfLine:(id)sender
+{
+	UT_UNUSED(sender);
+	[self invokeEditMethod:"warpInsPtBOL"];
+}
+
+- (void)moveToRightEndOfLine:(id)sender
+{
+	UT_UNUSED(sender);
+	[self invokeEditMethod:"warpInsPtEOL"];
+}
+
+- (void)moveToLeftEndOfLineAndModifySelection:(id)sender
+{
+	UT_UNUSED(sender);
+	[self invokeEditMethod:"extSelBOL"];
+}
+
+- (void)moveToRightEndOfLineAndModifySelection:(id)sender
+{
+	UT_UNUSED(sender);
+	[self invokeEditMethod:"extSelEOL"];
+}
 - (void)moveToBeginningOfParagraph:(id)sender
 {
 	UT_UNUSED(sender);
@@ -319,6 +374,18 @@ static NSRect cocoa_view_rect_on_screen(NSView* view, NSRect rect)
 {
 	UT_UNUSED(sender);
 	[self invokeEditMethod:"warpInsPtPrevScreen"];
+}
+
+- (void)pageDownAndModifySelection:(id)sender
+{
+	UT_UNUSED(sender);
+	[self invokeEditMethod:"extSelScreenDown"];
+}
+
+- (void)pageUpAndModifySelection:(id)sender
+{
+	UT_UNUSED(sender);
+	[self invokeEditMethod:"extSelScreenUp"];
 }
 
 - (void)moveLeftAndModifySelection:(id)sender
