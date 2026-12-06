@@ -178,6 +178,11 @@ NSSavePanel* XAP_CocoaDialog_FileOpenSaveAs::_makeSavePanel(const std::string& f
 {
     NSSavePanel* savePanel = [NSSavePanel savePanel];
 
+    /* Outlets stay nil until the nib is loaded. Filling the popup first
+     * left the placeholder title "empty" on screen.
+     */
+    [m_accessoryViewsController view];
+
     [savePanel setCanCreateDirectories:YES];
 
     [savePanel setCanSelectHiddenExtension:YES];

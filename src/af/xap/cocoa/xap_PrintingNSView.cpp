@@ -54,17 +54,32 @@
 	return [self bounds];
 }
 
-- (void)drawRect:(NSRect)rect 
+- (void)drawRect:(NSRect)rect
 {
 	UT_UNUSED(rect);
-    // Drawing code here.
+	/* Color and line width are applied only while in_draw_rect is set.
+	 * This view replaces the screen drawRect, so the flag has to be raised
+	 * here or a printed page is drawn with the wrong state, and endPaint
+	 * marks the view dirty again.
+	 */
+	m_drawDepth++;
+	_in_draw_rect = true;
 	NSGraphicsContext * context = [NSGraphicsContext currentContext];
 	if (context && [context isDrawingToScreen]) {
 		UT_ASSERT_NOT_REACHED();
+	} else if (_printingDelegate) {
+		/* PDFOperationWithView draws the view once and leaves currentPage at 0.
+		 * A paginated job numbers pages from 1. Page 0 would ask drawPage for -1.
+		 */
+		NSPrintOperation * op = [NSPrintOperation currentOperation];
+		NSInteger page = op ? [op currentPage] : 1;
+		if (page < 1)
+			page = 1;
+		_printingDelegate->printPage((int)page);
 	}
-	else {
-		_printingDelegate->printPage([[NSPrintOperation currentOperation] currentPage]);
-	}
+	if (m_drawDepth > 0)
+		m_drawDepth--;
+	_in_draw_rect = (m_drawDepth > 0);
 }
 
 @end
