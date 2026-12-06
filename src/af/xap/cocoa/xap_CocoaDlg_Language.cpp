@@ -205,6 +205,10 @@ if (m_Selection)
 {
 	UT_UNUSED(sender);
 	m_bApplyToDocument = ([_documentDefaultBtn state] == NSControlStateValueOn) ? YES : NO;
+	/* The table action is the double-click. A single click still selects
+	 * the row, and OK has to read that row or the language is ignored.
+	 */
+	[self aLanguageTable:_languageTable];
 
 	XAP_CocoaStopModal();
 }

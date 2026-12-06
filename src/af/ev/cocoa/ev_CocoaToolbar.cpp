@@ -59,6 +59,8 @@
 - (IBAction)aColor_FG:(id)sender;
 - (IBAction)aColor_BG:(id)sender;
 - (void)toolbarSelected:(id)sender;
+- (void)abiApplyToolbarChoice:(XAP_Toolbar_Id)tlbrID text:(NSString *)text;
+- (void)abiDeferToolbarChoice:(XAP_Toolbar_Id)tlbrID text:(NSString *)text;
 - (void)fontMenuWillPop:(id)sender;
 - (void)setXAPOwner:(EV_CocoaToolbar*)owner;
 @end
@@ -120,6 +122,27 @@
 		_xap->refillFontMenu();
 }
 
+- (void)abiApplyToolbarChoice:(XAP_Toolbar_Id)tlbrID text:(NSString *)text
+{
+	if (!_xap || ![text length])
+		return;
+	UT_UCS4String ucsText([text UTF8String]);
+	_xap->toolbarEvent(tlbrID, ucsText.ucs4_str(), (UT_uint32)ucsText.length());
+	if (XAP_Frame * pFrame = _xap->getFrame())
+		pFrame->raise();
+}
+
+- (void)abiDeferToolbarChoice:(XAP_Toolbar_Id)tlbrID text:(NSString *)text
+{
+	/* The popup and the combo list send this action from the menu
+	 * tracking session. raise() on that stack aborts.
+	 */
+	NSString * choice = [text copy];
+	dispatch_async(dispatch_get_main_queue(), ^{
+		[self abiApplyToolbarChoice:tlbrID text:choice];
+	});
+}
+
 - (void)toolbarSelected:(id)sender
 {
 	UT_DEBUGMSG (("@EV_CocoaToolbarTarget (id)toolbarSelected:(id)sender\n"));
@@ -127,12 +150,7 @@
 	if ([sender isKindOfClass:[NSPopUpButton class]])
 	{
 		XAP_Toolbar_Id tlbrID = (XAP_Toolbar_Id)[sender tag];
-
-		UT_UCS4String ucsText([[sender titleOfSelectedItem] UTF8String]);
-		_xap->toolbarEvent(tlbrID, ucsText.ucs4_str(), (UT_uint32)ucsText.length());
-
-		if (XAP_Frame * pFrame = _xap->getFrame())
-			pFrame->raise();
+		[self abiDeferToolbarChoice:tlbrID text:[sender titleOfSelectedItem]];
 	}
 	else if ([sender isKindOfClass:[NSButton class]])
 	{
@@ -189,16 +207,7 @@
 			if (size > 100)
 				size = 100; // TODO: ??
 
-			char buf[8];
-			snprintf(buf, sizeof(buf), "%d", size);
-
-			UT_UCS4String ucsText(buf);
-
-			if (XAP_Frame * pFrame = _xap->getFrame())
-			{
-				pFrame->raise();
-				_xap->toolbarEvent (tlbrID, ucsText.ucs4_str(), (UT_uint32)ucsText.length());
-			}
+			[self abiDeferToolbarChoice:tlbrID text:[NSString stringWithFormat:@"%d", size]];
 		}
 		else
 		{
@@ -207,17 +216,7 @@
 			NSString * value = [cbZoom stringValue];
 			NSArray * values = [cbZoom objectValues];
 
-			if ([values containsObject:value])
-			{
-				UT_UCS4String ucsText([value UTF8String]);
-
-				if (XAP_Frame * pFrame = _xap->getFrame())
-				{
-					pFrame->raise();
-					_xap->toolbarEvent (tlbrID, ucsText.ucs4_str(), (UT_uint32)ucsText.length());
-				}
-			}
-			else
+			if (![values containsObject:value])
 			{
 				int size = [cbZoom intValue];
 
@@ -226,17 +225,9 @@
 				if (size > 1000)
 					size = 1000; // TODO: ??
 
-				char buf[8];
-				snprintf(buf, sizeof(buf), "%d", size);
-
-				UT_UCS4String ucsText(buf);
-
-				if (XAP_Frame * pFrame = _xap->getFrame())
-				{
-					pFrame->raise();
-					_xap->toolbarEvent (tlbrID, ucsText.ucs4_str(), (UT_uint32)ucsText.length());
-				}
+				value = [NSString stringWithFormat:@"%d", size];
 			}
+			[self abiDeferToolbarChoice:tlbrID text:value];
 		}
 	}
 	else
