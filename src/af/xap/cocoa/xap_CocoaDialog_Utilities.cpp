@@ -183,10 +183,16 @@ void XAP_CocoaRunModal(NSWindow * window)
 	xap_modalEnsure();
 	[s_sheetParents addObject:parent];
 	[s_sheets addObject:window];
+	/* A control click stops the run loop when tracking ends. That is not
+	 * the sheet closing. Wait until endSheet runs this handler.
+	 */
+	__block BOOL ended = NO;
 	[parent beginSheet:window completionHandler:^(NSModalResponse) {
+		ended = YES;
 		CFRunLoopStop(CFRunLoopGetCurrent());
 	}];
-	CFRunLoopRun();
+	while (!ended)
+		CFRunLoopRun();
 	if ([s_sheets count] && [s_sheets lastObject] == window) {
 		[s_sheets removeLastObject];
 		[s_sheetParents removeLastObject];
@@ -203,6 +209,14 @@ void XAP_CocoaStopModal(void)
 		return;
 	}
 	[NSApp stopModal];
+}
+
+static const char XAPRadioSourceCellKey = 0;
+
+static NSCell * xap_sourceCell(NSButton * button)
+{
+	id cell = objc_getAssociatedObject(button, &XAPRadioSourceCellKey);
+	return [cell isKindOfClass:[NSCell class]] ? (NSCell *)cell : nil;
 }
 
 @implementation XAP_CocoaRadioGroup
@@ -224,20 +238,31 @@ void XAP_CocoaStopModal(void)
 		cols = 1;
 	group->m_cols = cols;
 	group->m_rows = rows > 0 ? rows : 1;
-	id target = [matrix target];
-	SEL action = [matrix action];
 	NSInteger index = 0;
 	for (NSInteger row = 0; row < rows; row++) {
 		for (NSInteger col = 0; col < [matrix numberOfColumns]; col++) {
 			NSCell * cell = [matrix cellAtRow:row column:col];
 			if (!cell)
 				continue;
+			/* A modern NSButton draws its own title. Putting the matrix cell
+			 * in with setCell: leaves that title on the cell, so the button
+			 * is blank. Each cell also has its own action; the matrix often has none.
+			 */
 			NSButton * button = [[NSButton alloc] initWithFrame:[matrix cellFrameAtRow:row column:col]];
-			[button setCell:cell];
 			[button setButtonType:NSButtonTypeRadio];
-			[button setTarget:target];
-			[button setAction:action];
+			[button setTitle:[cell title] ? [cell title] : @""];
+			if ([cell font])
+				[button setFont:[cell font]];
+			[button setControlSize:[cell controlSize]];
+			[button setAlignment:NSTextAlignmentLeft];
+			[button setImagePosition:NSImageLeft];
+			[button setTag:[cell tag]];
+			[button setState:[cell state]];
+			[button setEnabled:[cell isEnabled]];
+			[button setTarget:group];
+			[button setAction:@selector(xapRadioClicked:)];
 			[button setAutoresizingMask:NSViewNotSizable];
+			objc_setAssociatedObject(button, &XAPRadioSourceCellKey, cell, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 			objc_setAssociatedObject(button, @selector(selectedRow), @(index), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 			[group addSubview:button];
 			index++;
@@ -247,6 +272,52 @@ void XAP_CocoaStopModal(void)
 	[matrix removeFromSuperview];
 #pragma clang diagnostic pop
 	return group;
+}
+
+- (BOOL)isFlipped
+{
+	/* Cell frames come from NSMatrix, whose origin is the top left. */
+	return YES;
+}
+
+- (void)xap_syncFromSourceCells
+{
+	for (NSView * sub in [self subviews]) {
+		if (![sub isKindOfClass:[NSButton class]])
+			continue;
+		NSButton * button = (NSButton *)sub;
+		NSCell * cell = xap_sourceCell(button);
+		if (!cell)
+			continue;
+		NSString * title = [cell title] ? [cell title] : @"";
+		if (![[button title] isEqualToString:title])
+			[button setTitle:title];
+		[button setTag:[cell tag]];
+		[button setEnabled:[cell isEnabled]];
+	}
+}
+
+- (void)viewWillDraw
+{
+	[self xap_syncFromSourceCells];
+	[super viewWillDraw];
+}
+
+- (IBAction)xapRadioClicked:(id)sender
+{
+	if (![sender isKindOfClass:[NSButton class]])
+		return;
+	NSButton * chosen = (NSButton *)sender;
+	for (NSView * sub in [self subviews]) {
+		if ([sub isKindOfClass:[NSButton class]])
+			[(NSButton *)sub setState:(sub == chosen) ? NSControlStateValueOn : NSControlStateValueOff];
+	}
+	NSCell * cell = xap_sourceCell(chosen);
+	SEL action = cell ? [cell action] : nil;
+	if (!action)
+		return;
+	[chosen setTag:[cell tag]];
+	[NSApp sendAction:action to:[cell target] from:chosen];
 }
 
 - (NSButton *)xap_selectedButton
@@ -260,7 +331,9 @@ void XAP_CocoaStopModal(void)
 
 - (NSCell *)selectedCell
 {
-	return [[self xap_selectedButton] cell];
+	NSButton * button = [self xap_selectedButton];
+	NSCell * cell = xap_sourceCell(button);
+	return cell ? cell : [button cell];
 }
 
 - (void)selectCellWithTag:(NSInteger)tag
@@ -269,7 +342,9 @@ void XAP_CocoaStopModal(void)
 		if (![sub isKindOfClass:[NSButton class]])
 			continue;
 		NSButton * button = (NSButton *)sub;
-		[button setState:[[button cell] tag] == tag ? NSControlStateValueOn : NSControlStateValueOff];
+		NSCell * cell = xap_sourceCell(button);
+		NSInteger cellTag = cell ? [cell tag] : [button tag];
+		[button setState:cellTag == tag ? NSControlStateValueOn : NSControlStateValueOff];
 	}
 }
 
@@ -279,7 +354,9 @@ void XAP_CocoaStopModal(void)
 		if (![sub isKindOfClass:[NSButton class]])
 			continue;
 		NSButton * button = (NSButton *)sub;
-		[button setState:[button cell] == cell ? NSControlStateValueOn : NSControlStateValueOff];
+		NSCell * source = xap_sourceCell(button);
+		BOOL match = source ? (source == cell) : ([button cell] == cell);
+		[button setState:match ? NSControlStateValueOn : NSControlStateValueOff];
 	}
 }
 
