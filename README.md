@@ -131,7 +131,8 @@ condensat et son commit dans le tableau.
 Elle est compilée sur macOS 15 arm64. Le plancher est macOS 14.0.
 L'interface est Cocoa. L'export PDF est écrit par Core Graphics, à
 72 points par pouce. Les greffons embarqués sont OpenDocument, OpenXML,
-StarOffice (`.sdw`) et l'assistant LLM (`libcurl`).
+StarOffice (`.sdw`), EPUB, collaboration TCP et l'assistant LLM (`libcurl`),
+avec Redland pour le RDF et SPARQL.
 
 | | |
 | --- | --- |
@@ -268,7 +269,8 @@ s'appliquent, `packaging/windows/wv-1.2.9-bounds.patch` et
 une option que le `cp` de macOS refuse.
 
 AbiWord est ensuite configuré dans l'arbre des sources, avec les greffons
-`opendocument`, `openxml`, `sdw`, `collab`, `epub` et `llm`. La
+`opendocument`, `openxml`, `sdw`, `collab`, `epub` et `llm`, ainsi que
+Redland (`--with-redland`) pour le RDF et SPARQL. La
 collaboration est le backend TCP, les images clipart sont installées, et
 l'export EPUB ouvre son dialogue d'options. L'export PDF est écrit par Core Graphics, dans un
 contexte à 72 points par pouce, et non par Cairo. Avant l'image disque,
