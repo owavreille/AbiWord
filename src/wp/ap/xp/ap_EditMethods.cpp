@@ -8739,12 +8739,11 @@ bool s_actuallyPrint(PD_Document *doc,  GR_Graphics *pGraphics,
 	s_pLoadingDoc = static_cast<AD_Document *>(doc);
 
 	bool printed = false;
+	fp_PageSize ps = pPrintView->getPageSize();
+	bool orient = ps.isPortrait ();
+	pGraphics->setPortrait (orient);
 	if(pGraphics->startPrint())
 	{
-	  fp_PageSize ps = pPrintView->getPageSize();
-	  bool orient = ps.isPortrait ();
-	  pGraphics->setPortrait (orient);
-
 	  const XAP_StringSet *pSS = XAP_App::getApp()->getStringSet ();
 	  const gchar * msgTmpl = pSS->getValue (AP_STRING_ID_MSG_PrintStatus);
 
@@ -8867,7 +8866,10 @@ UT_return_val_if_fail(pDialog, false);
 	FL_DocLayout* pLayout = pView->getLayout();
 	PD_Document * doc = pLayout->getDocument();
 
-	pDialog->setPaperSize (pView->getPageSize().getPredefinedName());
+	const fp_PageSize & pageSize = pView->getPageSize();
+	pDialog->setPaperSize (pageSize.getPredefinedName());
+	pDialog->setPageOrientation(pageSize.isPortrait());
+	pDialog->setPageSizeMM(pageSize.Width(DIM_MM), pageSize.Height(DIM_MM));
 	pDialog->setDocumentTitle(pFrame->getNonDecoratedTitle());
 	pDialog->setDocumentPathname((!doc->getFilename().empty())
 								 ? doc->getFilename().c_str()

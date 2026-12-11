@@ -54,6 +54,9 @@ XAP_Dialog_Print::XAP_Dialog_Print(XAP_DialogFactory * pDlgFactory, XAP_Dialog_I
 	m_nLastPage = 0;
 
 	m_pageSize = nullptr;
+	m_bPortrait = true;
+	m_dPageWidthMM = 0.0;
+	m_dPageHeightMM = 0.0;
 	m_answer = a_VOID;
 }
 
@@ -76,6 +79,9 @@ void XAP_Dialog_Print::useStart(void)
 	m_bEnablePrintToFile = false;
 	m_nFirstPage = 0;
 	m_nLastPage = 0;
+	m_bPortrait = true;
+	m_dPageWidthMM = 0.0;
+	m_dPageHeightMM = 0.0;
 
 	m_nCopies = ((m_bPersistValid) ? m_persistNrCopies : 1);
 	m_bCollate = ((m_bPersistValid) ? m_persistCollate : true);
@@ -119,6 +125,17 @@ void XAP_Dialog_Print::setPaperSize(const char * szPageSize)
 	FREEP(m_pageSize);
 	if (szPageSize && *szPageSize)
 		m_pageSize = g_strdup(szPageSize);
+}
+
+void XAP_Dialog_Print::setPageOrientation(bool bPortrait)
+{
+	m_bPortrait = bPortrait;
+}
+
+void XAP_Dialog_Print::setPageSizeMM(double widthMm, double heightMm)
+{
+	m_dPageWidthMM = widthMm;
+	m_dPageHeightMM = heightMm;
 }
 
 void XAP_Dialog_Print::setDocumentTitle(const char * szDocTitle)

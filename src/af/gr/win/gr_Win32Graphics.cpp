@@ -1201,7 +1201,9 @@ BOOL CALLBACK s_printAbortProc(HDC, int)
 	return s_printAbort ? FALSE : TRUE;
 }
 
-short s_matchStandardPaperSize(short widthTenthsMm, short lengthTenthsMm)
+} // namespace
+
+short GR_Win32Graphics::matchStandardPaperSize(short widthTenthsMm, short lengthTenthsMm)
 {
 	struct PaperSpec
 	{
@@ -1236,7 +1238,72 @@ short s_matchStandardPaperSize(short widthTenthsMm, short lengthTenthsMm)
 	return 0;
 }
 
-} // namespace
+bool GR_Win32Graphics::applyPageSetupToDevMode(DEVMODEW * pDevMode, bool bPortrait,
+											   short orientedWidthTenthsMm, short orientedHeightTenthsMm)
+{
+	if (!pDevMode)
+		return false;
+
+	const short desiredOrientation = bPortrait ? DMORIENT_PORTRAIT : DMORIENT_LANDSCAPE;
+	const short paperWidth = bPortrait ? orientedWidthTenthsMm : orientedHeightTenthsMm;
+	const short paperLength = bPortrait ? orientedHeightTenthsMm : orientedWidthTenthsMm;
+	const bool haveValidSize = (paperWidth > 0 && paperLength > 0);
+	const short matchedPaperSize = haveValidSize ? matchStandardPaperSize(paperWidth, paperLength) : 0;
+
+	const bool orientationMatches =
+		((pDevMode->dmFields & DM_ORIENTATION) != 0) &&
+		(pDevMode->dmOrientation == desiredOrientation);
+
+	bool paperMatches = !haveValidSize;
+	if (haveValidSize)
+	{
+		if (matchedPaperSize != 0)
+		{
+			if (((pDevMode->dmFields & DM_PAPERSIZE) != 0) &&
+			    (pDevMode->dmPaperSize == matchedPaperSize))
+			{
+				const bool widthOk = ((pDevMode->dmFields & DM_PAPERWIDTH) == 0) ||
+					(std::abs(static_cast<int>(pDevMode->dmPaperWidth) - paperWidth) <= 15);
+				const bool lengthOk = ((pDevMode->dmFields & DM_PAPERLENGTH) == 0) ||
+					(std::abs(static_cast<int>(pDevMode->dmPaperLength) - paperLength) <= 15);
+				paperMatches = widthOk && lengthOk;
+			}
+		}
+		else if ((pDevMode->dmFields & (DM_PAPERWIDTH | DM_PAPERLENGTH)) == (DM_PAPERWIDTH | DM_PAPERLENGTH))
+		{
+			paperMatches =
+				(std::abs(static_cast<int>(pDevMode->dmPaperWidth) - paperWidth) <= 15) &&
+				(std::abs(static_cast<int>(pDevMode->dmPaperLength) - paperLength) <= 15);
+		}
+	}
+
+	if (orientationMatches && paperMatches)
+		return false;
+
+	// Preserve unrelated dmFields (duplex, color, tray, quality, copies, etc.).
+	pDevMode->dmFields |= DM_ORIENTATION;
+	pDevMode->dmOrientation = desiredOrientation;
+	if (haveValidSize)
+	{
+		if (matchedPaperSize != 0)
+		{
+			pDevMode->dmFields |= DM_PAPERSIZE;
+			pDevMode->dmFields &= ~(DM_PAPERLENGTH | DM_PAPERWIDTH);
+			pDevMode->dmPaperSize = matchedPaperSize;
+			pDevMode->dmPaperLength = 0;
+			pDevMode->dmPaperWidth = 0;
+		}
+		else
+		{
+			pDevMode->dmFields &= ~DM_PAPERSIZE;
+			pDevMode->dmFields |= DM_PAPERLENGTH | DM_PAPERWIDTH;
+			pDevMode->dmPaperSize = 0;
+			pDevMode->dmPaperLength = paperLength;
+			pDevMode->dmPaperWidth = paperWidth;
+		}
+	}
+	return true;
+}
 
 void GR_Win32Graphics::closePrintAbort(void)
 {
@@ -1407,11 +1474,8 @@ bool GR_Win32Graphics::startPage(const char * /*szPageLabel*/, UT_uint32 /*pageN
 	// Correct for Portrait vs Landscape mode and paper size, only when needed.
 	if (m_hDevMode)
 	{
-		const short desiredOrientation = bPortrait ? DMORIENT_PORTRAIT : DMORIENT_LANDSCAPE;
-		const short paperWidth = static_cast<short>(bPortrait ? iWidth : iHeight);
-		const short paperLength = static_cast<short>(bPortrait ? iHeight : iWidth);
-		const bool haveValidSize = (paperWidth > 0 && paperLength > 0);
-		const short matchedPaperSize = haveValidSize ? s_matchStandardPaperSize(paperWidth, paperLength) : 0;
+		const short orientedWidth = (iWidth <= 32767) ? static_cast<short>(iWidth) : 0;
+		const short orientedHeight = (iHeight <= 32767) ? static_cast<short>(iHeight) : 0;
 
 		bool needReset = false;
 		std::vector<BYTE> savedDevMode;
@@ -1419,68 +1483,16 @@ bool GR_Win32Graphics::startPage(const char * /*szPageLabel*/, UT_uint32 /*pageN
 		DEVMODEW * pDevMode = static_cast<DEVMODEW *>(GlobalLock(m_hDevMode));
 		if (pDevMode)
 		{
-			const bool orientationMatches =
-				((pDevMode->dmFields & DM_ORIENTATION) != 0) &&
-				(pDevMode->dmOrientation == desiredOrientation);
-
-			bool paperMatches = !haveValidSize;
-			if (haveValidSize)
+			const SIZE_T dmBytes = GlobalSize(m_hDevMode);
+			const SIZE_T structBytes = static_cast<SIZE_T>(pDevMode->dmSize) + static_cast<SIZE_T>(pDevMode->dmDriverExtra);
+			const SIZE_T copyBytes = (structBytes > 0 && structBytes <= dmBytes) ? structBytes : dmBytes;
+			if (copyBytes > 0)
 			{
-				if (matchedPaperSize != 0)
-				{
-					if (((pDevMode->dmFields & DM_PAPERSIZE) != 0) &&
-					    (pDevMode->dmPaperSize == matchedPaperSize))
-					{
-						const bool widthOk = ((pDevMode->dmFields & DM_PAPERWIDTH) == 0) ||
-							(std::abs(static_cast<int>(pDevMode->dmPaperWidth) - paperWidth) <= 15);
-						const bool lengthOk = ((pDevMode->dmFields & DM_PAPERLENGTH) == 0) ||
-							(std::abs(static_cast<int>(pDevMode->dmPaperLength) - paperLength) <= 15);
-						paperMatches = widthOk && lengthOk;
-					}
-				}
-				else if ((pDevMode->dmFields & (DM_PAPERWIDTH | DM_PAPERLENGTH)) == (DM_PAPERWIDTH | DM_PAPERLENGTH))
-				{
-					paperMatches =
-						(std::abs(static_cast<int>(pDevMode->dmPaperWidth) - paperWidth) <= 15) &&
-						(std::abs(static_cast<int>(pDevMode->dmPaperLength) - paperLength) <= 15);
-				}
+				savedDevMode.resize(copyBytes);
+				memcpy(savedDevMode.data(), pDevMode, copyBytes);
 			}
 
-			if (!orientationMatches || !paperMatches)
-			{
-				const SIZE_T dmBytes = GlobalSize(m_hDevMode);
-				const SIZE_T structBytes = static_cast<SIZE_T>(pDevMode->dmSize) + static_cast<SIZE_T>(pDevMode->dmDriverExtra);
-				const SIZE_T copyBytes = (structBytes > 0 && structBytes <= dmBytes) ? structBytes : dmBytes;
-				if (copyBytes > 0)
-				{
-					savedDevMode.resize(copyBytes);
-					memcpy(savedDevMode.data(), pDevMode, copyBytes);
-				}
-
-				// Preserve unrelated dmFields (duplex, color, tray, quality, etc.).
-				pDevMode->dmFields |= DM_ORIENTATION;
-				pDevMode->dmOrientation = desiredOrientation;
-				if (haveValidSize)
-				{
-					if (matchedPaperSize != 0)
-					{
-						pDevMode->dmFields |= DM_PAPERSIZE;
-						pDevMode->dmFields &= ~(DM_PAPERLENGTH | DM_PAPERWIDTH);
-						pDevMode->dmPaperSize = matchedPaperSize;
-						pDevMode->dmPaperLength = 0;
-						pDevMode->dmPaperWidth = 0;
-					}
-					else
-					{
-						pDevMode->dmFields &= ~DM_PAPERSIZE;
-						pDevMode->dmFields |= DM_PAPERLENGTH | DM_PAPERWIDTH;
-						pDevMode->dmPaperSize = 0;
-						pDevMode->dmPaperLength = paperLength;
-						pDevMode->dmPaperWidth = paperWidth;
-					}
-				}
-				needReset = true;
-			}
+			needReset = applyPageSetupToDevMode(pDevMode, bPortrait, orientedWidth, orientedHeight);
 			GlobalUnlock(m_hDevMode);
 		}
 

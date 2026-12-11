@@ -233,3 +233,41 @@ TFTEST_MAIN("GR_Win32Graphics zoom, clip, draw primitives and metafile ref DC")
 	if (screenDC)
 		ReleaseDC(nullptr, screenDC);
 }
+
+TFTEST_MAIN("GR_Win32Graphics applyPageSetupToDevMode switches portrait and landscape")
+{
+	DEVMODEW dm;
+	std::memset(&dm, 0, sizeof(dm));
+	dm.dmSize = sizeof(dm);
+	dm.dmFields = DM_ORIENTATION | DM_PAPERSIZE | DM_COPIES | DM_DUPLEX;
+	dm.dmOrientation = DMORIENT_PORTRAIT;
+	dm.dmPaperSize = DMPAPER_A4;
+	dm.dmCopies = 3;
+	dm.dmDuplex = DMDUP_VERTICAL;
+
+	// A4 landscape: oriented width = 297.0 mm (2970), height = 210.0 mm (2100).
+	TFPASS(GR_Win32Graphics::applyPageSetupToDevMode(&dm, false, 2970, 2100));
+	TFPASS((dm.dmFields & DM_ORIENTATION) != 0);
+	TFPASS(dm.dmOrientation == DMORIENT_LANDSCAPE);
+	TFPASS((dm.dmFields & DM_PAPERSIZE) != 0);
+	TFPASS(dm.dmPaperSize == DMPAPER_A4);
+	// Unrelated fields must be preserved.
+	TFPASS(dm.dmCopies == 3);
+	TFPASS(dm.dmDuplex == DMDUP_VERTICAL);
+
+	// Re-applying identical landscape setup is a no-op.
+	TFPASS(!GR_Win32Graphics::applyPageSetupToDevMode(&dm, false, 2970, 2100));
+
+	// Switching back to A4 portrait updates orientation and keeps paper size.
+	TFPASS(GR_Win32Graphics::applyPageSetupToDevMode(&dm, true, 2100, 2970));
+	TFPASS(dm.dmOrientation == DMORIENT_PORTRAIT);
+	TFPASS(dm.dmPaperSize == DMPAPER_A4);
+
+	// Custom landscape size (250 mm x 150 mm) uses portrait physical dimensions (1500 x 2500).
+	TFPASS(GR_Win32Graphics::applyPageSetupToDevMode(&dm, false, 2500, 1500));
+	TFPASS(dm.dmOrientation == DMORIENT_LANDSCAPE);
+	TFPASS((dm.dmFields & DM_PAPERSIZE) == 0);
+	TFPASS((dm.dmFields & (DM_PAPERWIDTH | DM_PAPERLENGTH)) == (DM_PAPERWIDTH | DM_PAPERLENGTH));
+	TFPASS(dm.dmPaperWidth == 1500);
+	TFPASS(dm.dmPaperLength == 2500);
+}

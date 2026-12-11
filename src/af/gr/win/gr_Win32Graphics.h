@@ -297,6 +297,9 @@ public:
 	double                getXYRatioPrint() const {return m_fXYRatioPrint;}
 
 	static bool fixDevMode(HGLOBAL hModDev, const wchar_t * pPrinterName = nullptr);
+	static short matchStandardPaperSize(short widthTenthsMm, short lengthTenthsMm);
+	static bool applyPageSetupToDevMode(DEVMODEW * pDevMode, bool bPortrait,
+										short orientedWidthTenthsMm, short orientedHeightTenthsMm);
 
 	void closePrintAbort(void);
 	void setPrintOwner(HWND hwnd) { m_hwndPrintOwner = hwnd; }

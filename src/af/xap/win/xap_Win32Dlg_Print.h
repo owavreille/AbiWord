@@ -50,7 +50,7 @@ public:
 	void                    setClosed(bool b){m_bClosed = b;}
 
 protected:
-	void					_extractResults(XAP_Frame *pFrame);
+	void					_extractResults(XAP_Frame *pFrame, bool bApplyPageSetup = false);
 
 	PRINTDLGW *				m_pPersistPrintDlg;
 	DOCINFOW				    m_DocInfo;

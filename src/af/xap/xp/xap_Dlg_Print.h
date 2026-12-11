@@ -48,6 +48,8 @@ public:
 	void							setEnablePrintToFile(bool bEnable);
 	void							setTryToBypassActualDialog(bool bTry);
 	void setPaperSize (const char * pageSize);
+	void setPageOrientation (bool bPortrait);
+	void setPageSizeMM (double widthMm, double heightMm);
 
 
 	XAP_Dialog_Print::tAnswer		getAnswer(void) const;
@@ -92,6 +94,9 @@ protected:
 	char *							m_szPrintCommand;		/* output */
 
 	char * m_pageSize;
+	bool m_bPortrait;
+	double m_dPageWidthMM;
+	double m_dPageHeightMM;
 };
 
 #endif /* XAP_DIALOG_PRINT_H */

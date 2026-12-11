@@ -338,6 +338,61 @@ void XAP_Win32Dialog_Print::runModal(XAP_Frame * pFrame)
 			m_pPersistPrintDlg->Flags	|= PD_COLLATE;
 	}
 
+	// Obtain the default printer DEVMODE on first print so we can seed it
+	// with the document's orientation and paper size before PrintDlgW opens.
+	// That way both the Print Properties dialog and the created HDC match
+	// landscape documents before StartDocW is called.
+	if (!m_pPersistPrintDlg->hDevMode)
+	{
+		PRINTDLGW defDlg;
+		memset(&defDlg, 0, sizeof(defDlg));
+		defDlg.lStructSize = sizeof(defDlg);
+		defDlg.hwndOwner = hwnd;
+		defDlg.Flags = PD_RETURNDEFAULT;
+		if (PrintDlgW(&defDlg))
+		{
+			if (m_pPersistPrintDlg->hDevNames)
+				GlobalFree(m_pPersistPrintDlg->hDevNames);
+			m_pPersistPrintDlg->hDevMode = defDlg.hDevMode;
+			m_pPersistPrintDlg->hDevNames = defDlg.hDevNames;
+		}
+		else
+		{
+			if (defDlg.hDevMode)
+				GlobalFree(defDlg.hDevMode);
+			if (defDlg.hDevNames)
+				GlobalFree(defDlg.hDevNames);
+		}
+	}
+
+	const short widthTenthsMm = (m_dPageWidthMM > 0.0 && m_dPageWidthMM <= 3276.0)
+		? static_cast<short>(m_dPageWidthMM * 10.0 + 0.5)
+		: 0;
+	const short heightTenthsMm = (m_dPageHeightMM > 0.0 && m_dPageHeightMM <= 3276.0)
+		? static_cast<short>(m_dPageHeightMM * 10.0 + 0.5)
+		: 0;
+	bool bHadPreconfiguredDevMode = false;
+	if (m_pPersistPrintDlg->hDevMode)
+	{
+		bool devModeChanged = false;
+		DEVMODEW * pDevMode = static_cast<DEVMODEW *>(GlobalLock(m_pPersistPrintDlg->hDevMode));
+		if (pDevMode)
+		{
+			devModeChanged = GR_Win32Graphics::applyPageSetupToDevMode(
+				pDevMode, m_bPortrait, widthTenthsMm, heightTenthsMm);
+			GlobalUnlock(m_pPersistPrintDlg->hDevMode);
+			bHadPreconfiguredDevMode = true;
+		}
+		if (devModeChanged)
+		{
+			std::wstring driver;
+			std::wstring device;
+			s_extractDevNames(m_pPersistPrintDlg->hDevNames, driver, device);
+			GR_Win32Graphics::fixDevMode(m_pPersistPrintDlg->hDevMode,
+										 device.empty() ? nullptr : device.c_str());
+		}
+	}
+
 	// see if they just want the properties of the printer without
 	// bothering the user.
 	if (m_bPersistValid && m_bBypassActualDialog)
@@ -369,7 +424,7 @@ void XAP_Win32Dialog_Print::runModal(XAP_Frame * pFrame)
 			return;
 		}
 
-		_extractResults(pFrame);
+		_extractResults(pFrame, false);
 		if (m_answer != a_OK)
 		{
 			DeleteDC(m_pPersistPrintDlg->hDC);
@@ -404,7 +459,11 @@ void XAP_Win32Dialog_Print::runModal(XAP_Frame * pFrame)
 			return;
 		}
 
-		_extractResults(pFrame);
+		// Switching printers in PrintDlgW replaces hDevMode with the new
+		// printer's default (usually portrait). Reapply the document's page
+		// setup to hDC before StartDocW when that happens.
+		const bool bApplyPageSetup = !bHadPreconfiguredDevMode || (m_iNewPrinter != m_iOrigPrinter);
+		_extractResults(pFrame, bApplyPageSetup);
 		if (m_answer != a_OK)
 		{
 			DeleteDC(m_pPersistPrintDlg->hDC);
@@ -430,7 +489,7 @@ void XAP_Win32Dialog_Print::runModal(XAP_Frame * pFrame)
 	return;
 }
 
-void XAP_Win32Dialog_Print::_extractResults(XAP_Frame *pFrame)
+void XAP_Win32Dialog_Print::_extractResults(XAP_Frame *pFrame, bool bApplyPageSetup)
 {
 	m_answer = a_CANCEL;
 	UT_return_if_fail(m_pPersistPrintDlg);
@@ -449,6 +508,13 @@ void XAP_Win32Dialog_Print::_extractResults(XAP_Frame *pFrame)
 	// as on the other ports. Read the count first, then force a single copy
 	// on a temporary DEVMODE copy for ResetDCW so m_pPersistPrintDlg->hDevMode
 	// keeps the user's copies/collate settings across Quick Print and future dialogs.
+	const short widthTenthsMm = (m_dPageWidthMM > 0.0 && m_dPageWidthMM <= 3276.0)
+		? static_cast<short>(m_dPageWidthMM * 10.0 + 0.5)
+		: 0;
+	const short heightTenthsMm = (m_dPageHeightMM > 0.0 && m_dPageHeightMM <= 3276.0)
+		? static_cast<short>(m_dPageHeightMM * 10.0 + 0.5)
+		: 0;
+
 	const SIZE_T dmBytes = GlobalSize(m_pPersistPrintDlg->hDevMode);
 	DEVMODEW *pDevMode = static_cast<DEVMODEW *>(GlobalLock(m_pPersistPrintDlg->hDevMode));
 	if (!pDevMode)
@@ -464,9 +530,16 @@ void XAP_Win32Dialog_Print::_extractResults(XAP_Frame *pFrame)
 	else
 		m_bCollate = (m_pPersistPrintDlg->Flags & PD_COLLATE) != 0;
 
+	bool bNeedPageReset = false;
+	if (bApplyPageSetup)
+	{
+		bNeedPageReset = GR_Win32Graphics::applyPageSetupToDevMode(
+			pDevMode, m_bPortrait, widthTenthsMm, heightTenthsMm);
+	}
+
 	const bool bNeedCopiesReset = (pDevMode->dmFields & DM_COPIES) && UT_print_temp_is_single(pDevMode->dmCopies);
 	const bool bNeedCollateReset = (pDevMode->dmFields & DM_COLLATE) && pDevMode->dmCollate != DMCOLLATE_FALSE;
-	const bool bNeedReset = bNeedCopiesReset || bNeedCollateReset;
+	const bool bNeedReset = bNeedCopiesReset || bNeedCollateReset || bNeedPageReset;
 
 	HGLOBAL hTempDevMode = nullptr;
 	if (bNeedReset && dmBytes >= sizeof(DEVMODEW))
@@ -509,11 +582,16 @@ void XAP_Win32Dialog_Print::_extractResults(XAP_Frame *pFrame)
 		std::wstring driver;
 		std::wstring device;
 		s_extractDevNames(m_pPersistPrintDlg->hDevNames, driver, device);
+		const wchar_t * pDevice = device.empty() ? nullptr : device.c_str();
+
+		if (bNeedPageReset)
+		{
+			GR_Win32Graphics::fixDevMode(m_pPersistPrintDlg->hDevMode, pDevice);
+		}
 
 		// any changes to the DEVMODE structure must be followed by this call before the
 		// modified structure can be used !!!
-		GR_Win32Graphics::fixDevMode(hTempDevMode,
-									 device.empty() ? nullptr : device.c_str());
+		GR_Win32Graphics::fixDevMode(hTempDevMode, pDevice);
 
 		DEVMODEW *pTemp = static_cast<DEVMODEW *>(GlobalLock(hTempDevMode));
 		if (!pTemp)
