@@ -1,0 +1,35 @@
+option('plugins',
+  type: 'array',
+  choices: ['opendocument', 'openxml', 'sdw', 'collab', 'epub', 'llm'],
+  value: ['opendocument', 'openxml', 'sdw', 'collab', 'epub', 'llm'],
+  description: 'Liste des greffons à compiler')
+
+option('redland',
+  type: 'feature',
+  value: 'auto',
+  description: 'Support RDF et SPARQL via Redland/Rasqal')
+
+option('spell',
+  type: 'feature',
+  value: 'auto',
+  description: 'Correction orthographique via Enchant 2')
+
+option('print',
+  type: 'boolean',
+  value: true,
+  description: 'Support de l\'impression')
+
+option('statusbar',
+  type: 'boolean',
+  value: true,
+  description: 'Affichage de la barre d\'état')
+
+option('clipart',
+  type: 'boolean',
+  value: true,
+  description: 'Installer les images clipart')
+
+option('tests',
+  type: 'boolean',
+  value: true,
+  description: 'Compiler les suites de tests unitaires')

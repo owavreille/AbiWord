@@ -177,6 +177,33 @@ jobs:
             exit "$status"
           fi
 
+  test-meson-linux:
+    name: 2. Build & Tests Linux (Meson / Ninja)
+    needs: [cppcheck]
+    runs-on: ubuntu-latest
+    container: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Installer Meson, Ninja et les dépendances
+        run: |
+          dnf install -y --setopt=install_weak_deps=False \
+            meson ninja-build perl pkgconf-pkg-config gcc gcc-c++ \
+            boost-devel fribidi-devel glib2-devel libgsf-devel \
+            wv-devel libxslt-devel libxml2-devel \
+            gtk3-devel cairo-devel pango-devel librsvg2-devel \
+            goffice-devel enchant2-devel \
+            libjpeg-turbo-devel libpng-devel zlib-devel pcre2-devel \
+            libcurl-devel libsecret-devel redland-devel \
+            libgcrypt-devel xorg-x11-server-Xvfb
+
+      - name: Configurer, compiler et tester avec Meson
+        run: |
+          meson setup build-meson -Dredland=enabled -Dspell=enabled -Dtests=true
+          meson compile -C build-meson
+          xvfb-run -a meson test -C build-meson --print-errorlogs
+
   test-sanitizers:
     name: 2. Tests Linux (ASan / UBSan)
     needs: [cppcheck]

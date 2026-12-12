@@ -1,0 +1,245 @@
+project('abiword', ['c', 'cpp'],
+  version: '3.1.0',
+  license: 'GPL-2.0-or-later',
+  meson_version: '>= 0.61.0',
+  default_options: [
+    'cpp_std=c++17',
+    'warning_level=1',
+  ],
+)
+
+abi_series = '3.1'
+abi_version = meson.project_version()
+
+cc = meson.get_compiler('c')
+cxx = meson.get_compiler('cpp')
+host_sys = host_machine.system()
+
+if host_sys == 'darwin'
+  platform = 'unix'
+  toolkit = 'cocoa'
+  add_languages('objcpp', native: false)
+elif host_sys == 'windows'
+  platform = 'win'
+  toolkit = 'win'
+else
+  platform = 'unix'
+  toolkit = 'gtk'
+endif
+
+prefix = get_option('prefix')
+datadir = get_option('datadir')
+libdir = get_option('libdir')
+includedir = get_option('includedir')
+
+if toolkit == 'cocoa'
+  abiword_datadir = '/AbiWord.app/Contents/Resources'
+  abiword_uidir = abiword_datadir
+  abiword_libdir = '/AbiWord.app/Contents/Frameworks'
+  abiword_pluginsdir = '/AbiWord.app/Contents/PlugIns'
+else
+  abiword_datadir = prefix / datadir / ('abiword-' + abi_series)
+  abiword_uidir = abiword_datadir / 'ui'
+  abiword_libdir = prefix / libdir / ('abiword-' + abi_series)
+  abiword_pluginsdir = abiword_libdir / 'plugins'
+endif
+
+# Dépendances multiplateformes
+glib_dep = dependency('glib-2.0', version: '>= 2.74.0')
+gobject_dep = dependency('gobject-2.0', version: '>= 2.74.0')
+gthread_dep = dependency('gthread-2.0', version: '>= 2.74.0')
+gmodule_dep = dependency('gmodule-2.0', version: '>= 2.74.0')
+gio_dep = dependency('gio-2.0', required: false)
+fribidi_dep = dependency('fribidi', version: '>= 0.10.4')
+gsf_dep = dependency('libgsf-1', version: '>= 1.14.26')
+wv_dep = dependency('wv-1.0', version: '>= 1.2.0')
+xslt_dep = dependency('libxslt')
+xml2_dep = dependency('libxml-2.0')
+png_dep = dependency('libpng')
+jpeg_dep = dependency('libjpeg', required: false)
+if not jpeg_dep.found()
+  jpeg_dep = cxx.find_library('jpeg', required: true)
+endif
+zlib_dep = dependency('zlib')
+threads_dep = dependency('threads')
+
+enchant_dep = dependency('enchant-2', required: get_option('spell'))
+redland_dep = dependency('redland', version: '>= 1.0.10', required: get_option('redland'))
+rasqal_dep = dependency('rasqal', version: '>= 0.9.17', required: get_option('redland'))
+have_redland = redland_dep.found() and rasqal_dep.found()
+
+core_deps = [
+  glib_dep, gobject_dep, gthread_dep, gmodule_dep,
+  fribidi_dep, gsf_dep, wv_dep, xslt_dep, xml2_dep,
+  png_dep, jpeg_dep, zlib_dep, threads_dep,
+]
+if gio_dep.found()
+  core_deps += gio_dep
+endif
+if enchant_dep.found()
+  core_deps += enchant_dep
+endif
+if have_redland
+  core_deps += [redland_dep, rasqal_dep]
+endif
+
+with_cairo = false
+if toolkit == 'gtk'
+  gtk_dep = dependency('gtk+-3.0', version: '>= 3.24.0')
+  gtk_print_dep = dependency('gtk+-unix-print-3.0', version: '>= 3.24.0')
+  rsvg_dep = dependency('librsvg-2.0', version: '>= 2.52.0')
+  pango_dep = dependency('pango', version: '>= 1.44')
+  pangocairo_dep = dependency('pangocairo')
+  cairo_pdf_dep = dependency('cairo-pdf')
+  cairo_ps_dep = dependency('cairo-ps')
+  goffice_dep = dependency('libgoffice-0.10', version: '>= 0.10.12')
+  x11_dep = dependency('x11')
+  core_deps += [
+    gtk_dep, gtk_print_dep, rsvg_dep, pango_dep,
+    pangocairo_dep, cairo_pdf_dep, cairo_ps_dep, goffice_dep, x11_dep,
+  ]
+  with_cairo = true
+elif toolkit == 'win'
+  pangocairo_dep = dependency('pangocairo')
+  cairo_pdf_dep = dependency('cairo-pdf')
+  cairo_ps_dep = dependency('cairo-ps')
+  core_deps += [pangocairo_dep, cairo_pdf_dep, cairo_ps_dep]
+  with_cairo = true
+elif toolkit == 'cocoa'
+  apple_dep = dependency('appleframeworks',
+    modules: ['Cocoa', 'CoreText', 'CoreGraphics', 'PDFKit', 'UniformTypeIdentifiers'])
+  core_deps += [apple_dep]
+endif
+
+# Génération de config.h compatible avec Autotools
+conf = configuration_data()
+conf.set_quoted('PACKAGE', 'abiword')
+conf.set_quoted('PACKAGE_NAME', 'abiword')
+conf.set_quoted('PACKAGE_TARNAME', 'abiword')
+conf.set_quoted('PACKAGE_VERSION', abi_series)
+conf.set_quoted('PACKAGE_STRING', 'abiword ' + abi_series)
+conf.set_quoted('PACKAGE_BUGREPORT', 'http://www.abisource.com/')
+conf.set_quoted('PACKAGE_URL', '')
+conf.set_quoted('VERSION', abi_version)
+conf.set_quoted('ABIWORD_SERIES', abi_series)
+conf.set_quoted('PLATFORM', platform)
+conf.set_quoted('TOOLKIT', toolkit)
+conf.set('HAVE_CXX17', 1)
+conf.set('HAVE_BOOST', 1)
+conf.set('HAVE_LIBJPEG', 1)
+conf.set('STDC_HEADERS', 1)
+conf.set('EMBEDDED_TARGET_GENERIC', 1)
+conf.set('EMBEDDED_TARGET_POKY', 3)
+
+if get_option('print')
+  conf.set('ENABLE_PRINT', 1)
+endif
+if enchant_dep.found()
+  conf.set('ENABLE_SPELL', 1)
+  conf.set('WITH_ENCHANT', 1)
+endif
+if get_option('statusbar')
+  conf.set('ENABLE_STATUSBAR', 1)
+endif
+if gio_dep.found()
+  conf.set('WITH_GIO', 1)
+endif
+if have_redland
+  conf.set('WITH_REDLAND', 1)
+endif
+if with_cairo
+  conf.set('WITH_CAIRO', 1)
+endif
+if toolkit == 'gtk'
+  conf.set('TOOLKIT_GTK', 1)
+  conf.set('TOOLKIT_GTK_ALL', 1)
+  conf.set('HAVE_GO_MATH_EDITOR_NEW', 1)
+elif toolkit == 'win'
+  conf.set('TOOLKIT_WIN', 1)
+  conf.set('UNICODE', 1)
+elif toolkit == 'cocoa'
+  conf.set('TOOLKIT_COCOA', 1)
+  conf.set('XAP_DONTUSE_XOR', 1)
+endif
+
+foreach hdr : ['dlfcn.h', 'inttypes.h', 'stdint.h', 'stdio.h', 'stdlib.h',
+               'strings.h', 'string.h', 'sys/stat.h', 'sys/time.h',
+               'sys/types.h', 'unistd.h', 'valgrind/memcheck.h']
+  if cxx.has_header(hdr)
+    conf.set('HAVE_' + hdr.underscorify().to_upper(), 1)
+  endif
+endforeach
+if cxx.has_header('boost/asio.hpp')
+  conf.set('HAVE_BOOST_ASIO_HPP', 1)
+endif
+
+foreach fn : ['alarm', 'floor', 'gettimeofday', 'localeconv', 'mkdir',
+              'strcspn', 'strncasecmp', 'strtoul']
+  if cc.has_function(fn)
+    conf.set('HAVE_' + fn.to_upper(), 1)
+  endif
+endforeach
+
+if get_option('buildtype').startswith('debug')
+  conf.set('DEBUG', 1)
+else
+  conf.set('NDEBUG', 1)
+endif
+
+configure_file(output: 'config.h', configuration: conf)
+
+common_cpp_args = [
+  '-DHAVE_CONFIG_H',
+  '-DABI_BUILD_VERSION="' + abi_version + '"',
+  '-DABIWORD_DATADIR="' + abiword_datadir + '"',
+  '-DABIWORD_PLUGINSDIR="' + abiword_pluginsdir + '"',
+  '-DABIWORD_UIDIR="' + abiword_uidir + '"',
+  '-DDATADIR="' + (prefix / datadir) + '"',
+]
+if toolkit == 'gtk'
+  common_cpp_args += [
+    '-DGDK_VERSION_MIN_REQUIRED=GDK_VERSION_3_24',
+    '-DGDK_VERSION_MAX_ALLOWED=GDK_VERSION_3_24',
+    '-DGDK_DISABLE_DEPRECATED',
+    '-DGTK_DISABLE_DEPRECATED',
+  ]
+endif
+
+root_inc_dirs = [
+  '.',
+  'src/af/ev/' + toolkit,
+  'src/af/ev/xp',
+  'src/af/gr/' + toolkit,
+  'src/af/gr/xp',
+  'src/af/util/' + platform,
+  'src/af/util/xp',
+  'src/af/xap/' + toolkit,
+  'src/af/xap/xp',
+  'src/af/tf/xp',
+  'src/text/fmt/xp',
+  'src/text/ptbl/xp',
+  'src/wp/impexp/' + toolkit,
+  'src/wp/impexp/xp',
+  'src/wp/ap/' + toolkit,
+  'src/wp/ap/xp',
+  'src/wp/ap/xp/ToolbarIcons',
+  'src/plugins',
+]
+if toolkit == 'gtk'
+  root_inc_dirs += ['src/text/fmt/gtk']
+endif
+root_inc = include_directories(root_inc_dirs)
+
+subdir('src')
+subdir('plugins')
+
+summary({
+  'Version': abi_version,
+  'Platform': platform,
+  'Toolkit': toolkit,
+  'Cairo': with_cairo,
+  'Enchant (spell)': enchant_dep.found(),
+  'Redland (RDF/SPARQL)': have_redland,
+  'Plugins': get_option('plugins'),
+  'Tests': get_option('tests'),
+}, section: 'AbiWord Meson Build')
