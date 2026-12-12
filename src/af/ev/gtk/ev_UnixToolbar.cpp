@@ -38,8 +38,13 @@
 
 #include <gdk/gdkkeysyms.h>
 #include <gtk/gtk.h>
+#ifdef HAVE_GOFFICE
 #include <goffice/gtk/go-combo-box.h>
 #include <goffice/gtk/go-combo-color.h>
+#else
+typedef guint32 GOColor;
+typedef void GOColorGroup;
+#endif
 
 #include "ap_Features.h"
 #include "ut_assert.h"
@@ -81,9 +86,15 @@
 #define PROP_HANDLER_ID "handler-id"
 
 #ifndef UINT_RGBA_R
+#ifdef HAVE_GOFFICE
 #	define UINT_RGBA_R GO_COLOR_UINT_R
 #	define UINT_RGBA_G GO_COLOR_UINT_G
 #	define UINT_RGBA_B GO_COLOR_UINT_B
+#else
+#	define UINT_RGBA_R(x) (((guint)(x) >> 24) & 0xff)
+#	define UINT_RGBA_G(x) (((guint)(x) >> 16) & 0xff)
+#	define UINT_RGBA_B(x) (((guint)(x) >> 8) & 0xff)
+#endif
 #endif
 
 class _wd;
@@ -988,6 +999,7 @@ bool EV_UnixToolbar::synthesize(void)
 				std::string sClear;
 				pSS->getValueUTF8(label_id, sClear);
 
+#ifdef HAVE_GOFFICE
 				GError* err = nullptr;
 				pixbuf
 					= gtk_icon_theme_load_icon(gtk_icon_theme_get_default(),
@@ -1013,6 +1025,16 @@ bool EV_UnixToolbar::synthesize(void)
 				}
 
 				toolbar_append_item(GTK_BOX(m_wToolbar), combo, szToolTip, TRUE);
+#else
+				(void)abi_stock_id;
+				(void)color_group;
+				(void)callback;
+				(void)pixbuf;
+				(void)cg;
+				combo = gtk_button_new_with_label(sClear.c_str());
+				wd->m_widget = combo;
+				toolbar_append_item(GTK_BOX(m_wToolbar), combo, szToolTip, TRUE);
+#endif
 			}
 			break;
 				

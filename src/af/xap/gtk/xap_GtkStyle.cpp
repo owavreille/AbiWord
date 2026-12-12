@@ -8,6 +8,17 @@
 
 #include "xap_GtkStyle.h"
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+
+GtkStyleContext *
+XAP_GtkStyle_get_style (GtkStyleContext *parent,
+                        const char      * /*selector*/)
+{
+  return parent ? GTK_STYLE_CONTEXT (g_object_ref (parent)) : nullptr;
+}
+
+#else
+
 static void
 append_element (GtkWidgetPath *path,
                 const char    *selector)
@@ -153,4 +164,6 @@ XAP_GtkStyle_get_style (GtkStyleContext *parent,
 
   return create_context_for_path (path, parent);
 }
+
+#endif /* GTK_CHECK_VERSION(4, 0, 0) */
 
