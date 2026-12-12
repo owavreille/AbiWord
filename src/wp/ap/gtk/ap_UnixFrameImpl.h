@@ -42,12 +42,16 @@ class AP_UnixFrameImpl : public XAP_UnixFrameImpl
 	virtual UT_RGBColor getColorSelBackground() const override;
 	virtual UT_RGBColor getColorSelForeground() const override;
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	GtkShadowType getShadowType () { return gtk_frame_get_shadow_type (GTK_FRAME (m_wSunkenBox)); }
 	void setShadowType (GtkShadowType shadow) { gtk_frame_set_shadow_type (GTK_FRAME (m_wSunkenBox), shadow); }
+#endif
 
 	GtkWidget * getDrawingArea() const {return m_dArea;}
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	static gboolean ap_focus_in_event (GtkWidget * drawing_area, GdkEventCrossing *event, AP_UnixFrameImpl * me);
 	static gboolean ap_focus_out_event (GtkWidget * drawing_area, GdkEventCrossing *event, AP_UnixFrameImpl * me);
+#endif
 	virtual GtkWidget * getViewWidget(void) const override
 	{ return m_dArea; }
 

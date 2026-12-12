@@ -126,6 +126,7 @@ void AP_UnixFrameImpl::_showOrHideStatusbar()
 }
 
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
 gboolean AP_UnixFrameImpl::ap_focus_in_event (GtkWidget * drawing_area, GdkEventCrossing * /*event*/, AP_UnixFrameImpl * /*me*/)
 {
   gtk_widget_grab_focus (drawing_area);
@@ -136,6 +137,7 @@ gboolean AP_UnixFrameImpl::ap_focus_out_event (GtkWidget * /*drawing_area*/, Gdk
 {
   return TRUE;
 }
+#endif
 
 GtkWidget * AP_UnixFrameImpl::_createDocumentWindow()
 {
@@ -199,11 +201,43 @@ GtkWidget * AP_UnixFrameImpl::_createDocumentWindow()
 
 	// create a drawing area in the for our document window.
 	m_dArea = ap_DocView_new();
-	g_object_set(G_OBJECT(m_dArea), "expand", TRUE, nullptr);
+	gtk_widget_set_hexpand(m_dArea, TRUE);
+	gtk_widget_set_vexpand(m_dArea, TRUE);
 	g_object_set_data(G_OBJECT(m_dArea), "user_data", this);
 	UT_DEBUGMSG(("!!! drawing area m_dArea created! %p for %p \n",m_dArea,this));
 	gtk_widget_set_can_focus(m_dArea, true);	// allow it to be focussed
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(m_dArea),
+	                               XAP_UnixFrameImpl::_fe::draw_func,
+	                               this, nullptr);
+	g_signal_connect(G_OBJECT(m_dArea), "resize",
+	                 G_CALLBACK(XAP_UnixFrameImpl::_fe::resize_cb), this);
+
+	GtkEventController * keyCtrl = gtk_event_controller_key_new();
+	g_signal_connect(keyCtrl, "key-pressed", G_CALLBACK(XAP_UnixFrameImpl::_fe::key_pressed), this);
+	g_signal_connect(keyCtrl, "key-released", G_CALLBACK(XAP_UnixFrameImpl::_fe::key_released), this);
+	gtk_widget_add_controller(m_dArea, keyCtrl);
+
+	GtkGesture * clickGesture = gtk_gesture_click_new();
+	gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(clickGesture), 0);
+	g_signal_connect(clickGesture, "pressed", G_CALLBACK(XAP_UnixFrameImpl::_fe::gesture_pressed), this);
+	g_signal_connect(clickGesture, "released", G_CALLBACK(XAP_UnixFrameImpl::_fe::gesture_released), this);
+	gtk_widget_add_controller(m_dArea, GTK_EVENT_CONTROLLER(clickGesture));
+
+	GtkEventController * motionCtrl = gtk_event_controller_motion_new();
+	g_signal_connect(motionCtrl, "motion", G_CALLBACK(XAP_UnixFrameImpl::_fe::motion_cb), this);
+	gtk_widget_add_controller(m_dArea, motionCtrl);
+
+	GtkEventController * scrollCtrl = gtk_event_controller_scroll_new(GTK_EVENT_CONTROLLER_SCROLL_BOTH_AXES);
+	g_signal_connect(scrollCtrl, "scroll", G_CALLBACK(XAP_UnixFrameImpl::_fe::scroll_cb), this);
+	gtk_widget_add_controller(m_dArea, scrollCtrl);
+
+	GtkEventController * focusCtrl = gtk_event_controller_focus_new();
+	g_signal_connect(focusCtrl, "enter", G_CALLBACK(XAP_UnixFrameImpl::_fe::focus_enter), this);
+	g_signal_connect(focusCtrl, "leave", G_CALLBACK(XAP_UnixFrameImpl::_fe::focus_leave), this);
+	gtk_widget_add_controller(m_dArea, focusCtrl);
+#else
 	gtk_widget_set_events(GTK_WIDGET(m_dArea), (GDK_EXPOSURE_MASK |
 						    GDK_BUTTON_PRESS_MASK |
 						    GDK_POINTER_MOTION_MASK |
@@ -248,12 +282,14 @@ GtkWidget * AP_UnixFrameImpl::_createDocumentWindow()
 	//
 	g_signal_connect(G_OBJECT(m_dArea), "focus_in_event", G_CALLBACK(XAP_UnixFrameImpl::_fe::focus_in_event), this);
 	g_signal_connect(G_OBJECT(m_dArea), "focus_out_event", G_CALLBACK(XAP_UnixFrameImpl::_fe::focus_out_event), this);
+#endif
 
 
 	// create a table for scroll bars, rulers, and drawing area
 
 	m_grid = gtk_grid_new();
-	g_object_set(G_OBJECT(m_grid), "expand", TRUE, nullptr);
+	gtk_widget_set_hexpand(m_grid, TRUE);
+	gtk_widget_set_vexpand(m_grid, TRUE);
 	g_object_set_data(G_OBJECT(m_grid),"user_data", this);
 
 	// NOTE:  in order to display w/ and w/o rulers, gtk needs two tables to
@@ -275,7 +311,8 @@ GtkWidget * AP_UnixFrameImpl::_createDocumentWindow()
 
 	// arrange the widgets within our inner table.
 	m_innergrid = gtk_grid_new();
-	g_object_set(G_OBJECT(m_innergrid), "expand", TRUE, nullptr);
+	gtk_widget_set_hexpand(m_innergrid, TRUE);
+	gtk_widget_set_vexpand(m_innergrid, TRUE);
 	gtk_grid_attach(GTK_GRID(m_grid), m_innergrid, 0, 0, 1, 1); 
 
 	if ( bShowRulers )
@@ -294,8 +331,10 @@ GtkWidget * AP_UnixFrameImpl::_createDocumentWindow()
 	// create a 3d box and put the table in it, so that we
 	// get a sunken in look.
 	m_wSunkenBox = gtk_frame_new(nullptr);
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	gtk_frame_set_shadow_type(GTK_FRAME(m_wSunkenBox), GTK_SHADOW_IN);
-	gtk_container_add(GTK_CONTAINER(m_wSunkenBox), m_grid);
+#endif
+	abi_gtk_frame_set_child(m_wSunkenBox, m_grid);
 
 	// (scrollbars are shown, only if needed, by _setScrollRange)
 	gtk_widget_show(m_dArea);
@@ -316,14 +355,18 @@ void AP_UnixFrameImpl::_hideMenuScroll(bool bHideMenuScroll)
   }
   else
   {
-    gtk_widget_show_all(m_pUnixMenu->getMenuBar());
-    gtk_widget_show_all(m_vScroll);
+    abi_gtk_widget_show_all(m_pUnixMenu->getMenuBar());
+    abi_gtk_widget_show_all(m_vScroll);
   }
 }
 void AP_UnixFrameImpl::_setWindowIcon()
 {
 	// attach program icon to window
 	GtkWidget * window = getTopLevelWindow();
+#if GTK_CHECK_VERSION(4, 0, 0)
+	if (GTK_IS_WINDOW(window))
+		gtk_window_set_icon_name(GTK_WINDOW(window), "com.abisource.AbiWord");
+#else
 	GdkPixbuf* icon = nullptr;
 
 #if 0 // we don't need to use the theme.
@@ -379,6 +422,7 @@ void AP_UnixFrameImpl::_setWindowIcon()
 		gtk_window_set_icon_list(GTK_WINDOW(window), iconList);
 		g_list_free_full(iconList, &g_object_unref);
 	}
+#endif
 }
 
 void AP_UnixFrameImpl::_createWindow()
