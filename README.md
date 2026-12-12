@@ -137,9 +137,9 @@ avec Redland pour le RDF et SPARQL.
 | | |
 | --- | --- |
 | Fichier macOS | `AbiWord-3.1.0-macos-arm64.dmg` |
-| Taille de l'image | 18 444 146 octets |
-| SHA-256 de l'image | `f388b95afd5ecaaf5142df4c3671d4935a690636b4019c424fd8eadf75d18a83` |
-| Code source de l'image | `44172aaf05cfeff4da9e0754a78b397ed20d50c4` |
+| Taille de l'image | 18 444 203 octets |
+| SHA-256 de l'image | `77d48897b44d667f6ef349f0c00fb976a9c75f060e324cfdb1e8d17e0caf9e88` |
+| Code source de l'image | `0e77fcaf096100feb91d05f4434853b499b0f5e1` |
 
 Le même condensat est joint à la release dans `AbiWord-3.1.0-macos-arm64.dmg.sha256`.
 
