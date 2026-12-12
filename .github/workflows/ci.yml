@@ -218,7 +218,7 @@ jobs:
 
       - name: Configurer, compiler, tester et installer avec Meson
         run: |
-          meson setup build-meson --prefix=/usr -Dredland=enabled -Dspell=enabled -Dtests=true
+          meson setup build-meson --prefix=/usr --buildtype=debugoptimized -Dredland=enabled -Dspell=enabled -Dtests=true
           meson compile -C build-meson
           xvfb-run -a meson test -C build-meson --print-errorlogs
           DESTDIR=/tmp/meson-install meson install -C build-meson
@@ -255,7 +255,7 @@ jobs:
           BREW_PREFIX=$(brew --prefix)
           export PKG_CONFIG_PATH="$BREW_PREFIX/opt/libxml2/lib/pkgconfig:$BREW_PREFIX/opt/libxslt/lib/pkgconfig:$BREW_PREFIX/lib/pkgconfig"
           export CPPFLAGS="-I$BREW_PREFIX/include -I$BREW_PREFIX/opt/libpng/include"
-          export CFLAGS="-O2 -g -w -Wno-implicit-function-declaration -Wno-implicit-int"
+          export CFLAGS="-O2 -g -mmacosx-version-min=14.0 -w -Wno-implicit-function-declaration -Wno-implicit-int"
           export LDFLAGS="-L$BREW_PREFIX/lib -L$BREW_PREFIX/opt/libpng/lib"
           curl -fsSL -o /tmp/wv.tar.gz \
             https://ftp.debian.org/debian/pool/main/w/wv/wv_1.2.9.orig.tar.gz
@@ -281,7 +281,7 @@ jobs:
           export PKG_CONFIG_PATH="/tmp/wv-prefix/lib/pkgconfig:$BREW_PREFIX/opt/libxml2/lib/pkgconfig:$BREW_PREFIX/opt/libxslt/lib/pkgconfig:$BREW_PREFIX/opt/curl/lib/pkgconfig:$BREW_PREFIX/opt/jpeg-turbo/lib/pkgconfig:$BREW_PREFIX/opt/sqlite/lib/pkgconfig:$BREW_PREFIX/lib/pkgconfig"
           export CPPFLAGS="-I/tmp/wv-prefix/include -I$BREW_PREFIX/include -I$BREW_PREFIX/opt/jpeg-turbo/include"
           export LDFLAGS="-L/tmp/wv-prefix/lib -L$BREW_PREFIX/lib -L$BREW_PREFIX/opt/jpeg-turbo/lib"
-          meson setup build-meson --prefix=/ -Dredland=enabled -Dspell=enabled -Dtests=true
+          meson setup build-meson --prefix=/ --buildtype=debugoptimized -Dredland=enabled -Dspell=enabled -Dtests=true
           meson compile -C build-meson
           meson test -C build-meson --print-errorlogs
 
@@ -341,6 +341,7 @@ jobs:
           meson setup build-meson \
             --cross-file meson/cross-mingw64.ini \
             --prefix=/usr/x86_64-w64-mingw32/sys-root/mingw \
+            --buildtype=debugoptimized \
             -Dredland=enabled -Dspell=enabled -Dtests=true
           meson compile -C build-meson
           test -f build-meson/src/abiword.exe
@@ -433,7 +434,7 @@ jobs:
           BREW_PREFIX=$(brew --prefix)
           export PKG_CONFIG_PATH="$BREW_PREFIX/opt/libxml2/lib/pkgconfig:$BREW_PREFIX/opt/libxslt/lib/pkgconfig:$BREW_PREFIX/lib/pkgconfig"
           export CPPFLAGS="-I$BREW_PREFIX/include -I$BREW_PREFIX/opt/libpng/include"
-          export CFLAGS="-O2 -g -w -Wno-implicit-function-declaration -Wno-implicit-int"
+          export CFLAGS="-O2 -g -mmacosx-version-min=14.0 -w -Wno-implicit-function-declaration -Wno-implicit-int"
           export LDFLAGS="-L$BREW_PREFIX/lib -L$BREW_PREFIX/opt/libpng/lib"
           curl -fsSL -o /tmp/wv.tar.gz \
             https://ftp.debian.org/debian/pool/main/w/wv/wv_1.2.9.orig.tar.gz

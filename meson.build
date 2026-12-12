@@ -189,7 +189,7 @@ foreach fn : ['alarm', 'floor', 'gettimeofday', 'localeconv', 'mkdir',
   endif
 endforeach
 
-if get_option('buildtype').startswith('debug')
+if get_option('buildtype') == 'debug'
   conf.set('DEBUG', 1)
 else
   conf.set('NDEBUG', 1)

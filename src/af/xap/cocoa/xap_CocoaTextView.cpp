@@ -571,7 +571,9 @@ static NSRect cocoa_view_rect_on_screen(NSView* view, NSRect rect)
 
 - (NSRange)selectedRange
 {
-	UT_DEBUGMSG(("selectedRange=(location=%u,length=%u)\n",m_selectedRange.location,m_selectedRange.length));
+	UT_DEBUGMSG(("selectedRange=(location=%lu,length=%lu)\n",
+		static_cast<unsigned long>(m_selectedRange.location),
+		static_cast<unsigned long>(m_selectedRange.length)));
 	return m_selectedRange;
 }
 
@@ -592,7 +594,10 @@ static NSRect cocoa_view_rect_on_screen(NSView* view, NSRect rect)
 	m_selectedRange = selRange;
 	m_hasMarkedText = NO;
 
-	UT_DEBUGMSG(("range=(location=%u,length=%u) [aString length]=%u\n", selRange.location, selRange.length, [(NSString*)aString length]));
+	UT_DEBUGMSG(("range=(location=%lu,length=%lu) [aString length]=%lu\n",
+		static_cast<unsigned long>(selRange.location),
+		static_cast<unsigned long>(selRange.length),
+		static_cast<unsigned long>([incoming length])));
 	/*
 		Steal code from the selection handling code in XP land. We have the AV_View
 		so everything is here.

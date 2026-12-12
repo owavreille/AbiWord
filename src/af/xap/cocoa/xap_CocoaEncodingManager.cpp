@@ -328,7 +328,7 @@ guess_category_value (const gchar *categoryname)
 const GList *
 g_i18n_get_language_list (const gchar *category_name)
 {
-  GList *list;
+  GList *list = nullptr;
 
   if (!category_name)
     category_name= "LC_ALL";
