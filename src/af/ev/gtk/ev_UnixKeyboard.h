@@ -21,7 +21,7 @@
 #ifndef EV_UNIXKEYBOARD_H
 #define EV_UNIXKEYBOARD_H
 
-#include <gdk/gdk.h>
+#include <gtk/gtk.h>
 #include "ev_Keyboard.h"
 #include "ev_EditBits.h"
 
@@ -34,7 +34,11 @@ public:
 	ev_UnixKeyboard(EV_EditEventMapper * pEEM);
 	virtual ~ev_UnixKeyboard(void);
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	bool keyPressEvent(AV_View * pView, guint keyval, guint keycode, GdkModifierType ev_state);
+#else
 	bool keyPressEvent(AV_View * pView, GdkEventKey* e);
+#endif
 	bool charDataEvent (AV_View * pView, EV_EditBits state, const char * txt, size_t len);
 };
 
