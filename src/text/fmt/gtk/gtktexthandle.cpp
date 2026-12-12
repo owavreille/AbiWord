@@ -18,6 +18,90 @@
 #include "gtktexthandleprivate.h"
 #include <gtk/gtk.h>
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+
+struct FvTextHandlePrivate
+{
+  guint mode : 2;
+};
+
+G_DEFINE_TYPE_WITH_PRIVATE(FvTextHandle, _fv_text_handle, G_TYPE_OBJECT)
+
+static void
+_fv_text_handle_class_init (FvTextHandleClass *klass)
+{
+  GObjectClass *object_class = G_OBJECT_CLASS (klass);
+
+  g_signal_new ("handle-dragged",
+                G_OBJECT_CLASS_TYPE (object_class),
+                G_SIGNAL_RUN_LAST,
+                G_STRUCT_OFFSET (FvTextHandleClass, handle_dragged),
+                nullptr, nullptr,
+                g_cclosure_marshal_generic,
+                G_TYPE_NONE, 3,
+                G_TYPE_INT, G_TYPE_INT, G_TYPE_INT);
+  g_signal_new ("drag-finished",
+                G_OBJECT_CLASS_TYPE (object_class),
+                G_SIGNAL_RUN_LAST, 0,
+                nullptr, nullptr,
+                g_cclosure_marshal_VOID__INT,
+                G_TYPE_NONE, 1, G_TYPE_INT);
+}
+
+static void
+_fv_text_handle_init (FvTextHandle *handle)
+{
+  handle->priv = static_cast<FvTextHandlePrivate*>(_fv_text_handle_get_instance_private (handle));
+  handle->priv->mode = FV_TEXT_HANDLE_MODE_NONE;
+}
+
+FvTextHandle *
+_fv_text_handle_new (GtkWidget * /*parent*/)
+{
+  return FV_TEXT_HANDLE (g_object_new (FV_TYPE_TEXT_HANDLE, nullptr));
+}
+
+void
+_fv_text_handle_set_mode (FvTextHandle     *handle,
+                          FvTextHandleMode  mode)
+{
+  g_return_if_fail (FV_IS_TEXT_HANDLE (handle));
+  handle->priv->mode = mode;
+}
+
+FvTextHandleMode
+_fv_text_handle_get_mode (FvTextHandle *handle)
+{
+  g_return_val_if_fail (FV_IS_TEXT_HANDLE (handle), FV_TEXT_HANDLE_MODE_NONE);
+  return static_cast<FvTextHandleMode>(handle->priv->mode);
+}
+
+void
+_fv_text_handle_set_position (FvTextHandle         *handle,
+                              FvTextHandlePosition  /*pos*/,
+                              GdkRectangle         * /*rect*/)
+{
+  g_return_if_fail (FV_IS_TEXT_HANDLE (handle));
+}
+
+void
+_fv_text_handle_set_visible (FvTextHandle         *handle,
+                             FvTextHandlePosition  /*pos*/,
+                             gboolean              /*visible*/)
+{
+  g_return_if_fail (FV_IS_TEXT_HANDLE (handle));
+}
+
+gboolean
+_fv_text_handle_get_is_dragged (FvTextHandle         *handle,
+                                FvTextHandlePosition  /*pos*/)
+{
+  g_return_val_if_fail (FV_IS_TEXT_HANDLE (handle), FALSE);
+  return FALSE;
+}
+
+#else
+
 enum: uint8_t {
   HANDLE_DRAGGED,
   DRAG_FINISHED,
@@ -664,3 +748,5 @@ _fv_text_handle_get_is_dragged (FvTextHandle         *handle,
 
   return priv->windows[pos].dragged;
 }
+
+#endif /* !GTK_CHECK_VERSION(4, 0, 0) */

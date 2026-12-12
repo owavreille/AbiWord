@@ -51,6 +51,7 @@ bool abi_llm_cocoa_store_key(const std::string & account, const std::string & pl
 
 #ifdef TOOLKIT_GTK_ALL
 #include <gtk/gtk.h>
+#include "xap_Gtk4Compat.h"
 #include "xap_UnixFrameImpl.h"
 #endif
 
@@ -973,7 +974,7 @@ GtkWindow * gtk_parent_window(XAP_Frame * frame)
 
 std::string gtk_entry_text(GtkWidget * entry)
 {
-	const char * text = gtk_entry_get_text(GTK_ENTRY(entry));
+	const char * text = abi_gtk_entry_get_text(entry);
 	return text ? std::string(text) : std::string();
 }
 
@@ -994,7 +995,7 @@ bool ask_settings(XAP_Frame * frame, ABI_LLM_Settings & settings)
 	gtk_widget_set_margin_end(grid, 8);
 	gtk_widget_set_margin_top(grid, 8);
 	gtk_widget_set_margin_bottom(grid, 8);
-	gtk_container_add(GTK_CONTAINER(content), grid);
+	abi_gtk_box_append(content, grid);
 
 	const char * labels[] = {
 		tr_utf8("Provider", "Fournisseur"),
@@ -1009,26 +1010,30 @@ bool ask_settings(XAP_Frame * frame, ABI_LLM_Settings & settings)
 	{
 		gtk_grid_attach(GTK_GRID(grid), gtk_label_new(labels[i]), 0, i, 1, 1);
 		entries[i] = gtk_entry_new();
-		gtk_entry_set_text(GTK_ENTRY(entries[i]), values[i].c_str());
+		abi_gtk_entry_set_text(entries[i], values[i].c_str());
 		if (i == 3)
 			gtk_entry_set_visibility(GTK_ENTRY(entries[i]), FALSE);
 		gtk_widget_set_hexpand(entries[i], TRUE);
 		gtk_grid_attach(GTK_GRID(grid), entries[i], 1, i, 1, 1);
 	}
 	gtk_grid_attach(GTK_GRID(grid), gtk_label_new(labels[4]), 0, 4, 2, 1);
-	GtkWidget * promptScroll = gtk_scrolled_window_new(nullptr, nullptr);
+	GtkWidget * promptScroll = abi_gtk_scrolled_window_new();
 	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(promptScroll), GTK_POLICY_AUTOMATIC, GTK_POLICY_AUTOMATIC);
+#if GTK_CHECK_VERSION(4, 0, 0)
+	gtk_scrolled_window_set_has_frame(GTK_SCROLLED_WINDOW(promptScroll), TRUE);
+#else
 	gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(promptScroll), GTK_SHADOW_IN);
+#endif
 	gtk_widget_set_size_request(promptScroll, 420, 90);
 	GtkWidget * promptView = gtk_text_view_new();
 	gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(promptView), GTK_WRAP_WORD_CHAR);
 	GtkTextBuffer * buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(promptView));
 	gtk_text_buffer_set_text(buffer, settings.prompt.c_str(), -1);
-	gtk_container_add(GTK_CONTAINER(promptScroll), promptView);
+	abi_gtk_scrolled_window_set_child(promptScroll, promptView);
 	gtk_grid_attach(GTK_GRID(grid), promptScroll, 0, 5, 2, 1);
-	gtk_widget_show_all(dialog);
+	abi_gtk_widget_show_all(dialog);
 
-	const gint response = gtk_dialog_run(GTK_DIALOG(dialog));
+	const gint response = abi_gtk_dialog_run(GTK_DIALOG(dialog));
 	const bool accepted = response == GTK_RESPONSE_ACCEPT;
 	if (accepted)
 	{
@@ -1043,7 +1048,7 @@ bool ask_settings(XAP_Frame * frame, ABI_LLM_Settings & settings)
 		settings.prompt = prompt ? prompt : "";
 		g_free(prompt);
 	}
-	gtk_widget_destroy(dialog);
+	abi_gtk_widget_destroy(dialog);
 	return accepted;
 }
 
@@ -1062,21 +1067,25 @@ bool ask_request(XAP_Frame * frame, std::string & question)
 	gtk_widget_set_margin_end(box, 8);
 	gtk_widget_set_margin_top(box, 8);
 	gtk_widget_set_margin_bottom(box, 8);
-	gtk_container_add(GTK_CONTAINER(content), box);
-	gtk_box_pack_start(GTK_BOX(box), gtk_label_new(tr_utf8("Request", "Demande")), FALSE, FALSE, 0);
-	GtkWidget * promptScroll = gtk_scrolled_window_new(nullptr, nullptr);
+	abi_gtk_box_append(content, box);
+	abi_gtk_box_append(box, gtk_label_new(tr_utf8("Request", "Demande")));
+	GtkWidget * promptScroll = abi_gtk_scrolled_window_new();
 	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(promptScroll), GTK_POLICY_AUTOMATIC, GTK_POLICY_AUTOMATIC);
+#if GTK_CHECK_VERSION(4, 0, 0)
+	gtk_scrolled_window_set_has_frame(GTK_SCROLLED_WINDOW(promptScroll), TRUE);
+#else
 	gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(promptScroll), GTK_SHADOW_IN);
+#endif
 	gtk_widget_set_size_request(promptScroll, 420, 120);
 	GtkWidget * promptView = gtk_text_view_new();
 	gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(promptView), GTK_WRAP_WORD_CHAR);
 	GtkTextBuffer * buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(promptView));
 	gtk_text_buffer_set_text(buffer, question.c_str(), -1);
-	gtk_container_add(GTK_CONTAINER(promptScroll), promptView);
-	gtk_box_pack_start(GTK_BOX(box), promptScroll, TRUE, TRUE, 0);
-	gtk_widget_show_all(dialog);
+	abi_gtk_scrolled_window_set_child(promptScroll, promptView);
+	abi_gtk_box_append(box, promptScroll, TRUE, TRUE, 0);
+	abi_gtk_widget_show_all(dialog);
 
-	const gint response = gtk_dialog_run(GTK_DIALOG(dialog));
+	const gint response = abi_gtk_dialog_run(GTK_DIALOG(dialog));
 	const bool accepted = response == GTK_RESPONSE_ACCEPT;
 	if (accepted)
 	{
@@ -1087,7 +1096,7 @@ bool ask_request(XAP_Frame * frame, std::string & question)
 		question = prompt ? prompt : "";
 		g_free(prompt);
 	}
-	gtk_widget_destroy(dialog);
+	abi_gtk_widget_destroy(dialog);
 	return accepted;
 }
 
@@ -1102,14 +1111,14 @@ bool review_proposal(XAP_Frame * frame, const std::string & proposal)
 		nullptr);
 	gtk_window_set_default_size(GTK_WINDOW(dialog), 680, 860);
 	GtkWidget * content = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
-	GtkWidget * scroll = gtk_scrolled_window_new(nullptr, nullptr);
+	GtkWidget * scroll = abi_gtk_scrolled_window_new();
 	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_AUTOMATIC, GTK_POLICY_AUTOMATIC);
 	gtk_widget_set_margin_start(scroll, 12);
 	gtk_widget_set_margin_end(scroll, 12);
 	gtk_widget_set_margin_top(scroll, 12);
 	gtk_widget_set_margin_bottom(scroll, 12);
 	gtk_widget_set_vexpand(scroll, TRUE);
-	gtk_container_add(GTK_CONTAINER(content), scroll);
+	abi_gtk_box_append(content, scroll);
 	GtkWidget * page = gtk_text_view_new();
 	gtk_text_view_set_editable(GTK_TEXT_VIEW(page), FALSE);
 	gtk_text_view_set_cursor_visible(GTK_TEXT_VIEW(page), FALSE);
@@ -1119,12 +1128,12 @@ bool review_proposal(XAP_Frame * frame, const std::string & proposal)
 	gtk_text_view_set_pixels_above_lines(GTK_TEXT_VIEW(page), 4);
 	GtkTextBuffer * buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(page));
 	gtk_text_buffer_set_text(buffer, proposal.c_str(), -1);
-	gtk_container_add(GTK_CONTAINER(scroll), page);
-	gtk_widget_show_all(dialog);
+	abi_gtk_scrolled_window_set_child(scroll, page);
+	abi_gtk_widget_show_all(dialog);
 
-	const gint response = gtk_dialog_run(GTK_DIALOG(dialog));
+	const gint response = abi_gtk_dialog_run(GTK_DIALOG(dialog));
 	const bool accepted = response == GTK_RESPONSE_ACCEPT;
-	gtk_widget_destroy(dialog);
+	abi_gtk_widget_destroy(dialog);
 	return accepted;
 }
 

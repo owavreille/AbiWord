@@ -31,10 +31,12 @@
 #include "ie_imp.h"
 #include "ie_imp_RTF.h"
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
 static const GtkTargetEntry targets[] = {
   { (gchar*)"text/rtf", 0, 0},
   { (gchar*)"text/uri-list",0,0}
 };
+#endif
 
 FV_UnixVisualDrag::FV_UnixVisualDrag (FV_View * pView)
   :  FV_VisualDragText (pView),m_bDragOut(false)
@@ -135,11 +137,15 @@ void FV_UnixVisualDrag::mouseDrag(UT_sint32 x, UT_sint32 y)
 	 // Now write the contents of the buffer to a temp file.
 	 //
 	 FILE * fd = fopen(sTmpF.utf8_str(),"w");
-	 fwrite(pBuf->getPointer(0),sizeof(UT_Byte),pBuf->getLength(),fd);
-	 fclose(fd);
+	 if (fd)
+	 {
+	     fwrite(pBuf->getPointer(0),sizeof(UT_Byte),pBuf->getLength(),fd);
+	     fclose(fd);
+	 }
 	 //
 	 // Now setup the gtk drag and drop code to handle this.
 	 //
+#if !GTK_CHECK_VERSION(4, 0, 0)
          XAP_Frame * pFrame = static_cast<XAP_Frame*>(m_pView->getParentData());
 	 XAP_UnixFrameImpl * pFrameImpl =static_cast<XAP_UnixFrameImpl *>( pFrame->getFrameImpl());
 	 GtkWidget * pWindow = pFrameImpl->getTopLevelWindow();
@@ -150,6 +156,7 @@ void FV_UnixVisualDrag::mouseDrag(UT_sint32 x, UT_sint32 y)
 
 	 gdk_drag_status(context, GDK_ACTION_COPY, 0);
 	 gtk_target_list_unref(target_list);
+#endif
 	 m_bDragOut = true;
 	 getGraphics()->setClipRect(getCurFrame());
 	 m_pView->updateScreen(false);

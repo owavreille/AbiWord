@@ -63,8 +63,10 @@ FV_UnixSelectionHandles::FV_UnixSelectionHandles(FV_View *view, FV_Selection sel
 		if (pWidget)
 		{
 			m_text_handle = _fv_text_handle_new (pWidget);
+#if !GTK_CHECK_VERSION(4, 0, 0)
 			_fv_text_handle_set_relative_to (m_text_handle,
 							 gtk_widget_get_window (pWidget));
+#endif
 			g_signal_connect (m_text_handle, "handle-dragged",
 					  G_CALLBACK(handle_dragged_cb), this);
 		}
