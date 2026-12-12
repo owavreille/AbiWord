@@ -177,7 +177,7 @@ void AP_UnixDialog_CollaborationJoin::_populateWindowData()
 									   "text", DESCRIPTION_COLUMN,
 									   (void*)NULL);
 	
-	gtk_widget_show_all(m_wBuddyTree);
+	abi_gtk_widget_show_all(m_wBuddyTree);
 }
 
 GtkTreeStore* AP_UnixDialog_CollaborationJoin::_constructModel()
@@ -254,7 +254,7 @@ void AP_UnixDialog_CollaborationJoin::_setModel(GtkTreeStore* model)
 		g_object_unref(G_OBJECT(m_wModel));
 	}
 
-	gtk_widget_show_all(m_wBuddyTree);
+	abi_gtk_widget_show_all(m_wBuddyTree);
 }
 
 void AP_UnixDialog_CollaborationJoin::_refreshWindow()

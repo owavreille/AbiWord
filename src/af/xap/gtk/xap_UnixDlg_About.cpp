@@ -131,6 +131,6 @@ void XAP_UnixDialog_About::runModal(XAP_Frame * pFrame)
 	g_main_loop_unref(loop);
 #else
 	gtk_dialog_run(GTK_DIALOG(dlg));
-	gtk_widget_destroy(dlg); // TOPLEVEL
+	abi_gtk_widget_destroy(dlg); // TOPLEVEL
 #endif
 }

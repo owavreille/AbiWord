@@ -1647,12 +1647,19 @@ UT_go_url_show (gchar const *url)
 	}
 	return nullptr;
 #else
+#if GTK_CHECK_VERSION(4, 0, 0)
+	GtkUriLauncher *launcher = gtk_uri_launcher_new(url);
+	gtk_uri_launcher_launch(launcher, nullptr, nullptr, nullptr, nullptr);
+	g_object_unref(launcher);
+	return nullptr;
+#else
 	GError *err = nullptr;
 	if (!gtk_show_uri_on_window(nullptr, url, GDK_CURRENT_TIME, &err)) {
 		g_clear_error (&err);
 		fallback_open_uri(url, &err);
 	}
 	return err;
+#endif
 #endif
 }
 

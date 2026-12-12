@@ -113,7 +113,6 @@ GtkWidget * AP_UnixDialog_MarkRevisions::constructWindow ()
 void AP_UnixDialog_MarkRevisions::constructWindowContents ( GtkWidget * container )
 {
    GtkWidget *vbox1;
-   GSList *vbox1_group = nullptr;
    GtkWidget *radiobutton1 = nullptr;
    GtkWidget *lbl1;
    GtkWidget *radiobutton2;
@@ -129,16 +128,14 @@ void AP_UnixDialog_MarkRevisions::constructWindowContents ( GtkWidget * containe
      {
 		 if(isRev())
 		 {
-			 radiobutton1 = gtk_radio_button_new_with_label (vbox1_group, getRadio1Label());
-			 vbox1_group = gtk_radio_button_get_group (GTK_RADIO_BUTTON (radiobutton1));
+			 radiobutton1 = abi_gtk_radio_button_new (nullptr, getRadio1Label());
 			 gtk_widget_show (radiobutton1);
 			 abi_gtk_box_append (GTK_BOX (vbox1), radiobutton1, FALSE, FALSE);
 			 lbl1 = gtk_label_new(getComment1(true));
 			 gtk_widget_show (lbl1);
 			 abi_gtk_box_append (GTK_BOX (vbox1), lbl1, FALSE, FALSE);
 		 }
-		 radiobutton2 = gtk_radio_button_new_with_label (vbox1_group, getRadio2Label());
-		 vbox1_group = gtk_radio_button_get_group (GTK_RADIO_BUTTON (radiobutton2));
+		 radiobutton2 = abi_gtk_radio_button_new (radiobutton1, getRadio2Label());
 		 
 		 if (isRev ())
 			 gtk_widget_show (radiobutton2);
@@ -179,7 +176,7 @@ void AP_UnixDialog_MarkRevisions::event_FocusToggled ()
 {
 	gboolean second_active = FALSE ;
 	
-	if ( ( mRadio2 && gtk_toggle_button_get_active ( GTK_TOGGLE_BUTTON(mRadio2) ) )
+	if ( ( mRadio2 && abi_gtk_toggle_get_active(mRadio2) )
 		 || getRadio1Label() == nullptr )
 		second_active = TRUE ;
 	

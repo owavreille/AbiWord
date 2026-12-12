@@ -294,7 +294,7 @@ void AP_UnixDialog_Styles::runModal(XAP_Frame * pFrame)
 	// let the widget materialize
 
 	GtkAllocation allocation;
-	gtk_widget_get_allocation(m_wParaPreviewArea, &allocation);
+	abi_gtk_widget_get_allocation(m_wParaPreviewArea, &allocation);
 	_createParaPreviewFromGC(m_pParaPreviewWidget,
 				 static_cast<UT_uint32>(allocation.width),
 				 static_cast<UT_uint32>(allocation.height));
@@ -312,7 +312,7 @@ void AP_UnixDialog_Styles::runModal(XAP_Frame * pFrame)
 
 	// let the widget materialize
 
-	gtk_widget_get_allocation(m_wCharPreviewArea, &allocation);
+	abi_gtk_widget_get_allocation(m_wCharPreviewArea, &allocation);
 	_createCharPreviewFromGC(m_pCharPreviewWidget,
 				 static_cast<UT_uint32>(allocation.width),
 				 static_cast<UT_uint32>(allocation.height));
@@ -909,10 +909,18 @@ void  AP_UnixDialog_Styles::_constructModifyDialogContents(GtkWidget * container
 	gtk_label_set_markup(GTK_LABEL(lbDescrFrame), s.c_str());
 	gtk_widget_show(lbDescrFrame);
 	GtkWidget *descriptionFrame = gtk_frame_new(nullptr);
+#if GTK_CHECK_VERSION(4, 0, 0)
+	g_object_set(G_OBJECT(descriptionFrame), "label-widget", lbDescrFrame, nullptr);
+	gtk_widget_set_margin_start(descriptionFrame, 5);
+	gtk_widget_set_margin_end(descriptionFrame, 5);
+	gtk_widget_set_margin_top(descriptionFrame, 5);
+	gtk_widget_set_margin_bottom(descriptionFrame, 5);
+#else
 	g_object_set(G_OBJECT(descriptionFrame),
 			   "label-widget", lbDescrFrame,
 			   "shadow-type", GTK_SHADOW_NONE,
 			   "border-width", 5, nullptr);
+#endif
 	gtk_widget_show (descriptionFrame);
 	abi_gtk_box_append (GTK_BOX (OverallVbox), descriptionFrame, FALSE, FALSE);
 
@@ -1269,7 +1277,7 @@ void  AP_UnixDialog_Styles::modifyRunModal(void)
 	// let the widget materialize
 
 	GtkAllocation allocation;
-	gtk_widget_get_allocation(m_wModifyDrawingArea, &allocation);
+	abi_gtk_widget_get_allocation(m_wModifyDrawingArea, &allocation);
 	_createAbiPreviewFromGC(m_pAbiPreviewWidget,
 				static_cast<UT_uint32>(allocation.width),
 				static_cast<UT_uint32>(allocation.height));

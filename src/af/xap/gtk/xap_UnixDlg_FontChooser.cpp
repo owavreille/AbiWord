@@ -266,7 +266,7 @@ static void s_transparency_toggled(GtkWidget * ,  XAP_UnixDialog_FontChooser * d
 
 void XAP_UnixDialog_FontChooser::underlineChanged(void)
 {
-	m_bUnderline = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(m_checkUnderline));
+	m_bUnderline = abi_gtk_toggle_get_active(m_checkUnderline);
 	m_bChangedUnderline = !m_bChangedUnderline;
 	setFontDecoration(m_bUnderline,m_bOverline,m_bStrikeout,m_bTopline,m_bBottomline);
 	updatePreview();
@@ -275,7 +275,7 @@ void XAP_UnixDialog_FontChooser::underlineChanged(void)
 
 void XAP_UnixDialog_FontChooser::strikeoutChanged(void)
 {
-	m_bStrikeout = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(m_checkStrikeOut));
+	m_bStrikeout = abi_gtk_toggle_get_active(m_checkStrikeOut);
 	m_bChangedStrikeOut = !m_bChangedStrikeOut;
 	setFontDecoration(m_bUnderline,m_bOverline,m_bStrikeout,m_bTopline,m_bBottomline);
 	updatePreview();
@@ -284,7 +284,7 @@ void XAP_UnixDialog_FontChooser::strikeoutChanged(void)
 
 void XAP_UnixDialog_FontChooser::overlineChanged(void)
 {
-	m_bOverline = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(m_checkOverline));
+	m_bOverline = abi_gtk_toggle_get_active(m_checkOverline);
 	m_bChangedOverline = !m_bChangedOverline;
 	setFontDecoration(m_bUnderline,m_bOverline,m_bStrikeout,m_bTopline,m_bBottomline);
 	updatePreview();
@@ -293,14 +293,14 @@ void XAP_UnixDialog_FontChooser::overlineChanged(void)
  
 void XAP_UnixDialog_FontChooser::subscriptChanged(void) 
 { 
-    m_bSubScript = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(m_checkSubScript)); 
+    m_bSubScript = abi_gtk_toggle_get_active(m_checkSubScript); 
     m_bChangedSubScript = !m_bChangedSubScript; 
     if (m_bSubScript)
 	{
-		if (gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(m_checkSuperScript)))
+		if (abi_gtk_toggle_get_active(m_checkSuperScript))
 		{
 			g_signal_handler_block(G_OBJECT(m_checkSuperScript), m_iSuperScriptId);
-			gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_checkSuperScript), false);
+			abi_gtk_toggle_set_active(m_checkSuperScript, false);
 			g_signal_handler_unblock(G_OBJECT(m_checkSuperScript), m_iSuperScriptId);
 			m_bChangedSuperScript = !m_bChangedSuperScript;
 			setSuperScript(false);
@@ -312,14 +312,14 @@ void XAP_UnixDialog_FontChooser::subscriptChanged(void)
  
 void XAP_UnixDialog_FontChooser::superscriptChanged(void) 
 { 
-    m_bSuperScript = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(m_checkSuperScript)); 
+    m_bSuperScript = abi_gtk_toggle_get_active(m_checkSuperScript); 
     m_bChangedSuperScript = !m_bChangedSuperScript; 
     if (m_bSuperScript)
 	{
-		if (gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(m_checkSubScript)))
+		if (abi_gtk_toggle_get_active(m_checkSubScript))
 		{
 			g_signal_handler_block(G_OBJECT(m_checkSubScript), m_iSubScriptId);
-    		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_checkSubScript), false);
+    		abi_gtk_toggle_set_active(m_checkSubScript, false);
 			g_signal_handler_unblock(G_OBJECT(m_checkSubScript), m_iSubScriptId);
 			m_bChangedSubScript = !m_bChangedSubScript;
 			setSubScript(false);
@@ -332,13 +332,13 @@ void XAP_UnixDialog_FontChooser::superscriptChanged(void)
  
 void XAP_UnixDialog_FontChooser::hiddenChanged(void)
 {
-	m_bHidden = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(m_checkHidden));
+	m_bHidden = abi_gtk_toggle_get_active(m_checkHidden);
 	m_bChangedHidden = !m_bChangedHidden;
 }
 
 void XAP_UnixDialog_FontChooser::transparencyChanged(void)
 {
-	bool bTrans = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(m_checkTransparency));
+	bool bTrans = abi_gtk_toggle_get_active(m_checkTransparency);
 	if(bTrans)
 	{
 		addOrReplaceVecProp("bgcolor","transparent");
@@ -479,7 +479,7 @@ void XAP_UnixDialog_FontChooser::bgColorChanged(void)
 								&m_currentBGColor);
 	UT_RGBColor * rgbcolor = UT_UnixGdkRGBAToRGBColor(m_currentBGColor);
 	UT_HashColor hash_color;
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_checkTransparency), FALSE);
+	abi_gtk_toggle_set_active(m_checkTransparency, FALSE);
 	m_currentBGColorTransparent = false;
 	// test for funkyColor-has-been-changed-to-sane-color case
 	addOrReplaceVecProp("bgcolor", hash_color.setColor(*rgbcolor) + 1);
@@ -743,7 +743,7 @@ GtkWidget * XAP_UnixDialog_FontChooser::constructWindowContents(GtkWidget *)
 #if GTK_CHECK_VERSION(4, 0, 0)
 	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(entryArea),
 		+[](GtkDrawingArea * area, cairo_t * cr, int, int, gpointer) {
-			s_drawing_area_draw(GTK_WIDGET(area), cr, nullptr);
+			s_drawing_area_draw(GTK_WIDGET(area), cr);
 		}, nullptr, nullptr);
 #else
 	gtk_widget_set_events(entryArea, GDK_EXPOSURE_MASK);
@@ -1036,11 +1036,11 @@ void XAP_UnixDialog_FontChooser::runModal(XAP_Frame * pFrame)
 		GdkRGBA *color = UT_UnixRGBColorToGdkRGBA(c);
 		m_currentBGColor = *color;
 		gdk_rgba_free(color);
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_checkTransparency), FALSE);
+		abi_gtk_toggle_set_active(m_checkTransparency, FALSE);
 		gtk_color_chooser_set_rgba(GTK_COLOR_CHOOSER(m_bgcolorSelector), &m_currentBGColor);
 	}
 	else
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_checkTransparency), TRUE);
+		abi_gtk_toggle_set_active(m_checkTransparency, TRUE);
 
 	// fix for GTK's questionable gtk_toggle_set_active behaviour (emits when setting TRUE)
 	m_bChangedStrikeOut = m_bStrikeout;
@@ -1051,12 +1051,12 @@ void XAP_UnixDialog_FontChooser::runModal(XAP_Frame * pFrame)
 	m_bChangedSuperScript = m_bSuperScript;
 
 	// set the strikeout, underline, overline, and hidden check buttons
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_checkStrikeOut), m_bStrikeout);
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_checkUnderline), m_bUnderline);
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_checkOverline), m_bOverline);
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_checkHidden), m_bHidden);
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_checkSubScript), m_bSubScript);
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_checkSuperScript), m_bSuperScript);
+	abi_gtk_toggle_set_active(m_checkStrikeOut, m_bStrikeout);
+	abi_gtk_toggle_set_active(m_checkUnderline, m_bUnderline);
+	abi_gtk_toggle_set_active(m_checkOverline, m_bOverline);
+	abi_gtk_toggle_set_active(m_checkHidden, m_bHidden);
+	abi_gtk_toggle_set_active(m_checkSubScript, m_bSubScript);
+	abi_gtk_toggle_set_active(m_checkSuperScript, m_bSuperScript);
 
 	m_doneFirstFont = true;
 
@@ -1067,7 +1067,7 @@ void XAP_UnixDialog_FontChooser::runModal(XAP_Frame * pFrame)
 	m_gc = (GR_CairoGraphics*) XAP_App::getApp()->newGraphics(ai);
 	GtkAllocation alloc;
 
-	gtk_widget_get_allocation(m_preview, &alloc);
+	abi_gtk_widget_get_allocation(m_preview, &alloc);
 	_createFontPreviewFromGC(m_gc,alloc.width,alloc.height);
 //
 // This enables callbacks on the preview area with a widget pointer to

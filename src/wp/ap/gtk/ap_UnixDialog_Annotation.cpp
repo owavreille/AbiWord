@@ -168,7 +168,7 @@ void AP_UnixDialog_Annotation::_grabReplyAndResolved()
 {
 	const gchar* parent = gtk_combo_box_get_active_id(GTK_COMBO_BOX(m_comboReply));
 	setParent(parent ? parent : "");
-	setResolved(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(m_checkResolved)) ? "1" : "0");
+	setResolved(abi_gtk_toggle_get_active(m_checkResolved) ? "1" : "0");
 }
 
 #undef GRAB_ENTRY_TEXT
@@ -246,7 +246,7 @@ GtkWidget * AP_UnixDialog_Annotation::_constructWindow ()
 		gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(m_comboReply), choices[i].id.c_str(), choices[i].label.c_str());
 	if (!gtk_combo_box_set_active_id(GTK_COMBO_BOX(m_comboReply), getParent().c_str()))
 		gtk_combo_box_set_active(GTK_COMBO_BOX(m_comboReply), 0);
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_checkResolved), getResolved() == "1");
+	abi_gtk_toggle_set_active(m_checkResolved, getResolved() == "1");
 
 	prop = getDescription ();
 	if ( !prop.empty() )

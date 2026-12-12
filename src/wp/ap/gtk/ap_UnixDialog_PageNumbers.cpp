@@ -134,7 +134,7 @@ void AP_UnixDialog_PageNumbers::runModal(XAP_Frame * pFrame)
 
 	// let the widget materialize
 	GtkAllocation allocation;
-	gtk_widget_get_allocation(m_previewArea, &allocation);
+	abi_gtk_widget_get_allocation(m_previewArea, &allocation);
 	_createPreviewFromGC(m_unixGraphics,
 		   static_cast<UT_uint32>(allocation.width),
 		   static_cast<UT_uint32>(allocation.height));
@@ -215,8 +215,8 @@ GtkWidget * AP_UnixDialog_PageNumbers::_constructWindow (void)
 	// Set our defaults to number in the bottom-right corner.
 	m_recentControl = m_control = AP_Dialog_PageNumbers::id_FTR;
 	m_recentAlign = m_align = AP_Dialog_PageNumbers::id_RALIGN;
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(radioFooter), true);
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(radioRight), true);
+	abi_gtk_toggle_set_active(radioFooter, true);
+	abi_gtk_toggle_set_active(radioRight, true);
 
 	// Connect clicked signals so that our callbacks get called.
 	g_signal_connect(G_OBJECT(radioHeader), "clicked", G_CALLBACK(s_position_changed),  static_cast<gpointer>(this));

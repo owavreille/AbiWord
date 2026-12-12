@@ -249,7 +249,7 @@ void AP_UnixDialog_CollaborationShare::_populateBuddyModel(bool refresh)
 				-1);
 	}
 	
-	gtk_widget_show_all(m_wBuddyTree);
+	abi_gtk_widget_show_all(m_wBuddyTree);
 }
 
 AccountHandler* AP_UnixDialog_CollaborationShare::_getActiveAccountHandler()

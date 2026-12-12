@@ -1203,11 +1203,11 @@ bool EV_UnixMenuBar::synthesizeMenuBar()
 #endif
 
 	synthesizeMenu(m_wMenuBar, false);
-	gtk_widget_show_all(m_wMenuBar);
+	abi_gtk_widget_show_all(m_wMenuBar);
 
 #ifdef EMBEDDED_TARGET
 #else
-	gtk_box_pack_start(GTK_BOX(wVBox), m_wMenuBar, FALSE, TRUE, 0);
+	abi_gtk_box_append(GTK_BOX(wVBox), m_wMenuBar, FALSE, TRUE);
 #endif
 
 	return true;
@@ -1231,8 +1231,8 @@ bool EV_UnixMenuBar::rebuildMenuBar()
 	// show up the properly connected menu structure
 	gtk_widget_show(m_wMenuBar);
 
-	gtk_box_pack_start(GTK_BOX(wVBox), m_wMenuBar, FALSE, TRUE, 0);
-	gtk_box_reorder_child(GTK_BOX(wVBox), m_wMenuBar, 0);
+	abi_gtk_box_append(GTK_BOX(wVBox), m_wMenuBar, FALSE, TRUE);
+	abi_gtk_box_reorder_child(GTK_BOX(wVBox), m_wMenuBar, 0);
 
 	return true;
 }

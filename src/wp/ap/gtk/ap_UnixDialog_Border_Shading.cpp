@@ -72,7 +72,7 @@ static void s_line_left(GtkWidget *widget, gpointer data )
 {
 	AP_UnixDialog_Border_Shading * dlg = reinterpret_cast<AP_UnixDialog_Border_Shading *>(data);
 	UT_return_if_fail(widget && dlg);
-	dlg->toggleLineType(AP_Dialog_Border_Shading::toggle_left, gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(widget)));
+	dlg->toggleLineType(AP_Dialog_Border_Shading::toggle_left, abi_gtk_toggle_get_active(widget));
 	dlg->event_previewInvalidate();
 }
 
@@ -80,7 +80,7 @@ static void s_line_right(GtkWidget *widget, gpointer data )
 {
 	AP_UnixDialog_Border_Shading * dlg = static_cast<AP_UnixDialog_Border_Shading *>(data);
 	UT_return_if_fail(widget && dlg);
-	dlg->toggleLineType(AP_Dialog_Border_Shading::toggle_right, gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(widget)));
+	dlg->toggleLineType(AP_Dialog_Border_Shading::toggle_right, abi_gtk_toggle_get_active(widget));
 	dlg->event_previewInvalidate();
 }
 
@@ -88,7 +88,7 @@ static void s_line_top(GtkWidget *widget, gpointer data )
 {
 	AP_UnixDialog_Border_Shading * dlg = static_cast<AP_UnixDialog_Border_Shading *>(data);
 	UT_return_if_fail(widget && dlg);
-	dlg->toggleLineType(AP_Dialog_Border_Shading::toggle_top, gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(widget)));
+	dlg->toggleLineType(AP_Dialog_Border_Shading::toggle_top, abi_gtk_toggle_get_active(widget));
 	dlg->event_previewInvalidate();
 }
 
@@ -96,7 +96,7 @@ static void s_line_bottom(GtkWidget *widget, gpointer data )
 {
 	AP_UnixDialog_Border_Shading * dlg = static_cast<AP_UnixDialog_Border_Shading *>(data);
 	UT_return_if_fail(widget && dlg);
-	dlg->toggleLineType(AP_Dialog_Border_Shading::toggle_bottom, gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(widget)));
+	dlg->toggleLineType(AP_Dialog_Border_Shading::toggle_bottom, abi_gtk_toggle_get_active(widget));
 	dlg->event_previewInvalidate();
 }
 
@@ -302,7 +302,7 @@ void AP_UnixDialog_Border_Shading::runModeless(XAP_Frame * pFrame)
 	// let the widget materialize
 
 	GtkAllocation alloc;
-	gtk_widget_get_allocation(m_wPreviewArea, &alloc);
+	abi_gtk_widget_get_allocation(m_wPreviewArea, &alloc);
 	_createPreviewFromGC(m_pPreviewWidget,
 						 static_cast<UT_uint32>(alloc.width),
 						 static_cast<UT_uint32>(alloc.height));	
@@ -322,7 +322,7 @@ void AP_UnixDialog_Border_Shading::setSensitivity(bool /* bSens */)
 	gtk_toggle_button_set_active((GtkToggleButton*)m_wLineTop, getTopToggled() ? TRUE: FALSE);
 	gtk_toggle_button_set_active((GtkToggleButton*)m_wLineBottom, getBottomToggled() ? TRUE: FALSE);
 
-	gboolean bEnable = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(m_wShadingEnable)); 
+	gboolean bEnable = abi_gtk_toggle_get_active(m_wShadingEnable); 
 	gtk_widget_set_sensitive(m_wShadingColorButton, bEnable);
 	gtk_widget_set_sensitive(m_wShadingOffset, bEnable);
 }
@@ -357,7 +357,7 @@ void AP_UnixDialog_Border_Shading::_setShadingEnable(bool enable)
 	gtk_widget_set_sensitive(m_wShadingColorButton, enable);
 
 	XAP_GtkSignalBlocker b1(G_OBJECT(m_wShadingEnable), m_iShadingEnableConnect);
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wShadingEnable), static_cast<gboolean>(enable));
+	abi_gtk_toggle_set_active(m_wShadingEnable, static_cast<gboolean>(enable));
 }
 
 void AP_UnixDialog_Border_Shading::setBorderThicknessInGUI(const std::string & sThick)
@@ -473,7 +473,7 @@ void AP_UnixDialog_Border_Shading::event_shadingPatternChange(void)
 	xxx_UT_DEBUGMSG(("========================= Changed the state of the cb \n"));
 
 	// 8/8/2010 Maleesh - TODO: Change this, when there are more shading patterns.
-	gboolean bEnable = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(m_wShadingEnable));
+	gboolean bEnable = abi_gtk_toggle_get_active(m_wShadingEnable);
 	setShadingPattern(bEnable ? BORDER_SHADING_SHADING_ENABLE : BORDER_SHADING_SHADING_DISABLE);
 	_setShadingEnable(bEnable);
 }
@@ -534,10 +534,10 @@ GtkWidget * AP_UnixDialog_Border_Shading::_constructWindow(void)
 	label_button_with_abi_pixmap(m_wLineBottom, "tb_LineBottom_xpm", 24);
 	
 	// set button states
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wLineTop), getTopToggled());  
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wLineLeft), getLeftToggled());  
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wLineRight), getRightToggled());  
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wLineBottom), getBottomToggled());  
+	abi_gtk_toggle_set_active(m_wLineTop, getTopToggled());  
+	abi_gtk_toggle_set_active(m_wLineLeft, getLeftToggled());  
+	abi_gtk_toggle_set_active(m_wLineRight, getRightToggled());  
+	abi_gtk_toggle_set_active(m_wLineBottom, getBottomToggled());  
 	
 	m_wPreviewArea 		= GTK_WIDGET(gtk_builder_get_object(builder, "daPreview"));
 	m_wShadingEnable	= GTK_WIDGET(gtk_builder_get_object(builder, "cbShadingEnable"));

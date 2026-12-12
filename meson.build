@@ -89,7 +89,7 @@ with_gtk4 = (toolkit == 'gtk') and get_option('gtk4')
 have_goffice = false
 if toolkit == 'gtk'
   if with_gtk4
-    gtk_dep = dependency('gtk4', version: '>= 4.10.0')
+    gtk_dep = dependency('gtk4', version: '>= 4.12.0')
     gtk_print_dep = dependency('gtk4-unix-print', version: '>= 4.10.0', required: false)
     rsvg_dep = dependency('librsvg-2.0', version: '>= 2.52.0')
     pango_dep = dependency('pango', version: '>= 1.44')
@@ -98,10 +98,11 @@ if toolkit == 'gtk'
     fontconfig_dep = dependency('fontconfig')
     cairo_pdf_dep = dependency('cairo-pdf')
     cairo_ps_dep = dependency('cairo-ps')
+    x11_dep = dependency('x11')
     core_deps += [
       gtk_dep, rsvg_dep, pango_dep,
       pangocairo_dep, cairo_fc_dep, fontconfig_dep,
-      cairo_pdf_dep, cairo_ps_dep,
+      cairo_pdf_dep, cairo_ps_dep, x11_dep,
     ]
     if gtk_print_dep.found()
       core_deps += [gtk_print_dep]

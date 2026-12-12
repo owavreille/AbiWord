@@ -550,9 +550,11 @@ void XAP_UnixDialog_FileOpenSaveAs::fileTypeChanged(GtkWidget * w)
 
 void XAP_UnixDialog_FileOpenSaveAs::onDeleteCancel() 
 {
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	if (m_FC != nullptr && gtk_widget_has_grab(GTK_WIDGET (m_FC))) {
 		gtk_grab_remove (GTK_WIDGET (m_FC));
 	}
+#endif
 	m_FC = nullptr;
 	m_answer = a_CANCEL;
 }
@@ -660,9 +662,9 @@ void XAP_UnixDialog_FileOpenSaveAs::runModal(XAP_Frame * pFrame)
 	XAP_UnixFrameImpl * pUnixFrameImpl = static_cast<XAP_UnixFrameImpl *>(pFrame->getFrameImpl());
 	GtkWidget * parent = pUnixFrameImpl->getTopLevelWindow();
 
-	if(parent && (gtk_widget_is_toplevel(parent) != TRUE))
+	if (parent && !GTK_IS_WINDOW(parent))
 	{
-        parent = gtk_widget_get_toplevel (parent);
+        parent = abi_gtk_widget_get_toplevel(parent);
 	}
 
 	std::string cancel, validate;
@@ -990,7 +992,7 @@ gint XAP_UnixDialog_FileOpenSaveAs::previewPicture (void)
 	{
 	GR_Painter painter(pGr);
 	GtkAllocation alloc;
-	gtk_widget_get_allocation(m_preview, &alloc);
+	abi_gtk_widget_get_allocation(m_preview, &alloc);
 	painter.clearArea(0, 0, pGr->tlu(alloc.width), pGr->tlu(alloc.height));
 
 	if (!file_name)

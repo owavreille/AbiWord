@@ -166,7 +166,7 @@ void AP_UnixDialog_Paragraph::runModal(XAP_Frame * pFrame)
 
 		// let the widget materialize
 		GtkAllocation allocation;
-		gtk_widget_get_allocation(m_drawingareaPreview, &allocation);
+		abi_gtk_widget_get_allocation(m_drawingareaPreview, &allocation);
 		_createPreviewFromGC(m_unixGraphics,
 							 (UT_uint32) allocation.width,
 							 (UT_uint32) allocation.height);
@@ -288,8 +288,7 @@ void AP_UnixDialog_Paragraph::event_CheckToggled(GtkWidget * widget)
 	tControl id = (tControl) GPOINTER_TO_INT(g_object_get_data(G_OBJECT(widget),
 												 WIDGET_ID_TAG));
 
-	gboolean state = gtk_toggle_button_get_active(
-		GTK_TOGGLE_BUTTON(GTK_CHECK_BUTTON(widget)));
+	gboolean state = abi_gtk_toggle_get_active(widget);
 
 	tCheckState cs;
 
@@ -341,8 +340,8 @@ GtkWidget * AP_UnixDialog_Paragraph::_constructWindow(void)
 	buttonCancel = abiAddButton(GTK_DIALOG(windowParagraph), s, BUTTON_CANCEL);
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Para_ButtonTabs,s);
 	buttonTabs = abiAddButton (GTK_DIALOG(windowParagraph), s, BUTTON_TABS);
-	GtkWidget *img = gtk_image_new_from_icon_name("go-last", GTK_ICON_SIZE_BUTTON);
-	gtk_button_set_image(GTK_BUTTON(buttonTabs), img);
+	GtkWidget *img = abi_gtk_image_new_from_icon_name_button("go-last");
+	abi_gtk_button_set_image(buttonTabs, img);
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_OK, s);
 	buttonOK = abiAddButton(GTK_DIALOG(windowParagraph), s, BUTTON_OK);
 
@@ -916,19 +915,19 @@ void AP_UnixDialog_Paragraph::_populateWindowData(void)
 	// set the check boxes
 	// TODO : handle tri-state boxes !!!
 
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(GTK_CHECK_BUTTON(m_checkbuttonWidowOrphan)),
+	abi_gtk_toggle_set_active(m_checkbuttonWidowOrphan,
 								 (_getCheckItemValue(id_CHECK_WIDOW_ORPHAN) == check_TRUE));
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(GTK_CHECK_BUTTON(m_checkbuttonKeepLines)),
+	abi_gtk_toggle_set_active(m_checkbuttonKeepLines,
 								 (_getCheckItemValue(id_CHECK_KEEP_LINES) == check_TRUE));
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(GTK_CHECK_BUTTON(m_checkbuttonPageBreak)),
+	abi_gtk_toggle_set_active(m_checkbuttonPageBreak,
 								 (_getCheckItemValue(id_CHECK_PAGE_BREAK) == check_TRUE));
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(GTK_CHECK_BUTTON(m_checkbuttonSuppress)),
+	abi_gtk_toggle_set_active(m_checkbuttonSuppress,
 								 (_getCheckItemValue(id_CHECK_SUPPRESS) == check_TRUE));
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(GTK_CHECK_BUTTON(m_checkbuttonHyphenate)),
+	abi_gtk_toggle_set_active(m_checkbuttonHyphenate,
 								 (_getCheckItemValue(id_CHECK_NO_HYPHENATE) == check_TRUE));
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(GTK_CHECK_BUTTON(m_checkbuttonKeepNext)),
+	abi_gtk_toggle_set_active(m_checkbuttonKeepNext,
 								 (_getCheckItemValue(id_CHECK_KEEP_NEXT) == check_TRUE));
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(GTK_CHECK_BUTTON(m_checkbuttonDomDirection)),
+	abi_gtk_toggle_set_active(m_checkbuttonDomDirection,
 								 (_getCheckItemValue(id_CHECK_DOMDIRECTION) == check_TRUE));
 }
 

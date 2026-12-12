@@ -19,6 +19,7 @@
 #include <boost/lexical_cast.hpp>
 
 #include "xap_GtkUtils.h"
+#include "xap_Gtk4Compat.h"
 
 #include "TCPUnixAccountHandler.h"
 
@@ -55,12 +56,12 @@ void TCPUnixAccountHandler::embedDialogWidgets(void* pEmbeddingParent)
 	GtkBox* parent = static_cast<GtkBox*>(pEmbeddingParent);
 
 	// host a session (we should really use a GtkAction for this)
-	server_button = gtk_radio_button_new_with_label(NULL, "Accept incoming connections");
-	gtk_box_pack_start(GTK_BOX(vbox), server_button, TRUE, TRUE, 0);
+	server_button = abi_gtk_radio_button_new(nullptr, "Accept incoming connections");
+	abi_gtk_box_append(GTK_BOX(vbox), server_button, TRUE, TRUE);
 
 	// join a session
-	client_button = gtk_radio_button_new_with_label_from_widget(GTK_RADIO_BUTTON(server_button), "Connect to a server");
-	gtk_box_pack_start(GTK_BOX(vbox), client_button, TRUE, TRUE, 0);
+	client_button = abi_gtk_radio_button_new(server_button, "Connect to a server");
+	abi_gtk_box_append(GTK_BOX(vbox), client_button, TRUE, TRUE);
 
 	// add a table to hold the server and port options
 	GtkWidget* table = gtk_grid_new();
@@ -85,7 +86,7 @@ void TCPUnixAccountHandler::embedDialogWidgets(void* pEmbeddingParent)
 	gtk_widget_set_sensitive(server_entry, false);
 	gtk_entry_set_activates_default(GTK_ENTRY(server_entry), true);
 
-	gtk_box_pack_start(GTK_BOX(vbox), table, TRUE, TRUE, 0);
+	abi_gtk_box_append(GTK_BOX(vbox), table, TRUE, TRUE);
 
 	// port
 	GtkWidget* portHBox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
@@ -93,21 +94,21 @@ void TCPUnixAccountHandler::embedDialogWidgets(void* pEmbeddingParent)
 	g_object_set(G_OBJECT(port_label),
                                                "xalign", 0.0, "yalign", 0.5,
                                                NULL);
-	gtk_box_pack_start(GTK_BOX(portHBox), port_label, false, false, 0);
+	abi_gtk_box_append(GTK_BOX(portHBox), port_label, false, false);
 	port_button = gtk_spin_button_new_with_range(1, 65536, 1);
-	gtk_box_pack_start(GTK_BOX(portHBox), port_button, false, false, 0);
-	gtk_box_pack_start(GTK_BOX(vbox), portHBox, false, false, 0);
+	abi_gtk_box_append(GTK_BOX(portHBox), port_button, false, false);
+	abi_gtk_box_append(GTK_BOX(vbox), portHBox, false, false);
 
 	// allow-all
 	allow_all_button = gtk_check_button_new_with_label("Automatically grant buddies access to shared documents");
-	gtk_box_pack_start(GTK_BOX(vbox), allow_all_button, TRUE, TRUE, 0);
+	abi_gtk_box_append(GTK_BOX(vbox), allow_all_button, TRUE, TRUE);
 
 	// autoconnect
 	autoconnect_button = gtk_check_button_new_with_label("Connect on application startup");
-	gtk_box_pack_start(GTK_BOX(vbox), autoconnect_button, TRUE, TRUE, 0);
+	abi_gtk_box_append(GTK_BOX(vbox), autoconnect_button, TRUE, TRUE);
 
-	gtk_box_pack_start(GTK_BOX(parent), vbox, FALSE, FALSE, 0);
-	gtk_widget_show_all(GTK_WIDGET(parent));
+	abi_gtk_box_append(GTK_BOX(parent), vbox, FALSE, FALSE);
+	abi_gtk_widget_show_all(GTK_WIDGET(parent));
 
 	// attach some signals
 	g_signal_connect(G_OBJECT(server_button),
@@ -123,7 +124,7 @@ void TCPUnixAccountHandler::removeDialogWidgets(void* pEmbeddingParent)
 
 	// this will conveniently destroy all contained widgets as well
 	if (vbox && GTK_IS_WIDGET(vbox)) {
-		gtk_container_remove(GTK_CONTAINER(gtk_widget_get_parent(vbox)), vbox);
+		abi_gtk_widget_unparent(vbox);
         }
 }
 
@@ -133,11 +134,11 @@ void TCPUnixAccountHandler::loadProperties()
 
 	bool serve = getProperty("server") == "";
 
-	if (server_button && GTK_IS_TOGGLE_BUTTON(server_button))
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(server_button), serve);
+	if (server_button && abi_gtk_is_toggle(server_button))
+		abi_gtk_toggle_set_active(server_button, serve);
 
-	if (client_button && GTK_IS_TOGGLE_BUTTON(client_button))
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(client_button), !serve);
+	if (client_button && abi_gtk_is_toggle(client_button))
+		abi_gtk_toggle_set_active(client_button, !serve);
 
 	if (server_entry && GTK_IS_ENTRY(server_entry))
 		XAP_gtk_entry_set_text(GTK_ENTRY(server_entry), getProperty("server").c_str());
@@ -149,42 +150,42 @@ void TCPUnixAccountHandler::loadProperties()
 	} catch (boost::bad_lexical_cast &) {
 		UT_ASSERT_HARMLESS(UT_SHOULD_NOT_HAPPEN);
 	}
-	if (port_button && GTK_IS_ENTRY(port_button))
+	if (port_button && GTK_IS_SPIN_BUTTON(port_button))
 		gtk_spin_button_set_value(GTK_SPIN_BUTTON(port_button), port);
 
-	if (allow_all_button && GTK_IS_TOGGLE_BUTTON(allow_all_button))
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(allow_all_button), hasProperty("allow-all") ? getProperty("allow-all") == "true" : false);
+	if (allow_all_button && abi_gtk_is_toggle(allow_all_button))
+		abi_gtk_toggle_set_active(allow_all_button, hasProperty("allow-all") ? getProperty("allow-all") == "true" : false);
 
 	bool autoconnect = hasProperty("autoconnect") ? getProperty("autoconnect") == "true" : true;
-	if (autoconnect_button && GTK_IS_TOGGLE_BUTTON(autoconnect_button))
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(autoconnect_button), autoconnect);
+	if (autoconnect_button && abi_gtk_is_toggle(autoconnect_button))
+		abi_gtk_toggle_set_active(autoconnect_button, autoconnect);
 }
 
 void TCPUnixAccountHandler::storeProperties()
 {
 	UT_DEBUGMSG(("TCPUnixAccountHandler::storeProperties()\n"));
 	
-	bool serve = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(server_button));
+	bool serve = abi_gtk_toggle_get_active(server_button);
 	if (server_entry && GTK_IS_ENTRY(server_entry))
 	{
 		// simply clear the server field if we are are hosting this session
 		addProperty("server", serve ? "" : XAP_gtk_entry_get_text(GTK_ENTRY(server_entry)));
 	}
 	
-	if (port_button && GTK_IS_ENTRY(port_button))
-		addProperty("port", XAP_gtk_entry_get_text(GTK_ENTRY(port_button)));
+	if (port_button && GTK_IS_SPIN_BUTTON(port_button))
+		addProperty("port", abi_gtk_entry_get_text(port_button));
 		
-	if (allow_all_button && GTK_IS_TOGGLE_BUTTON(allow_all_button))
-		addProperty("allow-all", gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(allow_all_button)) ? "true" : "false" );
+	if (allow_all_button && abi_gtk_is_toggle(allow_all_button))
+		addProperty("allow-all", abi_gtk_toggle_get_active(allow_all_button) ? "true" : "false" );
 
-	if (autoconnect_button && GTK_IS_TOGGLE_BUTTON(autoconnect_button))
-		addProperty("autoconnect", gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(autoconnect_button)) ? "true" : "false" );
+	if (autoconnect_button && abi_gtk_is_toggle(autoconnect_button))
+		addProperty("autoconnect", abi_gtk_toggle_get_active(autoconnect_button) ? "true" : "false" );
 }
 
 void TCPUnixAccountHandler::eventGroupChanged()
 {
 	UT_DEBUGMSG(("TCPUnixAccountHandler::eventGroupChanged()\n"));
 	
-	bool serve = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(server_button));
+	bool serve = abi_gtk_toggle_get_active(server_button);
 	gtk_widget_set_sensitive(server_entry, !serve);
 }

@@ -43,7 +43,11 @@ struct AbiTable
 	GtkWidget* button_box;
 	GtkWidget* icon;
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	GtkWidget *window;
+#else
 	GtkWindow* window;
+#endif
 	GtkBox* window_vbox;
 	GtkDrawingArea* area;
 	GtkLabel* window_label;

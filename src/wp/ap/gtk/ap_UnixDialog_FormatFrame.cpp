@@ -70,7 +70,7 @@ static void s_line_left(GtkWidget *widget, gpointer data )
 {
 	AP_UnixDialog_FormatFrame * dlg = reinterpret_cast<AP_UnixDialog_FormatFrame *>(data);
 	UT_return_if_fail(widget && dlg);
-	dlg->toggleLineType(AP_Dialog_FormatFrame::toggle_left, gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(widget)));
+	dlg->toggleLineType(AP_Dialog_FormatFrame::toggle_left, abi_gtk_toggle_get_active(widget));
 	dlg->event_previewInvalidate();
 }
 
@@ -78,7 +78,7 @@ static void s_line_right(GtkWidget *widget, gpointer data )
 {
 	AP_UnixDialog_FormatFrame * dlg = static_cast<AP_UnixDialog_FormatFrame *>(data);
 	UT_return_if_fail(widget && dlg);
-	dlg->toggleLineType(AP_Dialog_FormatFrame::toggle_right, gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(widget)));
+	dlg->toggleLineType(AP_Dialog_FormatFrame::toggle_right, abi_gtk_toggle_get_active(widget));
 	dlg->event_previewInvalidate();
 }
 
@@ -86,7 +86,7 @@ static void s_line_top(GtkWidget *widget, gpointer data )
 {
 	AP_UnixDialog_FormatFrame * dlg = static_cast<AP_UnixDialog_FormatFrame *>(data);
 	UT_return_if_fail(widget && dlg);
-	dlg->toggleLineType(AP_Dialog_FormatFrame::toggle_top, gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(widget)));
+	dlg->toggleLineType(AP_Dialog_FormatFrame::toggle_top, abi_gtk_toggle_get_active(widget));
 	dlg->event_previewInvalidate();
 }
 
@@ -94,7 +94,7 @@ static void s_line_bottom(GtkWidget *widget, gpointer data )
 {
 	AP_UnixDialog_FormatFrame * dlg = static_cast<AP_UnixDialog_FormatFrame *>(data);
 	UT_return_if_fail(widget && dlg);
-	dlg->toggleLineType(AP_Dialog_FormatFrame::toggle_bottom, gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(widget)));
+	dlg->toggleLineType(AP_Dialog_FormatFrame::toggle_bottom, abi_gtk_toggle_get_active(widget));
 	dlg->event_previewInvalidate();
 }
 
@@ -104,7 +104,7 @@ static void s_WrapButton(GtkWidget *widget, gpointer data )
 {
 	AP_UnixDialog_FormatFrame * dlg = static_cast<AP_UnixDialog_FormatFrame *>(data);
 	UT_return_if_fail(widget && dlg);
-	dlg->setWrapping(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(widget)));
+	dlg->setWrapping(abi_gtk_toggle_get_active(widget));
 }
 
 static void s_border_thickness(GtkWidget *widget, gpointer data )
@@ -311,7 +311,7 @@ void AP_UnixDialog_FormatFrame::runModeless(XAP_Frame * pFrame)
 	// let the widget materialize
 
 	GtkAllocation allocation;
-	gtk_widget_get_allocation(m_wPreviewArea, &allocation);
+	abi_gtk_widget_get_allocation(m_wPreviewArea, &allocation);
 	_createPreviewFromGC(m_pPreviewWidget,
 						 static_cast<UT_uint32>(allocation.width),
 						 static_cast<UT_uint32>(allocation.height));	
@@ -392,15 +392,15 @@ void AP_UnixDialog_FormatFrame::event_BorderThicknessChanged(void)
 
 void AP_UnixDialog_FormatFrame::event_ApplyToChanged(void)
 {
-	if(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(m_wPosParagraph )))
+	if(abi_gtk_toggle_get_active(m_wPosParagraph))
 	{
 	     setPositionMode(FL_FRAME_POSITIONED_TO_BLOCK);  
 	}
-	else if(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(m_wPosColumn )))
+	else if(abi_gtk_toggle_get_active(m_wPosColumn))
 	{
 	     setPositionMode(FL_FRAME_POSITIONED_TO_COLUMN);  
 	}
-	else if(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(m_wPosPage )))
+	else if(abi_gtk_toggle_get_active(m_wPosPage))
 	{
 	     setPositionMode(FL_FRAME_POSITIONED_TO_PAGE);  
 	}
@@ -448,18 +448,18 @@ void AP_UnixDialog_FormatFrame::notifyActiveFrame(XAP_Frame *_pFrame)
 		{
 			setWrapping(false);
 		}
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wWrapButton),getWrapping());
+		abi_gtk_toggle_set_active(m_wWrapButton,getWrapping());
 		if(positionMode() == FL_FRAME_POSITIONED_TO_BLOCK)
 		{
-		     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON( m_wPosParagraph),TRUE);
+		     abi_gtk_toggle_set_active(m_wPosParagraph,TRUE);
 		}
 		else if(positionMode() == FL_FRAME_POSITIONED_TO_COLUMN)
 		{
-		     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wPosColumn),TRUE);
+		     abi_gtk_toggle_set_active(m_wPosColumn,TRUE);
 		} 
 		else if(positionMode() == FL_FRAME_POSITIONED_TO_PAGE)
 		{
-		     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wPosPage),TRUE);
+		     abi_gtk_toggle_set_active(m_wPosPage,TRUE);
 		} 
 	}
 }
@@ -488,10 +488,10 @@ GtkWidget * AP_UnixDialog_FormatFrame::_constructWindow(void)
 	label_button_with_abi_pixmap(m_wLineBottom, "tb_LineBottom_xpm", 24);
 	
 	// set button states
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wLineTop), getTopToggled());  
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wLineLeft), getLeftToggled());  
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wLineRight), getRightToggled());  
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wLineBottom), getBottomToggled());  
+	abi_gtk_toggle_set_active(m_wLineTop, getTopToggled());  
+	abi_gtk_toggle_set_active(m_wLineLeft, getLeftToggled());  
+	abi_gtk_toggle_set_active(m_wLineRight, getRightToggled());  
+	abi_gtk_toggle_set_active(m_wLineBottom, getBottomToggled());  
 	
 	m_wPreviewArea = GTK_WIDGET(gtk_builder_get_object(builder, "daPreview"));
 	
@@ -523,7 +523,7 @@ GtkWidget * AP_UnixDialog_FormatFrame::_constructWindow(void)
 //  Button and label for text wrapping
 
 	m_wWrapButton = GTK_WIDGET(gtk_builder_get_object(builder, "btTextWrapState"));
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wWrapButton),TRUE);
+	abi_gtk_toggle_set_active(m_wWrapButton,TRUE);
 
 	localizeLabelMarkup(GTK_WIDGET(gtk_builder_get_object(builder, "lbTextWrapState")), pSS, AP_STRING_ID_DLG_FormatFrame_TextWrapping);
 	localizeButtonUnderline(GTK_WIDGET(gtk_builder_get_object(builder, "btTextWrapState")), pSS, AP_STRING_ID_DLG_FormatFrame_SetTextWrapping);

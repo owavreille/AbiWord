@@ -30,6 +30,16 @@ XAP_UnixFontPreview::XAP_UnixFontPreview(XAP_Frame * pFrame, UT_sint32 left, UT_
 	m_left = left;
 	m_top = top;
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	m_pPreviewWindow = gtk_window_new();
+	gtk_window_set_decorated(GTK_WINDOW(m_pPreviewWindow), FALSE);
+	gtk_widget_set_size_request(m_pPreviewWindow, m_width, m_height);
+	m_pDrawingArea = gtk_drawing_area_new();
+	gtk_widget_set_hexpand(m_pDrawingArea, TRUE);
+	gtk_widget_set_vexpand(m_pDrawingArea, TRUE);
+	gtk_window_set_child(GTK_WINDOW(m_pPreviewWindow), m_pDrawingArea);
+	gtk_window_present(GTK_WINDOW(m_pPreviewWindow));
+#else
 	m_pPreviewWindow = gtk_window_new(GTK_WINDOW_POPUP);
 	gtk_widget_set_size_request(m_pPreviewWindow, m_width, m_height);
 
@@ -37,9 +47,10 @@ XAP_UnixFontPreview::XAP_UnixFontPreview(XAP_Frame * pFrame, UT_sint32 left, UT_
 	gtk_container_add(GTK_CONTAINER(m_pPreviewWindow), m_pDrawingArea);
 	g_object_set(G_OBJECT(m_pDrawingArea), "expand", TRUE, nullptr);
 
-	gtk_widget_show_all(m_pPreviewWindow);
+	abi_gtk_widget_show_all(m_pPreviewWindow);
 	gtk_window_move(GTK_WINDOW(m_pPreviewWindow), m_left, m_top);
-	UT_DEBUGMSG(("gtk_window_move left %d top %d \n",m_left,m_top));
+#endif
+	UT_DEBUGMSG(("font preview left %d top %d \n",m_left,m_top));
 
 	XAP_App *pApp = XAP_App::getApp();
 	GR_UnixCairoAllocInfo ai(GTK_WIDGET(m_pDrawingArea));
@@ -51,5 +62,5 @@ XAP_UnixFontPreview::XAP_UnixFontPreview(XAP_Frame * pFrame, UT_sint32 left, UT_
 XAP_UnixFontPreview::~XAP_UnixFontPreview(void)
 {
 	DELETEP(m_gc);
-	gtk_widget_destroy(m_pPreviewWindow); // TOPLEVEL
+	abi_gtk_widget_destroy(m_pPreviewWindow); // TOPLEVEL
 }

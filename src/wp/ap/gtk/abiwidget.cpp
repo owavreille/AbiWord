@@ -1927,8 +1927,12 @@ static void abi_widget_get_prop (GObject  *object,
 		}
 	    case SHADOW_TYPE:
 		{
+#if !GTK_CHECK_VERSION(4, 0, 0)
 			AP_UnixFrameImpl * pFrameImpl = static_cast<AP_UnixFrameImpl *>(abi->priv->m_pFrame->getFrameImpl());
 			g_value_set_int (arg, pFrameImpl->getShadowType());
+#else
+			g_value_set_int(arg, 0);
+#endif
 			break;
 		}
 	    default:
@@ -2000,9 +2004,13 @@ static void abi_widget_set_prop (GObject  *object,
 		}
 		case SHADOW_TYPE:
 		{
+#if !GTK_CHECK_VERSION(4, 0, 0)
 			AP_UnixFrameImpl * pFrameImpl = static_cast<AP_UnixFrameImpl *>(abi->priv->m_pFrame->getFrameImpl());
 			int shadow = g_value_get_int (arg);
 			pFrameImpl->setShadowType((GtkShadowType) shadow);
+#else
+			(void)arg;
+#endif
 			break;
 		}  
 	    default:
@@ -2227,7 +2235,7 @@ abi_widget_realize (GtkWidget * widget)
 	gtk_widget_set_realized(widget, true);
 	abi = ABI_WIDGET(widget);
 
-	gtk_widget_get_allocation(widget, &alloc);
+	abi_gtk_widget_get_allocation(widget, &alloc);
 	attributes.x = alloc.x;
 	attributes.y = alloc.y;
 	attributes.width = ABI_DEFAULT_WIDTH;
@@ -2565,9 +2573,13 @@ abi_widget_class_init (AbiWidgetClass *abi_class, gpointer)
 	g_object_class_install_property(gobject_class,
 								  SHADOW_TYPE,
 								  g_param_spec_int("shadow_type", nullptr, nullptr,
+#if GTK_CHECK_VERSION(4, 0, 0)
+													   0, 4, 0,
+#else
 													   (int) GTK_SHADOW_NONE,
 													   (int) GTK_SHADOW_ETCHED_OUT,
 													   (int) GTK_SHADOW_IN,
+#endif
 													   static_cast<GParamFlags>(G_PARAM_READWRITE)));
 
 	_abi_widget_class_install_signals (abi_class);

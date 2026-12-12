@@ -91,21 +91,21 @@ void AP_UnixDialog_EpubExportOptions::runModal (XAP_Frame * pFrame)
 
 void AP_UnixDialog_EpubExportOptions::toggle_Epub2()
 {
-	bool on = (gtk_toggle_button_get_active (GTK_TOGGLE_BUTTON (m_wEpub2)) == TRUE);
+	bool on = (abi_gtk_toggle_get_active(m_wEpub2) == TRUE);
 	set_Epub2 (on);
 	refreshStates ();
 }
 
 void AP_UnixDialog_EpubExportOptions::toggle_SplitDocument()
 {
-	bool on = (gtk_toggle_button_get_active (GTK_TOGGLE_BUTTON (m_wSplitDocument)) == TRUE);
+	bool on = (abi_gtk_toggle_get_active(m_wSplitDocument) == TRUE);
 	set_SplitDocument (on);
 	refreshStates ();
 }
 
 void AP_UnixDialog_EpubExportOptions::toggle_RenderMathMlToPng()
 {
-	bool on = (gtk_toggle_button_get_active (GTK_TOGGLE_BUTTON (m_wRenderMathMlToPng)) == TRUE);
+	bool on = (abi_gtk_toggle_get_active(m_wRenderMathMlToPng) == TRUE);
 	set_RenderMathMlToPng (on);
 	refreshStates ();
 }
@@ -115,19 +115,19 @@ void AP_UnixDialog_EpubExportOptions::refreshStates()
 	gboolean on;
 
 	on = get_Epub2 () ? TRUE : FALSE;
-	gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (m_wEpub2), on);
+	abi_gtk_toggle_set_active(m_wEpub2, on);
 
 	on = can_set_Epub2 () ? TRUE : FALSE;
 	gtk_widget_set_sensitive (m_wEpub2, on);
 
 	on = get_SplitDocument () ? TRUE : FALSE;
-	gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (m_wSplitDocument), on);
+	abi_gtk_toggle_set_active(m_wSplitDocument, on);
 
 	on = can_set_SplitDocument () ? TRUE : FALSE;
 	gtk_widget_set_sensitive (m_wSplitDocument, on);
 
 	on = get_RenderMathMlToPng () ? TRUE : FALSE;
-	gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (m_wRenderMathMlToPng), on);
+	abi_gtk_toggle_set_active(m_wRenderMathMlToPng, on);
 
 	on = can_set_RenderMathMlToPng () ? TRUE : FALSE;
 	gtk_widget_set_sensitive (m_wRenderMathMlToPng, on);
@@ -205,7 +205,7 @@ GtkWidget * AP_UnixDialog_EpubExportOptions::_constructWindow ()
 	if (labelActivate)
 	{
 		gtk_widget_show (labelActivate);
-		gtk_box_pack_start (GTK_BOX (vboxMain), labelActivate, FALSE, TRUE, 0);
+		abi_gtk_box_append (GTK_BOX (vboxMain), labelActivate, FALSE, TRUE);
 	}
 
 	m_wEpub2 = gtk_check_button_new_with_label (Epub2);
@@ -213,7 +213,7 @@ GtkWidget * AP_UnixDialog_EpubExportOptions::_constructWindow ()
 	{
 		XAP_gtk_widget_set_margin(m_wEpub2, 5);
 		gtk_widget_show(m_wEpub2);
-		gtk_box_pack_start(GTK_BOX(vboxMain), m_wEpub2, TRUE, TRUE, 0);
+		abi_gtk_box_append(GTK_BOX(vboxMain), m_wEpub2, TRUE, TRUE);
 	        g_signal_connect(G_OBJECT(m_wEpub2), "toggled",
                          G_CALLBACK(s_Epub2), static_cast<gpointer> (this));
 	}
@@ -223,7 +223,7 @@ GtkWidget * AP_UnixDialog_EpubExportOptions::_constructWindow ()
     {
         XAP_gtk_widget_set_margin(m_wSplitDocument, 5);
         gtk_widget_show(m_wSplitDocument);
-        gtk_box_pack_start(GTK_BOX(vboxMain), m_wSplitDocument, TRUE, TRUE, 0);
+        abi_gtk_box_append(GTK_BOX(vboxMain), m_wSplitDocument, TRUE, TRUE);
         g_signal_connect(G_OBJECT(m_wSplitDocument), "toggled",
                          G_CALLBACK(s_SplitDocument), static_cast<gpointer> (this));
     }
@@ -233,7 +233,7 @@ GtkWidget * AP_UnixDialog_EpubExportOptions::_constructWindow ()
     {
         XAP_gtk_widget_set_margin(m_wRenderMathMlToPng, 5);
         gtk_widget_show(m_wRenderMathMlToPng);
-        gtk_box_pack_start(GTK_BOX(vboxMain), m_wRenderMathMlToPng, TRUE, TRUE, 0);
+        abi_gtk_box_append(GTK_BOX(vboxMain), m_wRenderMathMlToPng, TRUE, TRUE);
         g_signal_connect(G_OBJECT(m_wRenderMathMlToPng), "toggled",
                          G_CALLBACK(s_RenderMathMlToPng), static_cast<gpointer> (this));
     }

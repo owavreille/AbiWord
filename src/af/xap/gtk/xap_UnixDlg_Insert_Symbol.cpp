@@ -133,7 +133,7 @@ void XAP_UnixDialog_Insert_Symbol::runModeless(XAP_Frame * pFrame)
 	}
 	// let the widget materialize
 	GtkAllocation alloc;
-	gtk_widget_get_allocation(m_SymbolMap, &alloc);
+	abi_gtk_widget_get_allocation(m_SymbolMap, &alloc);
 	_createSymbolFromGC(m_unixGraphics,
 						static_cast<UT_uint32>(alloc.width),
 						static_cast<UT_uint32>(alloc.height));
@@ -149,7 +149,7 @@ void XAP_UnixDialog_Insert_Symbol::runModeless(XAP_Frame * pFrame)
 			(GR_CairoGraphics*) XAP_App::getApp()->newGraphics(ai);
 	}
 	// let the widget materialize
-	gtk_widget_get_allocation(m_areaCurrentSym, &alloc);
+	abi_gtk_widget_get_allocation(m_areaCurrentSym, &alloc);
 	_createSymbolareaFromGC(m_unixarea,
 							static_cast<UT_uint32>(alloc.width),
 							static_cast<UT_uint32>(alloc.height));
@@ -439,7 +439,7 @@ void XAP_UnixDialog_Insert_Symbol::setSymbolMap_size(UT_uint32 width, UT_uint32 
 	GtkRequisition diff;
 	GtkAllocation alloc;
 	gtk_widget_get_preferred_size (m_windowMain, &diff, nullptr);
-	gtk_widget_get_allocation (m_SymbolMap, &alloc);
+	abi_gtk_widget_get_allocation (m_SymbolMap, &alloc);
 	if (!diff_width || !diff_height)
 	{
 		diff_width = diff.width - alloc.width;

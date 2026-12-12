@@ -740,7 +740,7 @@ void abiDestroyWidget(GtkWidget * me)
         abi_gtk_widget_destroy(me);
 #else
         if (GTK_IS_WINDOW(me)) {
-            gtk_widget_destroy(me); // TOPLEVEL
+            abi_gtk_widget_destroy(me); // TOPLEVEL
         } else if (GTK_IS_WIDGET(me)) {
             gtk_container_remove(GTK_CONTAINER(gtk_widget_get_parent(me)), me);
         }

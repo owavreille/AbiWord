@@ -202,7 +202,7 @@ void AP_UnixDialog_PageSetup::event_LandscapeChanged(void)
 	gtk_container_remove(GTK_CONTAINER(gtk_widget_get_parent(customPreview)),
 			     customPreview);
 #endif
-	if (gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(m_radioPageLandscape))) {
+	if (abi_gtk_toggle_get_active(m_radioPageLandscape)) {
 		customPreview = gtk_image_new_from_resource("/com/abisource/AbiWord/orient_horizontal_xpm");
 	} else {
 		customPreview = gtk_image_new_from_resource("/com/abisource/AbiWord/orient_vertical_xpm");
@@ -272,7 +272,7 @@ void AP_UnixDialog_PageSetup::event_OK (void)
 	
 	setMarginUnits (last_margin_unit);
 	setPageSize (fp);
-	setPageOrientation (gtk_toggle_button_get_active (GTK_TOGGLE_BUTTON (m_radioPagePortrait)) ? PORTRAIT : LANDSCAPE);
+	setPageOrientation (abi_gtk_toggle_get_active(m_radioPagePortrait) ? PORTRAIT : LANDSCAPE);
 	setPageScale (gtk_spin_button_get_value_as_int (GTK_SPIN_BUTTON (m_spinPageScale)));
 
 	setMarginTop (gtk_spin_button_get_value (GTK_SPIN_BUTTON (m_spinMarginTop)));
@@ -343,7 +343,7 @@ void AP_UnixDialog_PageSetup::event_PageUnitsChanged (void)
 void AP_UnixDialog_PageSetup::event_PageSizeChanged (fp_PageSize::Predefined pd)
 {
 	fp_PageSize ps(pd);
-	if( TRUE != gtk_toggle_button_get_active (GTK_TOGGLE_BUTTON (m_radioPagePortrait)))
+	if( TRUE != abi_gtk_toggle_get_active(m_radioPagePortrait))
 	{
 		ps.setLandscape();
 	}
@@ -645,17 +645,17 @@ GtkWidget * AP_UnixDialog_PageSetup::_constructWindow (void)
 
 	/* add correct page XPM image to the page window */
 	if (getPageOrientation() == PORTRAIT) {
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_radioPagePortrait), TRUE);
+		abi_gtk_toggle_set_active(m_radioPagePortrait, TRUE);
 
 		customPreview = gtk_image_new_from_resource("/com/abisource/AbiWord/orient_vertical_xpm");
 	} else {
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_radioPageLandscape), TRUE);
+		abi_gtk_toggle_set_active(m_radioPageLandscape, TRUE);
 
 		customPreview = gtk_image_new_from_resource("/com/abisource/AbiWord/orient_horizontal_xpm");
 	}
 	gtk_widget_show(customPreview);
 	abi_gtk_box_append(GTK_BOX(m_PageHbox), customPreview, FALSE, FALSE);
-	gtk_box_reorder_child(GTK_BOX(m_PageHbox), customPreview, 0);
+	abi_gtk_box_reorder_child(GTK_BOX(m_PageHbox), customPreview, 0);
 
 	std::string s;
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_Cancel, s);

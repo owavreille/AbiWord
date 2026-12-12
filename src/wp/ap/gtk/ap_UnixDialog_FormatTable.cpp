@@ -66,7 +66,7 @@ static void s_line_left(GtkWidget *widget, gpointer data )
 {
 	AP_UnixDialog_FormatTable * dlg = reinterpret_cast<AP_UnixDialog_FormatTable *>(data);
 	UT_return_if_fail(widget && dlg);
-	dlg->toggleLineType(AP_Dialog_FormatTable::toggle_left, gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(widget)));
+	dlg->toggleLineType(AP_Dialog_FormatTable::toggle_left, abi_gtk_toggle_get_active(widget));
 	dlg->event_previewInvalidate();
 }
 
@@ -74,7 +74,7 @@ static void s_line_right(GtkWidget *widget, gpointer data )
 {
 	AP_UnixDialog_FormatTable * dlg = static_cast<AP_UnixDialog_FormatTable *>(data);
 	UT_return_if_fail(widget && dlg);
-	dlg->toggleLineType(AP_Dialog_FormatTable::toggle_right, gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(widget)));
+	dlg->toggleLineType(AP_Dialog_FormatTable::toggle_right, abi_gtk_toggle_get_active(widget));
 	dlg->event_previewInvalidate();
 }
 
@@ -82,7 +82,7 @@ static void s_line_top(GtkWidget *widget, gpointer data )
 {
 	AP_UnixDialog_FormatTable * dlg = static_cast<AP_UnixDialog_FormatTable *>(data);
 	UT_return_if_fail(widget && dlg);
-	dlg->toggleLineType(AP_Dialog_FormatTable::toggle_top, gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(widget)));
+	dlg->toggleLineType(AP_Dialog_FormatTable::toggle_top, abi_gtk_toggle_get_active(widget));
 	dlg->event_previewInvalidate();
 }
 
@@ -90,7 +90,7 @@ static void s_line_bottom(GtkWidget *widget, gpointer data )
 {
 	AP_UnixDialog_FormatTable * dlg = static_cast<AP_UnixDialog_FormatTable *>(data);
 	UT_return_if_fail(widget && dlg);
-	dlg->toggleLineType(AP_Dialog_FormatTable::toggle_bottom, gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(widget)));
+	dlg->toggleLineType(AP_Dialog_FormatTable::toggle_bottom, abi_gtk_toggle_get_active(widget));
 	dlg->event_previewInvalidate();
 }
 
@@ -290,7 +290,7 @@ void AP_UnixDialog_FormatTable::runModeless(XAP_Frame * pFrame)
 	// let the widget materialize
 
 	GtkAllocation allocation;
-	gtk_widget_get_allocation(m_wPreviewArea, &allocation);
+	abi_gtk_widget_get_allocation(m_wPreviewArea, &allocation);
 	_createPreviewFromGC(m_pPreviewWidget,
 						 static_cast<UT_uint32>(allocation.width),
 						 static_cast<UT_uint32>(allocation.height));
@@ -443,10 +443,10 @@ GtkWidget * AP_UnixDialog_FormatTable::_constructWindow(void)
 	label_button_with_abi_pixmap(m_wLineBottom, "tb_LineBottom_xpm", 24);
 	
 	// set button states
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wLineTop), getTopToggled());  
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wLineLeft), getLeftToggled());  
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wLineRight), getRightToggled());  
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wLineBottom), getBottomToggled());  
+	abi_gtk_toggle_set_active(m_wLineTop, getTopToggled());  
+	abi_gtk_toggle_set_active(m_wLineLeft, getLeftToggled());  
+	abi_gtk_toggle_set_active(m_wLineRight, getRightToggled());  
+	abi_gtk_toggle_set_active(m_wLineBottom, getBottomToggled());  
 	
 	m_wPreviewArea = GTK_WIDGET(gtk_builder_get_object(builder, "daPreview"));
 	

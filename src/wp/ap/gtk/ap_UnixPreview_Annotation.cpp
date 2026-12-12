@@ -105,7 +105,7 @@ void  AP_UnixPreview_Annotation::_constructWindow(void)
 	gtk_container_add(GTK_CONTAINER(m_pPreviewWindow), m_pDrawingArea);
 	root_y -= (m_height/2 + m_Offset);
 	gtk_window_move(GTK_WINDOW(m_pPreviewWindow), root_x, root_y);
-	gtk_widget_show_all(GTK_WIDGET(m_pPreviewWindow));
+	abi_gtk_widget_show_all(GTK_WIDGET(m_pPreviewWindow));
 #endif
 }
 

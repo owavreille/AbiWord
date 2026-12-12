@@ -24,6 +24,7 @@
 #endif
 
 #include <gtk/gtk.h>
+#include "xap_Gtk4Compat.h"
 
 #include "ap_Features.h"
 
@@ -78,7 +79,7 @@ void AP_UnixFrame::setXScrollRange(void)
 
 	int windowWidth = 0;
 	GtkAllocation allocation;
-	gtk_widget_get_allocation(GTK_WIDGET(pFrameImpl->m_dArea),&allocation);
+	abi_gtk_widget_get_allocation(GTK_WIDGET(pFrameImpl->m_dArea),&allocation);
 	if(pFrameImpl->m_dArea) //this isn't guaranteed in AbiCommand
 		windowWidth = static_cast<int>(pGr->tluD (allocation.width));
 
@@ -121,7 +122,7 @@ void AP_UnixFrame::setYScrollRange(void)
 
 	int windowHeight = 0;
 	GtkAllocation allocation;
-	gtk_widget_get_allocation(GTK_WIDGET(pFrameImpl->m_dArea),&allocation);
+	abi_gtk_widget_get_allocation(GTK_WIDGET(pFrameImpl->m_dArea),&allocation);
 	if(pFrameImpl->m_dArea) //this isn't guaranteed in AbiCommand
 		windowHeight = static_cast<int>(pGr->tluD (allocation.height));
 
@@ -618,14 +619,14 @@ bool AP_UnixFrame::_createScrollBarListeners(AV_View * pView, AV_ScrollObj *& pS
 UT_sint32 AP_UnixFrame::_getDocumentAreaWidth()
 {
 	GtkAllocation allocation;
-	gtk_widget_get_allocation(GTK_WIDGET(static_cast<AP_UnixFrameImpl *>(getFrameImpl())->m_dArea), &allocation);
+	abi_gtk_widget_get_allocation(GTK_WIDGET(static_cast<AP_UnixFrameImpl *>(getFrameImpl())->m_dArea), &allocation);
 	return static_cast<UT_sint32>(allocation.width);
 }
 
 UT_sint32 AP_UnixFrame::_getDocumentAreaHeight()
 {
 	GtkAllocation allocation;
-	gtk_widget_get_allocation(GTK_WIDGET(static_cast<AP_UnixFrameImpl *>(getFrameImpl())->m_dArea), &allocation);
+	abi_gtk_widget_get_allocation(GTK_WIDGET(static_cast<AP_UnixFrameImpl *>(getFrameImpl())->m_dArea), &allocation);
 	return static_cast<UT_sint32>(allocation.height);
 }
 
@@ -633,13 +634,13 @@ UT_sint32 AP_UnixFrame::_getDocumentAreaHeight()
 UT_sint32 AP_UnixFrame::getDocumentAreaXoff()
 {
 	GtkAllocation allocation;
-	gtk_widget_get_allocation(GTK_WIDGET(static_cast<AP_UnixFrameImpl *>(getFrameImpl())->m_dArea), &allocation);
+	abi_gtk_widget_get_allocation(GTK_WIDGET(static_cast<AP_UnixFrameImpl *>(getFrameImpl())->m_dArea), &allocation);
 	return static_cast<UT_sint32>(allocation.x);
 }
 
 UT_sint32 AP_UnixFrame::getDocumentAreaYoff()
 {
 	GtkAllocation allocation;
-	gtk_widget_get_allocation(GTK_WIDGET(static_cast<AP_UnixFrameImpl *>(getFrameImpl())->m_dArea), &allocation);
+	abi_gtk_widget_get_allocation(GTK_WIDGET(static_cast<AP_UnixFrameImpl *>(getFrameImpl())->m_dArea), &allocation);
 	return static_cast<UT_sint32>(allocation.y);
 }

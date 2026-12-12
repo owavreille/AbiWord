@@ -43,6 +43,7 @@
 #include <goffice/gtk/go-combo-color.h>
 #else
 typedef guint32 GOColor;
+typedef struct _GOComboColor GOComboColor;
 typedef void GOColorGroup;
 #endif
 
@@ -450,7 +451,7 @@ public:									// we create...
 			y = gtk_widget_get_height(widget);
 #else
 			GtkAllocation alloc;
-			gtk_widget_get_allocation(widget, &alloc);
+			abi_gtk_widget_get_allocation(widget, &alloc);
 			gdk_window_get_origin(gtk_widget_get_window(widget), &x,&y);
 			if (wd->m_pUnixToolbar->m_pFontPreviewPositionX > -1) {
 				x = wd->m_pUnixToolbar->m_pFontPreviewPositionX;
@@ -717,7 +718,7 @@ bool EV_UnixToolbar::toolbarEvent(_wd 				* wd,
 			// Block the signal, throw the button back up/down
 			bool wasBlocked = wd->m_blockSignal;
 			wd->m_blockSignal = true;
-			gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(wd->m_widget),
+			abi_gtk_toggle_set_active(wd->m_widget,
 						     !gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(wd->m_widget)));
 			wd->m_blockSignal = wasBlocked;
 
@@ -817,7 +818,7 @@ void EV_UnixToolbar::rebuildToolbar(UT_sint32 oldpos)
 	}
 	gtk_box_reorder_child_after(wBox, m_wToolbar, sibling);
 #else
-	gtk_box_reorder_child(wBox, m_wToolbar, oldpos);
+	abi_gtk_box_reorder_child(wBox, m_wToolbar, oldpos);
 #endif
 //
 // bind  view listener
@@ -1266,7 +1267,7 @@ bool EV_UnixToolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 					// Block the signal, throw the toggle event
 					bool wasBlocked = wd->m_blockSignal;
 					wd->m_blockSignal = true;
-					gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(wd->m_widget), bToggled);
+					abi_gtk_toggle_set_active(wd->m_widget, bToggled);
 					wd->m_blockSignal = wasBlocked;
 						
 					// Disable/enable toolbar item

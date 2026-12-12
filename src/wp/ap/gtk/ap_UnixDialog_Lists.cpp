@@ -82,7 +82,7 @@ static void s_customChanged (GtkWidget * /*widget*/, AP_UnixDialog_Lists * me)
 
 static void s_FoldCheck_changed(GtkWidget * widget, AP_UnixDialog_Lists * me)
 {
-	if (gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(widget)))
+	if (abi_gtk_toggle_get_active(widget))
 	{
 		UT_DEBUGMSG(("Doing s_FoldCheck_changed \n"));
 		UT_UTF8String sLevel = static_cast<char *> 
@@ -211,7 +211,7 @@ void AP_UnixDialog_Lists::runModal( XAP_Frame * pFrame)
 
 	// let the widget materialize
 	GtkAllocation allocation;
-	gtk_widget_get_allocation(m_wPreviewArea, &allocation);
+	abi_gtk_widget_get_allocation(m_wPreviewArea, &allocation);
 	_createPreviewFromGC(m_pPreviewWidget,
 						 static_cast<UT_uint32>(allocation.width),
 						 static_cast<UT_uint32>(allocation.height));
@@ -260,7 +260,7 @@ void AP_UnixDialog_Lists::runModeless (XAP_Frame * pFrame)
 	// let the widget materialize
 
 	GtkAllocation allocation;
-	gtk_widget_get_allocation(m_wPreviewArea, &allocation);
+	abi_gtk_widget_get_allocation(m_wPreviewArea, &allocation);
 	_createPreviewFromGC(m_pPreviewWidget,
 						 static_cast<UT_uint32>(allocation.width),
 						 static_cast<UT_uint32>(allocation.height));
@@ -364,7 +364,7 @@ void AP_UnixDialog_Lists::setFoldLevel(UT_sint32 iLevel, bool bSet)
 		wF = m_vecFoldCheck.getNthItem(0);
 		ID = m_vecFoldID.getNthItem(0);
 		XAP_GtkSignalBlocker b2(G_OBJECT(wF),ID);
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(wF),TRUE);
+		abi_gtk_toggle_set_active(wF,TRUE);
 		setCurrentFold(0);
 	}
 	else
@@ -373,7 +373,7 @@ void AP_UnixDialog_Lists::setFoldLevel(UT_sint32 iLevel, bool bSet)
 		ID = m_vecFoldID.getNthItem(iLevel);
 		{
 			XAP_GtkSignalBlocker b1(G_OBJECT(wF),ID);
-			gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(wF),TRUE);
+			abi_gtk_toggle_set_active(wF,TRUE);
 		}
 		setCurrentFold(iLevel);
 	}
@@ -506,19 +506,19 @@ void  AP_UnixDialog_Lists::setXPFromLocal(void)
 //
 // Now read the toggle button state and set the member variables from them
 //
-	if (gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON (m_wStartNewList)))
+	if (abi_gtk_toggle_get_active(m_wStartNewList))
 	{
 		setbStartNewList(true);
 		setbApplyToCurrent(false);
 		setbResumeList(false);
 	}
-	else if (gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON (m_wApplyCurrent)))
+	else if (abi_gtk_toggle_get_active(m_wApplyCurrent))
 	{
 		setbStartNewList(false);
 		setbApplyToCurrent(true);
 		setbResumeList(false);
 	}
-	else if (gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON (m_wStartSubList)))
+	else if (abi_gtk_toggle_get_active(m_wStartSubList))
 	{
 		setbStartNewList(false);
 		setbApplyToCurrent(false);
@@ -603,7 +603,12 @@ GtkWidget * AP_UnixDialog_Lists::_constructWindow(void)
 		m_wClose = abiAddButton ( GTK_DIALOG(m_windowMain), s, BUTTON_CANCEL ) ;
 	}
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	if (m_wClose)
+		gtk_window_set_default_widget(GTK_WINDOW(m_windowMain), m_wClose);
+#else
 	gtk_widget_grab_default (m_wClose);
+#endif
 	_connectSignals ();
 
 	return (m_windowMain);
@@ -674,7 +679,7 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 	GtkWidget *text_align_lb;
 	GtkWidget *label_align_lb;
 	GtkWidget *preview_lb;
-	GSList *action_group = nullptr;
+	GtkWidget *action_group = nullptr;
 	GtkWidget *start_list_rb;
 	GtkWidget *apply_list_rb;
 	GtkWidget *resume_list_rb;
@@ -736,8 +741,9 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 // RadioButtons
 		pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_FoldingLevel0,s);
 		
-		GtkWidget * wF = gtk_radio_button_new_with_label(nullptr, s.c_str());
-		GSList *wG = gtk_radio_button_get_group(GTK_RADIO_BUTTON(wF));
+		GtkWidget * foldGroup = nullptr;
+		GtkWidget * wF = abi_gtk_radio_button_new(foldGroup, s.c_str());
+		foldGroup = wF;
 		g_object_set_data(G_OBJECT(wF),"level",(gpointer)"0");
 		ID = g_signal_connect(G_OBJECT(wF),
 						  "toggled",
@@ -750,8 +756,7 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 		m_vecFoldID.addItem(ID);
 
 		pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_FoldingLevel1,s);
-		wF = gtk_radio_button_new_with_label(wG, s.c_str());
-		wG = gtk_radio_button_get_group(GTK_RADIO_BUTTON(wF));
+		wF = abi_gtk_radio_button_new(foldGroup, s.c_str());
 		g_object_set_data(G_OBJECT(wF),"level",(gpointer)"1");
 		ID = g_signal_connect(G_OBJECT(wF),
 						  "toggled",
@@ -764,8 +769,7 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 		m_vecFoldID.addItem(ID);
 
 		pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_FoldingLevel2,s);
-		wF = gtk_radio_button_new_with_label(wG, s.c_str());
-		wG = gtk_radio_button_get_group(GTK_RADIO_BUTTON(wF));
+		wF = abi_gtk_radio_button_new(foldGroup, s.c_str());
 		g_object_set_data(G_OBJECT(wF),"level",(gpointer)"2");
 		ID = g_signal_connect(G_OBJECT(wF),
 						  "toggled",
@@ -778,8 +782,7 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 		m_vecFoldID.addItem(ID);
 
 		pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_FoldingLevel3,s);
-		wF = gtk_radio_button_new_with_label(wG, s.c_str());
-		wG = gtk_radio_button_get_group(GTK_RADIO_BUTTON(wF));
+		wF = abi_gtk_radio_button_new(foldGroup, s.c_str());
 		g_object_set_data(G_OBJECT(wF),"level",(gpointer)"3");
 		ID = g_signal_connect(G_OBJECT(wF),
 						  "toggled",
@@ -792,7 +795,7 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 		m_vecFoldID.addItem(ID);
 
 		pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_FoldingLevel4,s);
-		wF = gtk_radio_button_new_with_label(wG, s.c_str());
+		wF = abi_gtk_radio_button_new(foldGroup, s.c_str());
 		g_object_set_data(G_OBJECT(wF),"level",(gpointer)"4");
 		ID = g_signal_connect(G_OBJECT(wF),
 						  "toggled",
@@ -871,8 +874,8 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_SetDefault,s);
 	customized_cb = gtk_dialog_add_button (GTK_DIALOG(m_windowMain), s.c_str(), BUTTON_RESET);
-	GtkWidget *img = gtk_image_new_from_icon_name("document-revert", GTK_ICON_SIZE_BUTTON);
-	gtk_button_set_image(GTK_BUTTON(customized_cb), img);
+	GtkWidget *img = abi_gtk_image_new_from_icon_name_button("document-revert");
+	abi_gtk_button_set_image(customized_cb, img);
 	gtk_widget_show (customized_cb);
 
 	/* todo
@@ -996,21 +999,19 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 		gtk_widget_show (hbox1);
 	gtk_grid_attach(GTK_GRID(list_grid), hbox1, 0, 2, 2, 1);
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_Apply_Current,s);
-	apply_list_rb = gtk_radio_button_new_with_label (action_group, s.c_str());
-	action_group = gtk_radio_button_get_group (GTK_RADIO_BUTTON (apply_list_rb));
+	apply_list_rb = abi_gtk_radio_button_new (action_group, s.c_str());
+	action_group = apply_list_rb;
 	if(!isModal())
 		gtk_widget_show (apply_list_rb);
 	abi_gtk_box_append (GTK_BOX (hbox1), apply_list_rb, FALSE, FALSE);
-	gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (apply_list_rb), TRUE);
+	abi_gtk_toggle_set_active(apply_list_rb, TRUE);
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_Start_New,s);
-	start_list_rb = gtk_radio_button_new_with_label (action_group, s.c_str());
-	action_group = gtk_radio_button_get_group (GTK_RADIO_BUTTON (start_list_rb));
+	start_list_rb = abi_gtk_radio_button_new (action_group, s.c_str());
 	if(!isModal())
 		gtk_widget_show (start_list_rb);
 	abi_gtk_box_append (GTK_BOX (hbox1), start_list_rb, FALSE, FALSE);
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_Resume,s);
-	resume_list_rb = gtk_radio_button_new_with_label (action_group, s.c_str());
-	action_group = gtk_radio_button_get_group (GTK_RADIO_BUTTON (resume_list_rb));
+	resume_list_rb = abi_gtk_radio_button_new (action_group, s.c_str());
 	if(!isModal())
 		gtk_widget_show (resume_list_rb);
 	abi_gtk_box_append (GTK_BOX (hbox1), resume_list_rb, FALSE, FALSE);
@@ -1029,7 +1030,7 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 	m_wApplyCurrent = apply_list_rb;
 	m_wStartSubList = resume_list_rb;
 	m_wStartSub_label = abi_gtk_button_get_child(resume_list_rb);
-	m_wRadioGroup = action_group;
+	m_wRadioGroup = nullptr;
 	m_wPreviewArea = preview_area;
 	m_wDelimEntry = format_en;
 	m_oAlignList_adj = text_align_sb_adj;

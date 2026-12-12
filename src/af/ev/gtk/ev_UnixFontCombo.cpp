@@ -17,6 +17,7 @@
  */
 
 #include <gtk/gtk.h>
+#include "xap_Gtk4Compat.h"
 
 #include <string.h>
 
@@ -81,6 +82,77 @@ static guint cell_renderer_font_signals[RENDERER_LAST_SIGNAL] = { 0 };
 
 static GtkCellRendererTextClass *abi_cell_renderer_font_parent_class = nullptr;
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+static void
+abi_cell_renderer_font_snapshot (GtkCellRenderer      *cell,
+			       GtkSnapshot          *snapshot,
+			       GtkWidget            *widget,
+			       const GdkRectangle   *background_area,
+			       const GdkRectangle   *cell_area,
+			       GtkCellRendererState  flags)
+{
+	AbiCellRendererFont	*self;
+	GtkTreeModel		*model;
+	GtkTreeIter		 iter;
+	gchar 			*text;
+
+	self = ABI_CELL_RENDERER_FONT (cell);
+	text = nullptr;
+
+	if (GTK_CELL_RENDERER_CLASS (abi_cell_renderer_font_parent_class)->snapshot)
+		GTK_CELL_RENDERER_CLASS (abi_cell_renderer_font_parent_class)->snapshot (
+					cell, snapshot, widget, background_area,
+					cell_area, flags);
+
+	if (GTK_CELL_RENDERER_PRELIT & flags) {
+		if (!gtk_widget_is_ancestor (widget, self->parent_widget)) {
+			if (!self->is_popped_up) {
+				graphene_point_t in = { 0, 0 };
+				graphene_point_t out = { 0, 0 };
+				cairo_rectangle_int_t area;
+				int x = 0;
+				int y = 0;
+				GtkWidget * root = GTK_WIDGET (gtk_widget_get_root (widget));
+				self->is_popped_up = TRUE;
+				if (root && gtk_widget_compute_point (widget, root, &in, &out)) {
+					x = static_cast<int>(out.x);
+					y = static_cast<int>(out.y);
+				}
+				area.x = background_area->x + x + gtk_widget_get_width (widget);
+				area.y = background_area->y + y;
+				area.width = background_area->width;
+				area.height = background_area->height;
+				g_signal_emit (G_OBJECT (cell),
+					       cell_renderer_font_signals[RENDERER_POPUP_OPENED],
+					       0, &area);
+			}
+
+			g_object_get (G_OBJECT (cell), "text", &text, nullptr);
+			UT_return_if_fail (text);
+			if (0 == strcmp (text, PREVIEW_TEXT)) {
+				g_free (text);
+				text = nullptr;
+				gtk_combo_box_get_active_iter (GTK_COMBO_BOX (self->parent_widget), &iter);
+				model = gtk_combo_box_get_model (GTK_COMBO_BOX (self->parent_widget));
+				UT_return_if_fail (model);
+				gtk_tree_model_get (model, &iter, FONT, &text, -1);
+			}
+			g_signal_emit (G_OBJECT (cell),
+				       cell_renderer_font_signals[RENDERER_PRELIGHT],
+				       0, text);
+		}
+	}
+	else if (gtk_widget_is_ancestor (widget, self->parent_widget)) {
+		g_signal_emit (G_OBJECT (cell),
+			       cell_renderer_font_signals[RENDERER_POPUP_CLOSED],
+			       0);
+		self->is_popped_up = FALSE;
+	}
+
+	if (text)
+		g_free (text);
+}
+#else
 void
 abi_cell_renderer_font_render (GtkCellRenderer      *cell,
 			       cairo_t              *cr,
@@ -115,7 +187,7 @@ abi_cell_renderer_font_render (GtkCellRenderer      *cell,
 				self->is_popped_up = TRUE;
 
 				gdk_window_get_origin(gtk_widget_get_window(widget), &x, &y);
-				gtk_widget_get_allocation(widget, &allocation);
+				abi_gtk_widget_get_allocation(widget, &allocation);
 				area.x = background_area->x + x + allocation.width;
 				area.y = background_area->y + y;
 				area.width = background_area->width;
@@ -156,6 +228,7 @@ abi_cell_renderer_font_render (GtkCellRenderer      *cell,
 		g_free (text);
 	}
 }
+#endif
 
 static void
 abi_cell_renderer_font_instance_init (AbiCellRendererFont *self, gpointer)
@@ -170,7 +243,11 @@ abi_cell_renderer_font_class_init (AbiCellRendererFontClass *klass, gpointer)
 
 	abi_cell_renderer_font_parent_class = (GtkCellRendererTextClass*) g_type_class_ref (GTK_TYPE_CELL_RENDERER_TEXT);
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	cell_renderer_class->snapshot = abi_cell_renderer_font_snapshot;
+#else
 	cell_renderer_class->render = abi_cell_renderer_font_render;
+#endif
 
 	cell_renderer_font_signals[RENDERER_POPUP_OPENED] =
 		g_signal_new ("renderer-popup-opened",

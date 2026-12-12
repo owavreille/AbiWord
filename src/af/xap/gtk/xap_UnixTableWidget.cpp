@@ -32,6 +32,7 @@
 #include <gtk/gtk.h>
 
 #include "xap_GtkUtils.h"
+#include "xap_Gtk4Compat.h"
 #include "xap_GtkStyle.h"
 #include "xap_UnixTableWidget.h"
 #include "ut_debugmsg.h"
@@ -133,7 +134,12 @@ abi_table_resize(AbiTable* table)
 	gtk_widget_get_preferred_size(GTK_WIDGET(table->window_label), &size, nullptr);
 
 	gtk_label_set_text(table->window_label, text);
+#if GTK_CHECK_VERSION(4, 0, 0)
+	gtk_widget_set_size_request(GTK_WIDGET(table->area), width + 1, height);
+	gtk_widget_set_size_request(table->window, width + 1, height + size.height);
+#else
 	gtk_window_resize(table->window, width + 1, height + size.height);
+#endif
 
 	g_free(text);
 }
@@ -241,6 +247,7 @@ my_max(guint a, guint b)
 	return a < b ? b : a;
 }
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
 static gboolean
 on_motion_notify_event (GtkWidget *window, GdkEventMotion *ev, gpointer user_data)
 {
@@ -279,6 +286,7 @@ on_motion_notify_event (GtkWidget *window, GdkEventMotion *ev, gpointer user_dat
 
 	return TRUE;
 }
+#endif
 
 static void
 restart_widget (AbiTable *table)
@@ -311,6 +319,7 @@ emit_selected (AbiTable *table)
 	restart_widget(table);
 }
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
 static gboolean
 on_button_release_event (GtkWidget *, GdkEventButton *ev, gpointer user_data)
 {
@@ -389,7 +398,7 @@ on_pressed(GtkButton* button, gpointer user_data)
 	auto toplevel = gtk_widget_get_toplevel(GTK_WIDGET(table));
 	gtk_window_set_transient_for(table->window, GTK_WINDOW(toplevel));
 	gdk_window_get_origin (gtk_widget_get_window(GTK_WIDGET(table)), &left, &top);
-	gtk_widget_get_allocation(GTK_WIDGET(table), &alloc);
+	abi_gtk_widget_get_allocation(GTK_WIDGET(table), &alloc);
 	table->pos_x = left + alloc.x;
 	table->pos_y = top + alloc.y + alloc.height;
 	gtk_window_move(table->window, table->pos_x, table->pos_y);
@@ -458,6 +467,107 @@ on_key_event(GtkWidget *widget, GdkEventKey *event, gpointer user_data)
 
 	return TRUE;
 }
+#else
+static void
+on_motion_gtk4 (GtkEventControllerMotion *, double x, double y, gpointer user_data)
+{
+	AbiTable* table = static_cast<AbiTable*>(user_data);
+	guint selected_cols;
+	guint selected_rows;
+
+	if (x < 0.0 || y < 0.0)
+		return;
+
+	pixels_to_cells(static_cast<guint>(x), static_cast<guint>(y), &selected_cols, &selected_rows);
+	if ((selected_cols != table->selected_cols) || (selected_rows != table->selected_rows))
+	{
+		table->selected_cols = selected_cols;
+		table->selected_rows = selected_rows;
+		if (table->selected_rows <= 0 || table->selected_cols <= 0)
+			table->selected_rows = table->selected_cols = 0;
+		table->total_rows = my_max(table->selected_rows + 1, 3);
+		table->total_cols = my_max(table->selected_cols + 1, 3);
+		abi_table_resize(table);
+		gtk_widget_queue_draw(GTK_WIDGET(table->area));
+	}
+}
+
+static void
+on_leave_gtk4 (GtkEventControllerMotion *, gpointer user_data)
+{
+	AbiTable* table = static_cast<AbiTable*>(user_data);
+	table->selected_rows = 0;
+	table->selected_cols = 0;
+	table->total_rows = my_max(table->selected_rows + 1, 3);
+	table->total_cols = my_max(table->selected_cols + 1, 3);
+	abi_table_resize(table);
+	gtk_widget_queue_draw(GTK_WIDGET(table->area));
+}
+
+static void
+on_released_gtk4 (GtkGestureClick *, int, double, double, gpointer user_data)
+{
+	emit_selected(static_cast<AbiTable*>(user_data));
+}
+
+static gboolean
+on_key_gtk4 (GtkEventControllerKey *, guint keyval, guint, GdkModifierType, gpointer user_data)
+{
+	AbiTable* table = static_cast<AbiTable*>(user_data);
+	gboolean grew = FALSE;
+
+	switch (keyval)
+	{
+	case GDK_KEY_Up:
+	case GDK_KEY_KP_Up:
+		if (table->selected_rows > 0)
+			--table->selected_rows;
+		break;
+	case GDK_KEY_Down:
+	case GDK_KEY_KP_Down:
+		grew = TRUE;
+		++table->selected_rows;
+		break;
+	case GDK_KEY_Left:
+	case GDK_KEY_KP_Left:
+		if (table->selected_cols > 0)
+			--table->selected_cols;
+		break;
+	case GDK_KEY_Right:
+	case GDK_KEY_KP_Right:
+		grew = TRUE;
+		++table->selected_cols;
+		break;
+	case GDK_KEY_Escape:
+		restart_widget(table);
+		return TRUE;
+	case GDK_KEY_KP_Space:
+	case GDK_KEY_KP_Enter:
+	case GDK_KEY_space:
+	case GDK_KEY_3270_Enter:
+	case GDK_KEY_ISO_Enter:
+	case GDK_KEY_Return:
+		emit_selected(table);
+		return TRUE;
+	}
+
+	if (table->selected_rows == 0 || table->selected_cols == 0)
+		table->selected_rows = table->selected_cols = (grew ? 1 : 0);
+
+	table->total_rows = my_max(table->selected_rows + 1, 3);
+	table->total_cols = my_max(table->selected_cols + 1, 3);
+	abi_table_resize(table);
+	gtk_widget_queue_draw(GTK_WIDGET(table->area));
+	return TRUE;
+}
+
+static void
+on_pressed_gtk4 (GtkButton *, gpointer user_data)
+{
+	AbiTable* table = static_cast<AbiTable*>(user_data);
+	gtk_popover_popup(GTK_POPOVER(table->window));
+}
+#endif
 
 void abi_table_set_icon(AbiTable* abi_table,GtkWidget * gtkImageIcon)
 {
@@ -517,41 +627,58 @@ abi_table_init (AbiTable* table, gpointer)
 
 	table->button_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 
-	table->window = GTK_WINDOW(gtk_window_new(GTK_WINDOW_POPUP));
 	table->window_vbox = GTK_BOX(gtk_box_new(GTK_ORIENTATION_VERTICAL, 0));
-
 	table->area = GTK_DRAWING_AREA(gtk_drawing_area_new());
-
 	table->handlers = nullptr;
 	table->window_label = GTK_LABEL(gtk_label_new(text));
 	g_free(text);
 	table->szTable = nullptr;
 	table->szCancel = nullptr;
-	gtk_container_add(GTK_CONTAINER(table->window), GTK_WIDGET(table->window_vbox));
-	gtk_box_pack_end(GTK_BOX(table->window_vbox), GTK_WIDGET(table->window_label), FALSE, FALSE, 0);
-	gtk_box_pack_end(GTK_BOX(table->window_vbox), GTK_WIDGET(table->area), TRUE, TRUE, 0);
-
-	gtk_widget_show_all(GTK_WIDGET(table->window_vbox));
-
 	table->pos_x = 0;
 	table->pos_y = 0;
 	table->selected_rows = init_rows;
 	table->selected_cols = init_cols;
-
 	table->total_rows = my_max(init_rows + 1, 5);
 	table->total_cols = my_max(init_cols + 1, 6);
 
-	abi_table_resize(table);
-
+#if GTK_CHECK_VERSION(4, 0, 0)
+	table->window = gtk_popover_new();
+	gtk_widget_set_parent(table->window, GTK_WIDGET(table));
+	gtk_popover_set_child(GTK_POPOVER(table->window), GTK_WIDGET(table->window_vbox));
+	gtk_widget_set_vexpand(GTK_WIDGET(table->area), TRUE);
+	gtk_box_append(table->window_vbox, GTK_WIDGET(table->area));
+	gtk_box_append(table->window_vbox, GTK_WIDGET(table->window_label));
+	gtk_drawing_area_set_draw_func(table->area,
+		+[](GtkDrawingArea * area, cairo_t * cr, int, int, gpointer user_data) {
+			on_drawing_area_event(GTK_WIDGET(area), cr, user_data);
+		}, table, nullptr);
+	GtkEventController * motion = gtk_event_controller_motion_new();
+	g_signal_connect(motion, "motion", G_CALLBACK(on_motion_gtk4), table);
+	g_signal_connect(motion, "leave", G_CALLBACK(on_leave_gtk4), table);
+	gtk_widget_add_controller(GTK_WIDGET(table->area), motion);
+	GtkGesture * click = gtk_gesture_click_new();
+	gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(click), 0);
+	g_signal_connect(click, "released", G_CALLBACK(on_released_gtk4), table);
+	gtk_widget_add_controller(GTK_WIDGET(table->area), GTK_EVENT_CONTROLLER(click));
+	GtkEventController * key = gtk_event_controller_key_new();
+	g_signal_connect(key, "key-pressed", G_CALLBACK(on_key_gtk4), table);
+	gtk_widget_add_controller(table->window, key);
+	table->icon = gtk_image_new_from_icon_name("tb_insert_table");
+	gtk_image_set_pixel_size(GTK_IMAGE(table->icon), 24);
+	gtk_box_append(GTK_BOX(table->button_box), table->icon);
+	gtk_button_set_child(GTK_BUTTON(table), table->button_box);
+	g_signal_connect(G_OBJECT(table), "clicked", G_CALLBACK(on_pressed_gtk4), table);
+#else
+	table->window = GTK_WINDOW(gtk_window_new(GTK_WINDOW_POPUP));
+	gtk_container_add(GTK_CONTAINER(table->window), GTK_WIDGET(table->window_vbox));
+	gtk_box_pack_end(GTK_BOX(table->window_vbox), GTK_WIDGET(table->window_label), FALSE, FALSE, 0);
+	gtk_box_pack_end(GTK_BOX(table->window_vbox), GTK_WIDGET(table->area), TRUE, TRUE, 0);
+	abi_gtk_widget_show_all(GTK_WIDGET(table->window_vbox));
 	table->icon = gtk_image_new_from_icon_name("tb_insert_table", GTK_ICON_SIZE_LARGE_TOOLBAR);
 	gtk_image_set_pixel_size(GTK_IMAGE(table->icon), 24);
-
 	gtk_widget_show(table->icon);
 	gtk_box_pack_end(GTK_BOX(table->button_box), table->icon, FALSE, FALSE, 0);
-	UT_DEBUGMSG(("abi-table icon loaded %p !\n",table->icon));
-
 	gtk_container_add(GTK_CONTAINER(table), GTK_WIDGET(table->button_box));
-
 	g_signal_connect(G_OBJECT(table), "pressed",
 			 G_CALLBACK(on_pressed), static_cast<gpointer>(table));
 	g_signal_connect(G_OBJECT(table->area), "draw",
@@ -566,7 +693,6 @@ abi_table_init (AbiTable* table, gpointer)
 			 G_CALLBACK(on_leave_event), static_cast<gpointer>(table));
 	g_signal_connect(G_OBJECT(table->window), "key_press_event",
 			 G_CALLBACK(on_key_event), static_cast<gpointer>(table));
-
 	gtk_widget_set_events (GTK_WIDGET(table->area), GDK_EXPOSURE_MASK
 						   | GDK_LEAVE_NOTIFY_MASK
 						   | GDK_BUTTON_PRESS_MASK
@@ -574,8 +700,9 @@ abi_table_init (AbiTable* table, gpointer)
 						   | GDK_POINTER_MOTION_MASK
 						   | GDK_KEY_PRESS_MASK
 						   | GDK_KEY_RELEASE_MASK);
-
 	gtk_button_set_relief (GTK_BUTTON (table), GTK_RELIEF_NORMAL);
+#endif
+	abi_table_resize(table);
 }
 
 
