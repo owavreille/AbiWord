@@ -346,7 +346,7 @@ typedef enum { X_Error, X_CreatedKey, X_ExistingKey } XX_Status;
 static XX_Status _fetchKey(HKEY k1, const char * szSubKey, HKEY * pkNew)
 {
 	DWORD dwDisposition;
-	LONG eResult = RegCreateKeyEx(k1, szSubKey, 0, nullptr,
+	LONG eResult = RegCreateKeyExA(k1, szSubKey, 0, nullptr,
 				      REG_OPTION_NON_VOLATILE, KEY_READ | KEY_WRITE,
 				      nullptr,
 				      pkNew, &dwDisposition);
@@ -484,7 +484,7 @@ void XAP_Win32Slurp::stuffRegistry(const char * szSuffix,
 			///////////////////////////////////////////////////////////////////
 
 			len = sizeof(buf);
-			eResult = RegQueryValueEx(hKeySuffix,nullptr,nullptr,&dType,(LPBYTE)buf,&len);
+			eResult = RegQueryValueExA(hKeySuffix,nullptr,nullptr,&dType,(LPBYTE)buf,&len);
 
 			if ((eResult != ERROR_SUCCESS) || (dType != REG_SZ) || (len==0)
 			    || !_terminateRegSzA(buf, sizeof(buf), len))
@@ -512,7 +512,7 @@ void XAP_Win32Slurp::stuffRegistry(const char * szSuffix,
 		///////////////////////////////////////////////////////////////////
 
 		UT_ASSERT(hKeySuffix);
-		eResult = RegSetValueEx(hKeySuffix,nullptr,0,REG_SZ,xx(bufOurFoo));
+		eResult = RegSetValueExA(hKeySuffix,nullptr,0,REG_SZ,xx(bufOurFoo));
 
 		UT_DEBUGMSG(("Register: HKEY_CLASSES_ROOT\\%s <-- %s [error %d]\n",
 					 szSuffix,bufOurFoo,eResult));
@@ -528,7 +528,7 @@ void XAP_Win32Slurp::stuffRegistry(const char * szSuffix,
 
 	bUpdateContentType = true;
 	len = sizeof(buf);
-	eResult = RegQueryValueEx(hKeySuffix,CONTENT_TYPE_KEY,nullptr,&dType,(LPBYTE)buf,&len);
+	eResult = RegQueryValueExA(hKeySuffix,CONTENT_TYPE_KEY,nullptr,&dType,(LPBYTE)buf,&len);
 	if ((eResult == ERROR_SUCCESS) && (dType == REG_SZ) && _terminateRegSzA(buf, sizeof(buf), len))
 	{
 		UT_DEBUGMSG(("Registry: Existing ContentType [%s]\n",buf));
@@ -546,7 +546,7 @@ void XAP_Win32Slurp::stuffRegistry(const char * szSuffix,
 		///////////////////////////////////////////////////////////////////
 
 		UT_ASSERT(hKeySuffix);
-		eResult = RegSetValueEx(hKeySuffix,CONTENT_TYPE_KEY,0,REG_SZ,xx(szContentType));
+		eResult = RegSetValueExA(hKeySuffix,CONTENT_TYPE_KEY,0,REG_SZ,xx(szContentType));
 
 		UT_DEBUGMSG(("Register: HKEY_CLASSES_ROOT\\%s\\Content Type <-- %s [error %d]\n",
 					 szSuffix,szContentType,eResult));
@@ -651,7 +651,7 @@ void XAP_Win32Slurp::stuffRegistry(const char * szSuffix,
 	case X_ExistingKey:	
 		UT_ASSERT(hKeyDdeExec);
 		len = sizeof(buf);
-		eResult = RegQueryValueEx(hKeyDdeExec, nullptr, nullptr, &dType, (LPBYTE)buf, &len);
+		eResult = RegQueryValueExA(hKeyDdeExec, nullptr, nullptr, &dType, (LPBYTE)buf, &len);
 		if ((eResult==ERROR_SUCCESS) && (dType==REG_SZ) && _terminateRegSzA(buf, sizeof(buf), len) && (g_ascii_strcasecmp(buf,VALUE_DDEEXEC_OPEN)==0))
 			break;						// already has correct value, no need to overwrite.
 
@@ -660,7 +660,7 @@ void XAP_Win32Slurp::stuffRegistry(const char * szSuffix,
 		
 	case X_CreatedKey:
 		UT_ASSERT(hKeyDdeExec);
-		eResult = RegSetValueEx(hKeyDdeExec, nullptr, 0, REG_SZ, xx(VALUE_DDEEXEC_OPEN));
+		eResult = RegSetValueExA(hKeyDdeExec, nullptr, 0, REG_SZ, xx(VALUE_DDEEXEC_OPEN));
 		if (eResult != ERROR_SUCCESS)
 			goto CleanupMess;
 		break;
@@ -679,7 +679,7 @@ void XAP_Win32Slurp::stuffRegistry(const char * szSuffix,
 	case X_ExistingKey:	
 		UT_ASSERT(hKeyApplication);
 		len = sizeof(buf);
-		eResult = RegQueryValueEx(hKeyApplication, nullptr, nullptr, &dType, (LPBYTE)buf, &len);
+		eResult = RegQueryValueExA(hKeyApplication, nullptr, nullptr, &dType, (LPBYTE)buf, &len);
 		if ((eResult==ERROR_SUCCESS) && (dType==REG_SZ) && _terminateRegSzA(buf, sizeof(buf), len) && (g_ascii_strcasecmp(buf,szApplicationName)==0))
 			break;						// already has correct value, no need to overwrite.
 
@@ -688,7 +688,7 @@ void XAP_Win32Slurp::stuffRegistry(const char * szSuffix,
 		
 	case X_CreatedKey:
 		UT_ASSERT(hKeyApplication);
-		eResult = RegSetValueEx(hKeyApplication,nullptr,0,REG_SZ,xx(szApplicationName));
+		eResult = RegSetValueExA(hKeyApplication,nullptr,0,REG_SZ,xx(szApplicationName));
 		if (eResult != ERROR_SUCCESS)
 			goto CleanupMess;
 		break;

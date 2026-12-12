@@ -261,6 +261,10 @@ root_inc_dirs = [
 if toolkit == 'gtk'
   root_inc_dirs += ['src/text/fmt/gtk']
 endif
+# L'export PDF Windows réutilise l'en-tête GTK, comme -I gtk dans Makefile.am.
+if toolkit == 'win' and with_cairo
+  root_inc_dirs += ['src/wp/impexp/gtk']
+endif
 root_inc = include_directories(root_inc_dirs)
 
 subdir('src')

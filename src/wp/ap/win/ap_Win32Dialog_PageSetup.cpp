@@ -279,7 +279,7 @@ void AP_Win32Dialog_PageSetup_Page::doSpinControl(UT_uint32 id, UT_sint32 delta)
 	case AP_RID_DIALOG_PAGE_SETUP_SPN_SCALE:
 		updatedData = UT_page_scale_step(m_pParent->getPageScale(), delta);
 		m_pParent->setPageScale( updatedData );
-		SetDlgItemText( getHandle(),
+		SetDlgItemTextA( getHandle(),
 	                    AP_RID_DIALOG_PAGE_SETUP_EBX_SCALE,
 		                itoa( m_pParent->getPageScale() , buf, 10 ) );
 		break;
@@ -386,7 +386,7 @@ BOOL AP_Win32Dialog_PageSetup_Page::_onCommand(HWND hWnd, WPARAM wParam, LPARAM 
 				m_pParent->setPageScale( atoi(buf) );
 
 			}
-			SetDlgItemText( hWnd, wId, itoa( m_pParent->getPageScale() , buf, 10 ) );
+			SetDlgItemTextA( hWnd, wId, itoa( m_pParent->getPageScale() , buf, 10 ) );
 
 		}
 		return TRUE;
@@ -473,7 +473,7 @@ void AP_Win32Dialog_PageSetup_Page::_onInitDialog()
 	char buf[BUFSIZE];
 	m_pParent->updateWidth();
 	m_pParent->updateHeight();
-	SetDlgItemText( getHandle(),
+	SetDlgItemTextA( getHandle(),
                     AP_RID_DIALOG_PAGE_SETUP_EBX_SCALE,
                     itoa( m_pParent->getPageScale(), buf, 10 ) );
 
@@ -864,7 +864,7 @@ void AP_Win32Dialog_PageSetup::updateWidth()
 
 	snprintf(buf, sizeof(buf), FMT_STRING, m_PageSize.Width (m_PageSize.getDims()));
 	buf[sizeof(buf) - 1] = 0;
-	SetDlgItemText( m_page.getHandle(),
+	SetDlgItemTextA( m_page.getHandle(),
 			AP_RID_DIALOG_PAGE_SETUP_EBX_WIDTH, buf);
 	
 }
@@ -874,7 +874,7 @@ void AP_Win32Dialog_PageSetup::updateHeight()
 	char buf[BUFSIZE];
 	snprintf(buf, sizeof(buf), FMT_STRING, m_PageSize.Height(m_PageSize.getDims()));
 	buf[sizeof(buf) - 1] = 0;
-	SetDlgItemText( m_page.getHandle(),
+	SetDlgItemTextA( m_page.getHandle(),
    	                AP_RID_DIALOG_PAGE_SETUP_EBX_HEIGHT, buf);
 }
 
@@ -892,7 +892,7 @@ void AP_Win32Dialog_PageSetup::updateMargins()
 void AP_Win32Dialog_PageSetup::updateTopMargin()
 {
 	char buf[BUFSIZE];
-	SetDlgItemText( m_margin.getHandle(),
+	SetDlgItemTextA( m_margin.getHandle(),
                     AP_RID_DIALOG_PAGE_SETUP_EBX_TOP,
                     gcvt( (double)getMarginTop(), SIGDIGIT, buf ) );
 }
@@ -900,7 +900,7 @@ void AP_Win32Dialog_PageSetup::updateTopMargin()
 void AP_Win32Dialog_PageSetup::updateBottomMargin()
 {
 	char buf[BUFSIZE];
-	SetDlgItemText( m_margin.getHandle(),
+	SetDlgItemTextA( m_margin.getHandle(),
                     AP_RID_DIALOG_PAGE_SETUP_EBX_BOTTOM,
                     gcvt( (double)getMarginBottom(), SIGDIGIT, buf ) );
 }
@@ -908,7 +908,7 @@ void AP_Win32Dialog_PageSetup::updateBottomMargin()
 void AP_Win32Dialog_PageSetup::updateLeftMargin()
 {
 	char buf[BUFSIZE];
-	SetDlgItemText( m_margin.getHandle(),
+	SetDlgItemTextA( m_margin.getHandle(),
                     AP_RID_DIALOG_PAGE_SETUP_EBX_LEFT,
                     gcvt( (double)getMarginLeft(), SIGDIGIT, buf ) );
 }
@@ -916,7 +916,7 @@ void AP_Win32Dialog_PageSetup::updateLeftMargin()
 void AP_Win32Dialog_PageSetup::updateRightMargin()
 {
 	char buf[BUFSIZE];
-	SetDlgItemText( m_margin.getHandle(),
+	SetDlgItemTextA( m_margin.getHandle(),
                     AP_RID_DIALOG_PAGE_SETUP_EBX_RIGHT,
                     gcvt( (double)getMarginRight(), SIGDIGIT, buf ) );
 }
@@ -924,7 +924,7 @@ void AP_Win32Dialog_PageSetup::updateRightMargin()
 void AP_Win32Dialog_PageSetup::updateHeaderMargin()
 {
 	char buf[BUFSIZE];
-	SetDlgItemText( m_margin.getHandle(),
+	SetDlgItemTextA( m_margin.getHandle(),
                     AP_RID_DIALOG_PAGE_SETUP_EBX_HEADER,
                     gcvt( (double)getMarginHeader(), SIGDIGIT, buf ) );
 }
@@ -932,7 +932,7 @@ void AP_Win32Dialog_PageSetup::updateHeaderMargin()
 void AP_Win32Dialog_PageSetup::updateFooterMargin()
 {
 	char buf[BUFSIZE];
-	SetDlgItemText( m_margin.getHandle(),
+	SetDlgItemTextA( m_margin.getHandle(),
                     AP_RID_DIALOG_PAGE_SETUP_EBX_FOOTER,
                     gcvt( (double)getMarginFooter(), SIGDIGIT, buf ) );
 }
