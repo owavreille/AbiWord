@@ -83,7 +83,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t * data, size_t size)
 		return 0;
 
 	PD_Document * doc = new PD_Document();
-	IE_Imp::loadFile(doc, input, IEFT_Unknown, nullptr, nullptr);
+	doc->importFile(input, IEFT_Unknown, /*markClean=*/true, /*bImportStylesFirst=*/false, nullptr);
 	doc->unref();
 	g_object_unref(input);
 	return 0;

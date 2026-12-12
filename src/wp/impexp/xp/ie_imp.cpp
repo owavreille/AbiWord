@@ -812,7 +812,8 @@ UT_Error IE_Imp::constructImporter(PD_Document * pDocument,
 		UT_Confidence_t   best_confidence = UT_CONFIDENCE_ZILCH;
 		IE_ImpSniffer * best_sniffer = nullptr;
 
-		gchar *filename = g_ascii_strdown(gsf_input_name (input), -1);
+		const char * input_name = gsf_input_name (input);
+		gchar *filename = input_name ? g_ascii_strdown(input_name, -1) : nullptr;
 
 		for (UT_uint32 k=0; k < nrElements; k++)
 		  {
@@ -825,17 +826,19 @@ UT_Error IE_Imp::constructImporter(PD_Document * pDocument,
 				GsfInputMarker marker(input);
 				content_confidence = s->recognizeContents(input);
 			}
-			const IE_SuffixConfidence * sc = s->getSuffixConfidence();
-			while (sc && !sc->suffix.empty() && suffix_confidence != UT_CONFIDENCE_PERFECT) {
-				/* suffixes do not have a leading '.' */
-				// we use g_str_has_suffix like this to make sure we properly autodetect the extensions
-				// of files that have dots in their names, like foo.bar.abw
-				std::string suffix = std::string(".") + sc->suffix;
-				if (g_str_has_suffix(filename, suffix.c_str()) && 
-					sc->confidence > suffix_confidence) {
-					suffix_confidence = sc->confidence;
+			if (filename) {
+				const IE_SuffixConfidence * sc = s->getSuffixConfidence();
+				while (sc && !sc->suffix.empty() && suffix_confidence != UT_CONFIDENCE_PERFECT) {
+					/* suffixes do not have a leading '.' */
+					// we use g_str_has_suffix like this to make sure we properly autodetect the extensions
+					// of files that have dots in their names, like foo.bar.abw
+					std::string suffix = std::string(".") + sc->suffix;
+					if (g_str_has_suffix(filename, suffix.c_str()) && 
+						sc->confidence > suffix_confidence) {
+						suffix_confidence = sc->confidence;
+					}
+					sc++;
 				}
-				sc++;
 			}
 
 			UT_Confidence_t confidence = s_confidence_heuristic ( content_confidence, 
