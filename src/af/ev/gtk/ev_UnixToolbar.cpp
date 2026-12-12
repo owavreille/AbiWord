@@ -945,7 +945,11 @@ bool EV_UnixToolbar::synthesize(void)
 					combo = gtk_combo_box_text_new_with_entry();
 					GtkWidget * entryWidget = abi_gtk_combo_box_get_child(combo);
 					g_object_set (G_OBJECT(entryWidget), "can-focus", TRUE, nullptr);
+#if GTK_CHECK_VERSION(4, 0, 0)
 					gtk_editable_set_width_chars(GTK_EDITABLE(entryWidget), 4);
+#else
+					gtk_entry_set_width_chars(GTK_ENTRY(entryWidget), 4);
+#endif
 					g_signal_connect (G_OBJECT (entryWidget), "insert-text", G_CALLBACK (_wd::s_insert_text_cb), nullptr);
 #if GTK_CHECK_VERSION(4, 0, 0)
 					GtkEventController * focusCtrl = gtk_event_controller_focus_new();

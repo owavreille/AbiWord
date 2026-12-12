@@ -79,6 +79,7 @@ jobs:
             '-DGSF_CLASS(Prefix,prefix,class_init,instance_init,parent)=' \
             '-DGSF_CLASS_FULL(Prefix,prefix,class_init,instance_init,base_init,base_finalize,class_finalize,parent,flags,ifaces)=' \
             '-DGSF_INTERFACE(init,type)=' \
+            '-DG_DEFINE_TYPE_WITH_PRIVATE(TN,t_n,T_P)=' \
             '-Ddcl(id,s)=' \
             '-DDeclareDialog(id,cls)=' \
             '-DBeginLayout(...)=' \
@@ -119,6 +120,7 @@ jobs:
             '-DGSF_CLASS(Prefix,prefix,class_init,instance_init,parent)=' \
             '-DGSF_CLASS_FULL(Prefix,prefix,class_init,instance_init,base_init,base_finalize,class_finalize,parent,flags,ifaces)=' \
             '-DGSF_INTERFACE(init,type)=' \
+            '-DG_DEFINE_TYPE_WITH_PRIVATE(TN,t_n,T_P)=' \
             '-Ddcl(id,s)=' \
             '-DDeclareDialog(id,cls)=' \
             '-DBeginLayout(...)=' \
