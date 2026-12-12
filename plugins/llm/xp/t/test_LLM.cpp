@@ -118,6 +118,24 @@ int main()
 	expect(geminiAnswer.ok, "une reponse Gemini est acceptee");
 	expect_eq(geminiAnswer.text, "Voici", "le texte Gemini");
 
+	// Profil Mistral + requetes streaming SSE
+	ABI_LLM_Settings mistral;
+	mistral.provider = "Mistral";
+	abi_llm_apply_defaults(mistral);
+	expect_eq(mistral.model, "mistral-small-latest", "Mistral recoit son modele par defaut");
+	expect_eq(abi_llm_request_url(mistral), "https://api.mistral.ai/v1/chat/completions", "l'adresse Mistral");
+	expect_has(abi_llm_stream_request_json(mistral, "Test"), "\"stream\":true", "le corps streaming active stream:true");
+	expect_has(abi_llm_stream_request_json(anthropic, "Test"), "\"stream\":true", "Anthropic streaming active stream:true");
+	expect_has(abi_llm_stream_request_url(gemini), ":streamGenerateContent?alt=sse", "Gemini streaming utilise streamGenerateContent?alt=sse");
+
+	expect_eq(abi_llm_extract_sse_delta("{\"choices\":[{\"delta\":{\"content\":\"Bon\"}}]}"),
+		  "Bon", "delta SSE OpenAI/Ollama/Mistral");
+	expect_eq(abi_llm_extract_sse_delta("{\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"jour\"}}"),
+		  "jour", "delta SSE Anthropic");
+	expect_eq(abi_llm_extract_sse_delta("{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\" !\"}]}}]}"),
+		  " !", "delta SSE Gemini");
+	expect_eq(abi_llm_extract_sse_delta("not json"), "", "delta SSE invalide ignore");
+
 	ABI_LLM_Result geminiMulti = abi_llm_interpret(200,
 		"{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Ligne 1\"},{\"text\":\"Ligne 2\"}]}}]}");
 	expect(geminiMulti.ok, "une reponse Gemini multi-blocs est acceptee");

@@ -36,6 +36,7 @@
 #include "fl_DocLayout.h"
 #include "fl_BlockLayout.h"
 #include "fp_Line.h"
+#include "fp_Page.h"
 #include "fp_Run.h"
 #include "fv_View.h"
 #include "xap_UnixFrameImpl.h"
@@ -75,6 +76,16 @@ static void s_Begin_Print(GtkPrintOperation * ,
 	//
 	pDlg->BeginPrint(context);
 } 
+
+static void s_Request_Page_Setup(GtkPrintOperation *,
+								 GtkPrintContext   *context,
+								 gint               page_nr,
+								 GtkPageSetup      *setup,
+								 gpointer           p)
+{
+	XAP_UnixDialog_Print * pDlg = (XAP_UnixDialog_Print *) p;
+	pDlg->RequestPageSetup(context, page_nr, setup);
+}
 
 static void s_Print_Page(GtkPrintOperation * , GtkPrintContext *, gint page_nr,gpointer p)
 {
@@ -198,6 +209,41 @@ void XAP_UnixDialog_Print::BeginPrint(GtkPrintContext   *context)
 	}
 	m_pPrintGraphics->startPrint();
 }
+
+void XAP_UnixDialog_Print::RequestPageSetup(GtkPrintContext * /*context*/,
+											gint page_nr,
+											GtkPageSetup * setup)
+{
+	if (!setup || !m_pPrintLayout)
+		return;
+	const gint docPage = m_bPrintSelection ? (m_iSelectionFirstPage + page_nr) : page_nr;
+	fp_Page * pPage = m_pPrintLayout->getNthPage(docPage);
+	if (!pPage)
+		return;
+
+	const fp_PageSize & ps = pPage->getPageSize();
+	const bool portrait = ps.isPortrait();
+	const double width = ps.Width(DIM_MM);
+	const double height = ps.Height(DIM_MM);
+	gtk_page_setup_set_orientation(
+		setup,
+		portrait ? GTK_PAGE_ORIENTATION_PORTRAIT : GTK_PAGE_ORIENTATION_LANDSCAPE);
+	if (width > 0.0 && height > 0.0)
+	{
+		GtkPaperSize * custom = gtk_paper_size_new_custom(
+			"custom",
+			"custom",
+			portrait ? width : height,
+			portrait ? height : width,
+			GTK_UNIT_MM);
+		if (custom)
+		{
+			gtk_page_setup_set_paper_size(setup, custom);
+			gtk_paper_size_free(custom);
+		}
+	}
+}
+
 void XAP_UnixDialog_Print::PrintPage(gint page_nr)
 {
 	xxx_UT_DEBUGMSG(("Print Page %d \n",page_nr));
@@ -458,6 +504,7 @@ void XAP_UnixDialog_Print::setupPrint()
 	gtk_print_operation_set_current_page(m_pPO,m_iCurrentPage);
 
 	g_signal_connect (m_pPO, "begin_print", G_CALLBACK (s_Begin_Print), this);
+	g_signal_connect (m_pPO, "request_page_setup", G_CALLBACK (s_Request_Page_Setup), this);
 	g_signal_connect (m_pPO, "draw_page", G_CALLBACK (s_Print_Page), this);
 }
 

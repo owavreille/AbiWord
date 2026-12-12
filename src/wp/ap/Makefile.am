@@ -892,43 +892,6 @@ libap_la_SOURCES += \
 	win/ap_Win32TopRuler.h
 endif
 
-if TOOLKIT_QT
-AM_CPPFLAGS += 						\
-	$(WP_CPPFLAGS) 						\
-	-I$(top_srcdir)/src/wp/ap/xp/ToolbarIcons 		\
-	-DABIWORD_PLUGINSDIR="\"$(ABIWORD_PLUGINSDIR)"\"	\
-	-DDATADIR="\"$(datadir)\""
-
-libap_la_SOURCES += \
-	qt/ap_QtApp.cpp \
-	qt/ap_QtApp.h \
-	qt/ap_QtAppImpl.h \
-	qt/ap_QtAppImpl.cpp \
-	qt/ap_QtClipboard.h \
-	qt/ap_QtDialog_All.h \
-	qt/ap_QtDialogFactory.cpp \
-	qt/ap_QtFrame.h \
-	qt/ap_QtFrame.cpp \
-	qt/ap_QtFrameImpl.h \
-	qt/ap_QtFrameImpl.cpp \
-	qt/ap_QtPrefs.h \
-	qt/ap_QtPrefs.cpp \
-	qt/ap_Qt_TB_CFactory.cpp \
-	qt/ap_QtToolbar_Control_All.h \
-	qt/ap_QtToolbar_ZoomCombo.cpp \
-	qt/ap_QtToolbar_ZoomCombo.h \
-	qt/ap_QtToolbar_SizeCombo.cpp \
-	qt/ap_QtToolbar_SizeCombo.h \
-	qt/ap_QtToolbar_FontCombo.cpp \
-	qt/ap_QtToolbar_FontCombo.h \
-	qt/ap_QtToolbar_StyleCombo.cpp \
-	qt/ap_QtToolbar_StyleCombo.h \
-	qt/ap_QtStatusBar.cpp \
-	qt/ap_QtStatusBar.h \
-	qt/ap_QtStockIcons.cpp \
-	qt/ap_QtStockIcons.h
-endif
-
 EXTRA_DIST = \
 	xp/margin.xpm \
 	xp/orient-horizontal.xpm \

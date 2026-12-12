@@ -3,7 +3,9 @@
 #endif
 
 #include <atomic>
+#include <cstdio>
 #include <cstring>
+#include <mutex>
 #include <string>
 #include <system_error>
 #include <thread>
@@ -42,8 +44,8 @@ bool abi_llm_cocoa_ask_request(XAP_Frame * frame, std::string & question);
 bool abi_llm_cocoa_review_proposal(XAP_Frame * frame, const std::string & proposal);
 void abi_llm_cocoa_install_menus();
 void abi_llm_cocoa_remove_menus();
-bool abi_llm_cocoa_lookup_key(std::string & out);
-bool abi_llm_cocoa_store_key(const std::string & plain);
+bool abi_llm_cocoa_lookup_key(const std::string & account, std::string & out);
+bool abi_llm_cocoa_store_key(const std::string & account, const std::string & plain);
 #endif
 
 #ifdef TOOLKIT_GTK_ALL
@@ -90,9 +92,17 @@ const char * MENU_ASK_TOOLTIP_FR = "Envoyer une demande \xc3\xa0 l'assistant LLM
 const char * MENU_ASK_TOOLTIP_EN = "Send a request to the LLM assistant";
 const char * g_registered_menu_label = nullptr;
 const char * g_registered_ask_menu_label = nullptr;
+const char * g_registered_proofread_label = nullptr;
+const char * g_registered_summarize_label = nullptr;
+const char * g_registered_translate_label = nullptr;
+const char * g_registered_rephrase_label = nullptr;
 #endif
 const char * CONFIG_METHOD = "llmConfigureAction";
 const char * ASK_METHOD = "llmAskAction";
+const char * PROOFREAD_METHOD = "llmQuickProofread";
+const char * SUMMARIZE_METHOD = "llmQuickSummarize";
+const char * TRANSLATE_METHOD = "llmQuickTranslate";
+const char * REPHRASE_METHOD = "llmQuickRephrase";
 const char * STANDARD_TOOLBAR = "FileEditOps";
 const char * SCHEME_NAME = "AbiLLM";
 const char * KEY_PROVIDER = "provider";
@@ -336,14 +346,14 @@ const SecretSchema * llm_secret_schema()
 	return &schema;
 }
 
-bool store_secret_api_key(const std::string & plain)
+bool store_secret_api_key(const std::string & keyName, const std::string & plain)
 {
 	GError * err = nullptr;
 	if (plain.empty())
 	{
 		secret_password_clear_sync(
 			llm_secret_schema(), nullptr, &err,
-			"key", KEY_API,
+			"key", keyName.c_str(),
 			nullptr);
 		if (err)
 			g_error_free(err);
@@ -356,7 +366,7 @@ bool store_secret_api_key(const std::string & plain)
 		plain.c_str(),
 		nullptr,
 		&err,
-		"key", KEY_API,
+		"key", keyName.c_str(),
 		nullptr);
 	if (err)
 	{
@@ -366,12 +376,12 @@ bool store_secret_api_key(const std::string & plain)
 	return ok != FALSE;
 }
 
-bool lookup_secret_api_key(std::string & out)
+bool lookup_secret_api_key(const std::string & keyName, std::string & out)
 {
 	GError * err = nullptr;
 	gchar * pw = secret_password_lookup_sync(
 		llm_secret_schema(), nullptr, &err,
-		"key", KEY_API,
+		"key", keyName.c_str(),
 		nullptr);
 	if (err)
 	{
@@ -391,24 +401,58 @@ bool lookup_secret_api_key(std::string & out)
 }
 #endif
 
-ABI_LLM_Settings load_settings()
+std::string normalize_profile_id(const std::string & provider)
+{
+	std::string id;
+	for (unsigned char c : provider)
+	{
+		if (c >= 'A' && c <= 'Z')
+			id.push_back(static_cast<char>(c - 'A' + 'a'));
+		else if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_')
+			id.push_back(static_cast<char>(c));
+	}
+	return id.empty() ? std::string("ollama") : id;
+}
+
+std::string profile_pref_key(const char * baseKey, const std::string & profileId)
+{
+	return std::string(baseKey) + "_" + profileId;
+}
+
+ABI_LLM_Settings load_settings(const std::string & overrideProvider = std::string())
 {
 	XAP_PrefsScheme * prefs = scheme();
 	ABI_LLM_Settings settings;
-	settings.provider = pref_or_empty(prefs, KEY_PROVIDER);
-	settings.endpoint = pref_or_empty(prefs, KEY_ENDPOINT);
-	settings.model = pref_or_empty(prefs, KEY_MODEL);
-	const std::string storedKey = pref_or_empty(prefs, KEY_API);
+	settings.provider = !overrideProvider.empty() ? overrideProvider : pref_or_empty(prefs, KEY_PROVIDER);
+	if (settings.provider.empty())
+		settings.provider = "ollama";
+	const std::string profileId = normalize_profile_id(settings.provider);
+	const std::string epKey = profile_pref_key(KEY_ENDPOINT, profileId);
+	const std::string modelKey = profile_pref_key(KEY_MODEL, profileId);
+	const std::string apiKeyPref = profile_pref_key(KEY_API, profileId);
+	const std::string promptKey = profile_pref_key(KEY_PROMPT, profileId);
+
+	settings.endpoint = pref_or_empty(prefs, epKey.c_str());
+	if (settings.endpoint.empty() && overrideProvider.empty())
+		settings.endpoint = pref_or_empty(prefs, KEY_ENDPOINT);
+	settings.model = pref_or_empty(prefs, modelKey.c_str());
+	if (settings.model.empty() && overrideProvider.empty())
+		settings.model = pref_or_empty(prefs, KEY_MODEL);
+
+	std::string storedKey = pref_or_empty(prefs, apiKeyPref.c_str());
+	const bool fromLegacyKey = storedKey.empty() && overrideProvider.empty();
+	if (fromLegacyKey)
+		storedKey = pref_or_empty(prefs, KEY_API);
 #ifdef TOOLKIT_WIN
 	bool migratePlaintext = false;
 	settings.apiKey = unprotect_api_key(storedKey, migratePlaintext);
-	if (migratePlaintext && prefs && !settings.apiKey.empty())
+	if ((migratePlaintext || fromLegacyKey) && prefs && !settings.apiKey.empty())
 	{
 		bool protectedOk = false;
 		const std::string protectedKey = protect_api_key(settings.apiKey, protectedOk);
-		if (protectedOk && protectedKey != storedKey)
+		if (protectedOk && (protectedKey != storedKey || fromLegacyKey))
 		{
-			prefs->setValue(KEY_API, protectedKey);
+			prefs->setValue(apiKeyPref.c_str(), protectedKey);
 			if (XAP_Prefs * root = XAP_App::getApp()->getPrefs())
 				root->savePrefsFile();
 		}
@@ -417,15 +461,16 @@ ABI_LLM_Settings load_settings()
 	static const char * const KEYCHAIN_MARKER = "keychain:";
 	if (storedKey == KEYCHAIN_MARKER || storedKey.empty())
 	{
-		abi_llm_cocoa_lookup_key(settings.apiKey);
+		if (!abi_llm_cocoa_lookup_key(apiKeyPref, settings.apiKey) && fromLegacyKey)
+			abi_llm_cocoa_lookup_key(KEY_API, settings.apiKey);
 	}
 	else
 	{
 		// Transparently migrate legacy plaintext API key into the macOS Keychain.
 		settings.apiKey = storedKey;
-		if (prefs && abi_llm_cocoa_store_key(settings.apiKey))
+		if (prefs && abi_llm_cocoa_store_key(apiKeyPref, settings.apiKey))
 		{
-			prefs->setValue(KEY_API, KEYCHAIN_MARKER);
+			prefs->setValue(apiKeyPref.c_str(), KEYCHAIN_MARKER);
 			if (XAP_Prefs * root = XAP_App::getApp()->getPrefs())
 				root->savePrefsFile();
 		}
@@ -433,15 +478,17 @@ ABI_LLM_Settings load_settings()
 #elif defined(HAVE_LIBSECRET)
 	if (storedKey == LIBSECRET_MARKER || storedKey.empty())
 	{
-		lookup_secret_api_key(settings.apiKey);
+		lookup_secret_api_key(apiKeyPref, settings.apiKey);
+		if (settings.apiKey.empty() && fromLegacyKey)
+			lookup_secret_api_key(KEY_API, settings.apiKey);
 	}
 	else
 	{
 		// Transparently migrate legacy plaintext API key into the system keyring.
 		settings.apiKey = storedKey;
-		if (prefs && store_secret_api_key(settings.apiKey))
+		if (prefs && store_secret_api_key(apiKeyPref, settings.apiKey))
 		{
-			prefs->setValue(KEY_API, LIBSECRET_MARKER);
+			prefs->setValue(apiKeyPref.c_str(), LIBSECRET_MARKER);
 			if (XAP_Prefs * root = XAP_App::getApp()->getPrefs())
 				root->savePrefsFile();
 		}
@@ -449,7 +496,9 @@ ABI_LLM_Settings load_settings()
 #else
 	settings.apiKey = storedKey;
 #endif
-	settings.prompt = pref_or_empty(prefs, KEY_PROMPT);
+	settings.prompt = pref_or_empty(prefs, promptKey.c_str());
+	if (settings.prompt.empty() && overrideProvider.empty())
+		settings.prompt = pref_or_empty(prefs, KEY_PROMPT);
 	abi_llm_apply_defaults(settings);
 	return settings;
 }
@@ -460,49 +509,67 @@ bool save_settings(const ABI_LLM_Settings & settings)
 	XAP_Prefs * root = XAP_App::getApp()->getPrefs();
 	if (!prefs || !root)
 		return true;
+	const std::string profileId = normalize_profile_id(settings.provider);
+	const std::string epKey = profile_pref_key(KEY_ENDPOINT, profileId);
+	const std::string modelKey = profile_pref_key(KEY_MODEL, profileId);
+	const std::string apiKeyPref = profile_pref_key(KEY_API, profileId);
+	const std::string promptKey = profile_pref_key(KEY_PROMPT, profileId);
+
 	prefs->setValue(KEY_PROVIDER, settings.provider);
 	prefs->setValue(KEY_ENDPOINT, settings.endpoint);
 	prefs->setValue(KEY_MODEL, settings.model);
+	prefs->setValue(epKey.c_str(), settings.endpoint);
+	prefs->setValue(modelKey.c_str(), settings.model);
 	bool storedSecurely = true;
 #ifdef TOOLKIT_WIN
-	prefs->setValue(KEY_API, protect_api_key(settings.apiKey, storedSecurely));
+	const std::string protectedKey = protect_api_key(settings.apiKey, storedSecurely);
+	prefs->setValue(KEY_API, protectedKey);
+	prefs->setValue(apiKeyPref.c_str(), protectedKey);
 #elif defined(TOOLKIT_COCOA)
 	static const char * const KEYCHAIN_MARKER = "keychain:";
 	if (settings.apiKey.empty())
 	{
-		abi_llm_cocoa_store_key(std::string());
+		abi_llm_cocoa_store_key(apiKeyPref, std::string());
+		prefs->setValue(apiKeyPref.c_str(), std::string());
 		prefs->setValue(KEY_API, std::string());
 	}
-	else if (abi_llm_cocoa_store_key(settings.apiKey))
+	else if (abi_llm_cocoa_store_key(apiKeyPref, settings.apiKey))
 	{
+		prefs->setValue(apiKeyPref.c_str(), KEYCHAIN_MARKER);
 		prefs->setValue(KEY_API, KEYCHAIN_MARKER);
 	}
 	else
 	{
 		storedSecurely = false;
+		prefs->setValue(apiKeyPref.c_str(), settings.apiKey);
 		prefs->setValue(KEY_API, settings.apiKey);
 	}
 #elif defined(HAVE_LIBSECRET)
 	if (settings.apiKey.empty())
 	{
-		store_secret_api_key(std::string());
+		store_secret_api_key(apiKeyPref, std::string());
+		prefs->setValue(apiKeyPref.c_str(), std::string());
 		prefs->setValue(KEY_API, std::string());
 	}
-	else if (store_secret_api_key(settings.apiKey))
+	else if (store_secret_api_key(apiKeyPref, settings.apiKey))
 	{
+		prefs->setValue(apiKeyPref.c_str(), LIBSECRET_MARKER);
 		prefs->setValue(KEY_API, LIBSECRET_MARKER);
 	}
 	else
 	{
 		storedSecurely = false;
+		prefs->setValue(apiKeyPref.c_str(), settings.apiKey);
 		prefs->setValue(KEY_API, settings.apiKey);
 	}
 #else
 	if (!settings.apiKey.empty())
 		storedSecurely = false;
+	prefs->setValue(apiKeyPref.c_str(), settings.apiKey);
 	prefs->setValue(KEY_API, settings.apiKey);
 #endif
 	prefs->setValue(KEY_PROMPT, settings.prompt);
+	prefs->setValue(promptKey.c_str(), settings.prompt);
 	root->savePrefsFile();
 	return storedSecurely;
 }
@@ -761,10 +828,58 @@ void apply_pending(PendingInsert * pending)
 	g_busy.store(false);
 }
 
+std::mutex g_stream_mutex;
+std::string g_stream_preview;
+std::size_t g_stream_bytes = 0;
+std::atomic<bool> g_stream_dirty(false);
+
+void on_stream_delta(const std::string & delta, void *)
+{
+	if (delta.empty())
+		return;
+	std::lock_guard<std::mutex> lock(g_stream_mutex);
+	g_stream_bytes += delta.size();
+	for (unsigned char c : delta)
+	{
+		if (c == '\r' || c == '\n' || c == '\t')
+			g_stream_preview.push_back(' ');
+		else if (c >= 0x20 && c != 0x7F)
+			g_stream_preview.push_back(static_cast<char>(c));
+	}
+	if (g_stream_preview.size() > 72)
+	{
+		std::size_t cut = g_stream_preview.size() - 72;
+		while (cut < g_stream_preview.size() && (static_cast<unsigned char>(g_stream_preview[cut]) & 0xC0) == 0x80)
+			++cut;
+		g_stream_preview.erase(0, cut);
+	}
+	g_stream_dirty.store(true);
+}
+
 void on_timer(UT_Worker *)
 {
 	if (g_modal_depth.load() > 0)
 		return;
+	if (g_stream_dirty.exchange(false))
+	{
+		std::string preview;
+		std::size_t bytes = 0;
+		{
+			std::lock_guard<std::mutex> lock(g_stream_mutex);
+			preview = g_stream_preview;
+			bytes = g_stream_bytes;
+		}
+		XAP_Frame * frame = XAP_App::getApp() ? XAP_App::getApp()->getLastFocussedFrame() : nullptr;
+		if (frame && bytes > 0)
+		{
+			char msg[256];
+			std::snprintf(msg, sizeof(msg),
+				tr_utf8("LLM Assistant: streaming (%zu B)... %s",
+						"Assistant LLM : r\xc3\xa9""ception (%zu o)... %s"),
+				bytes, preview.c_str());
+			frame->setStatusMessage(msg);
+		}
+	}
 	PendingInsert * pending = g_ready.exchange(nullptr);
 	if (!pending)
 		return;
@@ -775,7 +890,13 @@ void on_timer(UT_Worker *)
 
 void request_thread(ABI_LLM_Settings settings, std::string documentText, PendingInsert * pending)
 {
-	ABI_LLM_Result result = abi_llm_complete(settings, documentText);
+	{
+		std::lock_guard<std::mutex> lock(g_stream_mutex);
+		g_stream_preview.clear();
+		g_stream_bytes = 0;
+	}
+	g_stream_dirty.store(false);
+	ABI_LLM_Result result = abi_llm_complete_stream(settings, documentText, on_stream_delta, nullptr);
 	secure_wipe(settings.apiKey);
 	if (abi_llm_stop_requested.load())
 	{
@@ -1417,10 +1538,16 @@ bool llm_configure(AV_View *, EV_EditMethodCallData *)
 	}
 	if (settings.provider != previous.provider)
 	{
+		ABI_LLM_Settings savedProfile = load_settings(settings.provider);
 		if (settings.endpoint == previous.endpoint)
-			settings.endpoint.clear();
+			settings.endpoint = savedProfile.endpoint;
 		if (settings.model == previous.model)
-			settings.model.clear();
+			settings.model = savedProfile.model;
+		if (settings.apiKey == previous.apiKey && !savedProfile.apiKey.empty())
+			settings.apiKey = savedProfile.apiKey;
+		if (settings.prompt == previous.prompt && !savedProfile.prompt.empty())
+			settings.prompt = savedProfile.prompt;
+		secure_wipe(savedProfile.apiKey);
 	}
 	abi_llm_apply_defaults(settings);
 	const bool storedSecurely = save_settings(settings);
@@ -1540,6 +1667,72 @@ bool llm_ask(AV_View * view, EV_EditMethodCallData *)
 	return ok;
 }
 
+bool llm_quick_action(AV_View * view, const char * enPrompt, const char * frPrompt)
+{
+	XAP_Frame * frame = XAP_App::getApp()->getLastFocussedFrame();
+	FV_View * document = static_cast<FV_View *>(view ? view : (frame ? frame->getCurrentView() : nullptr));
+	if (!document || !frame)
+		return false;
+	if (g_busy.load())
+	{
+		tell(frame, tr_utf8("A request is already in progress.", "Une requ\xc3\xaate est d\xc3\xa9j\xc3\xa0 en cours."));
+		return true;
+	}
+	bool fromSelection = false;
+	bool truncated = false;
+	const std::string contextText = extract_context_text(document, fromSelection, truncated);
+	if (contextText.empty())
+	{
+		tell(frame, tr_utf8("Select text or write content in the document first.",
+							"S\xc3\xa9lectionnez du texte ou saisissez du contenu dans le document."));
+		return true;
+	}
+	ABI_LLM_Settings settings = load_settings();
+	std::string payload = tr_utf8("Request:\n", "Demande:\n");
+	payload += tr_utf8(enPrompt, frPrompt);
+	payload += fromSelection
+		? tr_utf8("\n\nSelected text:\n", "\n\nTexte s\xc3\xa9lectionn\xc3\xa9:\n")
+		: tr_utf8("\n\nDocument:\n", "\n\nDocument:\n");
+	payload += contextText;
+	if (truncated)
+		payload += tr_utf8("\n[... truncated to 64 KB ...]", "\n[... tronqu\xc3\xa9 \xc3\xa0 64 Ko ...]");
+	const bool ok = start_request(document, frame, settings, payload);
+	secure_wipe(settings.apiKey);
+	return ok;
+}
+
+bool llm_quick_proofread(AV_View * view, EV_EditMethodCallData *)
+{
+	return llm_quick_action(
+		view,
+		"Proofread and fix spelling, grammar, and style while keeping the original meaning.",
+		"Corrige l'orthographe, la grammaire et am\xc3\xa9liore le style tout en conservant le sens d'origine.");
+}
+
+bool llm_quick_summarize(AV_View * view, EV_EditMethodCallData *)
+{
+	return llm_quick_action(
+		view,
+		"Write a concise, clear summary of the following text.",
+		"R\xc3\xa9""dige un r\xc3\xa9sum\xc3\xa9 clair et concis du texte suivant.");
+}
+
+bool llm_quick_translate(AV_View * view, EV_EditMethodCallData *)
+{
+	return llm_quick_action(
+		view,
+		"Translate the following text into French if it is in English, or into English if it is in French.",
+		"Traduis le texte suivant en anglais s'il est en fran\xc3\xa7""ais, ou en fran\xc3\xa7""ais s'il est en anglais.");
+}
+
+bool llm_quick_rephrase(AV_View * view, EV_EditMethodCallData *)
+{
+	return llm_quick_action(
+		view,
+		"Rephrase the following text to make it clearer, more natural, and better structured.",
+		"Reformule le texte suivant pour le rendre plus clair, plus fluide et mieux structur\xc3\xa9.");
+}
+
 void remove_method(const char * name)
 {
 	EV_EditMethodContainer * methods = XAP_App::getApp()->getEditMethodContainer();
@@ -1556,11 +1749,20 @@ void add_to_menus()
 	EV_EditMethodContainer * methods = app->getEditMethodContainer();
 	methods->addEditMethod(new EV_EditMethod(CONFIG_METHOD, llm_configure, 0, ""));
 	methods->addEditMethod(new EV_EditMethod(ASK_METHOD, llm_ask, 0, ""));
+	methods->addEditMethod(new EV_EditMethod(PROOFREAD_METHOD, llm_quick_proofread, 0, ""));
+	methods->addEditMethod(new EV_EditMethod(SUMMARIZE_METHOD, llm_quick_summarize, 0, ""));
+	methods->addEditMethod(new EV_EditMethod(TRANSLATE_METHOD, llm_quick_translate, 0, ""));
+	methods->addEditMethod(new EV_EditMethod(REPHRASE_METHOD, llm_quick_rephrase, 0, ""));
 
 #ifndef TOOLKIT_COCOA
 	XAP_Menu_Factory * factory = app->getMenuFactory();
 	g_registered_menu_label = tr_utf8(MENU_LABEL_EN, MENU_LABEL_FR);
 	g_registered_ask_menu_label = tr_utf8(MENU_ASK_LABEL_EN, MENU_ASK_LABEL_FR);
+	g_registered_proofread_label = tr_utf8("LLM: Proofread Selection", "LLM : Corriger l'orthographe et le style");
+	g_registered_summarize_label = tr_utf8("LLM: Summarize Selection", "LLM : R\xc3\xa9sumer");
+	g_registered_translate_label = tr_utf8("LLM: Translate (FR <-> EN)", "LLM : Traduire (FR <-> EN)");
+	g_registered_rephrase_label = tr_utf8("LLM: Rephrase Selection", "LLM : Reformuler");
+
 	XAP_Menu_Id identifier = factory->addNewMenuAfter("Main", nullptr, "&Word Count", EV_MLF_Normal);
 	factory->addNewLabel(nullptr, identifier, g_registered_menu_label, tr_utf8(MENU_TOOLTIP_EN, MENU_TOOLTIP_FR));
 	EV_Menu_Action * configure = new EV_Menu_Action(
@@ -1574,6 +1776,22 @@ void add_to_menus()
 		askId, 0, 1, 0, 0, ASK_METHOD, nullptr, nullptr);
 	askAction->setIconName("Menu_AbiWord_Help");
 	app->getMenuActionSet()->addAction(askAction);
+
+	auto addQuickItem = [&](const char * afterLabel, const char * label, const char * tip, const char * method) {
+		XAP_Menu_Id qid = factory->addNewMenuAfter("Main", nullptr, afterLabel, EV_MLF_Normal);
+		factory->addNewLabel(nullptr, qid, label, tip);
+		EV_Menu_Action * act = new EV_Menu_Action(qid, 0, 1, 0, 0, method, nullptr, nullptr);
+		act->setIconName("Menu_AbiWord_Help");
+		app->getMenuActionSet()->addAction(act);
+	};
+	addQuickItem(g_registered_ask_menu_label, g_registered_proofread_label,
+				 tr_utf8("Proofread spelling and style", "Corriger l'orthographe et le style"), PROOFREAD_METHOD);
+	addQuickItem(g_registered_proofread_label, g_registered_summarize_label,
+				 tr_utf8("Summarize selection or document", "R\xc3\xa9sumer la s\xc3\xa9lection ou le document"), SUMMARIZE_METHOD);
+	addQuickItem(g_registered_summarize_label, g_registered_translate_label,
+				 tr_utf8("Translate between French and English", "Traduire entre fran\xc3\xa7""ais et anglais"), TRANSLATE_METHOD);
+	addQuickItem(g_registered_translate_label, g_registered_rephrase_label,
+				 tr_utf8("Rephrase clearly", "Reformuler plus clairement"), REPHRASE_METHOD);
 #endif
 
 	app->getToolbarFactory()->addIconAfter(STANDARD_TOOLBAR, AP_TOOLBAR_ID_LLM, AP_TOOLBAR_ID_ZOOM);
@@ -1598,11 +1816,27 @@ void remove_from_menus()
 {
 	remove_method(CONFIG_METHOD);
 	remove_method(ASK_METHOD);
+	remove_method(PROOFREAD_METHOD);
+	remove_method(SUMMARIZE_METHOD);
+	remove_method(TRANSLATE_METHOD);
+	remove_method(REPHRASE_METHOD);
 	XAP_App * app = XAP_App::getApp();
 #ifdef TOOLKIT_COCOA
 	abi_llm_cocoa_remove_menus();
 #else
 	XAP_Menu_Factory * factory = app->getMenuFactory();
+	if (g_registered_rephrase_label)
+		factory->removeMenuItem("Main", nullptr, g_registered_rephrase_label);
+	g_registered_rephrase_label = nullptr;
+	if (g_registered_translate_label)
+		factory->removeMenuItem("Main", nullptr, g_registered_translate_label);
+	g_registered_translate_label = nullptr;
+	if (g_registered_summarize_label)
+		factory->removeMenuItem("Main", nullptr, g_registered_summarize_label);
+	g_registered_summarize_label = nullptr;
+	if (g_registered_proofread_label)
+		factory->removeMenuItem("Main", nullptr, g_registered_proofread_label);
+	g_registered_proofread_label = nullptr;
 	if (g_registered_ask_menu_label)
 		factory->removeMenuItem("Main", nullptr, g_registered_ask_menu_label);
 	g_registered_ask_menu_label = nullptr;

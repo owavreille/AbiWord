@@ -575,8 +575,6 @@ UT_Error IE_Exp_EPUB::EPUB3_writeStructure()
     indexPath += "index.xhtml";
 
     // Exporting document to XHTML using HTML export plugin 
-    char *szIndexPath = (char*) g_malloc(strlen(indexPath.c_str()) + 1);
-    strcpy(szIndexPath, indexPath.c_str());
     IE_Exp_HTML_WriterFactory *pWriterFactory = new IE_Exp_EPUB_EPUB3WriterFactory();
     m_pHmtlExporter = new IE_Exp_HTML(getDoc());
     m_pHmtlExporter->setWriterFactory(pWriterFactory);
@@ -586,8 +584,7 @@ UT_Error IE_Exp_EPUB::EPUB3_writeStructure()
     
     m_pHmtlExporter->set_SplitDocument(m_exp_opt.bSplitDocument);
     m_pHmtlExporter->set_MathMLRenderPNG(m_exp_opt.bRenderMathMLToPNG);
-    m_pHmtlExporter->writeFile(szIndexPath);
-    g_free(szIndexPath);
+    m_pHmtlExporter->writeFile(indexPath.c_str());
     DELETEP(pWriterFactory);
     return UT_OK;
 }

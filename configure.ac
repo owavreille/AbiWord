@@ -62,14 +62,6 @@ AC_ARG_ENABLE([embedded],
 	abi_cv_embedded_target="no"
 ])
 
-AC_ARG_ENABLE([qt],
-	[AS_HELP_STRING([--enable-qt], [Build using Qt4])],
-[
-	abi_cv_qt="yes"
-],
-[
-	abi_cv_qt="no"
-])
 
 #
 # setting the deps requirement is done further down
@@ -81,12 +73,7 @@ glib_req='glib-2.0 >= 2.74.0 gthread-2.0 >= 2.74.0 gobject-2.0 >= 2.74.0'
 gsf_req='libgsf-1 >= 1.14.26'
 wv_req='wv-1.0 >= 1.2.0'
 
-dnl Do NOT get goffice on Qt
-dnl It will link Gtk+ 3 but Qt will dlopen Gtk+ 2
-dnl This cause kaboom.
-if test "x$abi_cv_qt" = "xno"; then
 goffice_req='libgoffice-0.10 >= 0.10.12'
-fi
 
 xslt_req='libxslt'
 xp_pkgs="
@@ -121,8 +108,6 @@ gtk_pkgs="
   ${goffice_req}
 "
 
-# qt5 deps
-qt_pkgs="Qt5Gui Qt5Widgets   ${cairo_req}"
 
 # cocoa deps
 cocoa_pkgs="gmodule-2.0"
@@ -167,11 +152,7 @@ case ${host_os} in
     ;;
   *)
     PLATFORM="unix"
-    if test "x$abi_cv_qt" = "xyes"; then
-      TOOLKIT="qt"
-    else
-      TOOLKIT="gtk"
-    fi
+    TOOLKIT="gtk"
     ;;
 esac
 AC_MSG_RESULT([$PLATFORM / $TOOLKIT])
@@ -460,9 +441,6 @@ AC_ARG_WITH([champlain],
 	[AS_HELP_STRING([--with-champlain], [use champlain to display maps])],
 	,[with_champlain="check"])
 
-if test "$TOOLKIT" = "qt"; then
-    with_champlain=no
-fi
 
 if test "x$with_champlain" != "xno"; then
     PKG_CHECK_MODULES(CHAMPLAIN, [ $champlain_req ],,
@@ -678,8 +656,6 @@ elif test "$TOOLKIT" = "cocoa"; then
 	deps_pkgs="$deps_pkgs $cocoa_pkgs"
 	SYSTEM_CFLAGS="-mmacosx-version-min=14.0 -Wdeprecated-declarations $PNG_CFLAGS"
 	SYSTEM_LIBS="-framework Cocoa -framework CoreText -framework CoreGraphics -framework PDFKit -framework UniformTypeIdentifiers $PNG_LIBS -lz -ljpeg"
-elif test "$TOOLKIT" = "qt"; then
-        deps_pkgs="$deps_pkgs $qt_pkgs"
 else
 	SYSTEM_CFLAGS=$PNG_CFLAGS
 	SYSTEM_LIBS="$PNG_LIBS -ljpeg"
@@ -693,18 +669,12 @@ if test "$TOOLKIT" = "gtk"; then
 fi
 
 dnl make that for all.
-if test "$TOOLKIT" = "gtk" -o "$TOOLKIT" = "qt" -o "$TOOLKIT" = "win"; then
+if test "$TOOLKIT" = "gtk" -o "$TOOLKIT" = "win"; then
 	dnl move away
 	AC_DEFINE([WITH_CAIRO], [1], [Using Cairo])
 	WITH_CAIRO=1
 fi
 AM_CONDITIONAL([WITH_CAIRO], test "$WITH_CAIRO" = "1")
-
-MOC=moc
-if test "$TOOLKIT" = qt; then
-   MOC=`pkg-config Qt5 --variable=moc`
-fi
-AC_SUBST([MOC])
 
 AC_SUBST([DEPS_CFLAGS])
 
@@ -806,7 +776,6 @@ fi
 # maybe just switch on TOOLKIT instead of the fancy TARGET defines
 AM_CONDITIONAL([TOOLKIT_COCOA], test "$TOOLKIT" = "cocoa")
 AM_CONDITIONAL([TOOLKIT_GTK], test "$TOOLKIT" = "gtk")
-AM_CONDITIONAL([TOOLKIT_QT], test "$TOOLKIT" = "qt")
 AM_CONDITIONAL([TOOLKIT_WIN], test "$TOOLKIT" = "win")
 
 AM_CONDITIONAL([PLATFORM_UNIX], test "$PLATFORM" = "unix")
@@ -838,22 +807,13 @@ elif test "$TOOLKIT" = "cocoa"; then
 elif test "$TOOLKIT" = "gtk"; then
 	AC_DEFINE([TOOLKIT_GTK], [1], [Build gtk+ user interface])
 	AC_DEFINE([TOOLKIT_GTK_ALL], [1], [Build gtk+ user interface])
-dnl We have no reason to mess with that.
-dnl	# build static binary by default
-dnl	if test "$enable_shared" = "no" && \
-dnl	   test "$enable_static" = "no"; then 
-dnl		enable_shared="no"
-dnl		enable_static="yes"
-dnl	fi
-elif test "$TOOLKIT" = "qt"; then
-     AC_DEFINE([TOOLKIT_QT], [1], [Build using Qt5])
 fi
 AM_CONDITIONAL([ENABLE_DYNAMIC], test "$enable_shared" = "yes")
 AM_CONDITIONAL([ENABLE_STATIC], test "$enable_static" = "yes")
 
 PKG_CHECK_MODULES(PLUGIN,[$glib_req])
 PLUGIN_CFLAGS="$PLUGIN_CFLAGS "'${WP_CPPFLAGS} -DABI_DLL'
-if test "$TOOLKIT" = "gtk"  || test "$TOOLKIT" = "qt" && 
+if test "$TOOLKIT" = "gtk" &&
    test "$enable_shared" = "yes"; then
 	# link plugins to work around gcc visibility issue with 
 	# derived classes in dlopened modules

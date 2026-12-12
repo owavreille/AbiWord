@@ -317,6 +317,10 @@ static void invoke_method(const char * name)
 @interface AbiLLMMenuTarget : NSObject
 - (void)configure:(id)sender;
 - (void)ask:(id)sender;
+- (void)quickProofread:(id)sender;
+- (void)quickSummarize:(id)sender;
+- (void)quickTranslate:(id)sender;
+- (void)quickRephrase:(id)sender;
 @end
 
 @implementation AbiLLMMenuTarget
@@ -337,6 +341,38 @@ static void invoke_method(const char * name)
 	});
 }
 
+- (void)quickProofread:(id)sender
+{
+	(void)sender;
+	dispatch_async(dispatch_get_main_queue(), ^{
+		invoke_method("llmQuickProofread");
+	});
+}
+
+- (void)quickSummarize:(id)sender
+{
+	(void)sender;
+	dispatch_async(dispatch_get_main_queue(), ^{
+		invoke_method("llmQuickSummarize");
+	});
+}
+
+- (void)quickTranslate:(id)sender
+{
+	(void)sender;
+	dispatch_async(dispatch_get_main_queue(), ^{
+		invoke_method("llmQuickTranslate");
+	});
+}
+
+- (void)quickRephrase:(id)sender
+{
+	(void)sender;
+	dispatch_async(dispatch_get_main_queue(), ^{
+		invoke_method("llmQuickRephrase");
+	});
+}
+
 - (BOOL)validateMenuItem:(NSMenuItem *)menuItem
 {
 	(void)menuItem;
@@ -349,6 +385,10 @@ static void invoke_method(const char * name)
 static AbiLLMMenuTarget * s_menuTarget = nil;
 static NSMenuItem * s_configureItem = nil;
 static NSMenuItem * s_askItem = nil;
+static NSMenuItem * s_proofreadItem = nil;
+static NSMenuItem * s_summarizeItem = nil;
+static NSMenuItem * s_translateItem = nil;
+static NSMenuItem * s_rephraseItem = nil;
 
 static NSMenuItem * menuItem(NSString * title, NSString * tip, SEL action)
 {
@@ -374,29 +414,62 @@ void abi_llm_cocoa_install_menus()
 		tr("Ask LLM Assistant...", "Demander à l'assistant LLM..."),
 		tr("Send a request to the LLM assistant", "Envoyer une demande à l'assistant LLM"),
 		@selector(ask:));
+	s_proofreadItem = menuItem(
+		tr("LLM: Proofread Selection", "LLM : Corriger l'orthographe et le style"),
+		tr("Proofread and improve spelling and style of the selection", "Corriger l'orthographe et améliorer le style de la sélection"),
+		@selector(quickProofread:));
+	s_summarizeItem = menuItem(
+		tr("LLM: Summarize Selection", "LLM : Résumer"),
+		tr("Summarize the selected text or document", "Résumer la sélection ou le document"),
+		@selector(quickSummarize:));
+	s_translateItem = menuItem(
+		tr("LLM: Translate (FR <-> EN)", "LLM : Traduire (FR <-> EN)"),
+		tr("Translate the selected text between French and English", "Traduire la sélection entre le français et l'anglais"),
+		@selector(quickTranslate:));
+	s_rephraseItem = menuItem(
+		tr("LLM: Rephrase Selection", "LLM : Reformuler"),
+		tr("Rephrase the selected text more clearly", "Reformuler la sélection plus clairement"),
+		@selector(quickRephrase:));
 	[controller appendPluginMenuItem:s_configureItem];
 	[controller appendPluginMenuItem:s_askItem];
+	[controller appendPluginMenuItem:s_proofreadItem];
+	[controller appendPluginMenuItem:s_summarizeItem];
+	[controller appendPluginMenuItem:s_translateItem];
+	[controller appendPluginMenuItem:s_rephraseItem];
 }
 
 void abi_llm_cocoa_remove_menus()
 {
 	XAP_CocoaAppController * controller = (XAP_CocoaAppController *)[NSApp delegate];
+	if (controller && s_rephraseItem)
+		[controller removePluginMenuItem:s_rephraseItem];
+	if (controller && s_translateItem)
+		[controller removePluginMenuItem:s_translateItem];
+	if (controller && s_summarizeItem)
+		[controller removePluginMenuItem:s_summarizeItem];
+	if (controller && s_proofreadItem)
+		[controller removePluginMenuItem:s_proofreadItem];
 	if (controller && s_askItem)
 		[controller removePluginMenuItem:s_askItem];
 	if (controller && s_configureItem)
 		[controller removePluginMenuItem:s_configureItem];
+	s_rephraseItem = nil;
+	s_translateItem = nil;
+	s_summarizeItem = nil;
+	s_proofreadItem = nil;
 	s_askItem = nil;
 	s_configureItem = nil;
 	s_menuTarget = nil;
 }
 
-bool abi_llm_cocoa_lookup_key(std::string & out)
+bool abi_llm_cocoa_lookup_key(const std::string & account, std::string & out)
 {
 	out.clear();
+	NSString * acct = [NSString stringWithUTF8String:(account.empty() ? "ApiKey" : account.c_str())];
 	NSDictionary * query = @{
 		(__bridge id)kSecClass : (__bridge id)kSecClassGenericPassword,
 		(__bridge id)kSecAttrService : @"com.abisource.AbiWord.LLM",
-		(__bridge id)kSecAttrAccount : @"ApiKey",
+		(__bridge id)kSecAttrAccount : acct ?: @"ApiKey",
 		(__bridge id)kSecReturnData : @YES,
 		(__bridge id)kSecMatchLimit : (__bridge id)kSecMatchLimitOne,
 	};
@@ -411,12 +484,13 @@ bool abi_llm_cocoa_lookup_key(std::string & out)
 	return true;
 }
 
-bool abi_llm_cocoa_store_key(const std::string & plain)
+bool abi_llm_cocoa_store_key(const std::string & account, const std::string & plain)
 {
+	NSString * acct = [NSString stringWithUTF8String:(account.empty() ? "ApiKey" : account.c_str())];
 	NSDictionary * query = @{
 		(__bridge id)kSecClass : (__bridge id)kSecClassGenericPassword,
 		(__bridge id)kSecAttrService : @"com.abisource.AbiWord.LLM",
-		(__bridge id)kSecAttrAccount : @"ApiKey",
+		(__bridge id)kSecAttrAccount : acct ?: @"ApiKey",
 	};
 	if (plain.empty())
 	{

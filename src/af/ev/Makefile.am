@@ -92,30 +92,6 @@ libev_la_SOURCES += \
 	win/ev_Win32Toolbar_ViewListener.h
 endif
 
-if TOOLKIT_QT
-include ${top_srcdir}/moc.mk
-
-$(libqt_la_OBJECTS) : \
-	moc_ev_QtMenuSlot.cpp \
-	$(NULL)
-
-libev_la_SOURCES += \
-	qt/ev_QtKeyboard.cpp \
-	qt/ev_QtKeyboard.h \
-	qt/ev_QtMouse.cpp \
-	qt/ev_QtMouse.h \
-	qt/ev_QtMenu.cpp \
-	qt/ev_QtMenu.h \
-	qt/ev_QtMenuBar.cpp \
-	qt/ev_QtMenuBar.h \
-	qt/ev_QtToolbar.cpp \
-	qt/ev_QtToolbar.h \
-	qt/ev_QtMenuSlot.cpp \
-	qt/ev_QtMenuSlot.h \
-	$(NULL)
-
-endif
-
 cocoa/ev_CocoaToolbar.lo: AM_CXXFLAGS += -fobjc-arc
 
 cocoa/ev_CocoaKeyboard.lo: AM_CXXFLAGS += -fobjc-arc

@@ -38,11 +38,6 @@ libabiword_cpp += wp/main/gtk/libabiword.cpp
 main_cpp = wp/main/gtk/UnixMain.cpp
 endif
 
-if TOOLKIT_QT
-libabiword_cpp += wp/main/qt/libabiwordQt.cpp
-main_cpp = wp/main/qt/QtMain.cpp
-endif
-
 if TOOLKIT_WIN
 main_cpp = wp/main/win/Win32Main.cpp
 opt_libs += Win32Resources.lo

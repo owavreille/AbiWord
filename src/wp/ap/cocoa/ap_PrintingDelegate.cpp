@@ -20,6 +20,7 @@
 #include "ut_types.h"
 #include "gr_DrawArgs.h"
 #include "fp_PageSize.h"
+#include "fp_Page.h"
 #include "fl_DocLayout.h"
 #include "fv_View.h"
 #include "ap_PrintingDelegate.h"
@@ -34,10 +35,15 @@ void s_printPage(PD_Document */*doc*/,  GR_Graphics *pGraphics,
 	memset(&da, 0, sizeof(da));
 	da.pG = pGraphics;
 
-	fp_PageSize ps = pPrintView->getPageSize();	  
+	FL_DocLayout * pLayout = pPrintView ? pPrintView->getLayout() : nullptr;
+	fp_Page * pPage = (pLayout && nPage >= 1) ? pLayout->getNthPage(nPage - 1) : nullptr;
+	const fp_PageSize ps = pPage ? pPage->getPageSize() : pPrintView->getPageSize();
+	const UT_sint32 pageWidth = pPage ? pPage->getWidth() : iWidth;
+	const UT_sint32 pageHeight = pPage ? pPage->getHeight() : iHeight;
 
-	pGraphics->m_iRasterPosition = (nPage-1)*iHeight;
-	pGraphics->startPage(pDocName, nPage, ps.isPortrait(), iWidth, iHeight);
+	pGraphics->setPortrait(ps.isPortrait());
+	pGraphics->m_iRasterPosition = (nPage - 1) * pageHeight;
+	pGraphics->startPage(pDocName, nPage, ps.isPortrait(), pageWidth, pageHeight);
 	pPrintView->drawPage(nPage-1, &da);
 }
 

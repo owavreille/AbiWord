@@ -8755,6 +8755,26 @@ bool s_actuallyPrint(PD_Document *doc,  GR_Graphics *pGraphics,
 	  XAP_Frame * pFrame = XAP_App::getApp()->getLastFocussedFrame ();
 	  bool keepPrinting = true;
 
+	  FL_DocLayout * pPrintLayout = pPrintView->getLayout();
+	  auto startPageForIndex = [&](UT_uint32 pageNum) -> bool {
+		  bool pageOrient = orient;
+		  UT_sint32 pageWidth = iWidth;
+		  UT_sint32 pageHeight = iHeight;
+		  if (pPrintLayout && pageNum >= 1)
+		  {
+			  fp_Page * pPage = pPrintLayout->getNthPage(static_cast<int>(pageNum - 1));
+			  if (pPage)
+			  {
+				  pageOrient = pPage->getPageSize().isPortrait();
+				  pageWidth = pPage->getWidth();
+				  pageHeight = pPage->getHeight();
+			  }
+		  }
+		  pGraphics->setPortrait(pageOrient);
+		  pGraphics->m_iRasterPosition = static_cast<UT_sint32>(pageNum - 1) * pageHeight;
+		  return pGraphics->startPage(pDocName, pageNum, pageOrient, pageWidth, pageHeight);
+	  };
+
 		if (bCollate)
 		{
 			for (j=1; keepPrinting && (j <= nCopies); j++)
@@ -8773,11 +8793,7 @@ bool s_actuallyPrint(PD_Document *doc,  GR_Graphics *pGraphics,
 								pFrame->nullUpdate();
 							}
 
-							// NB we will need a better way to calc
-							// pGraphics->m_iRasterPosition when
-							// iHeight is allowed to vary page to page
-							pGraphics->m_iRasterPosition = (k-1)*iHeight;
-							if (!pGraphics->startPage(pDocName, k, orient, iWidth, iHeight))
+							if (!startPageForIndex(k))
 							{
 								keepPrinting = false;
 								break;
@@ -8805,11 +8821,7 @@ bool s_actuallyPrint(PD_Document *doc,  GR_Graphics *pGraphics,
 								pFrame->nullUpdate();
 							}
 
-							// NB we will need a better way to calc
-							// pGraphics->m_iRasterPosition when
-							// iHeight is allowed to vary page to page
-							pGraphics->m_iRasterPosition = (k-1)*iHeight;
-							if (!pGraphics->startPage(pDocName, k, orient, iWidth, iHeight))
+							if (!startPageForIndex(k))
 							{
 								keepPrinting = false;
 								break;
@@ -9001,13 +9013,15 @@ UT_return_val_if_fail(pDialog, false);
 		UT_uint32 nCopies = pDialog->getNrCopies();
 		bool bCollate = pDialog->getCollate();
 
-		// TODO these are here temporarily to make printing work.  We'll fix the hack later.
-		// BUGBUG assumes all pages are same size and orientation
-		// Must use the layout create with printer graphics here, because the screen
-		// layout adds screen margins to the width and height
+		// Fallback page dimensions; s_actuallyPrint queries each fp_Page's
+		// individual size and orientation so mixed portrait/landscape
+		// sections print with their own page geometry.
 		const UT_sint32 nLayoutPages = pDocLayout->countPages();
-		UT_sint32 iWidth = pDocLayout->getWidth();
-		UT_sint32 iHeight = (nLayoutPages > 0) ? (pDocLayout->getHeight() / nLayoutPages) : pDocLayout->getHeight();
+		fp_Page * pFirstPage = (nLayoutPages > 0) ? pDocLayout->getNthPage(0) : nullptr;
+		UT_sint32 iWidth = pFirstPage ? pFirstPage->getWidth() : pDocLayout->getWidth();
+		UT_sint32 iHeight = pFirstPage
+			? pFirstPage->getHeight()
+			: ((nLayoutPages > 0) ? (pDocLayout->getHeight() / nLayoutPages) : pDocLayout->getHeight());
 
 		const char *pDocName = ((!doc->getFilename().empty()) ? doc->getFilename().c_str() : pFrame->getNonDecoratedTitle());
 		s_actuallyPrint(doc, pGraphics, pPrintView, pDocName, nCopies, bCollate,

@@ -44,6 +44,7 @@ public:
 	virtual void		releasePrinterGraphicsContext(GR_Graphics *) override;
 	void                    setupPrint(void);
 	void                    BeginPrint(GtkPrintContext * context);
+	void                    RequestPageSetup(GtkPrintContext * context, gint iPage, GtkPageSetup * setup);
 	void                    PrintPage(gint iPage);
 	virtual	void            setPreview(bool b) override;
 	virtual void            PrintDirectly(XAP_Frame * pFrame, const char * szFilename, const char * szPrinter) override;

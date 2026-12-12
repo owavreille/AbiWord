@@ -599,6 +599,8 @@ std::string default_endpoint(const ABI_LLM_Settings & settings)
 	const std::string provider = provider_key(settings.provider);
 	if (provider == "openai")
 		return "https://api.openai.com/v1/chat/completions";
+	if (provider == "mistral")
+		return "https://api.mistral.ai/v1/chat/completions";
 	if (provider == "anthropic")
 		return "https://api.anthropic.com/v1/messages";
 	if (provider == "gemini")
@@ -611,7 +613,7 @@ std::string default_endpoint(const ABI_LLM_Settings & settings)
 	return "http://127.0.0.1:11434/v1/chat/completions";
 }
 
-std::string request_body(const ABI_LLM_Settings & settings, const std::string & user)
+std::string request_body(const ABI_LLM_Settings & settings, const std::string & user, bool stream)
 {
 	const std::string provider = provider_key(settings.provider);
 	const std::string model = json_escape(settings.model);
@@ -619,11 +621,16 @@ std::string request_body(const ABI_LLM_Settings & settings, const std::string & 
 	const std::string system = json_escape(
 		"You are a writing assistant in AbiWord. "
 		"Reply in the same language as the user's request, returning only the text to insert into the document.");
+	const char * streamFlag = stream ? "true" : "false";
 	if (provider == "anthropic")
 	{
-		return std::string("{\"model\":\"") + model
-			+ "\",\"max_tokens\":4096,\"system\":\"" + system
+		std::string body = std::string("{\"model\":\"") + model
+			+ "\",\"max_tokens\":4096";
+		if (stream)
+			body += ",\"stream\":true";
+		body += ",\"system\":\"" + system
 			+ "\",\"messages\":[{\"role\":\"user\",\"content\":\"" + content + "\"}]}";
+		return body;
 	}
 	if (provider == "gemini")
 	{
@@ -631,7 +638,7 @@ std::string request_body(const ABI_LLM_Settings & settings, const std::string & 
 			+ "\"}]},\"contents\":[{\"parts\":[{\"text\":\"" + content + "\"}]}]}";
 	}
 	return std::string("{\"model\":\"") + model
-		+ "\",\"stream\":false,\"messages\":[{\"role\":\"system\",\"content\":\"" + system
+		+ "\",\"stream\":" + streamFlag + ",\"messages\":[{\"role\":\"system\",\"content\":\"" + system
 		+ "\"},{\"role\":\"user\",\"content\":\"" + content + "\"}]}";
 }
 
@@ -640,6 +647,63 @@ struct WriteBuffer
 	std::string * out;
 	bool tooLarge;
 };
+
+struct StreamState
+{
+	std::string raw;
+	std::string lineBuf;
+	std::string accumulated;
+	bool sawSSE;
+	bool tooLarge;
+	ABI_LLM_StreamCallback onDelta;
+	void * userdata;
+};
+
+void process_sse_line(StreamState & st, const std::string & line)
+{
+	std::string trimmed = line;
+	if (!trimmed.empty() && trimmed.back() == '\r')
+		trimmed.pop_back();
+	if (trimmed.compare(0, 5, "data:") != 0)
+		return;
+	st.sawSSE = true;
+	std::size_t pos = 5;
+	while (pos < trimmed.size() && trimmed[pos] == ' ')
+		++pos;
+	const std::string payload = trimmed.substr(pos);
+	if (payload.empty() || payload == "[DONE]")
+		return;
+	const std::string delta = abi_llm_extract_sse_delta(payload);
+	if (!delta.empty())
+	{
+		st.accumulated += delta;
+		if (st.onDelta)
+			st.onDelta(delta, st.userdata);
+	}
+}
+
+size_t curl_write_stream(char * ptr, size_t size, size_t nmemb, void * userdata)
+{
+	const size_t bytes = size * nmemb;
+	auto * st = static_cast<StreamState *>(userdata);
+	const size_t kMaxResponseBytes = 4 * 1024 * 1024;
+	if (!st || bytes > kMaxResponseBytes || st->raw.size() > kMaxResponseBytes - bytes)
+	{
+		if (st)
+			st->tooLarge = true;
+		return 0;
+	}
+	st->raw.append(ptr, bytes);
+	st->lineBuf.append(ptr, bytes);
+	std::size_t nl = std::string::npos;
+	while ((nl = st->lineBuf.find('\n')) != std::string::npos)
+	{
+		const std::string line = st->lineBuf.substr(0, nl);
+		st->lineBuf.erase(0, nl + 1);
+		process_sse_line(*st, line);
+	}
+	return bytes;
+}
 
 size_t curl_write(char * ptr, size_t size, size_t nmemb, void * userdata)
 {
@@ -702,6 +766,8 @@ void abi_llm_apply_defaults(ABI_LLM_Settings & settings)
 		const std::string provider = provider_key(settings.provider);
 		if (provider == "openai")
 			settings.model = "gpt-4o-mini";
+		else if (provider == "mistral")
+			settings.model = "mistral-small-latest";
 		else if (provider == "anthropic")
 			settings.model = "claude-3-5-haiku-latest";
 		else if (provider == "gemini")
@@ -745,7 +811,101 @@ std::string abi_llm_request_json(const ABI_LLM_Settings & incoming, const std::s
 		user += documentText;
 	}
 	secure_wipe(settings.apiKey);
-	return request_body(settings, user);
+	return request_body(settings, user, false);
+}
+
+std::string abi_llm_stream_request_url(const ABI_LLM_Settings & incoming)
+{
+	std::string url = abi_llm_request_url(incoming);
+	const std::string provider = provider_key(incoming.provider);
+	if (provider == "gemini")
+	{
+		const std::size_t pos = url.find(":generateContent");
+		if (pos != std::string::npos)
+		{
+			url.replace(pos, std::strlen(":generateContent"), ":streamGenerateContent");
+			if (url.find("alt=sse") == std::string::npos)
+				url += (url.find('?') == std::string::npos) ? "?alt=sse" : "&alt=sse";
+		}
+	}
+	return url;
+}
+
+std::string abi_llm_stream_request_json(const ABI_LLM_Settings & incoming, const std::string & documentText)
+{
+	ABI_LLM_Settings settings = incoming;
+	abi_llm_apply_defaults(settings);
+	std::string user = settings.prompt;
+	if (!documentText.empty())
+	{
+		user += "\n\n";
+		user += documentText;
+	}
+	secure_wipe(settings.apiKey);
+	return request_body(settings, user, true);
+}
+
+std::string abi_llm_extract_sse_delta(const std::string & jsonPayload)
+{
+	JsonValue root;
+	if (jsonPayload.empty() || !parse_json(jsonPayload, root))
+		return std::string();
+
+	// 1. OpenAI / Ollama / Mistral streaming: choices[0].delta.content
+	if (const JsonValue * choices = root.get("choices"))
+	{
+		if (const JsonValue * first = choices->at(0))
+		{
+			if (const JsonValue * delta = first->get("delta"))
+			{
+				if (const JsonValue * content = delta->get("content"))
+				{
+					if (content->type == JsonValue::String)
+						return content->str;
+				}
+			}
+		}
+	}
+
+	// 2. Anthropic streaming: delta.text (content_block_delta)
+	if (const JsonValue * delta = root.get("delta"))
+	{
+		if (const JsonValue * text = delta->get("text"))
+		{
+			if (text->type == JsonValue::String)
+				return text->str;
+		}
+	}
+
+	// 3. Gemini streaming: candidates[0].content.parts[*].text
+	if (const JsonValue * candidates = root.get("candidates"))
+	{
+		if (const JsonValue * first = candidates->at(0))
+		{
+			if (const JsonValue * content = first->get("content"))
+			{
+				if (const JsonValue * parts = content->get("parts"))
+				{
+					if (parts->type == JsonValue::Array)
+					{
+						std::string out;
+						for (const JsonValue & part : parts->arr)
+						{
+							if (const JsonValue * t = part.get("text"))
+							{
+								if (t->type == JsonValue::String)
+									out += t->str;
+							}
+						}
+						if (!out.empty())
+							return out;
+					}
+				}
+			}
+		}
+	}
+
+	return std::string();
 }
 
 ABI_LLM_Result abi_llm_interpret(long status, const std::string & response)
@@ -910,4 +1070,140 @@ ABI_LLM_Result abi_llm_complete(const ABI_LLM_Settings & incoming, const std::st
 	}
 
 	return abi_llm_interpret(status, response);
+}
+
+ABI_LLM_Result abi_llm_complete_stream(const ABI_LLM_Settings & incoming,
+				       const std::string & documentText,
+				       ABI_LLM_StreamCallback onDelta,
+				       void * userdata)
+{
+	ABI_LLM_Result result;
+	result.ok = false;
+	ABI_LLM_Settings settings = incoming;
+	abi_llm_apply_defaults(settings);
+	settings.apiKey = sanitize_header_value(settings.apiKey);
+	const std::string provider = provider_key(settings.provider);
+	const std::string url = abi_llm_stream_request_url(settings);
+	const std::string body = abi_llm_stream_request_json(settings, documentText);
+
+	StreamState st;
+	st.sawSSE = false;
+	st.tooLarge = false;
+	st.onDelta = onDelta;
+	st.userdata = userdata;
+	char errorBuffer[CURL_ERROR_SIZE];
+	errorBuffer[0] = '\0';
+
+	CURL * curl = curl_easy_init();
+	if (!curl)
+	{
+		secure_wipe(settings.apiKey);
+		result.error = "libcurl n'a pas pu demarrer.";
+		return result;
+	}
+
+	struct curl_slist * headers = nullptr;
+	bool headersOk = append_header(headers, "Content-Type: application/json")
+		&& append_header(headers, "Accept: text/event-stream, application/json")
+		&& append_header(headers, "Expect:");
+	std::string auth;
+	std::string anthropicKey;
+	std::string geminiKey;
+	if (headersOk && provider == "anthropic")
+	{
+		headersOk = append_header(headers, "anthropic-version: 2023-06-01");
+		if (headersOk && !settings.apiKey.empty())
+		{
+			anthropicKey = "x-api-key: " + settings.apiKey;
+			headersOk = append_header(headers, anthropicKey.c_str());
+		}
+	}
+	else if (headersOk && provider == "gemini")
+	{
+		if (!settings.apiKey.empty())
+		{
+			geminiKey = "x-goog-api-key: " + settings.apiKey;
+			headersOk = append_header(headers, geminiKey.c_str());
+		}
+	}
+	else if (headersOk && !settings.apiKey.empty())
+	{
+		auth = "Authorization: Bearer " + settings.apiKey;
+		headersOk = append_header(headers, auth.c_str());
+	}
+
+	if (!headersOk)
+	{
+		curl_slist_free_all(headers);
+		curl_easy_cleanup(curl);
+		secure_wipe(auth);
+		secure_wipe(anthropicKey);
+		secure_wipe(geminiKey);
+		secure_wipe(settings.apiKey);
+		result.error = "Allocation des en-tetes HTTP impossible.";
+		return result;
+	}
+
+	curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+	curl_easy_setopt(curl, CURLOPT_POST, 1L);
+	curl_easy_setopt(curl, CURLOPT_POSTFIELDS, body.c_str());
+	curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE_LARGE, static_cast<curl_off_t>(body.size()));
+	curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
+	curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, curl_write_stream);
+	curl_easy_setopt(curl, CURLOPT_WRITEDATA, &st);
+	curl_easy_setopt(curl, CURLOPT_ERRORBUFFER, errorBuffer);
+	curl_easy_setopt(curl, CURLOPT_USERAGENT, "AbiWord-LLM");
+	curl_easy_setopt(curl, CURLOPT_TIMEOUT, 120L);
+	curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 15L);
+	curl_easy_setopt(curl, CURLOPT_LOW_SPEED_LIMIT, 1L);
+	curl_easy_setopt(curl, CURLOPT_LOW_SPEED_TIME, 60L);
+	curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+	curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 0L);
+#ifdef CURLOPT_PROTOCOLS_STR
+	curl_easy_setopt(curl, CURLOPT_PROTOCOLS_STR, "http,https");
+#elif defined(CURLOPT_PROTOCOLS)
+	curl_easy_setopt(curl, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+#endif
+#if defined(_WIN32) && defined(CURLSSLOPT_NATIVE_CA)
+	curl_easy_setopt(curl, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA);
+#endif
+	curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+	curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, curl_abort);
+	curl_easy_setopt(curl, CURLOPT_XFERINFODATA, &abi_llm_stop_requested);
+
+	const CURLcode code = curl_easy_perform(curl);
+	long status = 0;
+	curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
+	curl_slist_free_all(headers);
+	curl_easy_cleanup(curl);
+	secure_wipe(auth);
+	secure_wipe(anthropicKey);
+	secure_wipe(geminiKey);
+	secure_wipe(settings.apiKey);
+
+	if (!st.lineBuf.empty())
+		process_sse_line(st, st.lineBuf);
+
+	if (abi_llm_stop_requested)
+	{
+		result.error = "Requete interrompue.";
+		return result;
+	}
+	if (st.tooLarge)
+	{
+		result.error = "Reponse trop volumineuse (> 4 Mo).";
+		return result;
+	}
+	if (code != CURLE_OK)
+	{
+		result.error = errorBuffer[0] ? errorBuffer : curl_easy_strerror(code);
+		return result;
+	}
+	if (status >= 200 && status < 300 && st.sawSSE && !st.accumulated.empty())
+	{
+		result.ok = true;
+		result.text = st.accumulated;
+		return result;
+	}
+	return abi_llm_interpret(status, st.raw);
 }

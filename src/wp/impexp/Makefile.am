@@ -145,11 +145,6 @@ libimpexp_la_SOURCES += \
 endif
 endif
 
-if TOOLKIT_QT
-libimpexp_la_SOURCES += \
-	qt/ie_impexp_RegisterQt.cpp
-endif
-
 EXTRA_DIST = \
 	xp/t/ie_imp_memory.t.cpp \
 	xp/t/ie_formats.t.cpp \

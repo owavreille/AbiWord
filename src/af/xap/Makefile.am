@@ -465,28 +465,6 @@ curfiles = \
 	win/rightcur.cur
 endif
 
-if TOOLKIT_QT
-AM_CPPFLAGS += \
-	-I$(top_srcdir)/src/wp/ap/qt
-
-libxap_la_SOURCES += \
-	xap_QtApp.h \
-	xap_QtApp.cpp \
-	xap_QtAppImpl.cpp \
-	xap_QtAppImpl.h \
-	xap_QtDialogFactory.h \
-	xap_QtEncodingManager.cpp \
-	xap_QtEncodingManager.h \
-	xap_QtFeatures.h \
-	xap_QtFrameImpl.h \
-	xap_QtFrameImpl.cpp \
-	xap_QtModule.h \
-	xap_QtModule.cpp \
-	xap_Qt_TB_CFactory.h \
-	xap_QtDlg_FileOpenSaveAs.cpp \
-	xap_QtDlg_FileOpenSaveAs.h
-endif
-
 EXTRA_DIST = \
 	xp/xap_Prefs.t.cpp \
 	gtk/xap_UnixWidget.t.cpp \
