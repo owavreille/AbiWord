@@ -66,6 +66,14 @@ AP_UnixDialog_Tab__onDefaultTabChanged (GtkSpinButton *widget,
 }
 
 //! Event dispatcher for default tab width
+#if GTK_CHECK_VERSION(4, 0, 0)
+static void
+AP_UnixDialog_Tab__onDefaultTabFocusLeave (GtkEventControllerFocus * /*ctrl*/, gpointer data)
+{
+	AP_UnixDialog_Tab *dlg = static_cast<AP_UnixDialog_Tab*>(data);
+	dlg->onDefaultTabFocusOut ();
+}
+#else
 static gboolean
 AP_UnixDialog_Tab__onDefaultTabFocusOut (GtkWidget 	   * /*widget*/,
 										 GdkEventFocus *event,
@@ -78,6 +86,7 @@ AP_UnixDialog_Tab__onDefaultTabFocusOut (GtkWidget 	   * /*widget*/,
 
 	return FALSE;
 }
+#endif
 
 //! Event dispatcher for tab list. 
 static void
@@ -98,6 +107,14 @@ AP_UnixDialog_Tab__onPositionChanged (GtkSpinButton *widget,
 }
 
 //! Event dispatcher for position spinner.
+#if GTK_CHECK_VERSION(4, 0, 0)
+static void
+AP_UnixDialog_Tab__onPositionFocusLeave (GtkEventControllerFocus * /*ctrl*/, gpointer data)
+{
+	AP_UnixDialog_Tab *dlg = static_cast<AP_UnixDialog_Tab*>(data);
+	dlg->onPositionFocusOut ();
+}
+#else
 static gboolean
 AP_UnixDialog_Tab__onPositionFocusOut (GtkWidget 	 * /*widget*/,
 									   GdkEventFocus *event,
@@ -112,6 +129,7 @@ AP_UnixDialog_Tab__onPositionFocusOut (GtkWidget 	 * /*widget*/,
 
 	return FALSE;
 }
+#endif
 
 //! Event dispatcher for alignment popup-menu.
 static void
@@ -150,6 +168,15 @@ AP_UnixDialog_Tab__onDeleteTab (GtkButton * /*widget*/,
 }
 
 //! Callback for closing window via window manager.
+#if GTK_CHECK_VERSION(4, 0, 0)
+static gboolean
+AP_UnixDialog_Tab__onCloseRequest (GtkWindow * /*window*/, gpointer data)
+{
+	AP_UnixDialog_Tab *dlg = static_cast<AP_UnixDialog_Tab*>(data);
+	gtk_dialog_response (GTK_DIALOG (dlg->getWindow ()), GTK_RESPONSE_CLOSE);
+	return TRUE;
+}
+#else
 static gboolean
 AP_UnixDialog_Tab__onCloseWindow (GtkWidget * /*widget*/,
 								  GdkEvent  * /*event*/,
@@ -159,6 +186,7 @@ AP_UnixDialog_Tab__onCloseWindow (GtkWidget * /*widget*/,
 	gtk_dialog_response (GTK_DIALOG (dlg->getWindow ()), GTK_RESPONSE_CLOSE);
 	return TRUE;
 }
+#endif
 
 
 
@@ -229,7 +257,7 @@ void AP_UnixDialog_Tab::runModal (XAP_Frame *pFrame)
 
 	// TODO save state of expander
 
-	gtk_widget_destroy(m_wDialog); // TOPLEVEL
+	abi_gtk_widget_destroy(m_wDialog); // TOPLEVEL
 	m_wDialog = nullptr;
 }
 
@@ -366,10 +394,16 @@ AP_UnixDialog_Tab::_connectSignals (GtkBuilder *builder)
 					  G_CALLBACK (AP_UnixDialog_Tab__onDefaultTabChanged), 
 					  (gpointer)this);
 	
+#if GTK_CHECK_VERSION(4, 0, 0)
+	GtkEventController * defTabFocus = gtk_event_controller_focus_new();
+	g_signal_connect(defTabFocus, "leave", G_CALLBACK(AP_UnixDialog_Tab__onDefaultTabFocusLeave), (gpointer)this);
+	gtk_widget_add_controller(m_sbDefaultTab, defTabFocus);
+#else
 	g_signal_connect (m_sbDefaultTab, 
 					  "focus-out-event", 
 					  G_CALLBACK (AP_UnixDialog_Tab__onDefaultTabFocusOut), 
 					  (gpointer)this);
+#endif
 	
 
     m_tsSelection = gtk_tree_view_get_selection(GTK_TREE_VIEW (m_lvTabs));
@@ -384,10 +418,16 @@ AP_UnixDialog_Tab::_connectSignals (GtkBuilder *builder)
 					  G_CALLBACK (AP_UnixDialog_Tab__onPositionChanged), 
 					  (gpointer)this);
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	GtkEventController * posFocus = gtk_event_controller_focus_new();
+	g_signal_connect(posFocus, "leave", G_CALLBACK(AP_UnixDialog_Tab__onPositionFocusLeave), (gpointer)this);
+	gtk_widget_add_controller(m_sbPosition, posFocus);
+#else
 	g_signal_connect (m_sbPosition, 
 					  "focus-out-event", 
 					  G_CALLBACK (AP_UnixDialog_Tab__onPositionFocusOut), 
 					  (gpointer)this);
+#endif
 
 
     m_hSigAlignmentChanged = g_signal_connect (m_cobAlignment, 
@@ -410,10 +450,17 @@ AP_UnixDialog_Tab::_connectSignals (GtkBuilder *builder)
 					  G_CALLBACK (AP_UnixDialog_Tab__onDeleteTab), 
 					  (gpointer)this);
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+    g_signal_connect (GTK_WIDGET(gtk_builder_get_object(builder, "ap_UnixDialog_Tab")), 
+					  "close-request", 
+					  G_CALLBACK (AP_UnixDialog_Tab__onCloseRequest), 
+					  (gpointer)this);
+#else
     g_signal_connect (GTK_WIDGET(gtk_builder_get_object(builder, "ap_UnixDialog_Tab")), 
 					  "delete-event", 
 					  G_CALLBACK (AP_UnixDialog_Tab__onCloseWindow), 
 					  (gpointer)this);
+#endif
 }
 
 /*!

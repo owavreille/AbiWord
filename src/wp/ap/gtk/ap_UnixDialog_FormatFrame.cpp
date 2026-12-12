@@ -141,6 +141,35 @@ static gboolean s_remove_image(GtkWidget *widget, gpointer data)
 * Intercept clicks on the color button and show an own GtkColorSelectionDialog
 * with palette enabled.
 */
+#if GTK_CHECK_VERSION(4, 0, 0)
+static void
+AP_UnixDialog_FormatFrame__onBorderColorSet(GtkColorButton * button, gpointer data)
+{
+	AP_UnixDialog_FormatFrame * dlg = static_cast<AP_UnixDialog_FormatFrame *>(data);
+	UT_return_if_fail(button && dlg);
+	GdkRGBA rgba;
+	gtk_color_chooser_get_rgba(GTK_COLOR_CHOOSER(button), &rgba);
+	std::unique_ptr<UT_RGBColor> color(UT_UnixGdkRGBAToRGBColor(rgba));
+	if (color) {
+		dlg->setBorderColor(*color);
+		dlg->event_previewInvalidate();
+	}
+}
+
+static void
+AP_UnixDialog_FormatFrame__onBackgroundColorSet(GtkColorButton * button, gpointer data)
+{
+	AP_UnixDialog_FormatFrame * dlg = static_cast<AP_UnixDialog_FormatFrame *>(data);
+	UT_return_if_fail(button && dlg);
+	GdkRGBA rgba;
+	gtk_color_chooser_get_rgba(GTK_COLOR_CHOOSER(button), &rgba);
+	std::unique_ptr<UT_RGBColor> color(UT_UnixGdkRGBAToRGBColor(rgba));
+	if (color) {
+		dlg->setBGColor(*color);
+		dlg->event_previewInvalidate();
+	}
+}
+#else
 static gboolean 
 AP_UnixDialog_FormatFrame__onBorderColorClicked (GtkWidget 		*button,
 												 GdkEventButton *event,
@@ -198,6 +227,7 @@ AP_UnixDialog_FormatFrame__onBackgroundColorClicked (GtkWidget 		*button,
 
 	return TRUE;
 }
+#endif
 
 /*****************************************************************/
 
@@ -380,7 +410,7 @@ void AP_UnixDialog_FormatFrame::event_ApplyToChanged(void)
 void AP_UnixDialog_FormatFrame::destroy(void)
 {
 	finalize();
-	gtk_widget_destroy(m_windowMain); // TOPLEVEL
+	abi_gtk_widget_destroy(m_windowMain); // TOPLEVEL
 	m_windowMain = nullptr;
 }
 
@@ -599,6 +629,17 @@ void AP_UnixDialog_FormatFrame::_connectSignals(void)
 							G_CALLBACK(s_line_bottom),
 							reinterpret_cast<gpointer>(this));		   
 						   
+#if GTK_CHECK_VERSION(4, 0, 0)
+	g_signal_connect(G_OBJECT(m_wBorderColorButton),
+							"color-set",
+							G_CALLBACK(AP_UnixDialog_FormatFrame__onBorderColorSet),
+							reinterpret_cast<gpointer>(this));
+
+	g_signal_connect(G_OBJECT(m_wBackgroundColorButton),
+							"color-set",
+							G_CALLBACK(AP_UnixDialog_FormatFrame__onBackgroundColorSet),
+							reinterpret_cast<gpointer>(this));
+#else
 	g_signal_connect(G_OBJECT(m_wBorderColorButton),
 							"button-release-event",
 							G_CALLBACK(AP_UnixDialog_FormatFrame__onBorderColorClicked),
@@ -608,6 +649,7 @@ void AP_UnixDialog_FormatFrame::_connectSignals(void)
 							"button-release-event",
 							G_CALLBACK(AP_UnixDialog_FormatFrame__onBackgroundColorClicked),
 							reinterpret_cast<gpointer>(this));	   
+#endif
 
 	m_iBorderThicknessConnect = g_signal_connect(G_OBJECT(m_wBorderThickness),
 							"changed",

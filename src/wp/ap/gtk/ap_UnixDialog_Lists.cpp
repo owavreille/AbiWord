@@ -584,7 +584,7 @@ GtkWidget * AP_UnixDialog_Lists::_constructWindow(void)
 
 	contents = _constructWindowContents();
 	gtk_widget_show (contents);
-	gtk_box_pack_start (GTK_BOX (vbox1), contents, FALSE, TRUE, 0);
+	abi_gtk_box_append (GTK_BOX (vbox1), contents, FALSE, TRUE);
 
 	const XAP_StringSet* pSS = XAP_App::getApp()->getStringSet();
 	std::string s;
@@ -1000,20 +1000,20 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 	action_group = gtk_radio_button_get_group (GTK_RADIO_BUTTON (apply_list_rb));
 	if(!isModal())
 		gtk_widget_show (apply_list_rb);
-	gtk_box_pack_start (GTK_BOX (hbox1), apply_list_rb, FALSE, FALSE, 0);
+	abi_gtk_box_append (GTK_BOX (hbox1), apply_list_rb, FALSE, FALSE);
 	gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (apply_list_rb), TRUE);
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_Start_New,s);
 	start_list_rb = gtk_radio_button_new_with_label (action_group, s.c_str());
 	action_group = gtk_radio_button_get_group (GTK_RADIO_BUTTON (start_list_rb));
 	if(!isModal())
 		gtk_widget_show (start_list_rb);
-	gtk_box_pack_start (GTK_BOX (hbox1), start_list_rb, FALSE, FALSE, 0);
+	abi_gtk_box_append (GTK_BOX (hbox1), start_list_rb, FALSE, FALSE);
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_Resume,s);
 	resume_list_rb = gtk_radio_button_new_with_label (action_group, s.c_str());
 	action_group = gtk_radio_button_get_group (GTK_RADIO_BUTTON (resume_list_rb));
 	if(!isModal())
 		gtk_widget_show (resume_list_rb);
-	gtk_box_pack_start (GTK_BOX (hbox1), resume_list_rb, FALSE, FALSE, 0);
+	abi_gtk_box_append (GTK_BOX (hbox1), resume_list_rb, FALSE, FALSE);
 
 	// Save useful widgets in member variables
 	if(isModal())
@@ -1025,10 +1025,10 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 		m_wContents = wNoteBook;
 	}
 	m_wStartNewList = start_list_rb;
-	m_wStartNew_label = gtk_bin_get_child(GTK_BIN(start_list_rb));
+	m_wStartNew_label = abi_gtk_button_get_child(start_list_rb);
 	m_wApplyCurrent = apply_list_rb;
 	m_wStartSubList = resume_list_rb;
-	m_wStartSub_label = gtk_bin_get_child(GTK_BIN(resume_list_rb));
+	m_wStartSub_label = abi_gtk_button_get_child(resume_list_rb);
 	m_wRadioGroup = action_group;
 	m_wPreviewArea = preview_area;
 	m_wDelimEntry = format_en;
