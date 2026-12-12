@@ -919,7 +919,7 @@ libabiword = shared_library(
   libabiword_sources,
   include_directories: root_inc,
   cpp_args: libabiword_cpp_args,
-  c_args: common_cpp_args,
+  c_args: common_c_args,
   dependencies: core_deps,
   install: true,
 )
@@ -928,7 +928,7 @@ libabiword_dep = declare_dependency(
   link_with: libabiword,
   include_directories: root_inc,
   dependencies: core_deps,
-  compile_args: common_cpp_args,
+  compile_args: common_c_args,
 )
 
 abiword_exe = executable(

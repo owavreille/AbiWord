@@ -6710,7 +6710,6 @@ fl_BlockLayout::_assertRunListIntegrityImpl(void) const
 	UT_return_if_fail( m_pLayout );
 	
 	fp_Run* pRun = m_pFirstRun;
-	UT_uint32 iOffset = 0;
 	if(m_pFirstRun)
 	{
 		//
@@ -6730,11 +6729,9 @@ fl_BlockLayout::_assertRunListIntegrityImpl(void) const
 	UT_ASSERT(m_pFirstRun->getBlockOffset() == 0);
 	// Verify that offset of this block is correct.
 #endif
-	UT_sint32 icnt = -1;
 	//	PT_DocPosition posAtStartOfBlock = getPosition();
 	while (pRun)
 	{
-		icnt++;
 		xxx_UT_DEBUGMSG(("!!Assert run %d runType %d posindoc %d end run %d \n",icnt,pRun->getType(),posAtStartOfBlock+pRun->getBlockOffset(),posAtStartOfBlock+pRun->getBlockOffset()+pRun->getLength()));
 		xxx_UT_DEBUGMSG(("run %d %p Type %d offset %d length %d \n",icnt,pRun,pRun->getType(),pRun->getBlockOffset(), pRun->getLength()));
 #if 0
@@ -6744,8 +6741,8 @@ fl_BlockLayout::_assertRunListIntegrityImpl(void) const
 //        Maybe detect this sort of anomaly can verify it matches
 //        what is in the piecetable
 		UT_ASSERT( iOffset == pRun->getBlockOffset() );
-#endif
 		iOffset += pRun->getLength();
+#endif
 
 		// Verify that we don't have two adjacent FmtMarks.
 		//		UT_ASSERT( ((pRun->getType() != FPRUN_FMTMARK)

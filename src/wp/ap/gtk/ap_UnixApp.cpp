@@ -1161,7 +1161,6 @@ bool AP_UnixApp::makePngPreview(const char * pszInFile, const char * pszPNGFile,
 	}
 	AP_Preview_Abi * pPrevAbi = new AP_Preview_Abi(pG,iWidth,iHeight,nullptr, PREVIEW_ZOOMED,pNewDoc);
 	dg_DrawArgs da;
-	memset(&da, 0, sizeof(da));
 	da.pG = pG;
 	GR_Painter * pPaint = new GR_Painter(pG);
 	pPaint->clearArea(0,0,pG->tlu(iWidth),pG->tlu(iHeight));

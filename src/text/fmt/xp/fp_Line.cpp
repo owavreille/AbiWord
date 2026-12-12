@@ -686,7 +686,6 @@ UT_sint32 fp_Line::getBotThick(void) const
 bool fp_Line::assertLineListIntegrity(void)
 {
 	UT_sint32 k =0;
-	UT_sint32 width = 0;
 	xxx_UT_DEBUGMSG(("For line %x \n",this));
 	fp_Run * pRunBlock = getFirstRun();
 	fp_Run * pRunLine = nullptr;
@@ -694,7 +693,6 @@ bool fp_Line::assertLineListIntegrity(void)
 	{
 		pRunLine = getRunFromIndex(k);
 		xxx_UT_DEBUGMSG(("Width of run %d pointer %x width %d \n",k,pRunLine,pRunLine->getWidth()));
-		width += pRunLine->getWidth();
 		if(pRunLine != pRunBlock)
 		{
 			UT_DEBUGMSG(("Whoops! bug in Line at run %d %p offset %d Type %d \n", k, (void*)pRunLine, pRunLine->getBlockOffset(), pRunLine->getType()));

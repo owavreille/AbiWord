@@ -559,7 +559,7 @@ GtkWidget *XAP_UnixDialog_Insert_Symbol::_previewNew (int w, int h)
 void XAP_UnixDialog_Insert_Symbol::CurrentSymbol_clicked(GdkEvent *event)
 {
 	// have single-click insert the symbol
-	if (gdk_event_get_event_type((GdkEvent*)event), GDK_BUTTON_PRESS)
+	if (gdk_event_get_event_type(event) == GDK_BUTTON_PRESS)
 	    event_Insert();
 }
 

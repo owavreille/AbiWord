@@ -90,13 +90,16 @@ if toolkit == 'gtk'
   rsvg_dep = dependency('librsvg-2.0', version: '>= 2.52.0')
   pango_dep = dependency('pango', version: '>= 1.44')
   pangocairo_dep = dependency('pangocairo')
+  cairo_fc_dep = dependency('cairo-fc')
+  fontconfig_dep = dependency('fontconfig')
   cairo_pdf_dep = dependency('cairo-pdf')
   cairo_ps_dep = dependency('cairo-ps')
   goffice_dep = dependency('libgoffice-0.10', version: '>= 0.10.12')
   x11_dep = dependency('x11')
   core_deps += [
     gtk_dep, gtk_print_dep, rsvg_dep, pango_dep,
-    pangocairo_dep, cairo_pdf_dep, cairo_ps_dep, goffice_dep, x11_dep,
+    pangocairo_dep, cairo_fc_dep, fontconfig_dep,
+    cairo_pdf_dep, cairo_ps_dep, goffice_dep, x11_dep,
   ]
   with_cairo = true
 elif toolkit == 'win'
@@ -190,7 +193,7 @@ configure_file(output: 'config.h', configuration: conf)
 
 abiword_icondir = prefix / datadir / 'icons'
 
-common_cpp_args = [
+common_c_args = [
   '-DHAVE_CONFIG_H',
   '-DABI_BUILD_VERSION="' + abi_version + '"',
   '-DABIWORD_DATADIR="' + abiword_datadir + '"',
@@ -198,15 +201,24 @@ common_cpp_args = [
   '-DABIWORD_UIDIR="' + abiword_uidir + '"',
   '-DICONDIR="' + abiword_icondir + '"',
   '-DDATADIR="' + (prefix / datadir) + '"',
-] + cxx.get_supported_arguments(['-Wno-overloaded-virtual'])
+]
 if toolkit == 'gtk'
-  common_cpp_args += [
+  common_c_args += [
     '-DGDK_VERSION_MIN_REQUIRED=GDK_VERSION_3_24',
     '-DGDK_VERSION_MAX_ALLOWED=GDK_VERSION_3_24',
     '-DGDK_DISABLE_DEPRECATED',
     '-DGTK_DISABLE_DEPRECATED',
   ]
 endif
+common_cpp_args = common_c_args + cxx.get_supported_arguments([
+  '-Wno-overloaded-virtual',
+  '-Wno-switch',
+  '-Wno-reorder',
+  '-Wno-nonnull-compare',
+  '-Wformat-truncation=2',
+  '-Wsign-compare',
+  '-Wmisleading-indentation',
+])
 
 root_inc_dirs = [
   '.',
