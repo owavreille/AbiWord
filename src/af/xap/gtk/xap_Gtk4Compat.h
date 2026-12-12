@@ -18,6 +18,14 @@
 
 #if GTK_CHECK_VERSION(4, 0, 0)
 
+using AtkRole = GtkAccessibleRole;
+#ifndef ATK_ROLE_DIALOG
+#define ATK_ROLE_DIALOG GTK_ACCESSIBLE_ROLE_DIALOG
+#endif
+#ifndef ATK_ROLE_ALERT
+#define ATK_ROLE_ALERT GTK_ACCESSIBLE_ROLE_ALERT
+#endif
+
 static inline void abi_gtk_box_append(GtkBox * box, GtkWidget * child, gboolean expand, gboolean fill)
 {
 	if (expand || fill)
@@ -71,6 +79,57 @@ static inline int abi_gtk_widget_get_height(GtkWidget * widget)
 	return gtk_widget_get_height(widget);
 }
 
+static inline GtkWidget * abi_gtk_widget_get_toplevel(GtkWidget * widget)
+{
+	return widget ? GTK_WIDGET(gtk_widget_get_root(widget)) : nullptr;
+}
+
+static inline GtkWidget * abi_gtk_button_get_child(GtkWidget * button)
+{
+	return button ? gtk_button_get_child(GTK_BUTTON(button)) : nullptr;
+}
+
+static inline void abi_gtk_scrolled_window_set_child(GtkWidget * sw, GtkWidget * child)
+{
+	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(sw), child);
+}
+
+static inline void abi_gtk_frame_set_child(GtkWidget * frame, GtkWidget * child)
+{
+	gtk_frame_set_child(GTK_FRAME(frame), child);
+}
+
+static inline gint abi_gtk_dialog_run(GtkDialog * dialog)
+{
+	struct DialogRunData {
+		GMainLoop * loop;
+		gint response;
+	} data = { g_main_loop_new(nullptr, FALSE), GTK_RESPONSE_NONE };
+
+	auto on_response = +[](GtkDialog *, gint response_id, gpointer user_data) {
+		auto * d = static_cast<DialogRunData *>(user_data);
+		d->response = response_id;
+		if (g_main_loop_is_running(d->loop))
+			g_main_loop_quit(d->loop);
+	};
+	auto on_close = +[](GtkWindow *, gpointer user_data) -> gboolean {
+		auto * d = static_cast<DialogRunData *>(user_data);
+		d->response = GTK_RESPONSE_DELETE_EVENT;
+		if (g_main_loop_is_running(d->loop))
+			g_main_loop_quit(d->loop);
+		return TRUE;
+	};
+
+	gulong sig_resp = g_signal_connect(dialog, "response", G_CALLBACK(on_response), &data);
+	gulong sig_close = g_signal_connect(dialog, "close-request", G_CALLBACK(on_close), &data);
+	gtk_window_present(GTK_WINDOW(dialog));
+	g_main_loop_run(data.loop);
+	g_signal_handler_disconnect(dialog, sig_resp);
+	g_signal_handler_disconnect(dialog, sig_close);
+	g_main_loop_unref(data.loop);
+	return data.response;
+}
+
 #else /* GTK 3 */
 
 static inline void abi_gtk_box_append(GtkBox * box, GtkWidget * child, gboolean expand, gboolean fill)
@@ -114,6 +173,31 @@ static inline int abi_gtk_widget_get_width(GtkWidget * widget)
 static inline int abi_gtk_widget_get_height(GtkWidget * widget)
 {
 	return gtk_widget_get_allocated_height(widget);
+}
+
+static inline GtkWidget * abi_gtk_widget_get_toplevel(GtkWidget * widget)
+{
+	return widget ? gtk_widget_get_toplevel(widget) : nullptr;
+}
+
+static inline GtkWidget * abi_gtk_button_get_child(GtkWidget * button)
+{
+	return button ? gtk_bin_get_child(GTK_BIN(button)) : nullptr;
+}
+
+static inline void abi_gtk_scrolled_window_set_child(GtkWidget * sw, GtkWidget * child)
+{
+	gtk_container_add(GTK_CONTAINER(sw), child);
+}
+
+static inline void abi_gtk_frame_set_child(GtkWidget * frame, GtkWidget * child)
+{
+	gtk_container_add(GTK_CONTAINER(frame), child);
+}
+
+static inline gint abi_gtk_dialog_run(GtkDialog * dialog)
+{
+	return gtk_dialog_run(dialog);
 }
 
 #endif /* GTK_CHECK_VERSION(4, 0, 0) */
