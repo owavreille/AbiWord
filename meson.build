@@ -226,7 +226,15 @@ elif toolkit == 'win'
   ]
 elif toolkit == 'cocoa'
   common_c_args += ['-mmacosx-version-min=14.0']
-  add_project_link_arguments('-mmacosx-version-min=14.0', language: ['c', 'cpp', 'objcpp'])
+  # Tous les objets, y compris les tests qui remplacent cpp_args.
+  add_project_arguments('-mmacosx-version-min=14.0', language: ['c', 'cpp', 'objcpp'])
+  # La marge permet de rallonger les chemins Homebrew vers @executable_path
+  # sans dépendre d'install_name_tool, qui refuse le __LINKEDIT de ld récent.
+  cocoa_link_args = ['-mmacosx-version-min=14.0', '-Wl,-headerpad_max_install_names']
+  if cxx.has_link_argument('-Wl,-no_warn_duplicate_libraries')
+    cocoa_link_args += ['-Wl,-no_warn_duplicate_libraries']
+  endif
+  add_project_link_arguments(cocoa_link_args, language: ['c', 'cpp', 'objcpp'])
 endif
 common_cpp_args = common_c_args + cxx.get_supported_arguments([
   '-Wno-overloaded-virtual',
