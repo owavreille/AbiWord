@@ -75,6 +75,7 @@ TFTEST_MAIN("Win32 shipped plugins load cleanly via XAP_ModuleManager")
 		"opendocument.dll",
 		"openxml.dll",
 		"sdw.dll",
+		"epub.dll",
 		"llm.dll",
 		"collab.dll"
 	};
