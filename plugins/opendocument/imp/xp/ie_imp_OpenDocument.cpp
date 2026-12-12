@@ -478,8 +478,8 @@ UT_Error IE_Imp_OpenDocument::_loadRDFFromFile ( GsfInput* pInput,
                                                (const unsigned char*)pStream );
         if( !base_uri )
         {
-            UT_DEBUGMSG(("Failed to create a base URI to parse RDF into model. stream:%s sz:%d\n",
-                         pStream, sz ));
+            UT_DEBUGMSG(("Failed to create a base URI to parse RDF into model. stream:%s sz:%lld\n",
+                         pStream, static_cast<long long>(sz) ));
             return UT_ERROR;
         }
 
@@ -488,8 +488,8 @@ UT_Error IE_Imp_OpenDocument::_loadRDFFromFile ( GsfInput* pInput,
                                                    (const unsigned char*)data.get(),
                                                    base_uri, args->model ))
         {
-            UT_DEBUGMSG(("Failed to parse RDF into model. stream:%s sz:%d\n",
-                         pStream, sz ));
+            UT_DEBUGMSG(("Failed to parse RDF into model. stream:%s sz:%lld\n",
+                         pStream, static_cast<long long>(sz) ));
             librdf_free_uri( base_uri );
             return UT_ERROR;
         }

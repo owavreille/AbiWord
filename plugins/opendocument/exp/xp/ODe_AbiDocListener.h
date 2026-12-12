@@ -172,12 +172,7 @@ private:
 				m_deleteWhenPop=false;
 			}
         StackCell(const StackCell&) = default;
-        StackCell& operator=(const StackCell& sc) {
-            this->m_deleteWhenPop = sc.m_deleteWhenPop;
-            this->m_pListenerImpl = sc.m_pListenerImpl;
-
-            return *this;
-        }
+        StackCell& operator=(const StackCell&) = default;
 
         bool m_deleteWhenPop;
         ODe_AbiDocListenerImpl* m_pListenerImpl;
