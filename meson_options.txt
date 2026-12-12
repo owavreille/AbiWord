@@ -43,3 +43,8 @@ option('fuzz',
   type: 'boolean',
   value: false,
   description: 'Compiler le harnais libFuzzer des parseurs de documents (requiert Clang)')
+
+option('gtk4',
+  type: 'boolean',
+  value: false,
+  description: 'Activer le portage expérimental GTK 4 sur Linux (remplace GTK 3.24 et désactive libgoffice)')

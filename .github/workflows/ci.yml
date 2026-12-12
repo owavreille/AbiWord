@@ -8,7 +8,7 @@ name: CI / Builds multiplateformes
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/gtk4-migration]
   pull_request:
   release:
     types: [published]
@@ -516,6 +516,40 @@ jobs:
           path: /tmp/fuzz-crashes/
           if-no-files-found: ignore
           retention-days: 7
+
+  probe-gtk4:
+    name: 2. Suivi migration GTK 4 (expérimental)
+    if: github.ref == 'refs/heads/feat/gtk4-migration' || github.head_ref == 'feat/gtk4-migration'
+    needs: [cppcheck]
+    runs-on: ubuntu-latest
+    container: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
+    timeout-minutes: 45
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Installer Meson, Ninja et GTK 4
+        run: |
+          dnf install -y --setopt=install_weak_deps=False \
+            meson ninja-build perl pkgconf-pkg-config gcc gcc-c++ \
+            boost-devel fribidi-devel glib2-devel libgsf-devel \
+            wv-devel libxslt-devel libxml2-devel \
+            gtk4-devel cairo-devel pango-devel librsvg2-devel \
+            enchant2-devel libjpeg-turbo-devel libpng-devel zlib-devel \
+            pcre2-devel libcurl-devel libsecret-devel redland-devel \
+            libgcrypt-devel
+
+      - name: Configurer et mesurer l'avancement de la compilation GTK 4
+        run: |
+          meson setup build-gtk4 --prefix=/usr --buildtype=debugoptimized -Dgtk4=true -Dredland=enabled -Dspell=enabled -Dtests=false
+          set +e
+          ninja -C build-gtk4 -k 0 > /tmp/gtk4-build.log 2>&1
+          status=$?
+          set -e
+          failed=$(grep -c '^FAILED:' /tmp/gtk4-build.log || true)
+          echo "=== Avancement GTK 4 : $failed cibles en échec (code=$status) ==="
+          grep '^FAILED:' /tmp/gtk4-build.log | head -n 60 || true
+          exit "$status"
 
   test-windows:
     name: 2b. Tests Windows (Win32)

@@ -85,23 +85,46 @@ if have_redland
 endif
 
 with_cairo = false
+with_gtk4 = (toolkit == 'gtk') and get_option('gtk4')
+have_goffice = false
 if toolkit == 'gtk'
-  gtk_dep = dependency('gtk+-3.0', version: '>= 3.24.0')
-  gtk_print_dep = dependency('gtk+-unix-print-3.0', version: '>= 3.24.0')
-  rsvg_dep = dependency('librsvg-2.0', version: '>= 2.52.0')
-  pango_dep = dependency('pango', version: '>= 1.44')
-  pangocairo_dep = dependency('pangocairo')
-  cairo_fc_dep = dependency('cairo-fc')
-  fontconfig_dep = dependency('fontconfig')
-  cairo_pdf_dep = dependency('cairo-pdf')
-  cairo_ps_dep = dependency('cairo-ps')
-  goffice_dep = dependency('libgoffice-0.10', version: '>= 0.10.12')
-  x11_dep = dependency('x11')
-  core_deps += [
-    gtk_dep, gtk_print_dep, rsvg_dep, pango_dep,
-    pangocairo_dep, cairo_fc_dep, fontconfig_dep,
-    cairo_pdf_dep, cairo_ps_dep, goffice_dep, x11_dep,
-  ]
+  if with_gtk4
+    gtk_dep = dependency('gtk4', version: '>= 4.10.0')
+    gtk_print_dep = dependency('gtk4-unix-print', version: '>= 4.10.0', required: false)
+    rsvg_dep = dependency('librsvg-2.0', version: '>= 2.52.0')
+    pango_dep = dependency('pango', version: '>= 1.44')
+    pangocairo_dep = dependency('pangocairo')
+    cairo_fc_dep = dependency('cairo-fc')
+    fontconfig_dep = dependency('fontconfig')
+    cairo_pdf_dep = dependency('cairo-pdf')
+    cairo_ps_dep = dependency('cairo-ps')
+    core_deps += [
+      gtk_dep, rsvg_dep, pango_dep,
+      pangocairo_dep, cairo_fc_dep, fontconfig_dep,
+      cairo_pdf_dep, cairo_ps_dep,
+    ]
+    if gtk_print_dep.found()
+      core_deps += [gtk_print_dep]
+    endif
+  else
+    gtk_dep = dependency('gtk+-3.0', version: '>= 3.24.0')
+    gtk_print_dep = dependency('gtk+-unix-print-3.0', version: '>= 3.24.0')
+    rsvg_dep = dependency('librsvg-2.0', version: '>= 2.52.0')
+    pango_dep = dependency('pango', version: '>= 1.44')
+    pangocairo_dep = dependency('pangocairo')
+    cairo_fc_dep = dependency('cairo-fc')
+    fontconfig_dep = dependency('fontconfig')
+    cairo_pdf_dep = dependency('cairo-pdf')
+    cairo_ps_dep = dependency('cairo-ps')
+    goffice_dep = dependency('libgoffice-0.10', version: '>= 0.10.12')
+    x11_dep = dependency('x11')
+    have_goffice = true
+    core_deps += [
+      gtk_dep, gtk_print_dep, rsvg_dep, pango_dep,
+      pangocairo_dep, cairo_fc_dep, fontconfig_dep,
+      cairo_pdf_dep, cairo_ps_dep, goffice_dep, x11_dep,
+    ]
+  endif
   with_cairo = true
 elif toolkit == 'win'
   pangocairo_dep = dependency('pangocairo')
@@ -162,7 +185,13 @@ endif
 if toolkit == 'gtk'
   conf.set('TOOLKIT_GTK', 1)
   conf.set('TOOLKIT_GTK_ALL', 1)
-  conf.set('HAVE_GO_MATH_EDITOR_NEW', 1)
+  if with_gtk4
+    conf.set('TOOLKIT_GTK4', 1)
+  endif
+  if have_goffice
+    conf.set('HAVE_GOFFICE', 1)
+    conf.set('HAVE_GO_MATH_EDITOR_NEW', 1)
+  endif
 elif toolkit == 'win'
   conf.set('TOOLKIT_WIN', 1)
   conf.set('UNICODE', 1)
@@ -210,11 +239,20 @@ if toolkit == 'gtk'
   common_c_args += [
     '-DICONDIR="' + abiword_icondir + '"',
     '-DDATADIR="' + (prefix / datadir) + '"',
-    '-DGDK_VERSION_MIN_REQUIRED=GDK_VERSION_3_24',
-    '-DGDK_VERSION_MAX_ALLOWED=GDK_VERSION_3_24',
-    '-DGDK_DISABLE_DEPRECATED',
-    '-DGTK_DISABLE_DEPRECATED',
   ]
+  if with_gtk4
+    common_c_args += [
+      '-DGDK_VERSION_MIN_REQUIRED=GDK_VERSION_4_10',
+      '-DGDK_VERSION_MAX_ALLOWED=GDK_VERSION_4_10',
+    ]
+  else
+    common_c_args += [
+      '-DGDK_VERSION_MIN_REQUIRED=GDK_VERSION_3_24',
+      '-DGDK_VERSION_MAX_ALLOWED=GDK_VERSION_3_24',
+      '-DGDK_DISABLE_DEPRECATED',
+      '-DGTK_DISABLE_DEPRECATED',
+    ]
+  endif
 elif toolkit == 'win'
   common_c_args += [
     '-D_WIN32_WINNT=0x0A00',
@@ -332,6 +370,8 @@ summary({
   'Version': abi_version,
   'Platform': platform,
   'Toolkit': toolkit,
+  'GTK 4': with_gtk4,
+  'GOffice': have_goffice,
   'Cairo': with_cairo,
   'Enchant (spell)': enchant_dep.found(),
   'Redland (RDF/SPARQL)': have_redland,

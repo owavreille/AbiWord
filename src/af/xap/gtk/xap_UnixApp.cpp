@@ -33,7 +33,9 @@
 
 #include <glib/gstdio.h>
 #include <gsf/gsf.h>
+#ifdef HAVE_GOFFICE
 #include <goffice/goffice.h>
+#endif
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -156,7 +158,9 @@ bool XAP_UnixApp::initialize(const char * szKeyBindingsKey, const char * szKeyBi
 	
 	XAP_App::initialize(szKeyBindingsKey, szKeyBindingsDefaultValue);
 
+#ifdef HAVE_GOFFICE
 	libgoffice_init();
+#endif
 
 	// do any thing we need here...
 
@@ -165,7 +169,9 @@ bool XAP_UnixApp::initialize(const char * szKeyBindingsKey, const char * szKeyBi
 
 void XAP_UnixApp::shutdown()
 {
+#ifdef HAVE_GOFFICE
 	libgoffice_shutdown();
+#endif
 }
 
 void XAP_UnixApp::reallyExit()
