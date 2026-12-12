@@ -533,13 +533,33 @@ jobs:
       - name: Installer Meson, Ninja et GTK 4
         run: |
           dnf install -y --setopt=install_weak_deps=False \
-            meson ninja-build perl pkgconf-pkg-config gcc gcc-c++ \
+            meson ninja-build perl python3 pkgconf-pkg-config gcc gcc-c++ \
             boost-devel fribidi-devel glib2-devel libgsf-devel \
             wv-devel libxslt-devel libxml2-devel \
-            gtk4-devel cairo-devel pango-devel librsvg2-devel \
+            gtk4-devel gtk4-devel-tools cairo-devel pango-devel librsvg2-devel \
             enchant2-devel libjpeg-turbo-devel libpng-devel zlib-devel \
             pcre2-devel libcurl-devel libsecret-devel redland-devel \
             libgcrypt-devel
+
+      - name: Convertir et valider les fichiers GtkBuilder .ui (GTK 4)
+        run: |
+          python3 tools/gtk4/convert_ui_3to4.py \
+            --gresource src/wp/main/gtk/resources.xml \
+            --src-root src \
+            --out-dir /tmp/gtk4-ui \
+            --out-xml /tmp/gtk4-ui/resources-gtk4.xml
+          invalid=0
+          total=0
+          for f in $(find /tmp/gtk4-ui -name '*.ui' | sort); do
+            total=$((total + 1))
+            if ! gtk4-builder-tool validate "$f" >/tmp/ui-val.err 2>&1; then
+              echo "INVALID: $f"
+              cat /tmp/ui-val.err
+              invalid=$((invalid + 1))
+            fi
+          done
+          echo "=== Validation GtkBuilder GTK 4 : $((total - invalid))/$total fichiers .ui valides ==="
+          test "$invalid" -eq 0
 
       - name: Configurer et mesurer l'avancement de la compilation GTK 4
         run: |
