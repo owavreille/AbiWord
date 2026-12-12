@@ -36,7 +36,6 @@
 #include <string>
 #include <vector>
 
-#include <gdk/gdkkeysyms.h>
 #include <gtk/gtk.h>
 #ifdef HAVE_GOFFICE
 #include <goffice/gtk/go-combo-box.h>

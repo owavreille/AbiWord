@@ -27,8 +27,6 @@
 
 #include <algorithm>
 
-#include <gdk/gdkkeysyms.h>
-#include <gdk/gdk.h>
 #include <gtk/gtk.h>
 
 #include "xap_GtkUtils.h"
