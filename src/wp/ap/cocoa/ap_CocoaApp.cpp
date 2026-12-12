@@ -52,6 +52,7 @@
 
 #include "xap_Args.h"
 #include "xap_CocoaAppController.h"
+#include "xap_CocoaModule.h"
 #include "xap_CocoaFrame.h"
 #include "xap_DialogFactory.h"
 #include "xap_Dialog_Id.h"
@@ -451,11 +452,10 @@ bool AP_CocoaApp::initialize(void)
 
 	bool bLoadPlugins = true;
 	bool bFound = getPrefsValueBool(XAP_PREF_KEY_AutoLoadPlugins, bLoadPlugins);
+	// Avant la boucle d'événements : --to s'exécute dans doWindowlessArgs,
+	// donc les greffons doivent déjà avoir enregistré leurs exporteurs.
 	if(bLoadPlugins || !bFound)
-	{
-		XAP_CocoaAppController * pController = (XAP_CocoaAppController *) [NSApp delegate];
-		[pController setAutoLoadPluginsAfterLaunch:YES];
-	}
+		loadAllPlugins();
 
     return true;
 }
@@ -1139,7 +1139,7 @@ int AP_CocoaApp::main(const char * szAppName, int argc, char ** argv)
 
 		bool windowlessArgsWereSuccessful = true;
 		if (!Args.doWindowlessArgs(windowlessArgsWereSuccessful))
-				return false;
+			return windowlessArgsWereSuccessful ? 0 : 1;
 
 		// Setup signal handlers, primarily for segfault
 		// If we segfaulted before here, we *really* blew it
@@ -1211,6 +1211,11 @@ void AP_CocoaApp::errorMsgBadFile(XAP_Frame * pFrame, const char * file,
  * A callback for AP_Args's doWindowlessArgs call which handles
  * platform-specific windowless args.
  */
+void AP_CocoaApp::loadAllPlugins()
+{
+	XAP_CocoaModule::loadAllPlugins();
+}
+
 bool AP_CocoaApp::doWindowlessArgs(const AP_Args *Args, bool & bSuccess)
 {
 	bSuccess = true;
