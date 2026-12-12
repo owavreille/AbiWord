@@ -13,6 +13,7 @@ abi_version = meson.project_version()
 
 cc = meson.get_compiler('c')
 cxx = meson.get_compiler('cpp')
+perl = find_program('perl')
 host_sys = host_machine.system()
 
 if host_sys == 'darwin'
@@ -247,6 +248,53 @@ root_inc = include_directories(root_inc_dirs)
 
 subdir('src')
 subdir('plugins')
+subdir('po')
+subdir('user/wp')
+
+if toolkit == 'gtk'
+  install_data('com.abisource.AbiWord.desktop',
+    install_dir: datadir / 'applications',
+  )
+  metainfo_conf = configuration_data()
+  metainfo_conf.set('VERSION', abi_version)
+  configure_file(
+    input: 'com.abisource.AbiWord.metainfo.xml.in',
+    output: 'com.abisource.AbiWord.metainfo.xml',
+    configuration: metainfo_conf,
+    install: true,
+    install_dir: datadir / 'metainfo',
+  )
+  install_data('abiword.keys',
+    install_dir: abiword_datadir / 'mime-info',
+  )
+  install_man('abiword.1')
+
+  foreach sz : ['16x16', '22x22', '32x32', '48x48', '256x256', '512x512']
+    install_data(
+      'icons/hicolor_apps_' + sz + '_com.abisource.AbiWord.png',
+      rename: 'com.abisource.AbiWord.png',
+      install_dir: datadir / 'icons/hicolor' / sz / 'apps',
+    )
+  endforeach
+  install_data(
+    'icons/hicolor_apps_scalable_com.abisource.AbiWord.svg',
+    rename: 'com.abisource.AbiWord.svg',
+    install_dir: datadir / 'icons/hicolor/scalable/apps',
+  )
+
+  pkg = import('pkgconfig')
+  pkg.generate(libabiword,
+    filebase: 'abiword-' + abi_series,
+    name: 'abiword-' + abi_series,
+    description: 'AbiWord word processing library',
+    version: abi_version,
+    subdirs: 'abiword-' + abi_series,
+    variables: [
+      'pkgdatadir=' + abiword_datadir,
+      'libabiword=true',
+    ],
+  )
+endif
 
 summary({
   'Version': abi_version,

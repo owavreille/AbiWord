@@ -216,11 +216,23 @@ jobs:
             libcurl-devel libsecret-devel redland-devel \
             libgcrypt-devel xorg-x11-server-Xvfb
 
-      - name: Configurer, compiler et tester avec Meson
+      - name: Configurer, compiler, tester et installer avec Meson
         run: |
-          meson setup build-meson -Dredland=enabled -Dspell=enabled -Dtests=true
+          meson setup build-meson --prefix=/usr -Dredland=enabled -Dspell=enabled -Dtests=true
           meson compile -C build-meson
           xvfb-run -a meson test -C build-meson --print-errorlogs
+          DESTDIR=/tmp/meson-install meson install -C build-meson
+          test -x /tmp/meson-install/usr/bin/abiword
+          test -f /tmp/meson-install/usr/share/applications/com.abisource.AbiWord.desktop
+          test -f /tmp/meson-install/usr/share/metainfo/com.abisource.AbiWord.metainfo.xml
+          test -f /tmp/meson-install/usr/share/abiword-3.1/strings/fr-FR.strings
+          test -f /tmp/meson-install/usr/share/abiword-3.1/templates/normal.awt
+          test -f /tmp/meson-install/usr/share/abiword-3.1/omml_xslt/mml2omml.xsl
+          test -f /tmp/meson-install/usr/share/abiword-3.1/ui/ap_UnixDialog_CollaborationShare.ui
+          test -f /tmp/meson-install/usr/share/icons/hicolor/scalable/apps/com.abisource.AbiWord.svg
+          test -f /tmp/meson-install/usr/lib64/pkgconfig/abiword-3.1.pc || test -f /tmp/meson-install/usr/lib/pkgconfig/abiword-3.1.pc
+          LD_LIBRARY_PATH="/tmp/meson-install/usr/lib64:/tmp/meson-install/usr/lib" \
+            /tmp/meson-install/usr/bin/abiword --version
 
   test-sanitizers:
     name: 2. Tests Linux (ASan / UBSan)

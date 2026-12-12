@@ -160,6 +160,11 @@ if 'openxml' in enabled_plugins
     install: true,
     install_dir: abiword_pluginsdir,
   )
+  install_data(
+    'openxml/omml_xslt/mml2omml.xsl',
+    'openxml/omml_xslt/omml2mml.xsl',
+    install_dir: abiword_datadir / 'omml_xslt',
+  )
 endif
 
 if 'sdw' in enabled_plugins
@@ -310,6 +315,15 @@ if 'collab' in enabled_plugins
       'collab/backends/tcp/unix/TCPUnixAccountHandler.cpp',
     )
     collab_inc_dirs += ['collab/core/dialogs/unix', 'collab/backends/tcp/unix']
+    install_data(
+      'collab/core/dialogs/unix/ap_UnixDialog_CollaborationAccounts.ui',
+      'collab/core/dialogs/unix/ap_UnixDialog_CollaborationAddAccount.ui',
+      'collab/core/dialogs/unix/ap_UnixDialog_CollaborationAddBuddy.ui',
+      'collab/core/dialogs/unix/ap_UnixDialog_CollaborationEditAccount.ui',
+      'collab/core/dialogs/unix/ap_UnixDialog_CollaborationJoin.ui',
+      'collab/core/dialogs/unix/ap_UnixDialog_CollaborationShare.ui',
+      install_dir: abiword_uidir,
+    )
   elif toolkit == 'win'
     collab_srcs += files(
       'collab/core/dialogs/win/ap_Win32Dialog_CollaborationAccounts.cpp',

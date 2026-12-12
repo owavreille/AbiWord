@@ -264,7 +264,7 @@ UT_sint32 UT_GenericVector<T>::grow(UT_sint32 ndx)
 	//Is this required? We always check Count first anyways.
 	// TMN: Unfortunately it is, since the class GR_CharWidths
 	// uses UT_GenericVector<T> as a sparse array!
-	if constexpr (std::is_trivially_copyable<T>::value) {
+	if constexpr (std::is_trivial<T>::value) {
 		memset(&new_pEntries[m_iSpace], 0, static_cast<size_t>(new_iSpace - m_iSpace) * sizeof(T));
 	} else {
 		for (UT_sint32 i = m_iSpace; i < new_iSpace; ++i)

@@ -1,7 +1,6 @@
 # Généré à partir des listes de sources src/*/Makefile.am (build Meson parallèle à Autotools).
 
 gnome = import('gnome')
-perl = find_program('perl')
 
 abi_sidebar_cpp = custom_target('ap_wp_sidebar.cpp',
   input: 'wp/ap/xp/sidebar.png',

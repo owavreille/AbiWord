@@ -106,7 +106,7 @@ ConnectResult TCPAccountHandler::connect()
 			m_bConnected = true; // todo: ask it to the acceptor
 			pDelegator->run();
 		}
-		catch (boost::system::system_error se)
+		catch (const boost::system::system_error& se)
 		{
 			UT_DEBUGMSG(("Failed to start accepting connections: %s\n", se.what()));
 			_teardownAndDestroyHandler();
@@ -155,7 +155,7 @@ ConnectResult TCPAccountHandler::connect()
 					connected = true;
 					break;
 				}
-				catch (boost::system::system_error se)
+				catch (const boost::system::system_error& se)
 				{
 					UT_DEBUGMSG(("Connection attempt failed: %s\n", se.what()));
 					// make sure we close the socket after a failed attempt, as it
@@ -180,7 +180,7 @@ ConnectResult TCPAccountHandler::connect()
 			addBuddy(pBuddy);
 			m_clients.insert(std::pair<TCPBuddyPtr, std::shared_ptr<Session> >(pBuddy, session_ptr));
 		}
-		catch (boost::system::system_error se)
+		catch (const boost::system::system_error& se)
 		{
 			UT_DEBUGMSG(("Failed to resolve %s:%d: %s\n", getProperty("server").c_str(), _getPort(getProperties()), se.what()));
 			_teardownAndDestroyHandler();
@@ -371,7 +371,8 @@ void TCPAccountHandler::forceDisconnectBuddy(BuddyPtr buddy)
 	}
 	
 	// disconnect it
-	UT_return_if_fail(it != m_clients.end());
+	if (it == m_clients.end())
+		return;
 	(*it).second->disconnect();
 }
 

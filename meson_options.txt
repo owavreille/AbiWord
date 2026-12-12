@@ -29,6 +29,11 @@ option('clipart',
   value: true,
   description: 'Installer les images clipart')
 
+option('templates',
+  type: 'boolean',
+  value: true,
+  description: 'Installer les modèles de documents supplémentaires')
+
 option('tests',
   type: 'boolean',
   value: true,
