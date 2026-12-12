@@ -94,7 +94,10 @@ static void ensure_plugin(const char * suffix, const char * name)
 	roots[0] = std::string("../../../plugins/") + name + "/.libs/" + name;
 	const char * extra = std::getenv("ABI_TEST_PLUGIN_DIR");
 	if (extra && *extra)
+	{
 		roots[1] = std::string(extra) + "/" + name + "/.libs/" + name;
+		roots[2] = std::string(extra) + "/" + name;
+	}
 
 	for (size_t root = 0; root < G_N_ELEMENTS(roots); ++root)
 	{

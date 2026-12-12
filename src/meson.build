@@ -21,7 +21,7 @@ builtin_calls_inc = configure_file(
 )
 
 libabiword_sources = files('wp/main/xp/abi_ver.cpp')
-libabiword_sources += [abi_sidebar_cpp, builtin_decls_inc, builtin_calls_inc]
+libabiword_sources += [abi_sidebar_cpp]
 
 # --- util (src/af/util/Makefile.am) ---
 libabiword_sources += files(
