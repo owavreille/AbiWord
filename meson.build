@@ -205,11 +205,11 @@ common_c_args = [
   '-DABIWORD_DATADIR="' + abiword_datadir + '"',
   '-DABIWORD_PLUGINSDIR="' + abiword_pluginsdir + '"',
   '-DABIWORD_UIDIR="' + abiword_uidir + '"',
-  '-DICONDIR="' + abiword_icondir + '"',
-  '-DDATADIR="' + (prefix / datadir) + '"',
 ]
 if toolkit == 'gtk'
   common_c_args += [
+    '-DICONDIR="' + abiword_icondir + '"',
+    '-DDATADIR="' + (prefix / datadir) + '"',
     '-DGDK_VERSION_MIN_REQUIRED=GDK_VERSION_3_24',
     '-DGDK_VERSION_MAX_ALLOWED=GDK_VERSION_3_24',
     '-DGDK_DISABLE_DEPRECATED',

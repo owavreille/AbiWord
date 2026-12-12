@@ -2,7 +2,7 @@
 
 enabled_plugins = get_option('plugins')
 plugin_cpp_args = common_cpp_args + ['-DABI_DLL']
-plugin_suffix = toolkit == 'cocoa' ? 'so' : []
+plugin_suffix = toolkit == 'win' ? 'dll' : 'so'
 cocoa_objcpp_args = toolkit == 'cocoa' ? ['-x', 'objective-c++', '-fobjc-arc'] : []
 
 if 'opendocument' in enabled_plugins
