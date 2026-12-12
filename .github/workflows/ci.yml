@@ -220,7 +220,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /tmp/wv-prefix
-          key: wv-1.2.9-macos15-${{ hashFiles('packaging/windows/wv-1.2.9-*.patch') }}
+          key: wv-1.2.9-macos15-${{ hashFiles('packaging/build-wv.sh', 'packaging/windows/wv-1.2.9-*.patch') }}
 
       - name: Compiler wv 1.2.9
         if: steps.cache-wv-macos.outputs.cache-hit != 'true'
@@ -230,23 +230,7 @@ jobs:
           export CPPFLAGS="-I$BREW_PREFIX/include -I$BREW_PREFIX/opt/libpng/include"
           export CFLAGS="-O2 -g -mmacosx-version-min=14.0 -w -Wno-implicit-function-declaration -Wno-implicit-int"
           export LDFLAGS="-L$BREW_PREFIX/lib -L$BREW_PREFIX/opt/libpng/lib"
-          curl -fsSL -o /tmp/wv.tar.gz \
-            https://ftp.debian.org/debian/pool/main/w/wv/wv_1.2.9.orig.tar.gz
-          echo "4c730d3b325c0785450dd3a043eeb53e1518598c4f41f155558385dd2635c19d  /tmp/wv.tar.gz" | shasum -a 256 -c -
-          tar -xzf /tmp/wv.tar.gz -C /tmp
-          cd /tmp/wv-1.2.9
-          patch -p1 < "$GITHUB_WORKSPACE/packaging/windows/wv-1.2.9-bounds.patch"
-          patch -p1 < "$GITHUB_WORKSPACE/packaging/windows/wv-1.2.9-warnings.patch"
-          sed -i '' '1i\
-          # @datarootdir@
-          ' wv*.in
-          ./configure \
-            --prefix=/tmp/wv-prefix \
-            --enable-static \
-            --disable-shared
-          make -j"$(sysctl -n hw.ncpu)"
-          mkdir -p /tmp/wv-prefix/bin /tmp/wv-prefix/lib/pkgconfig /tmp/wv-prefix/include/wv /tmp/wv-prefix/share/wv/wingdingfont /tmp/wv-prefix/share/wv/patterns /tmp/wv-prefix/share/man/man1
-          make MKDIR_P="mkdir -p" INSTALL="/usr/bin/install -c" install
+          PREFIX=/tmp/wv-prefix bash packaging/build-wv.sh
 
       - uses: actions/cache@v4
         with:
@@ -319,7 +303,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /tmp/mingw-extra-deps.tar
-          key: mingw-wv-redland-fedora45-${{ hashFiles('packaging/windows/wv-1.2.9-*.patch', 'packaging/windows/build-redland.sh') }}
+          key: mingw-wv-redland-fedora45-${{ hashFiles('packaging/build-wv.sh', 'packaging/windows/wv-1.2.9-*.patch', 'packaging/windows/build-redland.sh') }}
 
       - name: Extraire wv + Redland depuis le cache
         if: steps.cache-mingw-deps.outputs.cache-hit == 'true'
@@ -332,22 +316,10 @@ jobs:
           PKG_CONFIG: /usr/bin/x86_64-w64-mingw32-pkg-config
         run: |
           touch /tmp/mingw-deps-marker
-          curl -fsSL -o /tmp/wv.tar.gz \
-            https://ftp.debian.org/debian/pool/main/w/wv/wv_1.2.9.orig.tar.gz
-          echo "4c730d3b325c0785450dd3a043eeb53e1518598c4f41f155558385dd2635c19d  /tmp/wv.tar.gz" | sha256sum -c -
-          tar -xzf /tmp/wv.tar.gz -C /tmp
-          cd /tmp/wv-1.2.9
-          patch -p1 < "$GITHUB_WORKSPACE/packaging/windows/wv-1.2.9-bounds.patch"
-          patch -p1 < "$GITHUB_WORKSPACE/packaging/windows/wv-1.2.9-warnings.patch"
-          sed -i '1i # @datarootdir@' wv*.in
-          ./configure \
-            --build=x86_64-pc-linux-gnu \
-            --host=x86_64-w64-mingw32 \
-            --prefix=/usr/x86_64-w64-mingw32/sys-root/mingw \
-            --enable-static \
-            --disable-shared
-          make -j"$(nproc)"
-          make install
+          BUILD=x86_64-pc-linux-gnu \
+            HOST=x86_64-w64-mingw32 \
+            PREFIX=/usr/x86_64-w64-mingw32/sys-root/mingw \
+            bash packaging/build-wv.sh
 
       - name: Compiler Redland (MinGW)
         if: steps.cache-mingw-deps.outputs.cache-hit != 'true'
@@ -472,6 +444,77 @@ jobs:
           meson compile -C build-sanitizers
           ccache -s
           xvfb-run -a meson test -C build-sanitizers --print-errorlogs
+
+  test-fuzz:
+    name: 2. Fuzzing Linux (libFuzzer / ASan)
+    needs: [cppcheck]
+    runs-on: ubuntu-latest
+    container: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Installer Clang, compiler-rt et les dépendances
+        run: |
+          dnf install -y --setopt=install_weak_deps=False \
+            meson ninja-build ccache perl pkgconf-pkg-config \
+            clang compiler-rt lld \
+            boost-devel fribidi-devel glib2-devel libgsf-devel \
+            wv-devel libxslt-devel libxml2-devel \
+            gtk3-devel cairo-devel pango-devel librsvg2-devel \
+            goffice-devel enchant2-devel \
+            libjpeg-turbo-devel libpng-devel zlib-devel pcre2-devel \
+            libgcrypt-devel xorg-x11-server-Xvfb
+
+      - uses: actions/cache@v4
+        with:
+          path: .ccache-fuzz
+          key: ccache-fuzz-fedora45-${{ github.sha }}
+          restore-keys: |
+            ccache-fuzz-fedora45-
+
+      - name: Compiler et exécuter le fuzzer des parseurs (30 s)
+        env:
+          CC: clang
+          CXX: clang++
+          CCACHE_DIR: ${{ github.workspace }}/.ccache-fuzz
+          CCACHE_BASEDIR: ${{ github.workspace }}
+          CCACHE_NOHASHDIR: "1"
+          CCACHE_MAXSIZE: 1G
+          ASAN_OPTIONS: detect_leaks=0:halt_on_error=1:allocator_may_return_null=1
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=0
+        run: |
+          ccache -z
+          meson setup build-fuzz \
+            --prefix=/usr \
+            --buildtype=debugoptimized \
+            -Db_sanitize=address,undefined \
+            -Dfuzz=true \
+            -Dredland=disabled \
+            -Dspell=enabled \
+            -Dtests=false \
+            -Dplugins=opendocument,openxml,sdw,epub
+          meson compile -C build-fuzz
+          ccache -s
+          mkdir -p /tmp/fuzz-corpus /tmp/fuzz-crashes
+          cp src/wp/test/fuzz/corpus/* /tmp/fuzz-corpus/
+          cp user/wp/readme.abw user/wp/templates/normal.awt /tmp/fuzz-corpus/
+          ABI_TEST_PLUGIN_DIR="$PWD/build-fuzz/plugins" \
+            xvfb-run -a ./build-fuzz/src/abiword-fuzz \
+              /tmp/fuzz-corpus \
+              -artifact_prefix=/tmp/fuzz-crashes/ \
+              -max_total_time=30 \
+              -max_len=65536 \
+              -rss_limit_mb=2048
+
+      - name: Publier un éventuel crash reproducer
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-crashes
+          path: /tmp/fuzz-crashes/
+          if-no-files-found: ignore
+          retention-days: 7
 
   test-windows:
     name: 2b. Tests Windows (Win32)

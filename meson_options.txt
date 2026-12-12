@@ -38,3 +38,8 @@ option('tests',
   type: 'boolean',
   value: true,
   description: 'Compiler les suites de tests unitaires')
+
+option('fuzz',
+  type: 'boolean',
+  value: false,
+  description: 'Compiler le harnais libFuzzer des parseurs de documents (requiert Clang)')

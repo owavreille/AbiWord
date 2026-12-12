@@ -236,6 +236,9 @@ elif toolkit == 'cocoa'
   endif
   add_project_link_arguments(cocoa_link_args, language: ['c', 'cpp', 'objcpp'])
 endif
+if get_option('fuzz')
+  common_c_args += ['-fsanitize=fuzzer-no-link']
+endif
 common_cpp_args = common_c_args + cxx.get_supported_arguments([
   '-Wno-overloaded-virtual',
   '-Wno-switch',

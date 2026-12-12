@@ -1017,6 +1017,18 @@ if get_option('tests')
   )
 endif
 
+if get_option('fuzz') and toolkit == 'gtk'
+  executable(
+    'abiword-fuzz',
+    files('wp/test/fuzz/fuzz_import.cpp'),
+    link_with: [libabiword],
+    include_directories: root_inc,
+    cpp_args: libabiword_cpp_args,
+    link_args: ['-fsanitize=fuzzer'],
+    dependencies: core_deps,
+  )
+endif
+
 # Le bundle Cocoa reprend l'installation Autotools : exécutable dans
 # Contents/MacOS, bibliothèque dans Frameworks, nibs à plat dans Resources.
 if toolkit == 'cocoa'
