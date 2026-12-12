@@ -234,6 +234,126 @@ jobs:
           LD_LIBRARY_PATH="/tmp/meson-install/usr/lib64:/tmp/meson-install/usr/lib" \
             /tmp/meson-install/usr/bin/abiword --version
 
+  test-meson-macos:
+    name: 2. Build & Tests macOS (Meson / Ninja)
+    needs: [cppcheck]
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Installer les dépendances Homebrew et Meson
+        run: |
+          brew update
+          brew install \
+            meson ninja pkg-config \
+            boost fribidi glib libgsf libxslt libxml2 enchant \
+            libpng jpeg-turbo curl redland
+
+      - name: Compiler wv 1.2.9
+        run: |
+          BREW_PREFIX=$(brew --prefix)
+          export PKG_CONFIG_PATH="$BREW_PREFIX/opt/libxml2/lib/pkgconfig:$BREW_PREFIX/opt/libxslt/lib/pkgconfig:$BREW_PREFIX/lib/pkgconfig"
+          export CPPFLAGS="-I$BREW_PREFIX/include -I$BREW_PREFIX/opt/libpng/include"
+          export CFLAGS="-O2 -g -w -Wno-implicit-function-declaration -Wno-implicit-int"
+          export LDFLAGS="-L$BREW_PREFIX/lib -L$BREW_PREFIX/opt/libpng/lib"
+          curl -fsSL -o /tmp/wv.tar.gz \
+            https://ftp.debian.org/debian/pool/main/w/wv/wv_1.2.9.orig.tar.gz
+          echo "4c730d3b325c0785450dd3a043eeb53e1518598c4f41f155558385dd2635c19d  /tmp/wv.tar.gz" | shasum -a 256 -c -
+          tar -xzf /tmp/wv.tar.gz -C /tmp
+          cd /tmp/wv-1.2.9
+          patch -p1 < "$GITHUB_WORKSPACE/packaging/windows/wv-1.2.9-bounds.patch"
+          patch -p1 < "$GITHUB_WORKSPACE/packaging/windows/wv-1.2.9-warnings.patch"
+          sed -i '' '1i\
+          # @datarootdir@
+          ' wv*.in
+          ./configure \
+            --prefix=/tmp/wv-prefix \
+            --enable-static \
+            --disable-shared
+          make -j"$(sysctl -n hw.ncpu)"
+          mkdir -p /tmp/wv-prefix/bin /tmp/wv-prefix/lib/pkgconfig /tmp/wv-prefix/include/wv /tmp/wv-prefix/share/wv/wingdingfont /tmp/wv-prefix/share/wv/patterns /tmp/wv-prefix/share/man/man1
+          make MKDIR_P="mkdir -p" INSTALL="/usr/bin/install -c" install
+
+      - name: Configurer, compiler et tester avec Meson (Cocoa)
+        run: |
+          BREW_PREFIX=$(brew --prefix)
+          export PKG_CONFIG_PATH="/tmp/wv-prefix/lib/pkgconfig:$BREW_PREFIX/opt/libxml2/lib/pkgconfig:$BREW_PREFIX/opt/libxslt/lib/pkgconfig:$BREW_PREFIX/opt/curl/lib/pkgconfig:$BREW_PREFIX/opt/jpeg-turbo/lib/pkgconfig:$BREW_PREFIX/opt/sqlite/lib/pkgconfig:$BREW_PREFIX/lib/pkgconfig"
+          export CPPFLAGS="-I/tmp/wv-prefix/include -I$BREW_PREFIX/include -I$BREW_PREFIX/opt/jpeg-turbo/include"
+          export LDFLAGS="-L/tmp/wv-prefix/lib -L$BREW_PREFIX/lib -L$BREW_PREFIX/opt/jpeg-turbo/lib"
+          meson setup build-meson --prefix=/ -Dredland=enabled -Dspell=enabled -Dtests=true
+          meson compile -C build-meson
+          meson test -C build-meson --print-errorlogs
+
+  compile-meson-windows:
+    name: 2. Build Win32 MinGW (Meson / Ninja)
+    needs: [cppcheck]
+    runs-on: ubuntu-latest
+    container: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Installer Meson, Ninja et les dépendances MinGW-w64
+        run: |
+          dnf install -y --setopt=install_weak_deps=False \
+            meson ninja-build perl pkgconf-pkg-config \
+            make gcc gcc-c++ patch findutils gawk tar gzip which \
+            mingw64-filesystem mingw64-binutils mingw64-gcc mingw64-gcc-c++ \
+            mingw64-winpthreads \
+            mingw64-boost mingw64-glib2 mingw64-enchant2 mingw64-hunspell \
+            mingw64-cairo mingw64-pango mingw64-harfbuzz \
+            mingw64-fribidi mingw64-libgsf mingw64-libxml2 mingw64-libxslt \
+            mingw64-libpng mingw64-libjpeg-turbo mingw64-zlib mingw64-bzip2 \
+            mingw64-icu mingw64-pcre mingw64-pcre2 mingw64-libgcrypt mingw64-libgpg-error \
+            mingw64-curl mingw64-win-iconv mingw64-libffi
+
+      - name: Compiler wv 1.2.9 (MinGW)
+        env:
+          PKG_CONFIG: /usr/bin/x86_64-w64-mingw32-pkg-config
+        run: |
+          curl -fsSL -o /tmp/wv.tar.gz \
+            https://ftp.debian.org/debian/pool/main/w/wv/wv_1.2.9.orig.tar.gz
+          echo "4c730d3b325c0785450dd3a043eeb53e1518598c4f41f155558385dd2635c19d  /tmp/wv.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/wv.tar.gz -C /tmp
+          cd /tmp/wv-1.2.9
+          patch -p1 < "$GITHUB_WORKSPACE/packaging/windows/wv-1.2.9-bounds.patch"
+          patch -p1 < "$GITHUB_WORKSPACE/packaging/windows/wv-1.2.9-warnings.patch"
+          sed -i '1i # @datarootdir@' wv*.in
+          ./configure \
+            --build=x86_64-pc-linux-gnu \
+            --host=x86_64-w64-mingw32 \
+            --prefix=/usr/x86_64-w64-mingw32/sys-root/mingw \
+            --enable-static \
+            --disable-shared
+          make -j"$(nproc)"
+          make install
+
+      - name: Compiler Redland (MinGW)
+        env:
+          PKG_CONFIG: /usr/bin/x86_64-w64-mingw32-pkg-config
+        run: |
+          chmod +x packaging/windows/build-redland.sh
+          packaging/windows/build-redland.sh
+
+      - name: Configurer et compiler AbiWord Win32 avec Meson
+        run: |
+          meson setup build-meson \
+            --cross-file meson/cross-mingw64.ini \
+            --prefix=/usr/x86_64-w64-mingw32/sys-root/mingw \
+            -Dredland=enabled -Dspell=enabled -Dtests=true
+          meson compile -C build-meson
+          test -f build-meson/src/abiword.exe
+          test -f build-meson/src/AbiWord-test.exe
+          test -f build-meson/plugins/opendocument.dll
+          test -f build-meson/plugins/openxml.dll
+          test -f build-meson/plugins/sdw.dll
+          test -f build-meson/plugins/epub.dll
+          test -f build-meson/plugins/llm.dll
+          test -f build-meson/plugins/collab.dll
+          test -f build-meson/plugins/test_llm.exe
+          test -f build-meson/plugins/test_collab.exe
+
   test-sanitizers:
     name: 2. Tests Linux (ASan / UBSan)
     needs: [cppcheck]

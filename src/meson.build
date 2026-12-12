@@ -893,6 +893,9 @@ libabiword_sources += files(
   'plugins/abi-builtin-plugins.cpp',
 )
 
+abiword_exe_sources = []
+abiword_exe_link_args = []
+abiword_exe_subsystem = 'console'
 if toolkit == 'gtk'
   abi_resources = gnome.compile_resources(
     'abi-resources',
@@ -903,14 +906,32 @@ if toolkit == 'gtk'
   libabiword_sources += [abi_resources, files('wp/main/gtk/libabiword.cpp')]
   main_src = files('wp/main/gtk/UnixMain.cpp')
 elif toolkit == 'win'
+  win_mod = import('windows')
+  win_rc_inc = include_directories('af/xap/win', 'af/util/win', 'wp/ap/win')
+  win_res = win_mod.compile_resources(
+    'wp/main/win/Win32Main.rc',
+    include_directories: win_rc_inc,
+  )
+  win_manifest = win_mod.compile_resources(
+    'wp/main/win/Win32Manifest.rc',
+    include_directories: win_rc_inc,
+  )
+  libabiword_sources += [win_res]
   main_src = files('wp/main/win/Win32Main.cpp')
+  abiword_exe_sources += [win_manifest]
+  abiword_exe_link_args += ['-municode']
+  abiword_exe_subsystem = 'windows'
 elif toolkit == 'cocoa'
   main_src = files('wp/main/cocoa/CocoaMain.cpp')
 endif
 
 libabiword_cpp_args = common_cpp_args
+exe_cpp_args = libabiword_cpp_args
 if toolkit == 'cocoa'
   libabiword_cpp_args += ['-x', 'objective-c++', '-fobjc-arc']
+  exe_cpp_args = libabiword_cpp_args
+elif toolkit == 'win'
+  exe_cpp_args += ['-DABI_DLL']
 endif
 
 libabiword = shared_library(
@@ -932,20 +953,32 @@ libabiword_dep = declare_dependency(
 
 abiword_exe = executable(
   'abiword',
-  main_src,
+  [main_src, abiword_exe_sources],
   dependencies: [libabiword_dep],
-  cpp_args: libabiword_cpp_args,
+  cpp_args: exe_cpp_args,
+  link_args: abiword_exe_link_args,
+  win_subsystem: abiword_exe_subsystem,
   install: true,
 )
 
 if get_option('tests')
-  libabiword_test = static_library(
-    'abiword-' + abi_series + '-test',
-    files('af/tf/xp/tf_test.cpp'),
-    include_directories: root_inc,
-    cpp_args: common_cpp_args + ['-DTF_TEST_BUILD'],
-    dependencies: core_deps,
-  )
+  if toolkit == 'win'
+    libabiword_test = shared_library(
+      'abiword-' + abi_series + '-test',
+      files('af/tf/xp/tf_test.cpp'),
+      include_directories: root_inc,
+      cpp_args: common_cpp_args + ['-DTF_TEST_BUILD'],
+      dependencies: core_deps,
+    )
+  else
+    libabiword_test = static_library(
+      'abiword-' + abi_series + '-test',
+      files('af/tf/xp/tf_test.cpp'),
+      include_directories: root_inc,
+      cpp_args: common_cpp_args + ['-DTF_TEST_BUILD'],
+      dependencies: core_deps,
+    )
+  endif
 
   if toolkit == 'gtk'
     test_main_src = files('wp/test/unix/test_main.cpp')
@@ -960,7 +993,7 @@ if get_option('tests')
     test_main_src,
     link_with: [libabiword, libabiword_test],
     include_directories: root_inc,
-    cpp_args: libabiword_cpp_args,
+    cpp_args: exe_cpp_args,
     dependencies: core_deps,
   )
 

@@ -2,6 +2,8 @@
 
 enabled_plugins = get_option('plugins')
 plugin_cpp_args = common_cpp_args + ['-DABI_DLL']
+plugin_suffix = toolkit == 'cocoa' ? 'so' : []
+cocoa_objcpp_args = toolkit == 'cocoa' ? ['-x', 'objective-c++', '-fobjc-arc'] : []
 
 if 'opendocument' in enabled_plugins
   gcrypt_dep = dependency('libgcrypt', required: false)
@@ -87,6 +89,7 @@ if 'opendocument' in enabled_plugins
       'opendocument/exp/xp/ie_exp_OpenDocument_Sniffer.cpp',
     ),
     name_prefix: '',
+    name_suffix: plugin_suffix,
     include_directories: [root_inc, od_inc],
     cpp_args: od_args,
     dependencies: od_deps,
@@ -154,6 +157,7 @@ if 'openxml' in enabled_plugins
       'openxml/exp/xp/ie_exp_OpenXML_Sniffer.cpp',
     ),
     name_prefix: '',
+    name_suffix: plugin_suffix,
     include_directories: [root_inc, oxml_inc],
     cpp_args: plugin_cpp_args,
     dependencies: [libabiword_dep],
@@ -176,6 +180,7 @@ if 'sdw' in enabled_plugins
       'sdw/xp/sdw_cryptor.cpp',
     ),
     name_prefix: '',
+    name_suffix: plugin_suffix,
     include_directories: [root_inc, include_directories('sdw/xp')],
     cpp_args: plugin_cpp_args,
     dependencies: [libabiword_dep],
@@ -214,8 +219,9 @@ if 'epub' in enabled_plugins
   shared_module('epub',
     epub_srcs,
     name_prefix: '',
+    name_suffix: plugin_suffix,
     include_directories: [root_inc, include_directories(epub_inc_dirs)],
-    cpp_args: plugin_cpp_args,
+    cpp_args: plugin_cpp_args + cocoa_objcpp_args,
     dependencies: [libabiword_dep],
     install: true,
     install_dir: abiword_pluginsdir,
@@ -243,8 +249,9 @@ if 'llm' in enabled_plugins
   shared_module('llm',
     llm_srcs,
     name_prefix: '',
+    name_suffix: plugin_suffix,
     include_directories: [root_inc, include_directories('llm/xp')],
-    cpp_args: llm_args,
+    cpp_args: llm_args + cocoa_objcpp_args,
     dependencies: llm_deps,
     install: true,
     install_dir: abiword_pluginsdir,
@@ -342,12 +349,25 @@ if 'collab' in enabled_plugins
     )
     collab_inc_dirs += ['collab/core/dialogs/cocoa', 'collab/backends/tcp/cocoa']
   endif
+  collab_deps = [libabiword_dep]
+  if toolkit == 'win'
+    collab_res = win_mod.compile_resources(
+      'collab/core/dialogs/win/ap_Win32Res_CollaborationDialogs.rc',
+      include_directories: include_directories('collab/core/dialogs/win', 'collab/core'),
+      args: ['-DABICOLLAB_HANDLER_TCP'],
+    )
+    collab_srcs += [collab_res]
+    foreach wlib : ['ws2_32', 'mswsock', 'comdlg32', 'gdi32', 'comctl32']
+      collab_deps += cxx.find_library(wlib)
+    endforeach
+  endif
   shared_module('collab',
     collab_srcs,
     name_prefix: '',
+    name_suffix: plugin_suffix,
     include_directories: [root_inc, include_directories(collab_inc_dirs)],
-    cpp_args: plugin_cpp_args + ['-DABICOLLAB_HANDLER_TCP'],
-    dependencies: [libabiword_dep],
+    cpp_args: plugin_cpp_args + cocoa_objcpp_args + ['-DABICOLLAB_HANDLER_TCP'],
+    dependencies: collab_deps,
     install: true,
     install_dir: abiword_pluginsdir,
   )

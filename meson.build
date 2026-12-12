@@ -108,6 +108,11 @@ elif toolkit == 'win'
   cairo_pdf_dep = dependency('cairo-pdf')
   cairo_ps_dep = dependency('cairo-ps')
   core_deps += [pangocairo_dep, cairo_pdf_dep, cairo_ps_dep]
+  foreach winlib : ['advapi32', 'comctl32', 'comdlg32', 'gdi32', 'kernel32',
+                    'ole32', 'oleaut32', 'shell32', 'user32', 'uuid',
+                    'version', 'winspool']
+    core_deps += cxx.find_library(winlib)
+  endforeach
   with_cairo = true
 elif toolkit == 'cocoa'
   apple_dep = dependency('appleframeworks',
@@ -210,6 +215,18 @@ if toolkit == 'gtk'
     '-DGDK_DISABLE_DEPRECATED',
     '-DGTK_DISABLE_DEPRECATED',
   ]
+elif toolkit == 'win'
+  common_c_args += [
+    '-D_WIN32_WINNT=0x0A00',
+    '-D_WIN32_IE=0x0A00',
+    '-DWINVER=0x0A00',
+    '-DUNICODE',
+    '-D_UNICODE',
+    '-mthreads',
+  ]
+elif toolkit == 'cocoa'
+  common_c_args += ['-mmacosx-version-min=14.0']
+  add_project_link_arguments('-mmacosx-version-min=14.0', language: ['c', 'cpp', 'objcpp'])
 endif
 common_cpp_args = common_c_args + cxx.get_supported_arguments([
   '-Wno-overloaded-virtual',
