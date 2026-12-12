@@ -537,6 +537,7 @@ jobs:
             boost-devel fribidi-devel glib2-devel libgsf-devel \
             wv-devel libxslt-devel libxml2-devel \
             gtk4-devel gtk4-devel-tools cairo-devel pango-devel librsvg2-devel \
+            xorg-x11-server-Xvfb \
             enchant2-devel libjpeg-turbo-devel libpng-devel zlib-devel \
             pcre2-devel libcurl-devel libsecret-devel redland-devel \
             libgcrypt-devel
@@ -552,7 +553,8 @@ jobs:
           total=0
           for f in $(find /tmp/gtk4-ui -name '*.ui' | sort); do
             total=$((total + 1))
-            if ! gtk4-builder-tool validate "$f" >/tmp/ui-val.err 2>&1; then
+            # Sans écran, l'outil refuse chaque fichier avant de lire le XML.
+            if ! GDK_BACKEND=x11 xvfb-run -a gtk4-builder-tool validate "$f" >/tmp/ui-val.err 2>&1; then
               echo "INVALID: $f"
               cat /tmp/ui-val.err
               invalid=$((invalid + 1))

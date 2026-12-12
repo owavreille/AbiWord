@@ -322,6 +322,12 @@ def convert_object(root: ET.Element, obj: ET.Element, stock_images: dict[str, st
             obj.remove(prop)
             continue
 
+        # GTK 4 ne garde « inconsistent » que sur GtkCheckButton
+        # (les GtkRadioButton ont déjà été réécrits dans cette classe).
+        if name == "inconsistent" and cls != "GtkCheckButton":
+            obj.remove(prop)
+            continue
+
         if name in REMOVED_PROPS:
             obj.remove(prop)
             continue
