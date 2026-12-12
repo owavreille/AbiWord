@@ -51,21 +51,6 @@
 #include "ap_LB_DeadOgonek.h"
 #include "ap_LB_DeadTilde.h"
 
-#ifdef ENABLE_EMACS_KEYBINDING
-#include "ap_LB_Emacs.h"
-#include "ap_LB_EmacsCtrlX.h"
-#endif
-
-#ifdef ENABLE_VI_KEYBINDING
-#include "ap_LB_viEdit.h"
-#include "ap_LB_viEdit_colon.h"
-#include "ap_LB_viEdit_c.h"
-#include "ap_LB_viEdit_d.h"
-#include "ap_LB_viEdit_r.h"
-#include "ap_LB_viEdit_y.h"
-#include "ap_LB_viInput.h"
-#endif
-
 /****************************************************************/
 /****************************************************************/
 c_lb::c_lb(bool bCycle, const char * name,  ap_LoadBindings_pFn pFn,	EV_EditBindingMap * pebm  ) : 
@@ -151,19 +136,6 @@ void AP_BindingSet::loadBuiltin(void)
 {
 
   m_vecBindings.addItem(new c_lb(true,	"default",			ap_LoadBindings_Default,			nullptr)); // stock AbiWord bindings
-#ifdef ENABLE_EMACS_KEYBINDING
-  m_vecBindings.addItem(new c_lb(true,  "emacs",			ap_LoadBindings_Emacs, 				nullptr)); // emacs key bindings
-  m_vecBindings.addItem(new c_lb(false, "emacsctrlx",		ap_LoadBindings_EmacsCtrlX,			nullptr)); // emacs ctrl-x key bindings
-#endif
-#ifdef ENABLE_VI_KEYBINDING
-  m_vecBindings.addItem(new c_lb(true,  "viEdit",			ap_LoadBindings_viEdit,				nullptr)); // vi Edit-Mode bindings
-  m_vecBindings.addItem(new c_lb(false, "viEdit_colon",		ap_LoadBindings_viEdit_colon,		nullptr)); // vi Edit-Mode :-prefix key bindings
-  m_vecBindings.addItem(new c_lb(false, "viEdit_c",			ap_LoadBindings_viEdit_c,			nullptr)); // vi Edit-Mode c-prefix key bindings
-  m_vecBindings.addItem(new c_lb(false, "viEdit_d",			ap_LoadBindings_viEdit_d,			nullptr)); // vi Edit-Mode d-prefix key bindings
-  m_vecBindings.addItem(new c_lb(false, "viEdit_y",			ap_LoadBindings_viEdit_y,			nullptr)); // vi Edit-Mode y-prefix key bindings
-  m_vecBindings.addItem(new c_lb(false, "viEdit_r",			ap_LoadBindings_viEdit_r,			nullptr)); // vi Edit-Mode r-prefix key bindings
-  m_vecBindings.addItem(new c_lb(false, "viInput",			ap_LoadBindings_viInput,			nullptr)); // vi Input-Mode bindings
-#endif  
   m_vecBindings.addItem(new c_lb(false, "deadabovedot",		ap_LoadBindings_DeadAbovedot,		nullptr)); // subordinate maps for 'dead'
   m_vecBindings.addItem(new c_lb(false, "deadacute",		ap_LoadBindings_DeadAcute,			nullptr)); // key prefixes.
   m_vecBindings.addItem(new c_lb(false, "deadbreve",		ap_LoadBindings_DeadBreve,			nullptr));

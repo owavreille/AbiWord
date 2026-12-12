@@ -867,7 +867,6 @@ if toolkit == 'win'
     'wp/ap/win/ap_Win32Dialog_Replace.cpp',
     'wp/ap/win/ap_Win32Dialog_Spell.cpp',
     'wp/ap/win/ap_Win32Dialog_SplitCells.cpp',
-    'wp/ap/win/ap_Win32Dialog_Stub.cpp',
     'wp/ap/win/ap_Win32Dialog_Styles.cpp',
     'wp/ap/win/ap_Win32Dialog_Stylist.cpp',
     'wp/ap/win/ap_Win32Dialog_Tab.cpp',
