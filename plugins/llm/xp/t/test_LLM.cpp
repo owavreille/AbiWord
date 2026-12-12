@@ -208,6 +208,53 @@ int main()
 	expect(!refusal.ok, "un refus OpenAI n'est pas insere comme texte");
 	expect_eq(refusal.error, "Demande refusee", "le motif de refus OpenAI est remonte");
 
+	// Fournisseur local llama.cpp
+	ABI_LLM_Settings llamacpp;
+	llamacpp.provider = "llama.cpp";
+	abi_llm_apply_defaults(llamacpp);
+	expect_eq(llamacpp.model, "local-model", "llama.cpp recoit son modele par defaut");
+	expect_eq(abi_llm_request_url(llamacpp), "http://127.0.0.1:8080/v1/chat/completions", "l'adresse locale llama.cpp");
+
+	// Decouverte des modeles locaux (Ollama /api/tags et llama.cpp /v1/models)
+	const std::vector<std::string> ollamaTags = abi_llm_parse_ollama_tags(
+		"{\"models\":[{\"name\":\"llama3.2:latest\"},{\"model\":\"mistral:7b\"}]}");
+	expect(ollamaTags.size() == 2, "deux modeles Ollama sont extraits");
+	if (ollamaTags.size() == 2)
+	{
+		expect_eq(ollamaTags[0], "llama3.2:latest", "premier modele Ollama");
+		expect_eq(ollamaTags[1], "mistral:7b", "second modele Ollama (champ model)");
+	}
+	expect(abi_llm_parse_ollama_tags("{invalid").empty(), "un JSON /api/tags invalide renvoie une liste vide");
+
+	const std::vector<std::string> llamaModels = abi_llm_parse_openai_models(
+		"{\"object\":\"list\",\"data\":[{\"id\":\"qwen2.5-7b.gguf\"},{\"id\":\"phi-3.gguf\"}]}");
+	expect(llamaModels.size() == 2, "deux modeles llama.cpp /v1/models sont extraits");
+	if (llamaModels.size() == 2)
+	{
+		expect_eq(llamaModels[0], "qwen2.5-7b.gguf", "premier modele llama.cpp");
+		expect_eq(llamaModels[1], "phi-3.gguf", "second modele llama.cpp");
+	}
+	expect(abi_llm_parse_openai_models("{}").empty(), "un JSON /v1/models sans data renvoie une liste vide");
+
+	// Historique conversationnel multi-tours (OpenAI/Ollama, Anthropic, Gemini)
+	const std::vector<ABI_LLM_Turn> history = {
+		{"user", "Premier tour"},
+		{"assistant", "Premiere reponse"}
+	};
+	const std::string openaiHist = abi_llm_stream_request_json_with_history(openai, history, "Deuxieme tour");
+	expect_has(openaiHist, "\"stream\":true", "le corps OpenAI multi-tours active le streaming");
+	expect_has(openaiHist, "{\"role\":\"user\",\"content\":\"Premier tour\"}", "OpenAI inclut le tour utilisateur precedent");
+	expect_has(openaiHist, "{\"role\":\"assistant\",\"content\":\"Premiere reponse\"}", "OpenAI inclut la reponse precedente");
+	expect_has(openaiHist, "Deuxieme tour", "OpenAI inclut le nouveau tour");
+
+	const std::string anthropicHist = abi_llm_request_json_with_history(anthropic, history, "Suite");
+	expect_has(anthropicHist, "{\"role\":\"user\",\"content\":\"Premier tour\"},{\"role\":\"assistant\",\"content\":\"Premiere reponse\"}",
+		   "Anthropic conserve l'historique multi-tours");
+
+	const std::string geminiHist = abi_llm_request_json_with_history(gemini, history, "Suite");
+	expect_has(geminiHist, "{\"role\":\"user\",\"parts\":[{\"text\":\"Premier tour\"}]}", "Gemini inclut le tour utilisateur");
+	expect_has(geminiHist, "{\"role\":\"model\",\"parts\":[{\"text\":\"Premiere reponse\"}]}", "Gemini convertit assistant en role model");
+
 	if (g_failures != 0)
 	{
 		std::fprintf(stderr, "%d echec(s)\n", g_failures);

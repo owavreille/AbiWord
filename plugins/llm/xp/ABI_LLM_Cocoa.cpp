@@ -373,6 +373,22 @@ static void invoke_method(const char * name)
 	});
 }
 
+- (void)detectLocalModels:(id)sender
+{
+	(void)sender;
+	dispatch_async(dispatch_get_main_queue(), ^{
+		invoke_method("llmDetectLocalModels");
+	});
+}
+
+- (void)resetHistory:(id)sender
+{
+	(void)sender;
+	dispatch_async(dispatch_get_main_queue(), ^{
+		invoke_method("llmResetHistory");
+	});
+}
+
 - (BOOL)validateMenuItem:(NSMenuItem *)menuItem
 {
 	(void)menuItem;
@@ -389,10 +405,14 @@ static NSMenuItem * s_proofreadItem = nil;
 static NSMenuItem * s_summarizeItem = nil;
 static NSMenuItem * s_translateItem = nil;
 static NSMenuItem * s_rephraseItem = nil;
+static NSMenuItem * s_detectItem = nil;
+static NSMenuItem * s_resetHistoryItem = nil;
 
-static NSMenuItem * menuItem(NSString * title, NSString * tip, SEL action)
+static NSMenuItem * menuItem(NSString * title, NSString * tip, SEL action, NSString * key = @"")
 {
-	NSMenuItem * item = [[NSMenuItem alloc] initWithTitle:title action:action keyEquivalent:@""];
+	NSMenuItem * item = [[NSMenuItem alloc] initWithTitle:title action:action keyEquivalent:key];
+	if (key.length > 0)
+		item.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
 	item.target = s_menuTarget;
 	item.toolTip = tip;
 	return item;
@@ -413,34 +433,48 @@ void abi_llm_cocoa_install_menus()
 	s_askItem = menuItem(
 		tr("Ask LLM Assistant...", "Demander à l'assistant LLM..."),
 		tr("Send a request to the LLM assistant", "Envoyer une demande à l'assistant LLM"),
-		@selector(ask:));
+		@selector(ask:), @"l");
 	s_proofreadItem = menuItem(
 		tr("LLM: Proofread Selection", "LLM : Corriger l'orthographe et le style"),
 		tr("Proofread and improve spelling and style of the selection", "Corriger l'orthographe et améliorer le style de la sélection"),
-		@selector(quickProofread:));
+		@selector(quickProofread:), @"p");
 	s_summarizeItem = menuItem(
 		tr("LLM: Summarize Selection", "LLM : Résumer"),
 		tr("Summarize the selected text or document", "Résumer la sélection ou le document"),
-		@selector(quickSummarize:));
+		@selector(quickSummarize:), @"s");
 	s_translateItem = menuItem(
 		tr("LLM: Translate (FR <-> EN)", "LLM : Traduire (FR <-> EN)"),
 		tr("Translate the selected text between French and English", "Traduire la sélection entre le français et l'anglais"),
-		@selector(quickTranslate:));
+		@selector(quickTranslate:), @"t");
 	s_rephraseItem = menuItem(
 		tr("LLM: Rephrase Selection", "LLM : Reformuler"),
 		tr("Rephrase the selected text more clearly", "Reformuler la sélection plus clairement"),
-		@selector(quickRephrase:));
+		@selector(quickRephrase:), @"r");
+	s_detectItem = menuItem(
+		tr("LLM: Detect Local Models (Ollama / llama.cpp)", "LLM : Détecter les modèles locaux (Ollama / llama.cpp)"),
+		tr("Scan local Ollama and llama.cpp servers for available models", "Rechercher les modèles disponibles sur Ollama et llama.cpp"),
+		@selector(detectLocalModels:));
+	s_resetHistoryItem = menuItem(
+		tr("LLM: Reset Document History", "LLM : Réinitialiser l'historique du document"),
+		tr("Clear multi-turn conversation history for this document", "Effacer l'historique conversationnel de ce document"),
+		@selector(resetHistory:), @"k");
 	[controller appendPluginMenuItem:s_configureItem];
 	[controller appendPluginMenuItem:s_askItem];
 	[controller appendPluginMenuItem:s_proofreadItem];
 	[controller appendPluginMenuItem:s_summarizeItem];
 	[controller appendPluginMenuItem:s_translateItem];
 	[controller appendPluginMenuItem:s_rephraseItem];
+	[controller appendPluginMenuItem:s_detectItem];
+	[controller appendPluginMenuItem:s_resetHistoryItem];
 }
 
 void abi_llm_cocoa_remove_menus()
 {
 	XAP_CocoaAppController * controller = (XAP_CocoaAppController *)[NSApp delegate];
+	if (controller && s_resetHistoryItem)
+		[controller removePluginMenuItem:s_resetHistoryItem];
+	if (controller && s_detectItem)
+		[controller removePluginMenuItem:s_detectItem];
 	if (controller && s_rephraseItem)
 		[controller removePluginMenuItem:s_rephraseItem];
 	if (controller && s_translateItem)
@@ -453,6 +487,8 @@ void abi_llm_cocoa_remove_menus()
 		[controller removePluginMenuItem:s_askItem];
 	if (controller && s_configureItem)
 		[controller removePluginMenuItem:s_configureItem];
+	s_resetHistoryItem = nil;
+	s_detectItem = nil;
 	s_rephraseItem = nil;
 	s_translateItem = nil;
 	s_summarizeItem = nil;

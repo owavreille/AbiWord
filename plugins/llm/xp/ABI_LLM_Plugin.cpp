@@ -5,6 +5,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+#include <map>
 #include <mutex>
 #include <string>
 #include <system_error>
@@ -86,8 +87,8 @@ const char * MENU_LABEL_FR = "Assistant &LLM (configurer)";
 const char * MENU_LABEL_EN = "&LLM Assistant (Configure)";
 const char * MENU_TOOLTIP_FR = "Configurer le fournisseur, le mod\xc3\xa8le et la cl\xc3\xa9";
 const char * MENU_TOOLTIP_EN = "Configure the provider, model, and API key";
-const char * MENU_ASK_LABEL_FR = "Demander \xc3\xa0 l'assistant LL&M";
-const char * MENU_ASK_LABEL_EN = "Ask LL&M Assistant";
+const char * MENU_ASK_LABEL_FR = "Demander \xc3\xa0 l'assistant LL&M\tCtrl+Alt+L";
+const char * MENU_ASK_LABEL_EN = "Ask LL&M Assistant\tCtrl+Alt+L";
 const char * MENU_ASK_TOOLTIP_FR = "Envoyer une demande \xc3\xa0 l'assistant LLM";
 const char * MENU_ASK_TOOLTIP_EN = "Send a request to the LLM assistant";
 const char * g_registered_menu_label = nullptr;
@@ -96,6 +97,8 @@ const char * g_registered_proofread_label = nullptr;
 const char * g_registered_summarize_label = nullptr;
 const char * g_registered_translate_label = nullptr;
 const char * g_registered_rephrase_label = nullptr;
+const char * g_registered_detect_label = nullptr;
+const char * g_registered_reset_history_label = nullptr;
 #endif
 const char * CONFIG_METHOD = "llmConfigureAction";
 const char * ASK_METHOD = "llmAskAction";
@@ -103,6 +106,8 @@ const char * PROOFREAD_METHOD = "llmQuickProofread";
 const char * SUMMARIZE_METHOD = "llmQuickSummarize";
 const char * TRANSLATE_METHOD = "llmQuickTranslate";
 const char * REPHRASE_METHOD = "llmQuickRephrase";
+const char * DETECT_LOCAL_METHOD = "llmDetectLocalModels";
+const char * RESET_HISTORY_METHOD = "llmResetHistory";
 const char * STANDARD_TOOLBAR = "FileEditOps";
 const char * SCHEME_NAME = "AbiLLM";
 const char * KEY_PROVIDER = "provider";
@@ -137,6 +142,7 @@ struct PendingInsert
 {
 	FV_View * view;
 	PD_Document * doc;
+	std::string userTurn;
 	std::string text;
 	std::string error;
 	bool cancelled;
@@ -147,6 +153,45 @@ std::atomic<int> g_modal_depth(0);
 std::atomic<PendingInsert *> g_ready(nullptr);
 std::thread g_worker;
 UT_Timer * g_timer = nullptr;
+std::mutex g_history_mutex;
+std::map<const PD_Document *, std::vector<ABI_LLM_Turn>> g_doc_history;
+const std::size_t kMaxHistoryTurns = 12; // 6 échanges utilisateur/assistant par document
+
+std::vector<ABI_LLM_Turn> snapshot_history(const PD_Document * doc)
+{
+	if (!doc)
+		return std::vector<ABI_LLM_Turn>();
+	std::lock_guard<std::mutex> lock(g_history_mutex);
+	auto it = g_doc_history.find(doc);
+	if (it == g_doc_history.end())
+		return std::vector<ABI_LLM_Turn>();
+	return it->second;
+}
+
+void record_history_turn(const PD_Document * doc, const std::string & userTurn, const std::string & assistantReply)
+{
+	if (!doc || userTurn.empty() || assistantReply.empty())
+		return;
+	std::lock_guard<std::mutex> lock(g_history_mutex);
+	std::vector<ABI_LLM_Turn> & turns = g_doc_history[doc];
+	turns.push_back(ABI_LLM_Turn{"user", userTurn});
+	turns.push_back(ABI_LLM_Turn{"assistant", assistantReply});
+	if (turns.size() > kMaxHistoryTurns)
+		turns.erase(turns.begin(), turns.begin() + static_cast<std::ptrdiff_t>(turns.size() - kMaxHistoryTurns));
+}
+
+std::size_t clear_document_history(const PD_Document * doc)
+{
+	if (!doc)
+		return 0;
+	std::lock_guard<std::mutex> lock(g_history_mutex);
+	auto it = g_doc_history.find(doc);
+	if (it == g_doc_history.end())
+		return 0;
+	const std::size_t count = it->second.size();
+	g_doc_history.erase(it);
+	return count;
+}
 
 struct ModalGuard
 {
@@ -798,6 +843,7 @@ void apply_pending(PendingInsert * pending)
 		frame->setStatusMessage("");
 	if (view && pending->error.empty())
 	{
+		record_history_turn(pending->doc, pending->userTurn, pending->text);
 		bool accepted = false;
 		{
 			ModalGuard modalGuard;
@@ -888,7 +934,10 @@ void on_timer(UT_Worker *)
 	apply_pending(pending);
 }
 
-void request_thread(ABI_LLM_Settings settings, std::string documentText, PendingInsert * pending)
+void request_thread(ABI_LLM_Settings settings,
+		    std::vector<ABI_LLM_Turn> history,
+		    std::string documentText,
+		    PendingInsert * pending)
 {
 	{
 		std::lock_guard<std::mutex> lock(g_stream_mutex);
@@ -896,7 +945,8 @@ void request_thread(ABI_LLM_Settings settings, std::string documentText, Pending
 		g_stream_bytes = 0;
 	}
 	g_stream_dirty.store(false);
-	ABI_LLM_Result result = abi_llm_complete_stream(settings, documentText, on_stream_delta, nullptr);
+	ABI_LLM_Result result = abi_llm_complete_stream_with_history(
+		settings, history, documentText, on_stream_delta, nullptr);
 	secure_wipe(settings.apiKey);
 	if (abi_llm_stop_requested.load())
 	{
@@ -1575,7 +1625,9 @@ bool start_request(FV_View * document, XAP_Frame * frame, const ABI_LLM_Settings
 	PendingInsert * pending = new PendingInsert();
 	pending->view = document;
 	pending->doc = document->getDocument();
+	pending->userTurn = payload;
 	pending->cancelled = false;
+	const std::vector<ABI_LLM_Turn> history = snapshot_history(pending->doc);
 	if (!g_timer)
 		g_timer = UT_Timer::static_constructor(on_timer, nullptr);
 	if (!g_timer || g_timer->set(200) != 0)
@@ -1586,10 +1638,22 @@ bool start_request(FV_View * document, XAP_Frame * frame, const ABI_LLM_Settings
 	}
 	abi_llm_stop_requested.store(false);
 	g_busy.store(true);
-	frame->setStatusMessage(tr_utf8("LLM Assistant: sending...", "Assistant LLM : envoi..."));
+	if (history.empty())
+	{
+		frame->setStatusMessage(tr_utf8("LLM Assistant: sending...", "Assistant LLM : envoi..."));
+	}
+	else
+	{
+		char statusBuf[128];
+		std::snprintf(statusBuf, sizeof(statusBuf),
+			tr_utf8("LLM Assistant (history: %zu exchanges): sending...",
+					"Assistant LLM (historique : %zu \xc3\xa9""changes) : envoi..."),
+			history.size() / 2);
+		frame->setStatusMessage(statusBuf);
+	}
 	try
 	{
-		g_worker = std::thread(request_thread, settings, payload, pending);
+		g_worker = std::thread(request_thread, settings, history, payload, pending);
 	}
 	catch (const std::system_error &)
 	{
@@ -1733,6 +1797,78 @@ bool llm_quick_rephrase(AV_View * view, EV_EditMethodCallData *)
 		"Reformule le texte suivant pour le rendre plus clair, plus fluide et mieux structur\xc3\xa9.");
 }
 
+bool llm_detect_local_models(AV_View *, EV_EditMethodCallData *)
+{
+	XAP_Frame * frame = XAP_App::getApp()->getLastFocussedFrame();
+	if (!frame)
+		return false;
+	frame->setStatusMessage(tr_utf8(
+		"LLM Assistant: scanning local Ollama / llama.cpp servers...",
+		"Assistant LLM : recherche des mod\xc3\xa8les locaux Ollama / llama.cpp..."));
+	const std::vector<ABI_LLM_LocalModel> models = abi_llm_detect_local_models(600);
+	frame->setStatusMessage("");
+	if (models.empty())
+	{
+		tell(frame, tr_utf8(
+			"No local model detected on Ollama (127.0.0.1:11434) or llama.cpp (127.0.0.1:8080).",
+			"Aucun mod\xc3\xa8le local d\xc3\xa9tect\xc3\xa9 sur Ollama (127.0.0.1:11434) ni llama.cpp (127.0.0.1:8080)."));
+		return true;
+	}
+	std::string summary = tr_utf8("Detected local models:\n", "Mod\xc3\xa8les locaux d\xc3\xa9tect\xc3\xa9s :\n");
+	for (std::size_t i = 0; i < models.size() && i < 8; ++i)
+	{
+		summary += " - [" + models[i].provider + "] " + models[i].model + "\n";
+	}
+	summary += tr_utf8("\nUse ", "\nUtiliser ");
+	summary += models[0].provider + " / " + models[0].model;
+	summary += tr_utf8(" as active model?", " comme mod\xc3\xa8le actif ?");
+
+	XAP_Dialog_MessageBox::tAnswer ans = XAP_Dialog_MessageBox::a_NO;
+	{
+		ModalGuard modalGuard;
+		ans = frame->showMessageBox(summary.c_str(), XAP_Dialog_MessageBox::b_YN, XAP_Dialog_MessageBox::a_YES);
+	}
+	if (ans == XAP_Dialog_MessageBox::a_YES)
+	{
+		ABI_LLM_Settings settings = load_settings(models[0].provider);
+		settings.provider = models[0].provider;
+		settings.endpoint = models[0].endpoint;
+		settings.model = models[0].model;
+		settings.apiKey.clear();
+		abi_llm_apply_defaults(settings);
+		save_settings(settings);
+		frame->setStatusMessage(
+			(std::string(tr_utf8("LLM Assistant: active local model = ", "Assistant LLM : mod\xc3\xa8le local actif = "))
+			 + settings.provider + " / " + settings.model).c_str());
+	}
+	return true;
+}
+
+bool llm_reset_history(AV_View * view, EV_EditMethodCallData *)
+{
+	XAP_Frame * frame = XAP_App::getApp()->getLastFocussedFrame();
+	FV_View * document = static_cast<FV_View *>(view ? view : (frame ? frame->getCurrentView() : nullptr));
+	if (!document || !frame)
+		return false;
+	const std::size_t cleared = clear_document_history(document->getDocument());
+	char msg[160];
+	if (cleared == 0)
+	{
+		std::snprintf(msg, sizeof(msg), "%s",
+			tr_utf8("LLM Assistant: document conversation history is already empty.",
+					"Assistant LLM : l'historique conversationnel du document est d\xc3\xa9j\xc3\xa0 vide."));
+	}
+	else
+	{
+		std::snprintf(msg, sizeof(msg),
+			tr_utf8("LLM Assistant: document conversation history cleared (%zu exchanges).",
+					"Assistant LLM : historique du document r\xc3\xa9initialis\xc3\xa9 (%zu \xc3\xa9""changes)."),
+			cleared / 2);
+	}
+	frame->setStatusMessage(msg);
+	return true;
+}
+
 void remove_method(const char * name)
 {
 	EV_EditMethodContainer * methods = XAP_App::getApp()->getEditMethodContainer();
@@ -1753,15 +1889,19 @@ void add_to_menus()
 	methods->addEditMethod(new EV_EditMethod(SUMMARIZE_METHOD, llm_quick_summarize, 0, ""));
 	methods->addEditMethod(new EV_EditMethod(TRANSLATE_METHOD, llm_quick_translate, 0, ""));
 	methods->addEditMethod(new EV_EditMethod(REPHRASE_METHOD, llm_quick_rephrase, 0, ""));
+	methods->addEditMethod(new EV_EditMethod(DETECT_LOCAL_METHOD, llm_detect_local_models, 0, ""));
+	methods->addEditMethod(new EV_EditMethod(RESET_HISTORY_METHOD, llm_reset_history, 0, ""));
 
 #ifndef TOOLKIT_COCOA
 	XAP_Menu_Factory * factory = app->getMenuFactory();
 	g_registered_menu_label = tr_utf8(MENU_LABEL_EN, MENU_LABEL_FR);
 	g_registered_ask_menu_label = tr_utf8(MENU_ASK_LABEL_EN, MENU_ASK_LABEL_FR);
-	g_registered_proofread_label = tr_utf8("LLM: Proofread Selection", "LLM : Corriger l'orthographe et le style");
-	g_registered_summarize_label = tr_utf8("LLM: Summarize Selection", "LLM : R\xc3\xa9sumer");
-	g_registered_translate_label = tr_utf8("LLM: Translate (FR <-> EN)", "LLM : Traduire (FR <-> EN)");
-	g_registered_rephrase_label = tr_utf8("LLM: Rephrase Selection", "LLM : Reformuler");
+	g_registered_proofread_label = tr_utf8("LLM: Proofread Selection\tCtrl+Alt+P", "LLM : Corriger l'orthographe et le style\tCtrl+Alt+P");
+	g_registered_summarize_label = tr_utf8("LLM: Summarize Selection\tCtrl+Alt+S", "LLM : R\xc3\xa9sumer\tCtrl+Alt+S");
+	g_registered_translate_label = tr_utf8("LLM: Translate (FR <-> EN)\tCtrl+Alt+T", "LLM : Traduire (FR <-> EN)\tCtrl+Alt+T");
+	g_registered_rephrase_label = tr_utf8("LLM: Rephrase Selection\tCtrl+Alt+R", "LLM : Reformuler\tCtrl+Alt+R");
+	g_registered_detect_label = tr_utf8("LLM: Detect Local Models (Ollama / llama.cpp)", "LLM : D\xc3\xa9tecter les mod\xc3\xa8les locaux (Ollama / llama.cpp)");
+	g_registered_reset_history_label = tr_utf8("LLM: Reset Document History\tCtrl+Alt+K", "LLM : R\xc3\xa9initialiser l'historique du document\tCtrl+Alt+K");
 
 	XAP_Menu_Id identifier = factory->addNewMenuAfter("Main", nullptr, "&Word Count", EV_MLF_Normal);
 	factory->addNewLabel(nullptr, identifier, g_registered_menu_label, tr_utf8(MENU_TOOLTIP_EN, MENU_TOOLTIP_FR));
@@ -1792,6 +1932,10 @@ void add_to_menus()
 				 tr_utf8("Translate between French and English", "Traduire entre fran\xc3\xa7""ais et anglais"), TRANSLATE_METHOD);
 	addQuickItem(g_registered_translate_label, g_registered_rephrase_label,
 				 tr_utf8("Rephrase clearly", "Reformuler plus clairement"), REPHRASE_METHOD);
+	addQuickItem(g_registered_rephrase_label, g_registered_detect_label,
+				 tr_utf8("Detect local Ollama and llama.cpp models", "D\xc3\xa9tecter les mod\xc3\xa8les locaux Ollama et llama.cpp"), DETECT_LOCAL_METHOD);
+	addQuickItem(g_registered_detect_label, g_registered_reset_history_label,
+				 tr_utf8("Clear multi-turn conversation history for this document", "Effacer l'historique conversationnel de ce document"), RESET_HISTORY_METHOD);
 #endif
 
 	app->getToolbarFactory()->addIconAfter(STANDARD_TOOLBAR, AP_TOOLBAR_ID_LLM, AP_TOOLBAR_ID_ZOOM);
@@ -1820,11 +1964,19 @@ void remove_from_menus()
 	remove_method(SUMMARIZE_METHOD);
 	remove_method(TRANSLATE_METHOD);
 	remove_method(REPHRASE_METHOD);
+	remove_method(DETECT_LOCAL_METHOD);
+	remove_method(RESET_HISTORY_METHOD);
 	XAP_App * app = XAP_App::getApp();
 #ifdef TOOLKIT_COCOA
 	abi_llm_cocoa_remove_menus();
 #else
 	XAP_Menu_Factory * factory = app->getMenuFactory();
+	if (g_registered_reset_history_label)
+		factory->removeMenuItem("Main", nullptr, g_registered_reset_history_label);
+	g_registered_reset_history_label = nullptr;
+	if (g_registered_detect_label)
+		factory->removeMenuItem("Main", nullptr, g_registered_detect_label);
+	g_registered_detect_label = nullptr;
 	if (g_registered_rephrase_label)
 		factory->removeMenuItem("Main", nullptr, g_registered_rephrase_label);
 	g_registered_rephrase_label = nullptr;
@@ -1895,6 +2047,10 @@ int abi_plugin_unregister(XAP_ModuleInfo * info)
 		g_worker.join();
 	PendingInsert * leftover = g_ready.exchange(nullptr);
 	delete leftover;
+	{
+		std::lock_guard<std::mutex> lock(g_history_mutex);
+		g_doc_history.clear();
+	}
 	g_busy.store(false);
 	remove_from_menus();
 	return 1;

@@ -610,10 +610,15 @@ std::string default_endpoint(const ABI_LLM_Settings & settings)
 		url += ":generateContent";
 		return url;
 	}
+	if (provider == "llama.cpp" || provider == "llamacpp")
+		return "http://127.0.0.1:8080/v1/chat/completions";
 	return "http://127.0.0.1:11434/v1/chat/completions";
 }
 
-std::string request_body(const ABI_LLM_Settings & settings, const std::string & user, bool stream)
+std::string request_body(const ABI_LLM_Settings & settings,
+			 const std::vector<ABI_LLM_Turn> & history,
+			 const std::string & user,
+			 bool stream)
 {
 	const std::string provider = provider_key(settings.provider);
 	const std::string model = json_escape(settings.model);
@@ -628,18 +633,57 @@ std::string request_body(const ABI_LLM_Settings & settings, const std::string & 
 			+ "\",\"max_tokens\":4096";
 		if (stream)
 			body += ",\"stream\":true";
-		body += ",\"system\":\"" + system
-			+ "\",\"messages\":[{\"role\":\"user\",\"content\":\"" + content + "\"}]}";
+		body += ",\"system\":\"" + system + "\",\"messages\":[";
+		bool first = true;
+		for (const ABI_LLM_Turn & turn : history)
+		{
+			if (turn.content.empty())
+				continue;
+			const char * role = (turn.role == "assistant") ? "assistant" : "user";
+			if (!first)
+				body += ',';
+			body += std::string("{\"role\":\"") + role + "\",\"content\":\"" + json_escape(turn.content) + "\"}";
+			first = false;
+		}
+		if (!first)
+			body += ',';
+		body += "{\"role\":\"user\",\"content\":\"" + content + "\"}]}";
 		return body;
 	}
 	if (provider == "gemini")
 	{
-		return std::string("{\"system_instruction\":{\"parts\":[{\"text\":\"") + system
-			+ "\"}]},\"contents\":[{\"parts\":[{\"text\":\"" + content + "\"}]}]}";
+		std::string body = std::string("{\"system_instruction\":{\"parts\":[{\"text\":\"") + system
+			+ "\"}]},\"contents\":[";
+		bool first = true;
+		for (const ABI_LLM_Turn & turn : history)
+		{
+			if (turn.content.empty())
+				continue;
+			const char * role = (turn.role == "assistant") ? "model" : "user";
+			if (!first)
+				body += ',';
+			body += std::string("{\"role\":\"") + role + "\",\"parts\":[{\"text\":\"" + json_escape(turn.content) + "\"}]}";
+			first = false;
+		}
+		if (!first)
+			body += ',';
+		if (history.empty())
+			body += "{\"parts\":[{\"text\":\"" + content + "\"}]}]}";
+		else
+			body += "{\"role\":\"user\",\"parts\":[{\"text\":\"" + content + "\"}]}]}";
+		return body;
 	}
-	return std::string("{\"model\":\"") + model
-		+ "\",\"stream\":" + streamFlag + ",\"messages\":[{\"role\":\"system\",\"content\":\"" + system
-		+ "\"},{\"role\":\"user\",\"content\":\"" + content + "\"}]}";
+	std::string body = std::string("{\"model\":\"") + model
+		+ "\",\"stream\":" + streamFlag + ",\"messages\":[{\"role\":\"system\",\"content\":\"" + system + "\"}";
+	for (const ABI_LLM_Turn & turn : history)
+	{
+		if (turn.content.empty())
+			continue;
+		const char * role = (turn.role == "assistant") ? "assistant" : "user";
+		body += std::string(",{\"role\":\"") + role + "\",\"content\":\"" + json_escape(turn.content) + "\"}";
+	}
+	body += ",{\"role\":\"user\",\"content\":\"" + content + "\"}]}";
+	return body;
 }
 
 struct WriteBuffer
@@ -772,6 +816,8 @@ void abi_llm_apply_defaults(ABI_LLM_Settings & settings)
 			settings.model = "claude-3-5-haiku-latest";
 		else if (provider == "gemini")
 			settings.model = "gemini-2.0-flash";
+		else if (provider == "llama.cpp" || provider == "llamacpp")
+			settings.model = "local-model";
 		else
 			settings.model = "llama3.2";
 	}
@@ -800,7 +846,9 @@ std::string abi_llm_request_url(const ABI_LLM_Settings & incoming)
 	return url;
 }
 
-std::string abi_llm_request_json(const ABI_LLM_Settings & incoming, const std::string & documentText)
+std::string abi_llm_request_json_with_history(const ABI_LLM_Settings & incoming,
+					      const std::vector<ABI_LLM_Turn> & history,
+					      const std::string & documentText)
 {
 	ABI_LLM_Settings settings = incoming;
 	abi_llm_apply_defaults(settings);
@@ -811,7 +859,12 @@ std::string abi_llm_request_json(const ABI_LLM_Settings & incoming, const std::s
 		user += documentText;
 	}
 	secure_wipe(settings.apiKey);
-	return request_body(settings, user, false);
+	return request_body(settings, history, user, false);
+}
+
+std::string abi_llm_request_json(const ABI_LLM_Settings & incoming, const std::string & documentText)
+{
+	return abi_llm_request_json_with_history(incoming, std::vector<ABI_LLM_Turn>(), documentText);
 }
 
 std::string abi_llm_stream_request_url(const ABI_LLM_Settings & incoming)
@@ -831,7 +884,9 @@ std::string abi_llm_stream_request_url(const ABI_LLM_Settings & incoming)
 	return url;
 }
 
-std::string abi_llm_stream_request_json(const ABI_LLM_Settings & incoming, const std::string & documentText)
+std::string abi_llm_stream_request_json_with_history(const ABI_LLM_Settings & incoming,
+						     const std::vector<ABI_LLM_Turn> & history,
+						     const std::string & documentText)
 {
 	ABI_LLM_Settings settings = incoming;
 	abi_llm_apply_defaults(settings);
@@ -842,7 +897,108 @@ std::string abi_llm_stream_request_json(const ABI_LLM_Settings & incoming, const
 		user += documentText;
 	}
 	secure_wipe(settings.apiKey);
-	return request_body(settings, user, true);
+	return request_body(settings, history, user, true);
+}
+
+std::string abi_llm_stream_request_json(const ABI_LLM_Settings & incoming, const std::string & documentText)
+{
+	return abi_llm_stream_request_json_with_history(incoming, std::vector<ABI_LLM_Turn>(), documentText);
+}
+
+std::vector<std::string> abi_llm_parse_ollama_tags(const std::string & json)
+{
+	std::vector<std::string> models;
+	JsonValue root;
+	if (json.empty() || !parse_json(json, root))
+		return models;
+	const JsonValue * arr = root.get("models");
+	if (!arr || arr->type != JsonValue::Array)
+		return models;
+	for (const JsonValue & item : arr->arr)
+	{
+		const JsonValue * name = item.get("name");
+		if (!name || name->type != JsonValue::String || name->str.empty())
+			name = item.get("model");
+		if (name && name->type == JsonValue::String && !name->str.empty())
+			models.push_back(name->str);
+	}
+	return models;
+}
+
+std::vector<std::string> abi_llm_parse_openai_models(const std::string & json)
+{
+	std::vector<std::string> models;
+	JsonValue root;
+	if (json.empty() || !parse_json(json, root))
+		return models;
+	const JsonValue * arr = root.get("data");
+	if (!arr || arr->type != JsonValue::Array)
+		return models;
+	for (const JsonValue & item : arr->arr)
+	{
+		const JsonValue * id = item.get("id");
+		if (id && id->type == JsonValue::String && !id->str.empty())
+			models.push_back(id->str);
+	}
+	return models;
+}
+
+std::vector<ABI_LLM_LocalModel> abi_llm_detect_local_models(long timeoutMs)
+{
+	std::vector<ABI_LLM_LocalModel> found;
+	if (timeoutMs <= 0)
+		timeoutMs = 600;
+
+	auto probeGet = [timeoutMs](const char * url, std::string & out) -> bool {
+		out.clear();
+		CURL * curl = curl_easy_init();
+		if (!curl)
+			return false;
+		WriteBuffer wb{&out, false};
+		curl_easy_setopt(curl, CURLOPT_URL, url);
+		curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, curl_write);
+		curl_easy_setopt(curl, CURLOPT_WRITEDATA, &wb);
+		curl_easy_setopt(curl, CURLOPT_USERAGENT, "AbiWord-LLM");
+		curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS, timeoutMs);
+		curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, timeoutMs);
+		curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+		curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 0L);
+#ifdef CURLOPT_PROTOCOLS_STR
+		curl_easy_setopt(curl, CURLOPT_PROTOCOLS_STR, "http");
+#elif defined(CURLOPT_PROTOCOLS)
+		curl_easy_setopt(curl, CURLOPT_PROTOCOLS, CURLPROTO_HTTP);
+#endif
+		const CURLcode code = curl_easy_perform(curl);
+		long status = 0;
+		curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
+		curl_easy_cleanup(curl);
+		return code == CURLE_OK && !wb.tooLarge && status >= 200 && status < 300;
+	};
+
+	std::string body;
+	if (probeGet("http://127.0.0.1:11434/api/tags", body))
+	{
+		for (const std::string & name : abi_llm_parse_ollama_tags(body))
+		{
+			found.push_back(ABI_LLM_LocalModel{
+				"ollama",
+				"http://127.0.0.1:11434/v1/chat/completions",
+				name
+			});
+		}
+	}
+	if (probeGet("http://127.0.0.1:8080/v1/models", body))
+	{
+		for (const std::string & id : abi_llm_parse_openai_models(body))
+		{
+			found.push_back(ABI_LLM_LocalModel{
+				"llama.cpp",
+				"http://127.0.0.1:8080/v1/chat/completions",
+				id
+			});
+		}
+	}
+	return found;
 }
 
 std::string abi_llm_extract_sse_delta(const std::string & jsonPayload)
@@ -1072,10 +1228,11 @@ ABI_LLM_Result abi_llm_complete(const ABI_LLM_Settings & incoming, const std::st
 	return abi_llm_interpret(status, response);
 }
 
-ABI_LLM_Result abi_llm_complete_stream(const ABI_LLM_Settings & incoming,
-				       const std::string & documentText,
-				       ABI_LLM_StreamCallback onDelta,
-				       void * userdata)
+ABI_LLM_Result abi_llm_complete_stream_with_history(const ABI_LLM_Settings & incoming,
+						    const std::vector<ABI_LLM_Turn> & history,
+						    const std::string & documentText,
+						    ABI_LLM_StreamCallback onDelta,
+						    void * userdata)
 {
 	ABI_LLM_Result result;
 	result.ok = false;
@@ -1084,7 +1241,7 @@ ABI_LLM_Result abi_llm_complete_stream(const ABI_LLM_Settings & incoming,
 	settings.apiKey = sanitize_header_value(settings.apiKey);
 	const std::string provider = provider_key(settings.provider);
 	const std::string url = abi_llm_stream_request_url(settings);
-	const std::string body = abi_llm_stream_request_json(settings, documentText);
+	const std::string body = abi_llm_stream_request_json_with_history(settings, history, documentText);
 
 	StreamState st;
 	st.sawSSE = false;
@@ -1206,4 +1363,13 @@ ABI_LLM_Result abi_llm_complete_stream(const ABI_LLM_Settings & incoming,
 		return result;
 	}
 	return abi_llm_interpret(status, st.raw);
+}
+
+ABI_LLM_Result abi_llm_complete_stream(const ABI_LLM_Settings & incoming,
+				       const std::string & documentText,
+				       ABI_LLM_StreamCallback onDelta,
+				       void * userdata)
+{
+	return abi_llm_complete_stream_with_history(
+		incoming, std::vector<ABI_LLM_Turn>(), documentText, onDelta, userdata);
 }
