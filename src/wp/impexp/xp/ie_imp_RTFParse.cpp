@@ -120,6 +120,10 @@ bool IE_Imp_RTF::PushRTFState(void)
 bool IE_Imp_RTF::PopRTFState(void)
 {
 	xxx_UT_DEBUGMSG(("Pop RTF state depth %d \n", m_stateStack.size()));
+	if (m_stateStack.empty()) {
+		UT_DEBUGMSG(("RTF ERROR: m_stateStack is empty! Will try to recover.\n"));
+		return false;
+	}
 	RTFStateStore* pState = m_stateStack.top();
 	m_stateStack.pop();
 

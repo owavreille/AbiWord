@@ -2346,11 +2346,20 @@ void IE_Imp_RTF::HandleNoteReference(void)
 
 		// now we pop the saved state off and restore the current state
 		RTFStateStore* pState = nullptr;
-		m_stateStack.pop();
-		pState = m_stateStack.top();
-		m_stateStack.pop();
-		m_currentRTFState = *pState;
-		DELETEP(pState);
+		if (!m_stateStack.empty())
+		{
+			m_stateStack.pop();
+		}
+		if (!m_stateStack.empty())
+		{
+			pState = m_stateStack.top();
+			m_stateStack.pop();
+			if (pState)
+			{
+				m_currentRTFState = *pState;
+				DELETEP(pState);
+			}
+		}
 	}
 	else
 	{
@@ -7927,7 +7936,7 @@ bool IE_Imp_RTF::ApplyParagraphAttributes(bool bDontInsert)
 		}
 		else if(bUseInsertNotAppend())
 		{
-			ABI_Paste_Table * pPaste = m_pasteTableStack.top();
+			ABI_Paste_Table * pPaste = m_pasteTableStack.empty() ? nullptr : m_pasteTableStack.top();
 			if(pPaste != nullptr)
 			{
 				if(!pPaste->m_bHasPastedCellStrux && pPaste->m_bHasPastedTableStrux)
@@ -10450,6 +10459,10 @@ bool IE_Imp_RTF::HandleAbiTable(void)
 
 bool IE_Imp_RTF::HandleAbiEndTable(void)
 {
+	if (m_pasteTableStack.empty())
+	{
+		return false;
+	}
 	ABI_Paste_Table * pPaste = m_pasteTableStack.top();
 	if(pPaste == nullptr)
 	{
@@ -10517,7 +10530,7 @@ bool IE_Imp_RTF::HandleAbiEndTable(void)
  */
 bool IE_Imp_RTF::markPasteBlock(void)
 {
-	if(!bUseInsertNotAppend())
+	if(!bUseInsertNotAppend() || m_pasteTableStack.empty())
 	{
 		return false;
 	}
@@ -10555,6 +10568,10 @@ bool IE_Imp_RTF::isBlockNeededForPasteTable(void)
 
 bool IE_Imp_RTF::HandleAbiEndCell(void)
 {
+	if (m_pasteTableStack.empty())
+	{
+		return false;
+	}
 	ABI_Paste_Table * pPaste = m_pasteTableStack.top();
 	if(pPaste == nullptr)
 	{

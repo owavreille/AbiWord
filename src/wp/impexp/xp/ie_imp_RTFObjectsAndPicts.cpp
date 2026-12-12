@@ -1075,10 +1075,14 @@ void IE_Imp_RTF::HandleShape(void)
 	delete parser;
 	
 	// restore state
-	pState = m_stateStack.top();
-	m_stateStack.pop();
-	m_currentRTFState = *pState;
-	delete pState;
+	if (!m_stateStack.empty()) {
+		pState = m_stateStack.top();
+		m_stateStack.pop();
+		if (pState) {
+			m_currentRTFState = *pState;
+			delete pState;
+		}
+	}
 	
 	// Formely in HandleEndFrame()
 	UT_DEBUGMSG((">>>>End frame\n"));
