@@ -32,6 +32,7 @@
 
 #include "xap_UnixApp.h"
 #include "xap_UnixFrameImpl.h"
+#include "xap_Gtk4Compat.h"
 #include "xap_UnixDlg_About.h"
 
 extern unsigned char g_pngSidebar[];		// see ap_wp_sidebar.cpp
@@ -93,18 +94,43 @@ void XAP_UnixDialog_About::runModal(XAP_Frame * pFrame)
 	gtk_about_dialog_set_authors(GTK_ABOUT_DIALOG(dlg), authors);
 	gtk_about_dialog_set_documenters(GTK_ABOUT_DIALOG(dlg), documenters);
 	gtk_about_dialog_set_copyright(GTK_ABOUT_DIALOG(dlg), copyright);
+#if GTK_CHECK_VERSION(4, 0, 0)
+	if (logo) {
+		GdkTexture * tex = gdk_texture_new_for_pixbuf(logo);
+		gtk_about_dialog_set_logo(GTK_ABOUT_DIALOG(dlg), GDK_PAINTABLE(tex));
+		g_object_unref(tex);
+	}
+#else
 	gtk_about_dialog_set_logo(GTK_ABOUT_DIALOG(dlg), logo);
+#endif
 	gtk_about_dialog_set_version(GTK_ABOUT_DIALOG(dlg), XAP_App::s_szBuild_Version);
 	gtk_about_dialog_set_website(GTK_ABOUT_DIALOG(dlg), website);
 	gtk_about_dialog_set_website_label(GTK_ABOUT_DIALOG(dlg), website);
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	gtk_window_set_icon(GTK_WINDOW(dlg), logo);
 	gtk_window_set_position(GTK_WINDOW(dlg), GTK_WIN_POS_CENTER);
+#endif
 	GtkWidget* parent = pFrame ?
 		static_cast<XAP_UnixFrameImpl*>(pFrame->getFrameImpl())->getTopLevelWindow() :
 		nullptr;
 	if (parent) {
 		gtk_window_set_transient_for(GTK_WINDOW(dlg), GTK_WINDOW(parent));
 	}
+#if GTK_CHECK_VERSION(4, 0, 0)
+	gtk_window_set_modal(GTK_WINDOW(dlg), TRUE);
+	GMainLoop * loop = g_main_loop_new(nullptr, FALSE);
+	auto on_close = +[](GtkWindow *, gpointer user_data) -> gboolean {
+		auto * l = static_cast<GMainLoop *>(user_data);
+		if (g_main_loop_is_running(l))
+			g_main_loop_quit(l);
+		return FALSE;
+	};
+	g_signal_connect(dlg, "close-request", G_CALLBACK(on_close), loop);
+	gtk_window_present(GTK_WINDOW(dlg));
+	g_main_loop_run(loop);
+	g_main_loop_unref(loop);
+#else
 	gtk_dialog_run(GTK_DIALOG(dlg));
 	gtk_widget_destroy(dlg); // TOPLEVEL
+#endif
 }

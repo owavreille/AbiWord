@@ -69,9 +69,15 @@ public:
 	// callbacks can fire these events
 	void			SymbolMap_exposed( void);
 	void			Symbolarea_exposed( void);
+#if GTK_CHECK_VERSION(4, 0, 0)
+	void			SymbolMap_clicked(gdouble x, gdouble y, gint n_press);
+	void			CurrentSymbol_clicked(void);
+	gboolean		Key_Pressed(guint ev_keyval);
+#else
 	void			SymbolMap_clicked(GdkEvent * event);
 	void			CurrentSymbol_clicked(GdkEvent *event);
 	gboolean		Key_Pressed(GdkEventKey * e);
+#endif
 
 private:
 

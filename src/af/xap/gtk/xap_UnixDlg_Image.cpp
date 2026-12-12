@@ -57,6 +57,19 @@ void XAP_UnixDialog_Image::s_HeightEntry_changed(GtkWidget * widget, XAP_UnixDia
 	dlg->doHeightEntry();
 }
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+void XAP_UnixDialog_Image::s_HeightEntry_FocusLeave(GtkEventControllerFocus * /*ctrl*/, XAP_UnixDialog_Image * dlg)
+{
+	UT_return_if_fail(dlg);
+	dlg->doHeightEntry();
+}
+
+void XAP_UnixDialog_Image::s_WidthEntry_FocusLeave(GtkEventControllerFocus * /*ctrl*/, XAP_UnixDialog_Image * dlg)
+{
+	UT_return_if_fail(dlg);
+	dlg->doWidthEntry();
+}
+#else
 gboolean XAP_UnixDialog_Image::s_HeightEntry_FocusOut(GtkWidget * widget, GdkEvent  * /*event*/, XAP_UnixDialog_Image *dlg)
 {
   if(!(widget && dlg))
@@ -78,6 +91,7 @@ gboolean XAP_UnixDialog_Image::s_WidthEntry_FocusOut(GtkWidget * widget, GdkEven
   dlg->doWidthEntry();
   return(FALSE);
 }
+#endif
 
 void XAP_UnixDialog_Image::s_WidthEntry_changed(GtkWidget * widget, XAP_UnixDialog_Image *dlg)
 {
@@ -422,6 +436,15 @@ void XAP_UnixDialog_Image::_connectSignals (void)
 								 G_CALLBACK(s_HeightEntry_changed),
 								 static_cast<gpointer>(this));
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+  GtkEventController * hFocus = gtk_event_controller_focus_new();
+  g_signal_connect(hFocus, "leave", G_CALLBACK(s_HeightEntry_FocusLeave), static_cast<gpointer>(this));
+  gtk_widget_add_controller(m_wHeightEntry, hFocus);
+
+  GtkEventController * wFocus = gtk_event_controller_focus_new();
+  g_signal_connect(wFocus, "leave", G_CALLBACK(s_WidthEntry_FocusLeave), static_cast<gpointer>(this));
+  gtk_widget_add_controller(m_wWidthEntry, wFocus);
+#else
   g_signal_connect_after(G_OBJECT(m_wHeightEntry),
 		   "focus_out_event",
 		   G_CALLBACK(s_HeightEntry_FocusOut),
@@ -431,6 +454,7 @@ void XAP_UnixDialog_Image::_connectSignals (void)
 		   "focus_out_event",
 		   G_CALLBACK(s_WidthEntry_FocusOut),
 		   static_cast<gpointer>(this));
+#endif
 
 
 

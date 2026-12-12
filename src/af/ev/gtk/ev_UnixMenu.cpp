@@ -58,6 +58,260 @@
 // hack, icons are in wp
 #include "ap_UnixStockIcons.h"
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+
+#include <string>
+
+static std::string s_menuLabelToGtk4(const char * src)
+{
+	if (!src)
+		return std::string();
+	std::string out(src);
+	// Convert AbiWord '&' mnemonic markers to GTK '_' mnemonics (and strip tabs/accel text).
+	std::size_t tabPos = out.find('\t');
+	if (tabPos != std::string::npos)
+		out.erase(tabPos);
+	convertMnemonics(out);
+	return out;
+}
+
+static void s_gtk4_menu_action_activated(GSimpleAction * action, GVariant * /*param*/, gpointer user_data)
+{
+	auto * pMenu = static_cast<EV_UnixMenu *>(user_data);
+	const char * name = g_action_get_name(G_ACTION(action));
+	if (!pMenu || !name || name[0] != 'm')
+		return;
+	XAP_Menu_Id id = static_cast<XAP_Menu_Id>(strtoul(name + 1, nullptr, 10));
+	pMenu->menuEvent(id);
+}
+
+EV_UnixMenu::EV_UnixMenu(XAP_UnixApp * pUnixApp,
+                         XAP_Frame * pFrame,
+                         const char * szMenuLayoutName,
+                         const char * szMenuLabelSetName)
+	: EV_Menu(pUnixApp, pUnixApp->getEditMethodContainer(), szMenuLayoutName, szMenuLabelSetName),
+	  m_pUnixApp(pUnixApp),
+	  m_pFrame(pFrame),
+	  m_gMenu(nullptr),
+	  m_actionGroup(g_simple_action_group_new())
+{
+}
+
+EV_UnixMenu::~EV_UnixMenu()
+{
+	g_clear_object(&m_gMenu);
+	g_clear_object(&m_actionGroup);
+}
+
+XAP_Frame * EV_UnixMenu::getFrame() const
+{
+	return m_pFrame;
+}
+
+bool EV_UnixMenu::menuEvent(XAP_Menu_Id id) const
+{
+	const EV_Menu_ActionSet * pMenuActionSet = m_pUnixApp->getMenuActionSet();
+	UT_return_val_if_fail(pMenuActionSet, false);
+
+	const EV_Menu_Action * pAction = pMenuActionSet->getAction(id);
+	UT_return_val_if_fail(pAction, false);
+
+	const char * szMethodName = pAction->getMethodName();
+	if (!szMethodName)
+		return false;
+
+	const EV_EditMethodContainer * pEMC = m_pUnixApp->getEditMethodContainer();
+	UT_return_val_if_fail(pEMC, false);
+
+	EV_EditMethod * pEM = pEMC->findEditMethodByName(szMethodName);
+	UT_return_val_if_fail(pEM, false);
+
+	UT_String script_name(pAction->getScriptName());
+	return invokeMenuMethod(m_pFrame->getCurrentView(), pEM, script_name);
+}
+
+GMenu * EV_UnixMenu::_buildGMenu(bool /*isPopup*/)
+{
+	GMenu * root = g_menu_new();
+	std::stack<GMenu *> menuStack;
+	std::stack<GMenu *> sectionStack;
+	menuStack.push(root);
+	sectionStack.push(nullptr);
+
+	const EV_Menu_ActionSet * pMenuActionSet = m_pUnixApp->getMenuActionSet();
+	UT_uint32 nrLabelItemsInLayout = m_pMenuLayout->getLayoutItemCount();
+
+	for (UT_uint32 k = 0; k < nrLabelItemsInLayout; ++k) {
+		EV_Menu_LayoutItem * pLayoutItem = m_pMenuLayout->getLayoutItem(k);
+		XAP_Menu_Id id = pLayoutItem->getMenuId();
+		const EV_Menu_Action * pAction = pMenuActionSet->getAction(id);
+		const EV_Menu_Label * pLabel = m_pMenuLabelSet->getLabel(id);
+
+		switch (pLayoutItem->getMenuLayoutFlags()) {
+		case EV_MLF_Normal: {
+			if (!pLabel || !pAction)
+				break;
+			const char * szLabel = pLabel->getMenuLabel();
+			if (!szLabel || !*szLabel)
+				break;
+			std::string label = s_menuLabelToGtk4(szLabel);
+			std::string actionName = "m" + std::to_string(static_cast<unsigned long>(id));
+			if (!g_action_map_lookup_action(G_ACTION_MAP(m_actionGroup), actionName.c_str())) {
+				GSimpleAction * act = g_simple_action_new(actionName.c_str(), nullptr);
+				g_signal_connect(act, "activate", G_CALLBACK(s_gtk4_menu_action_activated), this);
+				g_action_map_add_action(G_ACTION_MAP(m_actionGroup), G_ACTION(act));
+				g_object_unref(act);
+			}
+			std::string fullAction = "abi." + actionName;
+			GMenu * target = sectionStack.top() ? sectionStack.top() : menuStack.top();
+			g_menu_append(target, label.c_str(), fullAction.c_str());
+			break;
+		}
+		case EV_MLF_BeginSubMenu: {
+			std::string label = pLabel ? s_menuLabelToGtk4(pLabel->getMenuLabel()) : "";
+			GMenu * sub = g_menu_new();
+			GMenu * target = sectionStack.top() ? sectionStack.top() : menuStack.top();
+			g_menu_append_submenu(target, label.c_str(), G_MENU_MODEL(sub));
+			menuStack.push(sub);
+			GMenu * sec = g_menu_new();
+			g_menu_append_section(sub, nullptr, G_MENU_MODEL(sec));
+			sectionStack.push(sec);
+			g_object_unref(sub);
+			g_object_unref(sec);
+			break;
+		}
+		case EV_MLF_EndSubMenu:
+			if (menuStack.size() > 1) {
+				menuStack.pop();
+				sectionStack.pop();
+			}
+			break;
+		case EV_MLF_Separator:
+			if (menuStack.size() > 1) {
+				GMenu * sec = g_menu_new();
+				g_menu_append_section(menuStack.top(), nullptr, G_MENU_MODEL(sec));
+				sectionStack.top() = sec;
+				g_object_unref(sec);
+			}
+			break;
+		default:
+			break;
+		}
+	}
+
+	return root;
+}
+
+bool EV_UnixMenu::synthesizeMenu(GtkWidget * /*wMenuRoot*/, bool isPopup)
+{
+	g_clear_object(&m_gMenu);
+	m_gMenu = _buildGMenu(isPopup);
+	if (m_pFrame) {
+		auto * pFrameImpl = static_cast<XAP_UnixFrameImpl *>(m_pFrame->getFrameImpl());
+		if (pFrameImpl && pFrameImpl->getTopLevelWindow()) {
+			gtk_widget_insert_action_group(pFrameImpl->getTopLevelWindow(), "abi", G_ACTION_GROUP(m_actionGroup));
+		}
+	}
+	return m_gMenu != nullptr;
+}
+
+bool EV_UnixMenu::_refreshMenu(AV_View * /*pView*/, GtkWidget * /*wMenuRoot*/)
+{
+	return true;
+}
+
+bool EV_UnixMenu::_isItemPresent(XAP_Menu_Id id) const
+{
+	std::string actionName = "m" + std::to_string(static_cast<unsigned long>(id));
+	return m_actionGroup && g_action_map_lookup_action(G_ACTION_MAP(m_actionGroup), actionName.c_str()) != nullptr;
+}
+
+bool EV_UnixMenu::_doAddMenuItem(UT_uint32 /*layout_pos*/)
+{
+	return true;
+}
+
+EV_UnixMenuBar::EV_UnixMenuBar(XAP_UnixApp * pUnixApp,
+                               XAP_Frame * pFrame,
+                               const char * szMenuLayoutName,
+                               const char * szMenuLabelSetName)
+	: EV_UnixMenu(pUnixApp, pFrame, szMenuLayoutName, szMenuLabelSetName),
+	  m_wMenuBar(nullptr)
+{
+}
+
+EV_UnixMenuBar::~EV_UnixMenuBar()
+{
+}
+
+void EV_UnixMenuBar::destroy(void)
+{
+	if (m_wMenuBar) {
+		abi_gtk_widget_destroy(m_wMenuBar);
+		m_wMenuBar = nullptr;
+	}
+}
+
+bool EV_UnixMenuBar::synthesizeMenuBar()
+{
+	if (!synthesizeMenu(nullptr, false))
+		return false;
+	m_wMenuBar = gtk_popover_menu_bar_new_from_model(G_MENU_MODEL(m_gMenu));
+	GtkWidget * wVBox = static_cast<XAP_UnixFrameImpl *>(m_pFrame->getFrameImpl())->getVBoxWidget();
+	if (wVBox) {
+		abi_gtk_box_prepend(GTK_BOX(wVBox), m_wMenuBar);
+	}
+	return true;
+}
+
+bool EV_UnixMenuBar::rebuildMenuBar()
+{
+	destroy();
+	return synthesizeMenuBar();
+}
+
+bool EV_UnixMenuBar::refreshMenu(AV_View * pView)
+{
+	return _refreshMenu(pView, m_wMenuBar);
+}
+
+EV_UnixMenuPopup::EV_UnixMenuPopup(XAP_UnixApp * pUnixApp,
+                                   XAP_Frame * pFrame,
+                                   const char * szMenuLayoutName,
+                                   const char * szMenuLabelSetName)
+	: EV_UnixMenu(pUnixApp, pFrame, szMenuLayoutName, szMenuLabelSetName),
+	  m_wMenuPopup(nullptr)
+{
+}
+
+EV_UnixMenuPopup::~EV_UnixMenuPopup(void)
+{
+	if (m_wMenuPopup) {
+		abi_gtk_widget_destroy(m_wMenuPopup);
+		m_wMenuPopup = nullptr;
+	}
+}
+
+bool EV_UnixMenuPopup::synthesizeMenuPopup(void)
+{
+	if (!synthesizeMenu(nullptr, true))
+		return false;
+	m_wMenuPopup = gtk_popover_menu_new_from_model(G_MENU_MODEL(m_gMenu));
+	return m_wMenuPopup != nullptr;
+}
+
+bool EV_UnixMenuPopup::refreshMenu(AV_View * pView)
+{
+	return _refreshMenu(pView, m_wMenuPopup);
+}
+
+GtkWidget * EV_UnixMenuPopup::getMenuHandle(void) const
+{
+	return m_wMenuPopup;
+}
+
+#else /* GTK 3 */
+
 #define ACTIVATE_ACCEL "activate"
 #define ACCEL_FLAGS (GtkAccelFlags)(GTK_ACCEL_LOCKED)
 
@@ -1100,3 +1354,5 @@ GtkWidget * EV_UnixMenu::s_createNormalMenuEntry(XAP_Menu_Id id,
 
 	return w;
 }
+
+#endif /* GTK_CHECK_VERSION(4, 0, 0) */

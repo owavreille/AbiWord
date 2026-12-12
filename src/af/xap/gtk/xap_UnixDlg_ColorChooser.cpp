@@ -18,6 +18,7 @@
 
 
 #include "xap_UnixDlg_ColorChooser.h"
+#include "xap_Gtk4Compat.h"
 
 
 std::unique_ptr<UT_RGBColor> XAP_UnixDlg_RunColorChooser(GtkWindow* parent,
@@ -32,7 +33,7 @@ std::unique_ptr<UT_RGBColor> XAP_UnixDlg_RunColorChooser(GtkWindow* parent,
 
 	UT_RGBColor* rgb = nullptr;
 
-	gint result = gtk_dialog_run (GTK_DIALOG (colordlg));
+	gint result = abi_gtk_dialog_run (GTK_DIALOG (colordlg));
 	if (result == GTK_RESPONSE_OK) {
 		// update button
 		GdkRGBA color;
@@ -44,6 +45,6 @@ std::unique_ptr<UT_RGBColor> XAP_UnixDlg_RunColorChooser(GtkWindow* parent,
 	}
 
 	// do not propagate further
-	gtk_widget_destroy(colordlg); // TOPLEVEL
+	abi_gtk_widget_destroy(colordlg); // TOPLEVEL
 	return std::unique_ptr<UT_RGBColor>(rgb);
 }

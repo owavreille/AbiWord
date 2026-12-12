@@ -89,6 +89,27 @@ static inline GtkWidget * abi_gtk_button_get_child(GtkWidget * button)
 	return button ? gtk_button_get_child(GTK_BUTTON(button)) : nullptr;
 }
 
+static inline GtkWidget * abi_gtk_combo_box_get_child(GtkWidget * combo)
+{
+	return combo ? gtk_combo_box_get_child(GTK_COMBO_BOX(combo)) : nullptr;
+}
+
+static inline GtkWidget * abi_gtk_image_new_from_icon_name(const char * icon_name)
+{
+	return gtk_image_new_from_icon_name(icon_name);
+}
+
+static inline void abi_gtk_button_set_icon_widget(GtkWidget * btn, GtkWidget * icon)
+{
+	gtk_button_set_has_frame(GTK_BUTTON(btn), FALSE);
+	gtk_button_set_child(GTK_BUTTON(btn), icon);
+}
+
+static inline GtkWidget * abi_gtk_scrolled_window_new(void)
+{
+	return gtk_scrolled_window_new();
+}
+
 static inline void abi_gtk_scrolled_window_set_child(GtkWidget * sw, GtkWidget * child)
 {
 	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(sw), child);
@@ -183,6 +204,27 @@ static inline GtkWidget * abi_gtk_widget_get_toplevel(GtkWidget * widget)
 static inline GtkWidget * abi_gtk_button_get_child(GtkWidget * button)
 {
 	return button ? gtk_bin_get_child(GTK_BIN(button)) : nullptr;
+}
+
+static inline GtkWidget * abi_gtk_combo_box_get_child(GtkWidget * combo)
+{
+	return combo ? gtk_bin_get_child(GTK_BIN(combo)) : nullptr;
+}
+
+static inline GtkWidget * abi_gtk_image_new_from_icon_name(const char * icon_name)
+{
+	return gtk_image_new_from_icon_name(icon_name, GTK_ICON_SIZE_LARGE_TOOLBAR);
+}
+
+static inline void abi_gtk_button_set_icon_widget(GtkWidget * btn, GtkWidget * icon)
+{
+	gtk_button_set_relief(GTK_BUTTON(btn), GTK_RELIEF_NONE);
+	gtk_button_set_image(GTK_BUTTON(btn), icon);
+}
+
+static inline GtkWidget * abi_gtk_scrolled_window_new(void)
+{
+	return gtk_scrolled_window_new(nullptr, nullptr);
 }
 
 static inline void abi_gtk_scrolled_window_set_child(GtkWidget * sw, GtkWidget * child)

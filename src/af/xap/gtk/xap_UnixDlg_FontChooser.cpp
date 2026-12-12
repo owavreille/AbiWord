@@ -497,12 +497,14 @@ GtkWidget * XAP_UnixDialog_FontChooser::constructWindow(void)
 	std::string s;
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_UFS_FontTitle,s);
 	windowFontSelection = abiDialogNew ( "font dialog", TRUE, s.c_str() ) ;
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	gtk_window_set_position(GTK_WINDOW(windowFontSelection), GTK_WIN_POS_CENTER_ON_PARENT);
+#endif
 
 	vboxOuter = gtk_dialog_get_content_area(GTK_DIALOG(windowFontSelection));
 
 	vboxMain = constructWindowContents(vboxOuter);
-	gtk_box_pack_start (GTK_BOX (vboxOuter), vboxMain, TRUE, TRUE, 0);
+	abi_gtk_box_append (GTK_BOX (vboxOuter), vboxMain, TRUE, TRUE);
 
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_Cancel, s);
 	abiAddButton ( GTK_DIALOG(windowFontSelection), s, BUTTON_CANCEL ) ;
@@ -552,7 +554,7 @@ GtkWidget * XAP_UnixDialog_FontChooser::constructWindowContents(GtkWidget *)
 
 	notebookMain = gtk_notebook_new ();
 	gtk_widget_show (notebookMain);
-	gtk_box_pack_start (GTK_BOX (vboxMain), notebookMain, 1, 1, 0);
+	abi_gtk_box_append (GTK_BOX (vboxMain), notebookMain, TRUE, TRUE);
 	XAP_gtk_widget_set_margin(notebookMain, 8);
 
 	GtkWidget *grid1;
@@ -561,11 +563,9 @@ GtkWidget * XAP_UnixDialog_FontChooser::constructWindowContents(GtkWidget *)
 	GtkWidget *scrolledwindow3;
 //  	GtkWidget *hboxForEncoding;
 	grid1 = gtk_grid_new();
-	g_object_set(G_OBJECT(grid1),
-	             "row-spacing", 6,
-	             "column-spacing", 12,
-	             "border-width", 12,
-	             nullptr);
+	gtk_grid_set_row_spacing(GTK_GRID(grid1), 6);
+	gtk_grid_set_column_spacing(GTK_GRID(grid1), 12);
+	XAP_gtk_widget_set_margin(grid1, 12);
 	gtk_widget_show(grid1);
 
 	std::string s;
@@ -584,14 +584,14 @@ GtkWidget * XAP_UnixDialog_FontChooser::constructWindowContents(GtkWidget *)
 	gtk_widget_show(labelFont);
 	gtk_grid_attach(GTK_GRID(grid1), labelFont, 0, 0, 1, 1);
 
-	scrolledwindow1 = gtk_scrolled_window_new(nullptr, nullptr);
+	scrolledwindow1 = abi_gtk_scrolled_window_new();
 	gtk_widget_show (scrolledwindow1);
 	gtk_grid_attach(GTK_GRID(grid1), scrolledwindow1, 0, 1, 1, 3);
 	gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scrolledwindow1), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
 
 	listFonts = createFontTabTreeView();
 	gtk_widget_show (listFonts);
-	gtk_container_add (GTK_CONTAINER (scrolledwindow1), listFonts);
+	abi_gtk_scrolled_window_set_child (scrolledwindow1, listFonts);
 
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_UFS_StyleLabel,s);
 	labelStyle = gtk_label_new (s.c_str());
@@ -599,7 +599,7 @@ GtkWidget * XAP_UnixDialog_FontChooser::constructWindowContents(GtkWidget *)
 	gtk_widget_show (labelStyle);
 	gtk_grid_attach(GTK_GRID(grid1), labelStyle, 1, 0, 1, 1);
 
-	scrolledwindow2 = gtk_scrolled_window_new (nullptr, nullptr);
+	scrolledwindow2 = abi_gtk_scrolled_window_new ();
 	gtk_widget_show (scrolledwindow2);
 	gtk_grid_attach(GTK_GRID(grid1), scrolledwindow2, 1, 1, 1, 1);
 	gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scrolledwindow2), GTK_POLICY_NEVER, GTK_POLICY_NEVER);
@@ -607,7 +607,7 @@ GtkWidget * XAP_UnixDialog_FontChooser::constructWindowContents(GtkWidget *)
 	listStyles = createFontTabTreeView();
 	gtk_widget_set_name (listStyles, "listStyles");
 	gtk_widget_show (listStyles);
-	gtk_container_add (GTK_CONTAINER (scrolledwindow2), listStyles);
+	abi_gtk_scrolled_window_set_child (scrolledwindow2, listStyles);
 
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_UFS_SizeLabel,s);
 	labelSize = gtk_label_new (s.c_str());
@@ -615,14 +615,14 @@ GtkWidget * XAP_UnixDialog_FontChooser::constructWindowContents(GtkWidget *)
 	gtk_widget_show (labelSize);
 	gtk_grid_attach(GTK_GRID(grid1), labelSize, 2, 0, 1, 1);
 
-	scrolledwindow3 = gtk_scrolled_window_new (nullptr, nullptr);
+	scrolledwindow3 = abi_gtk_scrolled_window_new ();
 	gtk_widget_show (scrolledwindow3);
 	gtk_grid_attach(GTK_GRID(grid1), scrolledwindow3, 2, 1, 1, 1);
 	gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scrolledwindow3), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
 
 	listSizes = createFontTabTreeView();
 	gtk_widget_show (listSizes);
-	gtk_container_add (GTK_CONTAINER (scrolledwindow3), listSizes);
+	abi_gtk_scrolled_window_set_child (scrolledwindow3, listSizes);
 
 	grEffectRows = gtk_grid_new();
 	g_object_set(G_OBJECT(grEffectRows),
@@ -694,7 +694,7 @@ GtkWidget * XAP_UnixDialog_FontChooser::constructWindowContents(GtkWidget *)
 	XAP_gtk_widget_set_margin(colorSelector, 6);
 	gtk_color_chooser_set_use_alpha(GTK_COLOR_CHOOSER(colorSelector), FALSE);
 	gtk_widget_show (colorSelector);
-	gtk_box_pack_start (GTK_BOX (hbox1), colorSelector, TRUE, TRUE, 0);
+	abi_gtk_box_append (GTK_BOX (hbox1), colorSelector, TRUE, TRUE);
 
 	/*Notebook page for Background Color Selector*/
 
@@ -715,7 +715,7 @@ GtkWidget * XAP_UnixDialog_FontChooser::constructWindowContents(GtkWidget *)
 	XAP_gtk_widget_set_margin(colorBGSelector, 6);
 	gtk_color_chooser_set_use_alpha(GTK_COLOR_CHOOSER(colorBGSelector), FALSE);
 	gtk_widget_show (colorBGSelector);
-	gtk_box_pack_start (GTK_BOX (vboxBG), colorBGSelector, TRUE, TRUE, 0);
+	abi_gtk_box_append (GTK_BOX (vboxBG), colorBGSelector, TRUE, TRUE);
 
 //
 // Make a toggle button to set hightlight color transparent
@@ -724,26 +724,35 @@ GtkWidget * XAP_UnixDialog_FontChooser::constructWindowContents(GtkWidget *)
 	GtkWidget * checkbuttonTrans = gtk_check_button_new_with_label (s.c_str());
 	XAP_gtk_widget_set_margin(checkbuttonTrans, 6);
 	gtk_widget_show (checkbuttonTrans);
-	gtk_box_pack_start (GTK_BOX (vboxBG), checkbuttonTrans, TRUE, TRUE, 0);
+	abi_gtk_box_append (GTK_BOX (vboxBG), checkbuttonTrans, TRUE, TRUE);
 
 	/* frame with preview */
 
 	frame4 = gtk_frame_new (nullptr);
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	gtk_frame_set_shadow_type(GTK_FRAME(frame4), GTK_SHADOW_NONE);
+#endif
 	gtk_widget_show (frame4);
-	gtk_box_pack_start (GTK_BOX (vboxMain), frame4, FALSE, FALSE, PREVIEW_BOX_BORDER_WIDTH_PIXELS);
+	abi_gtk_box_append (GTK_BOX (vboxMain), frame4, FALSE, FALSE);
 	// setting the height takes into account the border applied on all
 	// sides, so we need to double the single border width
 	gtk_widget_set_size_request (frame4, -1, PREVIEW_BOX_HEIGHT_PIXELS + (PREVIEW_BOX_BORDER_WIDTH_PIXELS * 2));
 	XAP_gtk_widget_set_margin(frame4, PREVIEW_BOX_BORDER_WIDTH_PIXELS);
 
 	entryArea = gtk_drawing_area_new();
+#if GTK_CHECK_VERSION(4, 0, 0)
+	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(entryArea),
+		+[](GtkDrawingArea * area, cairo_t * cr, int, int, gpointer) {
+			s_drawing_area_draw(GTK_WIDGET(area), cr, nullptr);
+		}, nullptr, nullptr);
+#else
 	gtk_widget_set_events(entryArea, GDK_EXPOSURE_MASK);
 	g_signal_connect(G_OBJECT(entryArea), "draw",
 					   G_CALLBACK(s_drawing_area_draw), nullptr);
+#endif
 	gtk_widget_set_size_request (entryArea, -1, PREVIEW_BOX_HEIGHT_PIXELS);
 	gtk_widget_show (entryArea);
-	gtk_container_add (GTK_CONTAINER (frame4), entryArea);
+	abi_gtk_frame_set_child (frame4, entryArea);
 
 
 	// save out to members for callback and class access
