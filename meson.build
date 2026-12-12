@@ -188,14 +188,17 @@ endif
 
 configure_file(output: 'config.h', configuration: conf)
 
+abiword_icondir = prefix / datadir / 'icons'
+
 common_cpp_args = [
   '-DHAVE_CONFIG_H',
   '-DABI_BUILD_VERSION="' + abi_version + '"',
   '-DABIWORD_DATADIR="' + abiword_datadir + '"',
   '-DABIWORD_PLUGINSDIR="' + abiword_pluginsdir + '"',
   '-DABIWORD_UIDIR="' + abiword_uidir + '"',
+  '-DICONDIR="' + abiword_icondir + '"',
   '-DDATADIR="' + (prefix / datadir) + '"',
-]
+] + cxx.get_supported_arguments(['-Wno-overloaded-virtual'])
 if toolkit == 'gtk'
   common_cpp_args += [
     '-DGDK_VERSION_MIN_REQUIRED=GDK_VERSION_3_24',
