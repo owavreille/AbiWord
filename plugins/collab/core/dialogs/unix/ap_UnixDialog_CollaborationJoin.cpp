@@ -243,14 +243,16 @@ GtkTreeStore* AP_UnixDialog_CollaborationJoin::_constructModel()
 
 void AP_UnixDialog_CollaborationJoin::_setModel(GtkTreeStore* model)
 {
-	// TODO: free the old model
-	// TODO: or better: we shouldn't nuke the model, but just update the existing one
 	m_wModel = model;
 
 	gtk_tree_view_set_model(GTK_TREE_VIEW (m_wBuddyTree), GTK_TREE_MODEL(m_wModel));
-
-	// sort on the buddy name
-	gtk_tree_sortable_set_sort_column_id(GTK_TREE_SORTABLE (m_wModel), DESCRIPTION_COLUMN, GTK_SORT_ASCENDING);
+	if (m_wModel)
+	{
+		// sort on the buddy name
+		gtk_tree_sortable_set_sort_column_id(GTK_TREE_SORTABLE (m_wModel), DESCRIPTION_COLUMN, GTK_SORT_ASCENDING);
+		// GtkTreeView holds its own reference; release our initial ref to avoid leaking on refresh/destroy
+		g_object_unref(G_OBJECT(m_wModel));
+	}
 
 	gtk_widget_show_all(m_wBuddyTree);
 }

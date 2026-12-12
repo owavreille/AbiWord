@@ -355,8 +355,14 @@ void AbiCollabSessionManager::loadProfile()
 	char *uri = UT_go_filename_to_uri(profile.utf8_str());
 	UT_return_if_fail(uri);
 
-	in = UT_go_file_open(uri, NULL); // TODO: shouldn't use NULL here, but check for errors
+	GError * err = nullptr;
+	in = UT_go_file_open(uri, &err);
 	FREEP(uri);
+	if (err)
+	{
+		UT_DEBUGMSG(("AbiCollabSessionManager::loadProfile() - failed to open profile: %s\n", err->message));
+		g_error_free(err);
+	}
 	if (!in)
 		return;
 

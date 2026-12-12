@@ -9135,8 +9135,8 @@ static bool s_doPrintPreview(FV_View * pView)
 	UT_uint32 nFromPage = 1, nToPage = pLayout->countPages(), nCopies = 1;
 	bool bCollate  = false;
 
-	// TODO these are here temporarily to make printing work.  We'll fix the hack later.
-	// BUGBUG assumes all pages are same size and orientation
+	// Default dimensions passed to s_actuallyPrint; per-page size and orientation
+	// are applied individually inside s_actuallyPrint().
 	const UT_sint32 nLayoutPages = pDocLayout->countPages();
 	UT_sint32 iWidth = pDocLayout->getWidth();
 	UT_sint32 iHeight = (nLayoutPages > 0) ? (pDocLayout->getHeight() / nLayoutPages) : pDocLayout->getHeight();

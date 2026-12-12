@@ -30,9 +30,6 @@
 #include <account/xp/AccountHandler.h>
 #include <account/xp/AccountEvent.h>
 
-// TODO : remove this!!!
-#include <backends/xmpp/xp/XMPPBuddy.h>
-
 AP_Dialog_CollaborationJoin::AP_Dialog_CollaborationJoin(XAP_DialogFactory * pDlgFactory, XAP_Dialog_Id id)
 	: XAP_Dialog_NonPersistent(pDlgFactory, id, "interface/dialogcollaborationjoin"),
 	m_pBuddy(BuddyPtr()),
@@ -67,17 +64,19 @@ void AP_Dialog_CollaborationJoin::_eventAddBuddy()
 		AccountHandler* pAccount = pDialog->_getActiveAccount();
 		UT_return_if_fail(pAccount);
 	
-		// Add the buddy to the dialog
-		// FIXME: use pHandler->constructBuddy here, instead of the hard-coded XMPP buddy!!!
-		XMPPBuddyPtr pNewBuddy(new XMPPBuddy(pAccount, pDialog->getName().utf8_str()));
-		UT_DEBUGMSG(("Adding buddy (%s) to handler (%s)\n", pNewBuddy->getDescription().utf8_str(), pAccount->getDescription().utf8_str()));
-		pAccount->addBuddy(pNewBuddy);
-		pAccount->getSessionsAsync(pNewBuddy);
-			
-		// signal that we want to add a buddy to our list
-		AccountAddBuddyRequestEvent event;
-		event.addRecipient(pNewBuddy);
-		pManager->signal(event);
+		// Add the buddy to the dialog via the active AccountHandler
+		BuddyPtr pNewBuddy = pAccount->constructBuddy(pDialog->getName().utf8_str(), BuddyPtr());
+		if (pNewBuddy)
+		{
+			UT_DEBUGMSG(("Adding buddy (%s) to handler (%s)\n", pNewBuddy->getDescription().utf8_str(), pAccount->getDescription().utf8_str()));
+			pAccount->addBuddy(pNewBuddy);
+			pAccount->getSessionsAsync(pNewBuddy);
+
+			// signal that we want to add a buddy to our list
+			AccountAddBuddyRequestEvent event;
+			event.addRecipient(pNewBuddy);
+			pManager->signal(event);
+		}
 	}
 	pFactory->releaseDialog(pDialog);
 }

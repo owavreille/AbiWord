@@ -246,8 +246,6 @@ PD_Document::~PD_Document()
 	UT_VECTOR_PURGEALL(TextboxPage *, m_pPendingTextboxPage);
 	// we do not purge the contents of m_vecListeners
 	// since these are not owned by us.
-
-	// TODO: delete the key/data pairs
 }
 
 

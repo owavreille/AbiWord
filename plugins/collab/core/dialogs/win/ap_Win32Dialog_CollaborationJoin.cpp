@@ -30,7 +30,6 @@
 #include <session/xp/AbiCollabSessionManager.h>
 #include <account/xp/Event.h>
 #include <account/xp/AccountEvent.h>
-#include <backends/xmpp/xp/XMPPBuddy.h>
 
 #include "ap_Win32Dialog_CollaborationJoin.h"
 

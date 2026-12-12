@@ -755,9 +755,9 @@ Defun_EV_GetMenuItemComputedLabel_Fn(ap_GetLabel_Suggest)
 	if (c && *c)
 	{
 		const char * szFormat = pLabel->getMenuLabel();
-		static char buf[128];	// BUGBUG: possible buffer overflow
+		static char buf[128];
 
-		snprintf(buf, 128, szFormat, c);
+		snprintf(buf, sizeof(buf), szFormat, c);
 		g_free (c); c = nullptr;
 		return buf;
 	}
