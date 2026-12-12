@@ -10,8 +10,18 @@ abi_sidebar_cpp = custom_target('ap_wp_sidebar.cpp',
   capture: true,
 )
 
+empty_conf = configuration_data()
+builtin_decls_inc = configure_file(
+  output: 'abi-builtin-plugins-decls.inc',
+  configuration: empty_conf,
+)
+builtin_calls_inc = configure_file(
+  output: 'abi-builtin-plugins-calls.inc',
+  configuration: empty_conf,
+)
+
 libabiword_sources = files('wp/main/xp/abi_ver.cpp')
-libabiword_sources += [abi_sidebar_cpp]
+libabiword_sources += [abi_sidebar_cpp, builtin_decls_inc, builtin_calls_inc]
 
 # --- util (src/af/util/Makefile.am) ---
 libabiword_sources += files(
