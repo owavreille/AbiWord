@@ -438,6 +438,7 @@ static XAP_CocoaAppController * XAP_AppController_Instance = nil;
 
 		UT_DEBUGMSG(("[...FinishLaunching] Building application menu:\n"));
 		pCocoaMenuBar->buildAppMenu();
+		[self reappendPluginMenuItems];
 	}
 	[XAP_CocoaToolPalette instance:self];
 
@@ -1039,13 +1040,18 @@ static NSString * xap_menuTitle(XAP_String_Id ident, NSString * fallback)
 {
 	if (unsigned count = [m_PluginsTools count])
 	{
-		[m_AppMenu[XAP_CocoaAppMenu_Tools] addItem:m_PluginsToolsSeparator];
+		NSMenu * toolsMenu = m_AppMenu[XAP_CocoaAppMenu_Tools];
+		if (!toolsMenu)
+			return;
+
+		if ([toolsMenu indexOfItem:m_PluginsToolsSeparator] == NSNotFound)
+			[toolsMenu addItem:m_PluginsToolsSeparator];
 
 		for (unsigned i = 0; i < count; i++)
 		{
 			NSMenuItem * menuItem = (NSMenuItem *) [m_PluginsTools objectAtIndex:i];
-
-			[m_AppMenu[XAP_CocoaAppMenu_Tools] addItem:menuItem];
+			if ([toolsMenu indexOfItem:menuItem] == NSNotFound)
+				[toolsMenu addItem:menuItem];
 		}
 	}
 }
