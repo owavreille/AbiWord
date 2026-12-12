@@ -8833,6 +8833,25 @@ bool s_actuallyPrint(PD_Document *doc,  GR_Graphics *pGraphics,
 /* declare but possibly not implment them */
 bool s_doPrint(FV_View * pView, bool bTryToSuppressDialog, bool bPrintDirectly);
 #else
+static int s_printPageAt(FV_View * view, PT_DocPosition pos)
+{
+	if (!view || pos == 0)
+		return 0;
+	fl_BlockLayout * block = view->getBlockAtPosition(pos);
+	if (!block)
+		return 0;
+	UT_sint32 x = 0, y = 0, x2 = 0, y2 = 0, height = 0;
+	bool direction = false;
+	fp_Run * run = block->findPointCoords(pos, false, x, y, x2, y2, height, direction);
+	if (!run || !run->getLine() || !run->getLine()->getPage())
+		return 0;
+	FL_DocLayout * layout = view->getLayout();
+	if (!layout)
+		return 0;
+	const UT_sint32 index = layout->findPage(run->getLine()->getPage());
+	return index >= 0 ? static_cast<int>(index) + 1 : 0;
+}
+
 static bool s_doPrint(FV_View * pView, bool bTryToSuppressDialog,bool bPrintDirectly)
 {
 	UT_return_val_if_fail (pView, false);
@@ -8875,7 +8894,19 @@ UT_return_val_if_fail(pDialog, false);
 								 ? doc->getFilename().c_str()
 								 : pFrame->getNonDecoratedTitle());
 	pDialog->setEnablePageRangeButton(true,1,pLayout->countPages());
-	pDialog->setEnablePrintSelection(false);	// TODO change this when we know how to do it.
+	int selectionFirst = 0;
+	int selectionLast = 0;
+	if (!pView->isSelectionEmpty())
+	{
+		const int a = s_printPageAt(pView, pView->getSelectionAnchor());
+		const int b = s_printPageAt(pView, pView->getPoint());
+		if (a >= 1 && b >= 1)
+		{
+			selectionFirst = (a < b) ? a : b;
+			selectionLast = (a < b) ? b : a;
+		}
+	}
+	pDialog->setEnablePrintSelection(selectionFirst >= 1 && selectionLast >= selectionFirst);
 	pDialog->setEnablePrintToFile(true);
 	pDialog->setTryToBypassActualDialog(bTryToSuppressDialog);
 
@@ -8954,14 +8985,18 @@ UT_return_val_if_fail(pDialog, false);
 		UT_sint32 nFromPage = 1, nToPage = 1;
 		// must use the layout of the print view here !!!
 		const UT_sint32 nPrintPages = pPrintView->getLayout()->countPages();
-		const bool rangeSelected = pDialog->getDoPrintRange(&nFromPage, &nToPage);
+		const bool printSelection = pDialog->getDoPrintSelection() && (selectionFirst >= 1) && (selectionLast >= selectionFirst);
+		const bool rangeSelected = printSelection || pDialog->getDoPrintRange(&nFromPage, &nToPage);
+		if (printSelection)
+		{
+			nFromPage = selectionFirst;
+			nToPage = selectionLast;
+		}
 		int resolvedFirst = nFromPage;
 		int resolvedLast = nToPage;
 		UT_print_page_bounds(rangeSelected, nFromPage, nToPage, nPrintPages, resolvedFirst, resolvedLast);
 		nFromPage = resolvedFirst;
 		nToPage = resolvedLast;
-
-		// TODO add code to handle getDoPrintSelection()
 
 		UT_uint32 nCopies = pDialog->getNrCopies();
 		bool bCollate = pDialog->getCollate();

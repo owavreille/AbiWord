@@ -58,6 +58,9 @@ protected:
 	FV_View *                     m_pView;
 	gint                          m_iNumberPages;
 	gint                          m_iCurrentPage;
+	gint                          m_iSelectionFirstPage;
+	gint                          m_iSelectionLastPage;
+	bool                          m_bPrintSelection;
 	FL_DocLayout *                m_pDL;
 	FV_View *                     m_pPrintView;
 	FL_DocLayout *                m_pPrintLayout;

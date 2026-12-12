@@ -254,5 +254,15 @@ AP_RID_TI_LO_Zoom BITMAP DISCARDABLE "../../../wp/ap/win/ToolbarIcons/lo_zoom.bm
 AP_RID_TI_LO_Zoom100 BITMAP DISCARDABLE "../../../wp/ap/win/ToolbarIcons/lo_zoom100.bmp"
 AP_RID_TI_LO_Zoompage BITMAP DISCARDABLE "../../../wp/ap/win/ToolbarIcons/lo_zoompage.bmp"
 AP_RID_TI_LO_Zoomwidth BITMAP DISCARDABLE "../../../wp/ap/win/ToolbarIcons/lo_zoomwidth.bmp"
+AP_RID_TI_REVISIONS_FIND_NEXT BITMAP DISCARDABLE "../../../wp/ap/win/ToolbarIcons/revisions_find_next.bmp"
+AP_RID_TI_REVISIONS_FIND_PREV BITMAP DISCARDABLE "../../../wp/ap/win/ToolbarIcons/revisions_find_prev.bmp"
+AP_RID_TI_REVISIONS_NEW BITMAP DISCARDABLE "../../../wp/ap/win/ToolbarIcons/revisions_new.bmp"
+AP_RID_TI_REVISIONS_SELECT BITMAP DISCARDABLE "../../../wp/ap/win/ToolbarIcons/revisions_select.bmp"
+AP_RID_TI_REVISIONS_SHOW_FINAL BITMAP DISCARDABLE "../../../wp/ap/win/ToolbarIcons/revisions_show_final.bmp"
+AP_RID_TI_SEMITEM_EDIT BITMAP DISCARDABLE "../../../wp/ap/win/ToolbarIcons/semitem_edit.bmp"
+AP_RID_TI_SEMITEM_NEXT BITMAP DISCARDABLE "../../../wp/ap/win/ToolbarIcons/semitem_next.bmp"
+AP_RID_TI_SEMITEM_PREV BITMAP DISCARDABLE "../../../wp/ap/win/ToolbarIcons/semitem_prev.bmp"
+AP_RID_TI_SEMITEM_STYLESHEET_APPLY BITMAP DISCARDABLE "../../../wp/ap/win/ToolbarIcons/semitem_stylesheet_apply.bmp"
+AP_RID_TI_SEMITEM_THIS BITMAP DISCARDABLE "../../../wp/ap/win/ToolbarIcons/semitem_this.bmp"
 
 #endif /* RC_INVOKED */

@@ -34,6 +34,9 @@
 
 #include "gr_CairoPrintGraphics.h"
 #include "fl_DocLayout.h"
+#include "fl_BlockLayout.h"
+#include "fp_Line.h"
+#include "fp_Run.h"
 #include "fv_View.h"
 #include "xap_UnixFrameImpl.h"
 #include "ap_FrameData.h"
@@ -42,6 +45,25 @@
 #include "ap_EditMethods.h"
 
 #define GTKPRINTRES 72.
+
+static gint s_unixPageAt(FV_View * view, PT_DocPosition pos)
+{
+	if (!view || pos == 0)
+		return -1;
+	fl_BlockLayout * block = view->getBlockAtPosition(pos);
+	if (!block)
+		return -1;
+	UT_sint32 x = 0, y = 0, x2 = 0, y2 = 0, height = 0;
+	bool direction = false;
+	fp_Run * run = block->findPointCoords(pos, false, x, y, x2, y2, height, direction);
+	if (!run || !run->getLine() || !run->getLine()->getPage())
+		return -1;
+	FL_DocLayout * layout = view->getLayout();
+	if (!layout)
+		return -1;
+	const UT_sint32 index = layout->findPage(run->getLine()->getPage());
+	return index >= 0 ? static_cast<gint>(index) : -1;
+}
 
 static void s_Begin_Print(GtkPrintOperation * ,
 						  GtkPrintContext   *context,
@@ -77,6 +99,9 @@ XAP_UnixDialog_Print::XAP_UnixDialog_Print(XAP_DialogFactory * pDlgFactory,
 	  m_pView(nullptr),
 	  m_iNumberPages(0),
 	  m_iCurrentPage(0),
+	  m_iSelectionFirstPage(-1),
+	  m_iSelectionLastPage(-1),
+	  m_bPrintSelection(false),
 	  m_pDL(nullptr),
 	  m_pPrintView(nullptr),
 	  m_pPrintLayout(nullptr),
@@ -129,7 +154,16 @@ void XAP_UnixDialog_Print::BeginPrint(GtkPrintContext   *context)
 	// so we need to reference it to allow it to be deleted by the PrintGraphics
 	// class
 	cairo_reference(cr);
-	gtk_print_operation_set_n_pages (m_pPO,m_iNumberPages);
+	GtkPrintSettings * pSettings = gtk_print_operation_get_print_settings(m_pPO);
+	m_bPrintSelection = (pSettings != nullptr &&
+						 gtk_print_settings_get_print_pages(pSettings) == GTK_PRINT_PAGES_SELECTION &&
+						 m_iSelectionFirstPage >= 0 &&
+						 m_iSelectionLastPage >= m_iSelectionFirstPage &&
+						 m_iSelectionLastPage < m_iNumberPages);
+	const gint totalPages = m_bPrintSelection
+		? (m_iSelectionLastPage - m_iSelectionFirstPage + 1)
+		: m_iNumberPages;
+	gtk_print_operation_set_n_pages (m_pPO, totalPages);
 	AP_FrameData *pFrameData = static_cast<AP_FrameData *>(m_pFrame->getFrameData());
 
 	xxx_UT_DEBUGMSG(("Initial Cairo Context %x \n",cr));
@@ -192,13 +226,17 @@ void XAP_UnixDialog_Print::PrintPage(gint page_nr)
 	const XAP_StringSet *pSS = XAP_App::getApp()->getStringSet ();
 	const gchar * msgTmpl = pSS->getValue (AP_STRING_ID_MSG_PrintStatus);
 	gchar msgBuf [1024];
-	g_snprintf (msgBuf, sizeof(msgBuf), msgTmpl, page_nr+1, m_iNumberPages);
+	const gint docPage = m_bPrintSelection ? (m_iSelectionFirstPage + page_nr) : page_nr;
+	const gint totalPages = m_bPrintSelection
+		? (m_iSelectionLastPage - m_iSelectionFirstPage + 1)
+		: m_iNumberPages;
+	g_snprintf (msgBuf, sizeof(msgBuf), msgTmpl, page_nr+1, totalPages);
 	if(m_pFrame) 
 	{
 		m_pFrame->setStatusMessage ( msgBuf );
 		m_pFrame->nullUpdate();
 	}
-	m_pPrintView->drawPage(page_nr, &da);
+	m_pPrintView->drawPage(docPage, &da);
 	m_pPrintGraphics->endPaint();
 }
 
@@ -399,6 +437,24 @@ void XAP_UnixDialog_Print::setupPrint()
 	m_pDL = m_pView->getLayout();
 	m_iCurrentPage = m_pDL->findPage(m_pView->getCurrentPage());
 	m_iNumberPages = (gint) m_pDL->countPages();
+	m_iSelectionFirstPage = -1;
+	m_iSelectionLastPage = -1;
+	m_bPrintSelection = false;
+	if (!m_pView->isSelectionEmpty())
+	{
+		const gint a = s_unixPageAt(m_pView, m_pView->getSelectionAnchor());
+		const gint b = s_unixPageAt(m_pView, m_pView->getPoint());
+		if (a >= 0 && b >= 0)
+		{
+			m_iSelectionFirstPage = (a < b) ? a : b;
+			m_iSelectionLastPage = (a < b) ? b : a;
+		}
+	}
+	const bool hasSelection = (m_iSelectionFirstPage >= 0 &&
+							   m_iSelectionLastPage >= m_iSelectionFirstPage &&
+							   m_iSelectionLastPage < m_iNumberPages);
+	gtk_print_operation_set_support_selection(m_pPO, TRUE);
+	gtk_print_operation_set_has_selection(m_pPO, hasSelection ? TRUE : FALSE);
 	gtk_print_operation_set_current_page(m_pPO,m_iCurrentPage);
 
 	g_signal_connect (m_pPO, "begin_print", G_CALLBACK (s_Begin_Print), this);

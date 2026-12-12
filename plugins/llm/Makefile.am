@@ -20,6 +20,10 @@ llm_la_LDFLAGS = \
 	-module \
 	-no-undefined
 
+if TOOLKIT_COCOA
+llm_la_LDFLAGS += -framework Security
+endif
+
 llm_la_SOURCES =
 nodist_EXTRA_llm_la_SOURCES = dummy.cpp
 

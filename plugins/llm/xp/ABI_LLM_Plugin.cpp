@@ -42,6 +42,8 @@ bool abi_llm_cocoa_ask_request(XAP_Frame * frame, std::string & question);
 bool abi_llm_cocoa_review_proposal(XAP_Frame * frame, const std::string & proposal);
 void abi_llm_cocoa_install_menus();
 void abi_llm_cocoa_remove_menus();
+bool abi_llm_cocoa_lookup_key(std::string & out);
+bool abi_llm_cocoa_store_key(const std::string & plain);
 #endif
 
 #ifdef TOOLKIT_GTK_ALL
@@ -411,6 +413,23 @@ ABI_LLM_Settings load_settings()
 				root->savePrefsFile();
 		}
 	}
+#elif defined(TOOLKIT_COCOA)
+	static const char * const KEYCHAIN_MARKER = "keychain:";
+	if (storedKey == KEYCHAIN_MARKER || storedKey.empty())
+	{
+		abi_llm_cocoa_lookup_key(settings.apiKey);
+	}
+	else
+	{
+		// Transparently migrate legacy plaintext API key into the macOS Keychain.
+		settings.apiKey = storedKey;
+		if (prefs && abi_llm_cocoa_store_key(settings.apiKey))
+		{
+			prefs->setValue(KEY_API, KEYCHAIN_MARKER);
+			if (XAP_Prefs * root = XAP_App::getApp()->getPrefs())
+				root->savePrefsFile();
+		}
+	}
 #elif defined(HAVE_LIBSECRET)
 	if (storedKey == LIBSECRET_MARKER || storedKey.empty())
 	{
@@ -447,6 +466,22 @@ bool save_settings(const ABI_LLM_Settings & settings)
 	bool storedSecurely = true;
 #ifdef TOOLKIT_WIN
 	prefs->setValue(KEY_API, protect_api_key(settings.apiKey, storedSecurely));
+#elif defined(TOOLKIT_COCOA)
+	static const char * const KEYCHAIN_MARKER = "keychain:";
+	if (settings.apiKey.empty())
+	{
+		abi_llm_cocoa_store_key(std::string());
+		prefs->setValue(KEY_API, std::string());
+	}
+	else if (abi_llm_cocoa_store_key(settings.apiKey))
+	{
+		prefs->setValue(KEY_API, KEYCHAIN_MARKER);
+	}
+	else
+	{
+		storedSecurely = false;
+		prefs->setValue(KEY_API, settings.apiKey);
+	}
 #elif defined(HAVE_LIBSECRET)
 	if (settings.apiKey.empty())
 	{

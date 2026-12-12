@@ -83,6 +83,7 @@ Maintainer: AbiWord Contributors <abiword@users.noreply.github.com>
 Homepage: https://github.com/owavreille/AbiWord
 Installed-Size: ${INSTALLED_SIZE}
 Depends: ${DEPENDS}
+Recommends: hunspell-fr | hunspell-en-us | hunspell-dictionary
 Description: Traitement de texte léger AbiWord (GTK3)
  AbiWord est un traitement de texte complet prenant en charge les formats
  ABW, DOC, DOCX, ODT, RTF, HTML et SDW, avec correction orthographique

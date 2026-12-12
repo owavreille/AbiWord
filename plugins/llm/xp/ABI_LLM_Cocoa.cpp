@@ -5,6 +5,7 @@
 #ifdef TOOLKIT_COCOA
 
 #import <Cocoa/Cocoa.h>
+#import <Security/Security.h>
 
 #include <cstring>
 #include <string>
@@ -387,6 +388,54 @@ void abi_llm_cocoa_remove_menus()
 	s_askItem = nil;
 	s_configureItem = nil;
 	s_menuTarget = nil;
+}
+
+bool abi_llm_cocoa_lookup_key(std::string & out)
+{
+	out.clear();
+	NSDictionary * query = @{
+		(__bridge id)kSecClass : (__bridge id)kSecClassGenericPassword,
+		(__bridge id)kSecAttrService : @"com.abisource.AbiWord.LLM",
+		(__bridge id)kSecAttrAccount : @"ApiKey",
+		(__bridge id)kSecReturnData : @YES,
+		(__bridge id)kSecMatchLimit : (__bridge id)kSecMatchLimitOne,
+	};
+	CFTypeRef result = nullptr;
+	const OSStatus status = SecItemCopyMatching((__bridge CFDictionaryRef)query, &result);
+	if (status != errSecSuccess || !result)
+		return false;
+	NSData * data = (__bridge_transfer NSData *)result;
+	if (![data isKindOfClass:[NSData class]])
+		return false;
+	out.assign(static_cast<const char *>(data.bytes), data.length);
+	return true;
+}
+
+bool abi_llm_cocoa_store_key(const std::string & plain)
+{
+	NSDictionary * query = @{
+		(__bridge id)kSecClass : (__bridge id)kSecClassGenericPassword,
+		(__bridge id)kSecAttrService : @"com.abisource.AbiWord.LLM",
+		(__bridge id)kSecAttrAccount : @"ApiKey",
+	};
+	if (plain.empty())
+	{
+		const OSStatus status = SecItemDelete((__bridge CFDictionaryRef)query);
+		return status == errSecSuccess || status == errSecItemNotFound;
+	}
+	NSData * secret = [NSData dataWithBytes:plain.data() length:plain.size()];
+	NSDictionary * update = @{
+		(__bridge id)kSecValueData : secret,
+	};
+	OSStatus status = SecItemUpdate((__bridge CFDictionaryRef)query, (__bridge CFDictionaryRef)update);
+	if (status == errSecItemNotFound)
+	{
+		NSMutableDictionary * add = [query mutableCopy];
+		add[(__bridge id)kSecValueData] = secret;
+		add[(__bridge id)kSecAttrLabel] = @"AbiWord LLM API Key";
+		status = SecItemAdd((__bridge CFDictionaryRef)add, nullptr);
+	}
+	return status == errSecSuccess;
 }
 
 #endif
