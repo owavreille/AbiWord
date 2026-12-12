@@ -203,7 +203,9 @@ AP_UnixApp::loadStringsFromDisk(const char 			* szStringSet,
 	if (szStringSet) {
 		FREEP(p_strbuf);
 		p_strbuf = strdup(szStringSet);
-		p_modifier = strrchr(p_strbuf,'@');
+		if (p_strbuf) {
+			p_modifier = strrchr(p_strbuf,'@');
+		}
 		
 		char t = szStringSet[2];
 		if (t && t!='-' && t!='@' && t!='_') three_letters = true;

@@ -66,6 +66,15 @@ jobs:
           # Passe 1 (bloquante) : erreurs critiques uniquement (--error-exitcode=1).
           cppcheck \
             --library=windows \
+            '-DPACKAGE="abiword"' \
+            '-DPACKAGE_NAME="abiword"' \
+            '-DVERSION="3.1.0"' \
+            '-DABIWORD_SERIES="3.1"' \
+            '-DABIWORD_DATADIR="/usr/share/abiword-3.1"' \
+            '-DABIWORD_PLUGINSDIR="/usr/lib/abiword-3.1/plugins"' \
+            '-DABIWORD_UIDIR="/usr/share/abiword-3.1/ui"' \
+            '-DICONDIR="/usr/share/icons"' \
+            '-DDATADIR="/usr/share"' \
             '-DABI_PLUGIN_DECLARE(name)=' \
             '-DGSF_CLASS(Prefix,prefix,class_init,instance_init,parent)=' \
             '-DGSF_CLASS_FULL(Prefix,prefix,class_init,instance_init,base_init,base_finalize,class_finalize,parent,flags,ifaces)=' \
@@ -97,6 +106,15 @@ jobs:
           # Passe 2 (informative) : avertissements, performance et portabilité
           cppcheck \
             --library=windows \
+            '-DPACKAGE="abiword"' \
+            '-DPACKAGE_NAME="abiword"' \
+            '-DVERSION="3.1.0"' \
+            '-DABIWORD_SERIES="3.1"' \
+            '-DABIWORD_DATADIR="/usr/share/abiword-3.1"' \
+            '-DABIWORD_PLUGINSDIR="/usr/lib/abiword-3.1/plugins"' \
+            '-DABIWORD_UIDIR="/usr/share/abiword-3.1/ui"' \
+            '-DICONDIR="/usr/share/icons"' \
+            '-DDATADIR="/usr/share"' \
             '-DABI_PLUGIN_DECLARE(name)=' \
             '-DGSF_CLASS(Prefix,prefix,class_init,instance_init,parent)=' \
             '-DGSF_CLASS_FULL(Prefix,prefix,class_init,instance_init,base_init,base_finalize,class_finalize,parent,flags,ifaces)=' \
