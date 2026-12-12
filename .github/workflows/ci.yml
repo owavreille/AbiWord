@@ -489,6 +489,7 @@ jobs:
             --prefix=/usr \
             --buildtype=debugoptimized \
             -Db_sanitize=address,undefined \
+            -Db_lundef=false \
             -Dfuzz=true \
             -Dredland=disabled \
             -Dspell=enabled \
@@ -918,7 +919,16 @@ jobs:
             rm -rf "$mnt" "$work"
           }
           trap cleanup EXIT
-          hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dmg"
+          attached=0
+          for attempt in 1 2 3 4 5; do
+            if hdiutil attach -nobrowse -readonly -noverify -mountpoint "$mnt" "$dmg"; then
+              attached=1
+              break
+            fi
+            echo "hdiutil attach tentative $attempt échouée, nouvel essai dans 3 s..."
+            sleep 3
+          done
+          test "$attached" -eq 1
           abi="$mnt/AbiWord.app/Contents/MacOS/AbiWord"
           test -x "$abi"
           cat > "$work/sample.abw" <<'EOF'
