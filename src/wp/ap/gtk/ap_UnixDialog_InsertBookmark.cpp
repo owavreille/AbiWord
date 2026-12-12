@@ -158,7 +158,7 @@ void AP_UnixDialog_InsertBookmark::_setList(void)
 	    if (suggestion.size()>0)
 		{
 			UT_UTF8String utf8 (suggestion);
-			XAP_gtk_entry_set_text (entry, utf8.utf8_str());
+			abi_gtk_entry_set_text (entry, utf8.utf8_str());
 		}
 	}
 }

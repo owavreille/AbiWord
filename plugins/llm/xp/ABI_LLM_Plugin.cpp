@@ -995,7 +995,7 @@ bool ask_settings(XAP_Frame * frame, ABI_LLM_Settings & settings)
 	gtk_widget_set_margin_end(grid, 8);
 	gtk_widget_set_margin_top(grid, 8);
 	gtk_widget_set_margin_bottom(grid, 8);
-	abi_gtk_box_append(content, grid);
+	abi_gtk_box_append(GTK_BOX(content), grid, TRUE, TRUE);
 
 	const char * labels[] = {
 		tr_utf8("Provider", "Fournisseur"),
@@ -1067,8 +1067,8 @@ bool ask_request(XAP_Frame * frame, std::string & question)
 	gtk_widget_set_margin_end(box, 8);
 	gtk_widget_set_margin_top(box, 8);
 	gtk_widget_set_margin_bottom(box, 8);
-	abi_gtk_box_append(content, box);
-	abi_gtk_box_append(box, gtk_label_new(tr_utf8("Request", "Demande")));
+	abi_gtk_box_append(GTK_BOX(content), box, TRUE, TRUE);
+	abi_gtk_box_append(GTK_BOX(box), gtk_label_new(tr_utf8("Request", "Demande")), FALSE, FALSE);
 	GtkWidget * promptScroll = abi_gtk_scrolled_window_new();
 	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(promptScroll), GTK_POLICY_AUTOMATIC, GTK_POLICY_AUTOMATIC);
 #if GTK_CHECK_VERSION(4, 0, 0)
@@ -1082,7 +1082,7 @@ bool ask_request(XAP_Frame * frame, std::string & question)
 	GtkTextBuffer * buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(promptView));
 	gtk_text_buffer_set_text(buffer, question.c_str(), -1);
 	abi_gtk_scrolled_window_set_child(promptScroll, promptView);
-	abi_gtk_box_append(box, promptScroll, TRUE, TRUE, 0);
+	abi_gtk_box_append(GTK_BOX(box), promptScroll, TRUE, TRUE);
 	abi_gtk_widget_show_all(dialog);
 
 	const gint response = abi_gtk_dialog_run(GTK_DIALOG(dialog));
@@ -1118,7 +1118,7 @@ bool review_proposal(XAP_Frame * frame, const std::string & proposal)
 	gtk_widget_set_margin_top(scroll, 12);
 	gtk_widget_set_margin_bottom(scroll, 12);
 	gtk_widget_set_vexpand(scroll, TRUE);
-	abi_gtk_box_append(content, scroll);
+	abi_gtk_box_append(GTK_BOX(content), scroll, TRUE, TRUE);
 	GtkWidget * page = gtk_text_view_new();
 	gtk_text_view_set_editable(GTK_TEXT_VIEW(page), FALSE);
 	gtk_text_view_set_cursor_visible(GTK_TEXT_VIEW(page), FALSE);
