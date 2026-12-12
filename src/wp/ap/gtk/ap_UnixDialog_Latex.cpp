@@ -127,7 +127,7 @@ void AP_UnixDialog_Latex::destroy(void)
 	modeless_cleanup();
 	if (m_windowMain != nullptr)
 	{
-		gtk_widget_destroy(m_windowMain); // TOPLEVEL
+		abi_gtk_widget_destroy(m_windowMain); // TOPLEVEL
 		m_windowMain = nullptr;
 	}
 }
@@ -185,8 +185,8 @@ void AP_UnixDialog_Latex::constructDialog(void)
 	m_wInsert = gtk_dialog_add_button(GTK_DIALOG(m_windowMain),"Insert",1);
 	m_wText = go_math_editor_new();
 	gtk_widget_set_size_request (m_wText, 300, -1);
-	gtk_container_add(GTK_CONTAINER(gtk_dialog_get_content_area(GTK_DIALOG(m_windowMain))),
-	                m_wText);
+	abi_gtk_box_append(GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(m_windowMain))),
+	                m_wText, TRUE, TRUE);
 #else
 	// load the dialog from the UI file
 	GtkBuilder* builder = newDialogBuilderFromResource("ap_UnixDialog_Latex.ui");

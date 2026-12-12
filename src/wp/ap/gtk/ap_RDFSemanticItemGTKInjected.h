@@ -105,13 +105,18 @@ class ABI_EXPORT AP_RDFSemanticItemGTKInjected : public ParentClass
         /*                         GDestroyNotify_G_OBJECT_SEMITEM ); */
         // reparent widget. Make sure to hold a temp reference on the widget.
         g_object_ref(w);
+#if GTK_CHECK_VERSION(4, 0, 0)
+        gtk_widget_unparent(w);
+        abi_gtk_box_append(GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(d))), w, TRUE, TRUE);
+#else
         GtkWidget* container = gtk_widget_get_parent(w);
         gtk_container_remove(GTK_CONTAINER(container), w);
         gtk_container_add(GTK_CONTAINER(gtk_dialog_get_content_area( GTK_DIALOG (d))), w);
+#endif
         g_object_unref(w);
 
         g_signal_connect (G_OBJECT(d), "response",  G_CALLBACK(OnSemItemEdited), c.get() );
-        gtk_widget_show_all (d);
+        abi_gtk_widget_show_all (d);
     }
 
     void showEditorWindow( PD_RDFSemanticItems cl )
@@ -128,8 +133,8 @@ class ABI_EXPORT AP_RDFSemanticItemGTKInjected : public ParentClass
                                                     GTK_RESPONSE_NONE,
                                                     nullptr);
         GtkNotebook* notebook = GTK_NOTEBOOK(gtk_notebook_new());
-        gtk_container_add( GTK_CONTAINER(gtk_dialog_get_content_area( GTK_DIALOG (d))),
-                           GTK_WIDGET(notebook) );
+        abi_gtk_box_append( GTK_BOX(gtk_dialog_get_content_area( GTK_DIALOG (d))),
+                           GTK_WIDGET(notebook), TRUE, TRUE );
         for( PD_RDFSemanticItems::iterator ci = cl.begin(); ci != cl.end(); ++ci )
         {
             PD_RDFSemanticItemHandle c = *ci;
@@ -146,10 +151,15 @@ class ABI_EXPORT AP_RDFSemanticItemGTKInjected : public ParentClass
             std::string label = c->getDisplayLabel();
             GtkWidget* container = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
             gtk_notebook_append_page( notebook, container, gtk_label_new( label.c_str() ));
-            GtkWidget *oldContainer = gtk_widget_get_parent(w);
             g_object_ref(w);
+#if GTK_CHECK_VERSION(4, 0, 0)
+            gtk_widget_unparent(w);
+            abi_gtk_box_append(GTK_BOX(container), w, TRUE, TRUE);
+#else
+            GtkWidget *oldContainer = gtk_widget_get_parent(w);
             gtk_container_remove(GTK_CONTAINER(oldContainer), w);
             gtk_container_add(GTK_CONTAINER(container), w);
+#endif
             g_object_unref(w);
         }
         g_object_set_data_full( G_OBJECT(d),
@@ -157,7 +167,7 @@ class ABI_EXPORT AP_RDFSemanticItemGTKInjected : public ParentClass
                                 new ap_GObjectSemItem_List( cl ),
                                 GDestroyNotify_GObjectSemItem_List );
         g_signal_connect (G_OBJECT(d), "response",  G_CALLBACK(OnSemItemListEdited), 0 );
-        gtk_widget_show_all (d);
+        abi_gtk_widget_show_all (d);
     }
 
     void importFromDataComplete( std::istream& /*iss*/,
@@ -169,7 +179,11 @@ class ABI_EXPORT AP_RDFSemanticItemGTKInjected : public ParentClass
         // then update the Rdf from that editor.
         GtkWidget* objectEditor = (GtkWidget*)this->createEditor();
         this->updateFromEditorData( m );
+#if GTK_CHECK_VERSION(4, 0, 0)
+        gtk_widget_unparent(objectEditor);
+#else
         gtk_container_remove(GTK_CONTAINER(gtk_widget_get_parent(objectEditor)), objectEditor);
+#endif
 
         if (pDocRange)
         {

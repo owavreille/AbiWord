@@ -40,11 +40,19 @@
 
 /*****************************************************************/
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+static void s_focus_leave(GtkEventControllerFocus * ctrl, gpointer /*user_data*/)
+{
+	GtkWidget * widget = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(ctrl));
+	gtk_editable_select_region(GTK_EDITABLE(widget), 0, 0);
+}
+#else
 static gboolean s_focus_out(GtkWidget *widget, GdkEvent *, gpointer /*user_data*/)
 {
 	gtk_editable_select_region(GTK_EDITABLE(widget), 0, 0);
 	return FALSE;
 }
+#endif
 
 XAP_Dialog * AP_UnixDialog_Annotation::static_constructor(XAP_DialogFactory * pFactory,
 													 XAP_Dialog_Id id)
@@ -196,8 +204,17 @@ GtkWidget * AP_UnixDialog_Annotation::_constructWindow ()
 	gtk_button_set_label(GTK_BUTTON(m_checkResolved), s.c_str());
 	
 	// signals
+#if GTK_CHECK_VERSION(4, 0, 0)
+	GtkEventController * titleFocus = gtk_event_controller_focus_new();
+	g_signal_connect(titleFocus, "leave", G_CALLBACK(s_focus_leave), static_cast<gpointer>(this));
+	gtk_widget_add_controller(m_entryTitle, titleFocus);
+	GtkEventController * authorFocus = gtk_event_controller_focus_new();
+	g_signal_connect(authorFocus, "leave", G_CALLBACK(s_focus_leave), static_cast<gpointer>(this));
+	gtk_widget_add_controller(m_entryAuthor, authorFocus);
+#else
 	g_signal_connect(G_OBJECT(m_entryTitle), "focus-out-event", G_CALLBACK(s_focus_out), static_cast<gpointer>(this));
 	g_signal_connect(G_OBJECT(m_entryAuthor), "focus-out-event", G_CALLBACK(s_focus_out), static_cast<gpointer>(this));
+#endif
 	
 	// now set the text in all the fields
 	std::string prop;

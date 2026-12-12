@@ -19,7 +19,9 @@
  * 02110-1301 USA.
  */
 
+#include <new>
 #include "GTKCommon.h"
+#include "xap_Gtk4Compat.h"
 
 #include "ut_string.h"
 #include "ut_assert.h"
@@ -188,9 +190,9 @@ void append( GtkComboBoxText* combo, const std::list< std::string >& data )
 
 std::string tostr( GtkComboBox* combo )
 {
-    GtkEntry *entry = GTK_ENTRY(gtk_bin_get_child(GTK_BIN(combo)));
+    GtkWidget *entry = abi_gtk_combo_box_get_child(GTK_WIDGET(combo));
 	UT_ASSERT(entry);
-	const gchar *s = XAP_gtk_entry_get_text(entry);
+	const gchar *s = abi_gtk_entry_get_text(entry);
 	if(s && *s)
 	{
         return s;
@@ -384,7 +386,10 @@ public:
         nTypeList    = static_cast<IEFileType *>(UT_calloc(len + 1, sizeof(IEFileType)));
         if(!szDescList || !szSuffixList || !nTypeList)
         {
-            throw;
+            FREEP(nTypeList);
+            FREEP(szSuffixList);
+            FREEP(szDescList);
+            throw std::bad_alloc();
         }
     }
     

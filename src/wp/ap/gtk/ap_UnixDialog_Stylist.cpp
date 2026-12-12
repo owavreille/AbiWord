@@ -220,7 +220,7 @@ void AP_UnixDialog_Stylist::setStyleInGUI(void)
 void AP_UnixDialog_Stylist::destroy(void)
 {
 	finalize();
-	gtk_widget_destroy(m_windowMain); // TOPLEVEL
+	abi_gtk_widget_destroy(m_windowMain); // TOPLEVEL
 	m_windowMain = nullptr;
 	m_wRenderer = nullptr;
 	m_wStyleList = nullptr;
@@ -351,7 +351,11 @@ void  AP_UnixDialog_Stylist::_fillTree(void)
 	if (m_wRenderer)
 	{
 //		g_object_unref (G_OBJECT (m_wRenderer));
+#if GTK_CHECK_VERSION(4, 0, 0)
+		gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(m_wStyleListContainer), nullptr);
+#else
 		gtk_container_remove(GTK_CONTAINER(gtk_widget_get_parent(m_wStyleList)), m_wStyleList);
+#endif
 		m_wStyleList = nullptr;
 	}
 
@@ -420,7 +424,7 @@ void  AP_UnixDialog_Stylist::_fillTree(void)
 												 m_wRenderer, "text", 0, nullptr);
 
 	gtk_tree_view_collapse_all (GTK_TREE_VIEW (m_wStyleList));
-	gtk_container_add (GTK_CONTAINER (m_wStyleListContainer), m_wStyleList);
+	abi_gtk_scrolled_window_set_child (m_wStyleListContainer, m_wStyleList);
 
 	g_signal_connect_after(G_OBJECT(m_wStyleList),
 						   "cursor-changed",
@@ -431,7 +435,7 @@ void  AP_UnixDialog_Stylist::_fillTree(void)
 						   "row-activated",
 						   G_CALLBACK(s_types_dblclicked),
 						   static_cast<gpointer>(this));
-	gtk_widget_show_all(m_wStyleList);
+	abi_gtk_widget_show_all(m_wStyleList);
 	setStyleTreeChanged(false);
 }
 

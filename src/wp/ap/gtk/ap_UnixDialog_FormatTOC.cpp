@@ -157,6 +157,17 @@ static void s_response_triggered(GtkWidget * widget, gint resp, AP_UnixDialog_Fo
 	  abiDestroyWidget(widget);
 }
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+static void s_Text_changed_leave(GtkEventControllerFocus * ctrl, AP_UnixDialog_FormatTOC * me)
+{
+	GtkWidget * widget = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(ctrl));
+	std::string sVal(abi_gtk_entry_get_text(widget));
+	std::string sProp(static_cast<const char *>(g_object_get_data(G_OBJECT(widget), "toc-prop")));
+	UT_String sNum = UT_String_sprintf("%d", me->getDetailsLevel());
+	sProp += sNum.c_str();
+	me->setTOCProperty(sProp, sVal);
+}
+#else
 static gboolean s_Text_changed (GtkWidget *widget, GdkEvent */*event*/, AP_UnixDialog_FormatTOC *me)
 {
 	std::string sVal(XAP_gtk_entry_get_text(GTK_ENTRY(widget)));
@@ -167,6 +178,7 @@ static gboolean s_Text_changed (GtkWidget *widget, GdkEvent */*event*/, AP_UnixD
 	me->setTOCProperty(sProp, sVal);
 	return FALSE;
 }
+#endif
 
 XAP_Dialog * AP_UnixDialog_FormatTOC::static_constructor(XAP_DialogFactory * pFactory,
 														  XAP_Dialog_Id id)
@@ -225,7 +237,7 @@ void AP_UnixDialog_FormatTOC::setSensitivity(bool bSensitive)
 void AP_UnixDialog_FormatTOC::destroy(void)
 {
 	finalize();
-	gtk_widget_destroy(m_windowMain); // TOPLEVEL
+	abi_gtk_widget_destroy(m_windowMain); // TOPLEVEL
 	m_windowMain = nullptr;
 }
 
@@ -841,6 +853,14 @@ void  AP_UnixDialog_FormatTOC::_connectSignals(void)
 					 "changed",
 					 G_CALLBACK(s_TabLeader_changed),
 					 (gpointer) this);
+#if GTK_CHECK_VERSION(4, 0, 0)
+	GtkEventController * beforeFocus = gtk_event_controller_focus_new();
+	g_signal_connect(beforeFocus, "leave", G_CALLBACK(s_Text_changed_leave), (gpointer) this);
+	gtk_widget_add_controller(_getWidget("edTextBefore"), beforeFocus);
+	GtkEventController * afterFocus = gtk_event_controller_focus_new();
+	g_signal_connect(afterFocus, "leave", G_CALLBACK(s_Text_changed_leave), (gpointer) this);
+	gtk_widget_add_controller(_getWidget("edTextAfter"), afterFocus);
+#else
 	g_signal_connect(G_OBJECT(_getWidget("edTextBefore")),
 					 "focus-out-event",
 					 G_CALLBACK(s_Text_changed),
@@ -849,4 +869,5 @@ void  AP_UnixDialog_FormatTOC::_connectSignals(void)
 					 "focus-out-event",
 					 G_CALLBACK(s_Text_changed),
 					 (gpointer) this);
+#endif
 }

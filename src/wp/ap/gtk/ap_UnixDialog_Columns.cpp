@@ -123,7 +123,11 @@ bool label_button_with_abi_pixmap( GtkWidget * button, const char * szIconName, 
 		return false;
 	gtk_widget_show(wpixmap);
 	xxx_UT_DEBUGMSG(("SEVIOR: Adding pixmap to button now \n"));
+#if GTK_CHECK_VERSION(4, 0, 0)
+	gtk_button_set_child (GTK_BUTTON (button), wpixmap);
+#else
 	gtk_container_add (GTK_CONTAINER (button), wpixmap);
+#endif
 	return true;
 }
 
@@ -259,7 +263,9 @@ void AP_UnixDialog_Columns::runModal(XAP_Frame * pFrame)
 	if (GTK_IS_WINDOW(parentWindow) != TRUE)
 		parentWindow = gtk_widget_get_parent(parentWindow);
 	gtk_window_set_transient_for(GTK_WINDOW(mainWindow), GTK_WINDOW(parentWindow));
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	gtk_window_set_position(GTK_WINDOW(mainWindow), GTK_WIN_POS_CENTER_ON_PARENT);    
+#endif
 
 	// ***show*** before creating gc's
 	gtk_widget_show ( mainWindow ) ;
@@ -544,7 +550,7 @@ void AP_UnixDialog_Columns::_constructWindowContents(GtkWidget * windowColumns)
 	             "border-width", 5,
 	             nullptr);
 	gtk_widget_show (grid);
-	gtk_box_pack_start(GTK_BOX (windowColumns), grid, FALSE, FALSE, 6);
+	abi_gtk_box_append(GTK_BOX (windowColumns), grid, FALSE, FALSE);
 
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Column_Number,s);
 	s = "<b>" + s + "</b>";
