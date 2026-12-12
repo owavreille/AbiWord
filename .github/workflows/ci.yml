@@ -232,12 +232,15 @@ jobs:
           CFLAGS: -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer
           CXXFLAGS: -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer
           LDFLAGS: -fsanitize=address,undefined
-          ASAN_OPTIONS: detect_leaks=0:halt_on_error=1:print_stats=1
+          ASAN_OPTIONS: detect_leaks=0:halt_on_error=1
           UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=0
         run: |
           NOCONFIGURE=1 ./autogen.sh
           mkdir -p build-sanitizers
           cd build-sanitizers
+          # Fedora 45's system librdf.so.0 (Redland 1.0.17) triggers an upstream
+          # heap-buffer-overflow in librdf_log_simple under ASan. Redland remains
+          # enabled and tested in test-linux, test-meson-linux, test-macos and Windows.
           ../configure \
             --enable-plugins="opendocument openxml sdw collab epub llm" \
             --enable-collab-backend-tcp \
@@ -247,7 +250,7 @@ jobs:
             --disable-collab-backend-sugar \
             --disable-collab-backend-sip \
             --enable-clipart \
-            --with-redland
+            --without-redland
           make -j"$(nproc)"
           set +e
           xvfb-run -a make check
@@ -255,7 +258,7 @@ jobs:
           set -e
           if [ "$status" -ne 0 ]; then
             echo "----- echecs ASan/UBSan -----"
-            find . -name test-suite.log -print -exec tail -n 100 {} + || true
+            find . -name test-suite.log -print -exec tail -n 300 {} + || true
             exit "$status"
           fi
 
