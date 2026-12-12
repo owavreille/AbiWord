@@ -814,31 +814,71 @@ NSArray * XAP_CocoaReplaceForm(id control)
 	return rows;
 }
 
+static char s_tableAppearanceAdapted;
+
+/* Nibs archive a calibrated white table background. In Dark Aqua that
+ * white stays on every other row while the text follows the window and
+ * becomes light, so those rows look empty. */
+static void XAP_CocoaAdaptTableAppearance(NSTableView * table)
+{
+	if (!table || objc_getAssociatedObject(table, &s_tableAppearanceAdapted))
+		return;
+	objc_setAssociatedObject(table, &s_tableAppearanceAdapted, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	[table setBackgroundColor:[NSColor textBackgroundColor]];
+	BOOL alternate = [table usesAlternatingRowBackgroundColors];
+	[table setUsesAlternatingRowBackgroundColors:NO];
+	[table setUsesAlternatingRowBackgroundColors:alternate];
+	for (NSTableColumn * column in [table tableColumns]) {
+		NSCell * cell = [column dataCell];
+		if ([cell isKindOfClass:[NSTextFieldCell class]]) {
+			NSTextFieldCell * text = (NSTextFieldCell *) cell;
+			[text setDrawsBackground:NO];
+			[text setTextColor:[NSColor labelColor]];
+		}
+	}
+}
+
 NSView * XAP_CocoaTableTextView(NSTableView * table, NSTableColumn * column, id value, NSFont * font, BOOL drawsBackground, NSColor * background)
 {
+	XAP_CocoaAdaptTableAppearance(table);
 	NSString * ident = [column identifier];
 	if (![ident length])
 		ident = @"abi-cell";
-	NSTextField * view = [table makeViewWithIdentifier:ident owner:nil];
-	if (!view) {
+	ident = [ident stringByAppendingString:@".abi"];
+	NSTableCellView * cellView = [table makeViewWithIdentifier:ident owner:nil];
+	NSTextField * view = nil;
+	if (![cellView isKindOfClass:[NSTableCellView class]]) {
+		cellView = [[NSTableCellView alloc] initWithFrame:NSZeroRect];
+		[cellView setIdentifier:ident];
 		view = [[NSTextField alloc] initWithFrame:NSZeroRect];
-		[view setIdentifier:ident];
 		[view setBordered:NO];
 		[view setBezeled:NO];
 		[view setEditable:NO];
 		[view setSelectable:NO];
 		[view setLineBreakMode:NSLineBreakByTruncatingTail];
+		[view setTranslatesAutoresizingMaskIntoConstraints:NO];
+		[cellView setTextField:view];
+		[cellView addSubview:view];
+		[NSLayoutConstraint activateConstraints:@[
+			[view.leadingAnchor constraintEqualToAnchor:cellView.leadingAnchor constant:2],
+			[view.trailingAnchor constraintEqualToAnchor:cellView.trailingAnchor constant:-2],
+			[view.centerYAnchor constraintEqualToAnchor:cellView.centerYAnchor]
+		]];
+	} else {
+		view = [cellView textField];
 	}
 	[view setDrawsBackground:drawsBackground];
 	if (drawsBackground && background)
 		[view setBackgroundColor:background];
 	if (font)
 		[view setFont:font];
-	if ([value isKindOfClass:[NSString class]])
-		[view setStringValue:value];
+	NSString * text = @"";
+	if ([value isKindOfClass:[NSAttributedString class]])
+		text = [(NSAttributedString *) value string];
+	else if ([value isKindOfClass:[NSString class]])
+		text = value;
 	else if (value)
-		[view setStringValue:[value description]];
-	else
-		[view setStringValue:@""];
-	return view;
+		text = [value description];
+	[view setStringValue:text ? text : @""];
+	return cellView;
 }
