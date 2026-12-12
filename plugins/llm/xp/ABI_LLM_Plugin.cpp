@@ -82,7 +82,6 @@ ABI_PLUGIN_DECLARE("LLM")
 
 namespace {
 
-#ifndef TOOLKIT_COCOA
 const char * MENU_LABEL_FR = "Assistant &LLM (configurer)";
 const char * MENU_LABEL_EN = "&LLM Assistant (Configure)";
 const char * MENU_TOOLTIP_FR = "Configurer le fournisseur, le mod\xc3\xa8le et la cl\xc3\xa9";
@@ -99,7 +98,6 @@ const char * g_registered_translate_label = nullptr;
 const char * g_registered_rephrase_label = nullptr;
 const char * g_registered_detect_label = nullptr;
 const char * g_registered_reset_history_label = nullptr;
-#endif
 const char * CONFIG_METHOD = "llmConfigureAction";
 const char * ASK_METHOD = "llmAskAction";
 const char * PROOFREAD_METHOD = "llmQuickProofread";
@@ -1892,7 +1890,6 @@ void add_to_menus()
 	methods->addEditMethod(new EV_EditMethod(DETECT_LOCAL_METHOD, llm_detect_local_models, 0, ""));
 	methods->addEditMethod(new EV_EditMethod(RESET_HISTORY_METHOD, llm_reset_history, 0, ""));
 
-#ifndef TOOLKIT_COCOA
 	XAP_Menu_Factory * factory = app->getMenuFactory();
 	g_registered_menu_label = tr_utf8(MENU_LABEL_EN, MENU_LABEL_FR);
 	g_registered_ask_menu_label = tr_utf8(MENU_ASK_LABEL_EN, MENU_ASK_LABEL_FR);
@@ -1936,7 +1933,6 @@ void add_to_menus()
 				 tr_utf8("Detect local Ollama and llama.cpp models", "D\xc3\xa9tecter les mod\xc3\xa8les locaux Ollama et llama.cpp"), DETECT_LOCAL_METHOD);
 	addQuickItem(g_registered_detect_label, g_registered_reset_history_label,
 				 tr_utf8("Clear multi-turn conversation history for this document", "Effacer l'historique conversationnel de ce document"), RESET_HISTORY_METHOD);
-#endif
 
 	app->getToolbarFactory()->addIconAfter(STANDARD_TOOLBAR, AP_TOOLBAR_ID_LLM, AP_TOOLBAR_ID_ZOOM);
 	app->getToolbarFactory()->addSpacerAfter(STANDARD_TOOLBAR, AP_TOOLBAR_ID_ZOOM);
@@ -1951,7 +1947,6 @@ void add_to_menus()
 		frame->rebuildAllToolbars();
 	}
 #ifdef TOOLKIT_COCOA
-	abi_llm_cocoa_install_menus();
 	app->rebuildMenus();
 #endif
 }
@@ -1969,7 +1964,7 @@ void remove_from_menus()
 	XAP_App * app = XAP_App::getApp();
 #ifdef TOOLKIT_COCOA
 	abi_llm_cocoa_remove_menus();
-#else
+#endif
 	XAP_Menu_Factory * factory = app->getMenuFactory();
 	if (g_registered_reset_history_label)
 		factory->removeMenuItem("Main", nullptr, g_registered_reset_history_label);
@@ -1994,7 +1989,6 @@ void remove_from_menus()
 	g_registered_ask_menu_label = nullptr;
 	factory->removeMenuItem("Main", nullptr, g_registered_menu_label ? g_registered_menu_label : MENU_LABEL_FR);
 	g_registered_menu_label = nullptr;
-#endif
 	app->getToolbarFactory()->removeSpacerBefore(STANDARD_TOOLBAR, AP_TOOLBAR_ID_LLM);
 	app->getToolbarFactory()->removeIcon(STANDARD_TOOLBAR, AP_TOOLBAR_ID_LLM);
 	const int frames = app->getFrameCount();

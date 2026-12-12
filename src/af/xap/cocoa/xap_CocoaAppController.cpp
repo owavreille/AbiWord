@@ -403,11 +403,42 @@ static XAP_CocoaAppController * XAP_AppController_Instance = nil;
 	[self localizeWindowMenu];
 }
 
+- (void)bindApplicationMenus
+{
+	if (!oMenu_File)
+		return;
+	m_AppItem[XAP_CocoaAppMenu_File  ] = oMenuItem_File;
+	m_AppItem[XAP_CocoaAppMenu_Edit  ] = oMenuItem_Edit;
+	m_AppItem[XAP_CocoaAppMenu_View  ] = oMenuItem_View;
+	m_AppItem[XAP_CocoaAppMenu_Insert] = oMenuItem_Insert;
+	m_AppItem[XAP_CocoaAppMenu_Format] = oMenuItem_Format;
+	m_AppItem[XAP_CocoaAppMenu_Tools ] = oMenuItem_Tools;
+	m_AppItem[XAP_CocoaAppMenu_Table ] = oMenuItem_Table;
+	m_AppItem[XAP_CocoaAppMenu_Window] = oMenuItem_Window;
+	m_AppItem[XAP_CocoaAppMenu_Help  ] = oMenuItem_Help;
+
+	m_AppMenu[XAP_CocoaAppMenu_File  ] = oMenu_File;
+	m_AppMenu[XAP_CocoaAppMenu_Edit  ] = oMenu_Edit;
+	m_AppMenu[XAP_CocoaAppMenu_View  ] = oMenu_View;
+	m_AppMenu[XAP_CocoaAppMenu_Insert] = oMenu_Insert;
+	m_AppMenu[XAP_CocoaAppMenu_Format] = oMenu_Format;
+	m_AppMenu[XAP_CocoaAppMenu_Tools ] = oMenu_Tools;
+	m_AppMenu[XAP_CocoaAppMenu_Table ] = oMenu_Table;
+	m_AppMenu[XAP_CocoaAppMenu_Window] = oMenu_Window;
+	m_AppMenu[XAP_CocoaAppMenu_Help  ] = oMenu_Help;
+}
+
+- (void)awakeFromNib
+{
+	[self bindApplicationMenus];
+}
+
 - (void)applicationDidFinishLaunching:(NSNotification *)aNotification
 {
 	UT_UNUSED(aNotification);
 	UT_DEBUGMSG(("[XAP_CocoaAppController -applicationDidFinishLaunching:]\n"));
 	m_bApplicationLaunching = NO;
+	[self bindApplicationMenus];
 
 	UT_DEBUGMSG(("[...FinishLaunching] Constructing standard toolset:\n"));
 	[m_ToolProviders addObject:[XAP_CocoaToolProvider AbiWordToolProvider]];
@@ -416,26 +447,6 @@ static XAP_CocoaAppController * XAP_AppController_Instance = nil;
 
 	if (EV_CocoaMenuBar * pCocoaMenuBar = pApp->getCocoaMenuBar())
 	{
-		m_AppItem[XAP_CocoaAppMenu_File  ] = oMenuItem_File;
-		m_AppItem[XAP_CocoaAppMenu_Edit  ] = oMenuItem_Edit;
-		m_AppItem[XAP_CocoaAppMenu_View  ] = oMenuItem_View;
-		m_AppItem[XAP_CocoaAppMenu_Insert] = oMenuItem_Insert;
-		m_AppItem[XAP_CocoaAppMenu_Format] = oMenuItem_Format;
-		m_AppItem[XAP_CocoaAppMenu_Tools ] = oMenuItem_Tools;
-		m_AppItem[XAP_CocoaAppMenu_Table ] = oMenuItem_Table;
-		m_AppItem[XAP_CocoaAppMenu_Window] = oMenuItem_Window;
-		m_AppItem[XAP_CocoaAppMenu_Help  ] = oMenuItem_Help;
-
-		m_AppMenu[XAP_CocoaAppMenu_File  ] = oMenu_File;
-		m_AppMenu[XAP_CocoaAppMenu_Edit  ] = oMenu_Edit;
-		m_AppMenu[XAP_CocoaAppMenu_View  ] = oMenu_View;
-		m_AppMenu[XAP_CocoaAppMenu_Insert] = oMenu_Insert;
-		m_AppMenu[XAP_CocoaAppMenu_Format] = oMenu_Format;
-		m_AppMenu[XAP_CocoaAppMenu_Tools ] = oMenu_Tools;
-		m_AppMenu[XAP_CocoaAppMenu_Table ] = oMenu_Table;
-		m_AppMenu[XAP_CocoaAppMenu_Window] = oMenu_Window;
-		m_AppMenu[XAP_CocoaAppMenu_Help  ] = oMenu_Help;
-
 		UT_DEBUGMSG(("[...FinishLaunching] Building application menu:\n"));
 		pCocoaMenuBar->buildAppMenu();
 		[self reappendPluginMenuItems];

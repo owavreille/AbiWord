@@ -20,6 +20,8 @@
 #import <Cocoa/Cocoa.h>
 #import <objc/runtime.h>
 
+#include <cstring>
+
 #include "xap_CocoaDialog_Utilities.h"
 
 void _SetNSControlLabel (id control, const char *label)
@@ -128,6 +130,9 @@ void _convertLabelToMac (char * buf, size_t bufSize, const char * label)
 	UT_ASSERT(strlen(label) < bufSize);
 
 	strncpy (buf, label, bufSize);
+	buf[bufSize - 1] = '\0';
+	if (char * tab = strchr(buf, '\t'))
+		*tab = '\0';
 
 	char * src, *dst;
 	src = dst = buf;
