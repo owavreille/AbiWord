@@ -21,7 +21,11 @@ cleanup() {
 trap cleanup EXIT
 
 # Installer AbiWord (binaire, libabiword, plugins, traductions, icônes, .desktop)
-make -C "$BUILDDIR" DESTDIR="$STAGE" install
+if [[ ! -f "$BUILDDIR/build.ninja" ]]; then
+	echo "répertoire Meson attendu : $BUILDDIR" >&2
+	exit 1
+fi
+meson install -C "$BUILDDIR" --destdir "$STAGE"
 
 # Retirer les archives libtool .la et les bibliothèques de test internes
 find "$STAGE" -name '*.la' -delete

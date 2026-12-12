@@ -353,9 +353,10 @@
     },
     {
       "name" : "abiword",
-      "buildsystem" : "autotools",
+      "buildsystem" : "meson",
       "config-opts" : [
-        "--enable-plugins=auto"
+        "--buildtype=debugoptimized",
+        "-Dtests=false"
       ],
       "cleanup" : [
         "/include"

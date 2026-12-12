@@ -50,8 +50,8 @@ en « Authenticode SHA-256, horodatée ».
 
 ## Version actuelle
 
-Le code de cette série est la **3.1**. `configure.ac` fixe le majeur à 3,
-le mineur à 1 et le micro à 0. Le paquet et la bibliothèque portent le nom
+Le code de cette série est la **3.1**. `meson.build` fixe la version à
+3.1.0. Le paquet et la bibliothèque portent le nom
 de la série, `abiword-3.1` et `libabiword-3.1`. Le manifeste Windows annonce
 `3.1.0.0`, en 64 bits, avec le niveau d'exécution `asInvoker`.
 
@@ -168,7 +168,8 @@ l'installateur.
 ## Compilation
 
 Le fichier [README](README) d'origine décrit l'arbre des sources et le
-flatpak. Les binaires de ce dépôt se construisent de cinq façons.
+flatpak. AbiWord se compile avec Meson. wv et Redland, construits à part
+pour Windows et macOS, gardent leur script `configure`.
 
 ### Installateur Windows
 
@@ -183,19 +184,12 @@ MinGW-w64. Elle construit d'abord wv 1.2.9, corrigé par
 SPARQL. AbiWord est ensuite configuré ainsi :
 
 ```sh
-../configure \
-  --host=x86_64-w64-mingw32 \
+meson setup build \
+  --cross-file meson/cross-mingw64.ini \
   --prefix=/usr/x86_64-w64-mingw32/sys-root/mingw \
-  --with-boost=/usr/x86_64-w64-mingw32/sys-root/mingw \
-  --enable-plugins="opendocument openxml sdw collab epub llm" \
-  --enable-collab-backend-tcp \
-  --disable-collab-backend-service \
-  --disable-collab-backend-telepathy \
-  --disable-collab-backend-xmpp \
-  --disable-collab-backend-sugar \
-  --disable-collab-backend-sip \
-  --enable-clipart \
-  --with-redland
+  --buildtype=debugoptimized \
+  -Dredland=enabled -Dspell=enabled -Dtests=true
+meson compile -C build
 ```
 
 `packaging/windows/stage-dist.sh` rassemble `abiword.exe`,
@@ -225,7 +219,7 @@ C'est le job `package-linux` de [`.github/workflows/ci.yml`](.github/workflows/c
 Il compile AbiWord sur Ubuntu 24.04 (`--prefix=/usr` avec les greffons
 `opendocument`, `openxml`, `sdw`, `collab` TCP, `epub` et `llm`, les
 images clipart, plus Redland), lance
-la suite `make check` sous Xvfb, assemble le paquet via
+la suite `meson test` sous Xvfb, assemble le paquet via
 `packaging/linux/build-deb.sh` puis vérifie son installation (`apt-get install`)
 et la conversion CLI en DOCX/ODT. Un push sur `main` publie le `.deb` et son
 `.sha256` sur la release `v3.1-linux`.
@@ -233,30 +227,20 @@ et la conversion CLI en DOCX/ODT. Un push sur `main` publie le `.deb` et son
 ### Suite native
 
 Le même workflow compile AbiWord en natif, dans Fedora 45, puis lance
-`make check` sous Xvfb. GTK 3.24 est requis (`gtk+-3.0 >= 3.24`,
+`meson test` sous Xvfb. GTK 3.24 est requis (`gtk+-3.0 >= 3.24`,
 `librsvg-2.0 >= 2.52`, `pango >= 1.44`), avec GLib, libgsf, wv, libxml2,
 Cairo, Enchant et les bibliothèques d'image habituelles.
 
 ```sh
-NOCONFIGURE=1 ./autogen.sh
-mkdir build-tests && cd build-tests
-../configure \
-  --enable-plugins="opendocument openxml sdw collab epub llm" \
-  --enable-collab-backend-tcp \
-  --disable-collab-backend-service \
-  --disable-collab-backend-telepathy \
-  --disable-collab-backend-xmpp \
-  --disable-collab-backend-sugar \
-  --disable-collab-backend-sip \
-  --enable-clipart
-make -j"$(nproc)"
-xvfb-run -a make check
+meson setup build --prefix=/usr --buildtype=debugoptimized \
+  -Dredland=enabled -Dspell=enabled -Dtests=true
+meson compile -C build
+xvfb-run -a meson test -C build --print-errorlogs
 ```
 
-`make check` exécute `src/wp/test/unix/testwrap.sh`, qui lance
-`AbiWord-test`. Les greffons DOCX et ODT ne sont pas installés à ce
-moment-là : la suite des formats les charge depuis `plugins/*/.libs`.
-Le journal d'un échec est `src/wp/test/test-suite.log`.
+`meson test` lance `AbiWord-test`. Les greffons DOCX et ODT ne sont pas
+installés à ce moment-là : la suite des formats les charge depuis
+`build/plugins`. Le journal d'un échec est affiché par `--print-errorlogs`.
 
 ### Application macOS (`.dmg`)
 
@@ -268,15 +252,15 @@ s'appliquent, `packaging/windows/wv-1.2.9-bounds.patch` et
 `mkdir -p` et `/usr/bin/install`, parce que le `install-sh` de wv transmet
 une option que le `cp` de macOS refuse.
 
-AbiWord est ensuite configuré dans l'arbre des sources, avec les greffons
+AbiWord est ensuite configuré avec Meson, préfixe `/`, avec les greffons
 `opendocument`, `openxml`, `sdw`, `collab`, `epub` et `llm`, ainsi que
-Redland (`--with-redland`) pour le RDF et SPARQL. La
+Redland pour le RDF et SPARQL. La
 collaboration est le backend TCP, les images clipart sont installées, et
 l'export EPUB ouvre son dialogue d'options. L'export PDF est écrit par Core Graphics, dans un
 contexte à 72 points par pouce, et non par Cairo. Avant l'image disque,
-`make check` lance la même suite XP que Linux et Windows, via
-`src/wp/test/cocoa/testwrap.sh` et `AP_CocoaApp`, y compris les tests
-PDF. `packaging/macos/build-dmg.sh`
+`meson test` lance la même suite XP que Linux et Windows, via
+`AP_CocoaApp`, y compris les tests
+PDF. `meson install` produit `AbiWord.app`. `packaging/macos/build-dmg.sh`
 assemble `AbiWord.app` et `AbiWord-3.1.0-macos-arm64.dmg`. Un push sur
 `main` publie cette image sur la release `v3.1-macos` dès que la
 compilation et la suite ont réussi.
@@ -284,20 +268,13 @@ compilation et la suite ont réussi.
 ### Compilation GTK locale
 
 Sur une machine où ces dépendances sont déjà installées, les mêmes
-commandes produisent un `abiword` Unix. `./configure` sans liste de
-greffons détecte ceux qui peuvent être construits. Pour retrouver le
+commandes produisent un `abiword` Unix. Pour retrouver le
 périmètre de l'installateur :
 
 ```sh
-../configure --enable-plugins="opendocument openxml sdw collab epub llm" \
-  --enable-collab-backend-tcp \
-  --disable-collab-backend-service \
-  --disable-collab-backend-telepathy \
-  --disable-collab-backend-xmpp \
-  --disable-collab-backend-sugar \
-  --disable-collab-backend-sip \
-  --enable-clipart
-make -j"$(nproc)"
+meson setup build --prefix=/usr --buildtype=debugoptimized \
+  -Dredland=auto -Dspell=auto -Dtests=true -Dclipart=true
+meson compile -C build
 ```
 
 Le manifeste `flatpak/com.abisource.AbiWord.json` suit le guide actuel :

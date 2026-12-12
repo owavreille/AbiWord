@@ -150,56 +150,6 @@ jobs:
     needs: [cppcheck]
     runs-on: ubuntu-latest
     container: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Installer les dépendances
-        run: |
-          dnf install -y --setopt=install_weak_deps=False \
-            autoconf automake libtool gettext-devel autoconf-archive \
-            pkgconf-pkg-config pkgconf-m4 \
-            make gcc gcc-c++ \
-            boost-devel fribidi-devel glib2-devel libgsf-devel \
-            wv-devel libxslt-devel libxml2-devel \
-            gtk3-devel cairo-devel pango-devel librsvg2-devel \
-            goffice-devel enchant2-devel \
-            libjpeg-turbo-devel libpng-devel zlib-devel pcre2-devel \
-            libcurl-devel libsecret-devel redland-devel \
-            valgrind valgrind-devel \
-            xorg-x11-server-Xvfb
-
-      - name: Compiler et lancer la suite Linux
-        run: |
-          NOCONFIGURE=1 ./autogen.sh
-          mkdir -p build-tests
-          cd build-tests
-          ../configure \
-            --enable-plugins="opendocument openxml sdw collab epub llm" \
-            --enable-collab-backend-tcp \
-            --disable-collab-backend-service \
-            --disable-collab-backend-telepathy \
-            --disable-collab-backend-xmpp \
-            --disable-collab-backend-sugar \
-            --disable-collab-backend-sip \
-            --enable-clipart \
-            --with-redland
-          make -j"$(nproc)"
-          set +e
-          xvfb-run -a make check
-          status=$?
-          set -e
-          if [ "$status" -ne 0 ]; then
-            echo "----- echecs -----"
-            find . -name test-suite.log -print -exec tail -n 100 {} + || true
-            exit "$status"
-          fi
-
-  test-meson-linux:
-    name: 2. Build & Tests Linux (Meson / Ninja)
-    needs: [cppcheck]
-    runs-on: ubuntu-latest
-    container: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v6
@@ -214,7 +164,8 @@ jobs:
             goffice-devel enchant2-devel \
             libjpeg-turbo-devel libpng-devel zlib-devel pcre2-devel \
             libcurl-devel libsecret-devel redland-devel \
-            libgcrypt-devel xorg-x11-server-Xvfb
+            libgcrypt-devel valgrind valgrind-devel \
+            xorg-x11-server-Xvfb
 
       - name: Configurer, compiler, tester et installer avec Meson
         run: |
@@ -234,8 +185,8 @@ jobs:
           LD_LIBRARY_PATH="/tmp/meson-install/usr/lib64:/tmp/meson-install/usr/lib" \
             /tmp/meson-install/usr/bin/abiword --version
 
-  test-meson-macos:
-    name: 2. Build & Tests macOS (Meson / Ninja)
+  test-macos:
+    name: 2. Tests macOS (Cocoa arm64)
     needs: [cppcheck]
     runs-on: macos-15
     timeout-minutes: 90
@@ -285,12 +236,27 @@ jobs:
           meson compile -C build-meson
           meson test -C build-meson --print-errorlogs
 
-  compile-meson-windows:
-    name: 2. Build Win32 MinGW (Meson / Ninja)
+      - name: Préparer le bundle Cocoa pour l'empaquetage
+        run: |
+          mkdir -p stage-macos dist
+          DESTDIR="$PWD/stage-macos" meson install -C build-meson
+          test -x stage-macos/AbiWord.app/Contents/MacOS/AbiWord
+          test -f stage-macos/AbiWord.app/Contents/Info.plist
+          test -d stage-macos/AbiWord.app/Contents/Resources/MainMenu.nib
+          tar -cf dist/macos-stage.tar -C stage-macos .
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-stage
+          path: dist/macos-stage.tar
+          retention-days: 1
+
+  compile-windows:
+    name: 2a. Compilation croisée Win32 (MinGW)
     needs: [cppcheck]
     runs-on: ubuntu-latest
     container: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v6
 
@@ -306,7 +272,11 @@ jobs:
             mingw64-fribidi mingw64-libgsf mingw64-libxml2 mingw64-libxslt \
             mingw64-libpng mingw64-libjpeg-turbo mingw64-zlib mingw64-bzip2 \
             mingw64-icu mingw64-pcre mingw64-pcre2 mingw64-libgcrypt mingw64-libgpg-error \
-            mingw64-curl mingw64-win-iconv mingw64-libffi
+            mingw64-curl mingw64-win-iconv mingw64-libffi \
+            hunspell-fr hunspell-en hunspell-en-GB hunspell-en-US \
+            hunspell-de hunspell-es hunspell-it hunspell-pt hunspell-nl \
+            hunspell-pl hunspell-ru hunspell-sv hunspell-da hunspell-ca \
+            hunspell-cs hunspell-el hunspell-hu hunspell-ro
 
       - name: Compiler wv 1.2.9 (MinGW)
         env:
@@ -338,22 +308,46 @@ jobs:
 
       - name: Configurer et compiler AbiWord Win32 avec Meson
         run: |
-          meson setup build-meson \
+          meson setup build \
             --cross-file meson/cross-mingw64.ini \
             --prefix=/usr/x86_64-w64-mingw32/sys-root/mingw \
             --buildtype=debugoptimized \
             -Dredland=enabled -Dspell=enabled -Dtests=true
-          meson compile -C build-meson
-          test -f build-meson/src/abiword.exe
-          test -f build-meson/src/AbiWord-test.exe
-          test -f build-meson/plugins/opendocument.dll
-          test -f build-meson/plugins/openxml.dll
-          test -f build-meson/plugins/sdw.dll
-          test -f build-meson/plugins/epub.dll
-          test -f build-meson/plugins/llm.dll
-          test -f build-meson/plugins/collab.dll
-          test -f build-meson/plugins/test_llm.exe
-          test -f build-meson/plugins/test_collab.exe
+          meson compile -C build
+          test -f build/src/abiword.exe
+          test -f build/src/AbiWord-test.exe
+          test -f build/plugins/opendocument.dll
+          test -f build/plugins/openxml.dll
+          test -f build/plugins/sdw.dll
+          test -f build/plugins/epub.dll
+          test -f build/plugins/llm.dll
+          test -f build/plugins/collab.dll
+          test -f build/plugins/test_llm.exe
+          test -f build/plugins/test_collab.exe
+
+      - name: Assembler les fichiers à installer
+        run: |
+          chmod +x packaging/windows/stage-dist.sh
+          packaging/windows/stage-dist.sh \
+            "$PWD/build" \
+            "$PWD/dist/windows-x86_64"
+          mkdir -p "$PWD/dist/windows-tests"
+          cp build/src/AbiWord-test.exe "$PWD/dist/windows-tests/"
+          cp build/plugins/test_llm.exe "$PWD/dist/windows-tests/"
+          cp build/plugins/test_collab.exe "$PWD/dist/windows-tests/"
+          cp build/src/libabiword-3.1-test.dll "$PWD/dist/windows-tests/"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-dist
+          path: dist/windows-x86_64
+          retention-days: 1
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-tests
+          path: dist/windows-tests
+          retention-days: 1
 
   test-sanitizers:
     name: 2. Tests Linux (ASan / UBSan)
@@ -367,264 +361,34 @@ jobs:
       - name: Installer les dépendances et sanitizers
         run: |
           dnf install -y --setopt=install_weak_deps=False \
-            autoconf automake libtool gettext-devel autoconf-archive \
-            pkgconf-pkg-config pkgconf-m4 \
-            make gcc gcc-c++ libasan libubsan \
+            meson ninja-build perl pkgconf-pkg-config \
+            gcc gcc-c++ libasan libubsan \
             boost-devel fribidi-devel glib2-devel libgsf-devel \
             wv-devel libxslt-devel libxml2-devel \
             gtk3-devel cairo-devel pango-devel librsvg2-devel \
             goffice-devel enchant2-devel \
             libjpeg-turbo-devel libpng-devel zlib-devel pcre2-devel \
             libcurl-devel libsecret-devel redland-devel \
-            xorg-x11-server-Xvfb
+            libgcrypt-devel xorg-x11-server-Xvfb
 
       - name: Compiler et lancer la suite sous ASan/UBSan
         env:
-          CFLAGS: -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer
-          CXXFLAGS: -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer
-          LDFLAGS: -fsanitize=address,undefined
           ASAN_OPTIONS: detect_leaks=0:halt_on_error=1
           UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=0
         run: |
-          NOCONFIGURE=1 ./autogen.sh
-          mkdir -p build-sanitizers
-          cd build-sanitizers
           # Fedora 45's system librdf.so.0 (Redland 1.0.17) triggers an upstream
           # heap-buffer-overflow in librdf_log_simple under ASan. Redland remains
-          # enabled and tested in test-linux, test-meson-linux, test-macos and Windows.
-          ../configure \
-            --enable-plugins="opendocument openxml sdw collab epub llm" \
-            --enable-collab-backend-tcp \
-            --disable-collab-backend-service \
-            --disable-collab-backend-telepathy \
-            --disable-collab-backend-xmpp \
-            --disable-collab-backend-sugar \
-            --disable-collab-backend-sip \
-            --enable-clipart \
-            --without-redland
-          make -j"$(nproc)"
-          set +e
-          xvfb-run -a make check
-          status=$?
-          set -e
-          if [ "$status" -ne 0 ]; then
-            echo "----- echecs ASan/UBSan -----"
-            find . -name test-suite.log -print -exec tail -n 300 {} + || true
-            exit "$status"
-          fi
-
-  test-macos:
-    name: 2. Tests macOS (Cocoa arm64)
-    needs: [cppcheck]
-    runs-on: macos-15
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Installer les dépendances Homebrew
-        run: |
-          brew update
-          brew install \
-            autoconf automake libtool pkg-config gettext autoconf-archive \
-            boost fribidi glib libgsf libxslt libxml2 enchant \
-            libpng jpeg-turbo curl redland
-
-      - name: Compiler wv 1.2.9
-        run: |
-          BREW_PREFIX=$(brew --prefix)
-          export PKG_CONFIG_PATH="$BREW_PREFIX/opt/libxml2/lib/pkgconfig:$BREW_PREFIX/opt/libxslt/lib/pkgconfig:$BREW_PREFIX/lib/pkgconfig"
-          export CPPFLAGS="-I$BREW_PREFIX/include -I$BREW_PREFIX/opt/libpng/include"
-          export CFLAGS="-O2 -g -mmacosx-version-min=14.0 -w -Wno-implicit-function-declaration -Wno-implicit-int"
-          export LDFLAGS="-L$BREW_PREFIX/lib -L$BREW_PREFIX/opt/libpng/lib"
-          curl -fsSL -o /tmp/wv.tar.gz \
-            https://ftp.debian.org/debian/pool/main/w/wv/wv_1.2.9.orig.tar.gz
-          echo "4c730d3b325c0785450dd3a043eeb53e1518598c4f41f155558385dd2635c19d  /tmp/wv.tar.gz" | shasum -a 256 -c -
-          tar -xzf /tmp/wv.tar.gz -C /tmp
-          cd /tmp/wv-1.2.9
-          patch -p1 < "$GITHUB_WORKSPACE/packaging/windows/wv-1.2.9-bounds.patch"
-          patch -p1 < "$GITHUB_WORKSPACE/packaging/windows/wv-1.2.9-warnings.patch"
-          sed -i '' '1i\
-          # @datarootdir@
-          ' wv*.in
-          ./configure \
-            --prefix=/tmp/wv-prefix \
-            --enable-static \
-            --disable-shared
-          make -j"$(sysctl -n hw.ncpu)"
-          mkdir -p /tmp/wv-prefix/bin /tmp/wv-prefix/lib/pkgconfig /tmp/wv-prefix/include/wv /tmp/wv-prefix/share/wv/wingdingfont /tmp/wv-prefix/share/wv/patterns /tmp/wv-prefix/share/man/man1
-          make MKDIR_P="mkdir -p" INSTALL="/usr/bin/install -c" install
-
-      - name: Configurer et compiler AbiWord (Cocoa)
-        run: |
-          BREW_PREFIX=$(brew --prefix)
-          export PATH="$BREW_PREFIX/opt/gettext/bin:$PATH"
-          export PKG_CONFIG_PATH="/tmp/wv-prefix/lib/pkgconfig:$BREW_PREFIX/opt/libxml2/lib/pkgconfig:$BREW_PREFIX/opt/libxslt/lib/pkgconfig:$BREW_PREFIX/opt/curl/lib/pkgconfig:$BREW_PREFIX/opt/sqlite/lib/pkgconfig:$BREW_PREFIX/lib/pkgconfig"
-          export CPPFLAGS="-I/tmp/wv-prefix/include -I$BREW_PREFIX/include -I$BREW_PREFIX/opt/jpeg-turbo/include"
-          export LDFLAGS="-L/tmp/wv-prefix/lib -L$BREW_PREFIX/lib -L$BREW_PREFIX/opt/jpeg-turbo/lib"
-          export CFLAGS="-O2 -g -fstack-protector-strong"
-          export CXXFLAGS="-O2 -g -fstack-protector-strong -Wdeprecated-declarations"
-          NOCONFIGURE=1 ./autogen.sh
-          ./configure \
-            --prefix=/ \
-            --with-boost="$BREW_PREFIX" \
-            --enable-plugins="opendocument openxml sdw collab epub llm" \
-            --enable-collab-backend-tcp \
-            --disable-collab-backend-service \
-            --disable-collab-backend-telepathy \
-            --disable-collab-backend-xmpp \
-            --disable-collab-backend-sugar \
-            --disable-collab-backend-sip \
-            --enable-clipart \
-            --with-redland
-          make -j"$(sysctl -n hw.ncpu)"
-
-      - name: Lancer la suite Cocoa
-        run: |
-          if ! make check; then
-            echo "=== src/wp/test/test-suite.log ==="
-            cat src/wp/test/test-suite.log || true
-            echo "=== Backtrace lldb ==="
-            (cd src/wp/test && ABI_TEST_SRC_DIR="$PWD/../../.." ABI_TEST_PLUGIN_DIR="$PWD/../../../plugins" \
-              ../../../libtool --mode=execute lldb --batch -o "run" -o "bt" -o "quit" -- ./AbiWord-test) || true
-            exit 1
-          fi
-
-      - name: Préparer le bundle Cocoa pour l'empaquetage
-        run: |
-          mkdir -p stage-macos dist
-          make DESTDIR="$PWD/stage-macos" install
-          tar -cf dist/macos-stage.tar -C stage-macos .
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: macos-stage
-          path: dist/macos-stage.tar
-          retention-days: 1
-
-  compile-windows:
-    name: 2a. Compilation croisée Win32 (MinGW)
-    needs: [cppcheck]
-    runs-on: ubuntu-latest
-    container: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Installer les outils de compilation
-        run: |
-          dnf install -y --setopt=install_weak_deps=False \
-            autoconf automake libtool gettext-devel autoconf-archive \
-            pkgconf-pkg-config pkgconf-m4 \
-            make gcc gcc-c++ patch \
-            findutils gawk tar gzip which \
-            mingw64-filesystem mingw64-binutils mingw64-gcc mingw64-gcc-c++ \
-            mingw64-winpthreads \
-            mingw64-boost mingw64-glib2 mingw64-enchant2 mingw64-hunspell \
-            mingw64-cairo mingw64-pango mingw64-harfbuzz \
-            mingw64-fribidi mingw64-libgsf mingw64-libxml2 mingw64-libxslt \
-            mingw64-libpng mingw64-libjpeg-turbo mingw64-zlib mingw64-bzip2 \
-            mingw64-icu mingw64-pcre mingw64-pcre2 mingw64-libgcrypt mingw64-libgpg-error \
-            mingw64-curl \
-            mingw64-win-iconv mingw64-libffi \
-            hunspell-fr hunspell-en hunspell-en-GB hunspell-en-US \
-            hunspell-de hunspell-es hunspell-it hunspell-pt hunspell-nl \
-            hunspell-pl hunspell-ru hunspell-sv hunspell-da hunspell-ca \
-            hunspell-cs hunspell-el hunspell-hu hunspell-ro
-
-      - name: Compiler wv 1.2.9
-        env:
-          PKG_CONFIG: /usr/bin/x86_64-w64-mingw32-pkg-config
-        run: |
-          curl -fsSL -o /tmp/wv.tar.gz \
-            https://ftp.debian.org/debian/pool/main/w/wv/wv_1.2.9.orig.tar.gz
-          echo "4c730d3b325c0785450dd3a043eeb53e1518598c4f41f155558385dd2635c19d  /tmp/wv.tar.gz" | sha256sum -c -
-          tar -xzf /tmp/wv.tar.gz -C /tmp
-          cd /tmp/wv-1.2.9
-          patch -p1 < "$GITHUB_WORKSPACE/packaging/windows/wv-1.2.9-bounds.patch"
-          patch -p1 < "$GITHUB_WORKSPACE/packaging/windows/wv-1.2.9-warnings.patch"
-          sed -i '1i # @datarootdir@' wv*.in
-          ./configure \
-            --build=x86_64-pc-linux-gnu \
-            --host=x86_64-w64-mingw32 \
-            --prefix=/usr/x86_64-w64-mingw32/sys-root/mingw \
-            --enable-static \
-            --disable-shared
-          make -j"$(nproc)"
-          make install
-
-      - name: Compiler Redland
-        env:
-          PKG_CONFIG: /usr/bin/x86_64-w64-mingw32-pkg-config
-        run: |
-          chmod +x packaging/windows/build-redland.sh
-          packaging/windows/build-redland.sh
-
-      - name: Configurer et compiler AbiWord (Win32)
-        env:
-          PKG_CONFIG: /usr/bin/x86_64-w64-mingw32-pkg-config
-          WINDRES: x86_64-w64-mingw32-windres
-          CFLAGS: -O2 -g -fstack-protector-strong -D_FORTIFY_SOURCE=2
-          CXXFLAGS: -O2 -g -fstack-protector-strong -D_FORTIFY_SOURCE=2
-          LDFLAGS: -Wl,--nxcompat -Wl,--dynamicbase -Wl,--high-entropy-va
-        run: |
-          NOCONFIGURE=1 ./autogen.sh
-          mkdir -p build
-          cd build
-          ../configure \
-            --host=x86_64-w64-mingw32 \
-            --prefix=/usr/x86_64-w64-mingw32/sys-root/mingw \
-            --with-boost=/usr/x86_64-w64-mingw32/sys-root/mingw \
-            --enable-plugins="opendocument openxml sdw collab epub llm" \
-            --enable-collab-backend-tcp \
-            --disable-collab-backend-service \
-            --disable-collab-backend-telepathy \
-            --disable-collab-backend-xmpp \
-            --disable-collab-backend-sugar \
-            --disable-collab-backend-sip \
-            --enable-clipart \
-            --with-redland \
-            lt_cv_deplibs_check_method=pass_all \
-            lt_cv_to_host_file_cmd=func_convert_file_noop
-          sed -i 's|/lib/\.\./lib|/lib|g' libtool
-          make -j"$(nproc)"
-          make -C src/wp/test AbiWord-test.exe
-          make -C plugins/llm test_llm.exe
-          make -C plugins/collab test_collab.exe
-
-      - name: Assembler les fichiers à installer
-        run: |
-          chmod +x packaging/windows/stage-dist.sh
-          packaging/windows/stage-dist.sh \
-            "$PWD/build" \
-            "$PWD/dist/windows-x86_64"
-          mkdir -p "$PWD/dist/windows-tests"
-          copy_real_exe() {
-            local dir="$1" name="$2"
-            if [ -f "$dir/.libs/$name" ]; then
-              cp "$dir/.libs/$name" "$PWD/dist/windows-tests/"
-            elif [ -f "$dir/$name" ]; then
-              cp "$dir/$name" "$PWD/dist/windows-tests/"
-            else
-              echo "binaire de test introuvable : $dir/$name" >&2
-              exit 1
-            fi
-          }
-          copy_real_exe build/src/wp/test AbiWord-test.exe
-          copy_real_exe build/plugins/llm test_llm.exe
-          copy_real_exe build/plugins/collab test_collab.exe
-          find build/src/af/tf -name 'libabiword-*test*.dll' -exec cp {} "$PWD/dist/windows-tests/" \;
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: windows-dist
-          path: dist/windows-x86_64
-          retention-days: 1
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: windows-tests
-          path: dist/windows-tests
-          retention-days: 1
+          # enabled and tested in test-linux, test-macos and Windows.
+          meson setup build-sanitizers \
+            --prefix=/usr \
+            --buildtype=debug \
+            -Doptimization=1 \
+            -Db_sanitize=address,undefined \
+            -Dredland=disabled \
+            -Dspell=enabled \
+            -Dtests=true
+          meson compile -C build-sanitizers
+          xvfb-run -a meson test -C build-sanitizers --print-errorlogs
 
   test-windows:
     name: 2b. Tests Windows (Win32)
@@ -843,9 +607,8 @@ jobs:
 
       - name: Créer l'installateur
         run: |
-          major=$(sed -n 's/^m4_define(\[abi_version_major\], \[\([0-9]*\)\]).*/\1/p' configure.ac)
-          minor=$(sed -n 's/^m4_define(\[abi_version_minor\], \[\([0-9]*\)\]).*/\1/p' configure.ac)
-          version="${major}.${minor}"
+          full=$(sed -n "s/^  version: '\\([0-9.]*\\)'.*/\\1/p" meson.build)
+          version="${full%.*}"
           makensis \
             -DVERSION="$version" \
             -DDIST="$PWD/dist/windows-x86_64" \
@@ -895,14 +658,13 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            autoconf automake libtool gettext autoconf-archive \
-            pkg-config make g++ dpkg-dev file \
+            meson ninja-build perl pkg-config g++ dpkg-dev file \
             libboost-dev libfribidi-dev libglib2.0-dev libgsf-1-dev \
             libwv-dev libxslt1-dev libxml2-dev \
             libgtk-3-dev libcairo2-dev libpango1.0-dev librsvg2-dev \
             libgoffice-0.10-dev libenchant-2-dev \
             libjpeg-turbo8-dev libpng-dev zlib1g-dev libpcre2-dev \
-            libcurl4-openssl-dev librdf0-dev libsecret-1-dev \
+            libcurl4-openssl-dev librdf0-dev libsecret-1-dev libgcrypt20-dev \
             xvfb
 
       - name: Configurer et compiler AbiWord (Ubuntu 24.04)
@@ -912,28 +674,15 @@ jobs:
           LDFLAGS: -Wl,-z,relro,-z,now
           NO_AT_BRIDGE: 1
         run: |
-          NOCONFIGURE=1 ./autogen.sh
-          mkdir -p build-linux
-          cd build-linux
-          ../configure \
+          meson setup build-linux \
             --prefix=/usr \
-            --enable-plugins="opendocument openxml sdw collab epub llm" \
-            --enable-collab-backend-tcp \
-            --disable-collab-backend-service \
-            --disable-collab-backend-telepathy \
-            --disable-collab-backend-xmpp \
-            --disable-collab-backend-sugar \
-            --disable-collab-backend-sip \
-            --enable-clipart \
-            --with-redland
-          make -j"$(nproc)"
+            --buildtype=debugoptimized \
+            -Dredland=enabled -Dspell=enabled -Dtests=true -Dclipart=true
+          meson compile -C build-linux
 
       - name: Construire le paquet .deb
         run: |
-          major=$(sed -n 's/^m4_define(\[abi_version_major\], \[\([0-9]*\)\]).*/\1/p' configure.ac)
-          minor=$(sed -n 's/^m4_define(\[abi_version_minor\], \[\([0-9]*\)\]).*/\1/p' configure.ac)
-          micro=$(sed -n 's/^m4_define(\[abi_version_micro\], \[\([0-9]*\)\]).*/\1/p' configure.ac)
-          version="${major}.${minor}.${micro}"
+          version=$(sed -n "s/^  version: '\\([0-9.]*\\)'.*/\\1/p" meson.build)
           deb="dist/abiword_${version}-1_amd64.deb"
           chmod +x packaging/linux/build-deb.sh packaging/linux/publish-deb.sh
           packaging/linux/build-deb.sh build-linux "$version" "$deb"
@@ -1014,10 +763,7 @@ jobs:
         run: |
           mkdir -p stage-macos
           tar -xf dist/macos-stage.tar -C stage-macos
-          major=$(sed -n 's/^m4_define(\[abi_version_major\], \[\([0-9]*\)\]).*/\1/p' configure.ac)
-          minor=$(sed -n 's/^m4_define(\[abi_version_minor\], \[\([0-9]*\)\]).*/\1/p' configure.ac)
-          micro=$(sed -n 's/^m4_define(\[abi_version_micro\], \[\([0-9]*\)\]).*/\1/p' configure.ac)
-          version="${major}.${minor}.${micro}"
+          version=$(sed -n "s/^  version: '\\([0-9.]*\\)'.*/\\1/p" meson.build)
           dmg="dist/AbiWord-${version}-macos-arm64.dmg"
           chmod +x packaging/macos/build-dmg.sh packaging/macos/publish-dmg.sh
           packaging/macos/build-dmg.sh stage-macos "$version" "$dmg"

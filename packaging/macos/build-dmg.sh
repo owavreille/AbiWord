@@ -19,12 +19,15 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# L'artefact CI est déjà le résultat de make install. Un répertoire de
-# build, lui, n'a pas encore AbiWord.app et doit passer par make install.
+# L'artefact CI est déjà le résultat de meson install. Un répertoire de
+# build, lui, n'a pas encore AbiWord.app.
 if [[ -n "$(find "$BUILDDIR" -maxdepth 4 -type d -name "AbiWord.app" -print -quit)" ]]; then
 	cp -a "$BUILDDIR"/. "$STAGE"/
+elif [[ -f "$BUILDDIR/build.ninja" ]]; then
+	meson install -C "$BUILDDIR" --destdir "$STAGE"
 else
-	make -C "$BUILDDIR" DESTDIR="$STAGE" install
+	echo "AbiWord.app ou build.ninja introuvable dans $BUILDDIR" >&2
+	exit 1
 fi
 
 APP=$(find "$STAGE" -maxdepth 4 -type d -name "AbiWord.app" | head -n 1)

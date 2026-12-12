@@ -934,6 +934,15 @@ elif toolkit == 'win'
   exe_cpp_args += ['-DABI_DLL']
 endif
 
+lib_install_dir = get_option('libdir')
+exe_name = 'abiword'
+exe_install_dir = get_option('bindir')
+if toolkit == 'cocoa'
+  lib_install_dir = abiword_libdir
+  exe_name = 'AbiWord'
+  exe_install_dir = '/AbiWord.app/Contents/MacOS'
+endif
+
 libabiword = shared_library(
   'abiword-' + abi_series,
   libabiword_sources,
@@ -942,6 +951,7 @@ libabiword = shared_library(
   c_args: common_c_args,
   dependencies: core_deps,
   install: true,
+  install_dir: lib_install_dir,
 )
 
 libabiword_dep = declare_dependency(
@@ -952,13 +962,14 @@ libabiword_dep = declare_dependency(
 )
 
 abiword_exe = executable(
-  'abiword',
+  exe_name,
   [main_src, abiword_exe_sources],
   dependencies: [libabiword_dep],
   cpp_args: exe_cpp_args,
   link_args: abiword_exe_link_args,
   win_subsystem: abiword_exe_subsystem,
   install: true,
+  install_dir: exe_install_dir,
 )
 
 if get_option('tests')
@@ -1004,5 +1015,49 @@ if get_option('tests')
     },
     timeout: 180,
   )
+endif
+
+# Le bundle Cocoa reprend l'installation Autotools : exécutable dans
+# Contents/MacOS, bibliothèque dans Frameworks, nibs à plat dans Resources.
+if toolkit == 'cocoa'
+  plist_conf = configuration_data()
+  plist_conf.set('VERSION', abi_version)
+  configure_file(
+    input: 'wp/main/cocoa/bundle/Info.plist.in',
+    output: 'Info.plist',
+    configuration: plist_conf,
+    install: true,
+    install_dir: '/AbiWord.app/Contents',
+  )
+  install_data(
+    'wp/main/cocoa/bundle/PkgInfo',
+    install_dir: '/AbiWord.app/Contents',
+  )
+  install_subdir('wp/main/cocoa/bundle/en.lproj', install_dir: abiword_datadir)
+  install_subdir('wp/main/cocoa/bundle/fr.lproj', install_dir: abiword_datadir)
+  install_subdir('wp/ap/xp/ToolbarIcons', install_dir: abiword_datadir)
+
+  find_prog = find_program('find')
+  bundle_icons = run_command(
+    find_prog,
+    meson.current_source_dir() / 'wp/main/cocoa/bundle',
+    '-maxdepth', '1', '-type', 'f',
+    '(', '-name', '*.icns', '-o', '-name', '*.png', '-o', '-name', '*.tif', ')',
+    check: true,
+  ).stdout().strip().split('\n')
+  install_data(bundle_icons, install_dir: abiword_datadir)
+
+  nibs = run_command(
+    find_prog,
+    meson.current_source_dir() / 'wp',
+    meson.current_source_dir() / 'af',
+    '-type', 'd', '-name', '*.nib',
+    check: true,
+  ).stdout().strip().split('\n')
+  foreach nib : nibs
+    if nib != ''
+      install_subdir(nib, install_dir: abiword_datadir)
+    endif
+  endforeach
 endif
 

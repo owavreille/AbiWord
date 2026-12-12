@@ -19,20 +19,44 @@ mkdir -p \
 	"$DEST/share/hunspell" \
 	"$DEST/share/enchant-2"
 
-cp "$BUILDDIR/src/.libs/abiword.exe" "$DEST/bin/"
-cp "$BUILDDIR/src/.libs/libabiword-3.1.dll" "$DEST/bin/"
-cp "$BUILDDIR/plugins/opendocument/.libs/opendocument.dll" \
-	"$DEST/lib/abiword-3.1/plugins/"
-cp "$BUILDDIR/plugins/openxml/.libs/openxml.dll" \
-	"$DEST/lib/abiword-3.1/plugins/"
-cp "$BUILDDIR/plugins/sdw/.libs/sdw.dll" \
-	"$DEST/lib/abiword-3.1/plugins/"
-cp "$BUILDDIR/plugins/collab/.libs/collab.dll" \
-	"$DEST/lib/abiword-3.1/plugins/"
-cp "$BUILDDIR/plugins/llm/.libs/llm.dll" \
-	"$DEST/lib/abiword-3.1/plugins/"
-cp "$BUILDDIR/plugins/epub/.libs/epub.dll" \
-	"$DEST/lib/abiword-3.1/plugins/"
+copy_one() {
+	local dest=$1
+	shift
+	local src
+	for src in "$@"; do
+		if [[ -f "$src" ]]; then
+			cp "$src" "$dest"
+			return 0
+		fi
+	done
+	echo "fichier introuvable pour $dest" >&2
+	exit 1
+}
+
+copy_one "$DEST/bin/abiword.exe" \
+	"$BUILDDIR/src/abiword.exe" \
+	"$BUILDDIR/src/.libs/abiword.exe"
+copy_one "$DEST/bin/libabiword-3.1.dll" \
+	"$BUILDDIR/src/libabiword-3.1.dll" \
+	"$BUILDDIR/src/.libs/libabiword-3.1.dll"
+copy_one "$DEST/lib/abiword-3.1/plugins/opendocument.dll" \
+	"$BUILDDIR/plugins/opendocument.dll" \
+	"$BUILDDIR/plugins/opendocument/.libs/opendocument.dll"
+copy_one "$DEST/lib/abiword-3.1/plugins/openxml.dll" \
+	"$BUILDDIR/plugins/openxml.dll" \
+	"$BUILDDIR/plugins/openxml/.libs/openxml.dll"
+copy_one "$DEST/lib/abiword-3.1/plugins/sdw.dll" \
+	"$BUILDDIR/plugins/sdw.dll" \
+	"$BUILDDIR/plugins/sdw/.libs/sdw.dll"
+copy_one "$DEST/lib/abiword-3.1/plugins/collab.dll" \
+	"$BUILDDIR/plugins/collab.dll" \
+	"$BUILDDIR/plugins/collab/.libs/collab.dll"
+copy_one "$DEST/lib/abiword-3.1/plugins/llm.dll" \
+	"$BUILDDIR/plugins/llm.dll" \
+	"$BUILDDIR/plugins/llm/.libs/llm.dll"
+copy_one "$DEST/lib/abiword-3.1/plugins/epub.dll" \
+	"$BUILDDIR/plugins/epub.dll" \
+	"$BUILDDIR/plugins/epub/.libs/epub.dll"
 if [[ -d "$PREFIX/etc/fonts" ]]; then
 	mkdir -p "$DEST/etc/fonts"
 	cp -a "$PREFIX/etc/fonts/." "$DEST/etc/fonts/"
