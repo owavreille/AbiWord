@@ -127,6 +127,7 @@
 #define ABIWORD_SEMITEM_PREV            "abiword-semitem-prev"
 #define ABIWORD_SEMITEM_EDIT            "abiword-semitem-edit"
 #define ABIWORD_SEMITEM_STYLESHEET_APPLY "abiword-semitem-stylesheet-apply"
+#define ABIWORD_LLM                      "abiword-llm"
 
 void		  abi_stock_init 				(void);
 gchar * 	  abi_stock_from_toolbar_id 	(const gchar *toolbar_id);

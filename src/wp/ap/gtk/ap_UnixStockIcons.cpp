@@ -142,6 +142,8 @@ static struct AbiStockEntry {
 	AP_STRING_ID_TOOLBAR_LABEL_SEMITEM_EDIT,	"tb_semitem_edit" },
   { ABIWORD_SEMITEM_STYLESHEET_APPLY,
 	AP_STRING_ID_TOOLBAR_LABEL_SEMITEM_STYLESHEET_APPLY,	"tb_semitem_stylesheet_apply" },
+  { ABIWORD_LLM,
+	AP_STRING_ID_TOOLBAR_LABEL_LLM,					"tb_help" },
 
   { nullptr,
 	0, 											nullptr }
