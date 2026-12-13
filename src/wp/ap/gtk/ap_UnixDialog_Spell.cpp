@@ -113,6 +113,26 @@ AP_UnixDialog_Spell__onChangeAllClicked (GtkButton * /*button*/,
 	abi_gtk_dialog_response(dlg->getWindow (), SPELL_RESPONSE_CHANGE_ALL);
 }
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+static void
+AP_UnixDialog_Spell__onSuggestionActivated (GtkListView *,
+											guint,
+											gpointer data)
+{
+	AP_UnixDialog_Spell *dlg = static_cast<AP_UnixDialog_Spell*>(data);
+	abi_gtk_dialog_response(dlg->getWindow (), SPELL_RESPONSE_CHANGE);
+}
+
+static void
+AP_UnixDialog_Spell__onSuggestionListSelected (GtkSelectionModel *,
+											   guint,
+											   guint,
+											   gpointer data)
+{
+	AP_UnixDialog_Spell *dlg = static_cast<AP_UnixDialog_Spell*>(data);
+	dlg->onSuggestionSelected ();
+}
+#else
 /*!
 * Event dispatcher for dblclicking a suggestion
 */
@@ -136,6 +156,7 @@ AP_UnixDialog_Spell__onSuggestionSelected (GtkButton * /*button*/,
 	AP_UnixDialog_Spell *dlg = static_cast<AP_UnixDialog_Spell*>(data);
 	dlg->onSuggestionSelected ();
 }
+#endif
 
 /*!
 * Event dispatcher for editing the suggestion
@@ -208,7 +229,11 @@ AP_UnixDialog_Spell::runModal (XAP_Frame * pFrame)
             // show word in main window
             makeWordVisible();
      
+#if GTK_CHECK_VERSION(4, 0, 0)
+			gpointer inst = abi_gtk_string_list_view_selection (m_lvSuggestions);
+#else
 			gpointer inst = gtk_tree_view_get_selection (GTK_TREE_VIEW (m_lvSuggestions));
+#endif
 			g_signal_handler_block (inst, m_listHandlerID);
             // update dialog with new misspelled word info/suggestions
             _updateWindow();
@@ -297,10 +322,18 @@ AP_UnixDialog_Spell::_constructWindow (void)
 					  "clicked", 
 					  G_CALLBACK (AP_UnixDialog_Spell__onChangeAllClicked), 
 					  (gpointer)this);
+#if GTK_CHECK_VERSION(4, 0, 0)
+	m_lvSuggestions = abi_gtk_string_list_view_take(m_lvSuggestions);
+	g_signal_connect (m_lvSuggestions,
+					  "activate",
+					  G_CALLBACK (AP_UnixDialog_Spell__onSuggestionActivated),
+					  (gpointer)this);
+#else
 	g_signal_connect (GTK_TREE_VIEW (m_lvSuggestions), 
 					  "row-activated", 
 					  G_CALLBACK (AP_UnixDialog_Spell__onSuggestionDblClicked), 
 					  (gpointer)this);
+#endif
 	m_replaceHandlerID = g_signal_connect (G_OBJECT(m_eChange), 
 					   "changed",
 					   G_CALLBACK (AP_UnixDialog_Spell__onSuggestionChanged),
@@ -312,6 +345,12 @@ AP_UnixDialog_Spell::_constructWindow (void)
 	m_highlight.green = 0.0;
 	m_highlight.blue = 0.0;
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	m_listHandlerID = g_signal_connect (abi_gtk_string_list_view_selection (m_lvSuggestions),
+				  "selection-changed",
+				  G_CALLBACK (AP_UnixDialog_Spell__onSuggestionListSelected),
+				  (gpointer)this);
+#else
 	// Liststore and -view
 	GtkListStore *store = gtk_list_store_new (NUM_COLUMNS, G_TYPE_STRING, G_TYPE_UINT);
 	gtk_tree_view_set_model (GTK_TREE_VIEW (m_lvSuggestions), GTK_TREE_MODEL (store));
@@ -331,6 +370,7 @@ AP_UnixDialog_Spell::_constructWindow (void)
 				  "changed",
 				  G_CALLBACK (AP_UnixDialog_Spell__onSuggestionSelected), 
 				  (gpointer)this);
+#endif
 
 	abi_gtk_widget_show_all (m_wDialog);
 
@@ -387,6 +427,34 @@ AP_UnixDialog_Spell::_updateWindow (void)
 	// TODO: set scroll position so misspelled word is centered
 
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	abi_gtk_string_list_view_clear(m_lvSuggestions);
+	if (m_Suggestions->getItemCount () == 0) {
+		const XAP_StringSet * pSS = m_pApp->getStringSet();
+		std::string s;
+		pSS->getValueUTF8(AP_STRING_ID_DLG_Spell_NoSuggestions,s);
+		abi_gtk_string_list_view_append(m_lvSuggestions, s.c_str());
+		g_signal_handler_block(G_OBJECT(m_eChange), m_replaceHandlerID);
+		XAP_gtk_entry_set_text(GTK_ENTRY(m_eChange), word);
+		g_signal_handler_unblock(G_OBJECT(m_eChange), m_replaceHandlerID);
+	}
+	else {
+		for (UT_sint32 i = 0; i < m_Suggestions->getItemCount(); i++)
+		{
+			gchar * suggest = (gchar*) _convertToMB((UT_UCS4Char*)m_Suggestions->getNthItem(i));
+			abi_gtk_string_list_view_append(m_lvSuggestions, suggest);
+			FREEP(suggest);
+		}
+		gchar * suggest = (gchar*) _convertToMB((UT_UCS4Char*)m_Suggestions->getNthItem(0));
+		g_signal_handler_block(G_OBJECT(m_eChange), m_replaceHandlerID);
+		XAP_gtk_entry_set_text(GTK_ENTRY(m_eChange), suggest);
+		g_signal_handler_unblock(G_OBJECT(m_eChange), m_replaceHandlerID);
+		FREEP(suggest);
+		abi_gtk_string_list_view_select(m_lvSuggestions, 0);
+	}
+	FREEP (word);
+	return;
+#else
 	GtkTreeModel *model = gtk_tree_view_get_model (GTK_TREE_VIEW (m_lvSuggestions));
 	
 	// Detach model for faster updates
@@ -452,6 +520,7 @@ AP_UnixDialog_Spell::_updateWindow (void)
 	}
 
 	FREEP (word);
+#endif
 }
 
 void 
@@ -542,6 +611,11 @@ AP_UnixDialog_Spell::onSuggestionSelected ()
 	if (!m_Suggestions->getItemCount())
 		return;
    
+#if GTK_CHECK_VERSION(4, 0, 0)
+	const char * newreplacement = abi_gtk_string_list_view_get_selected_text(m_lvSuggestions);
+	if (!newreplacement)
+		return;
+#else
 	GtkTreeIter iter;
 	gchar * newreplacement = nullptr;
 	GtkTreeModel *model = gtk_tree_view_get_model (GTK_TREE_VIEW (m_lvSuggestions));
@@ -549,10 +623,14 @@ AP_UnixDialog_Spell::onSuggestionSelected ()
 	gtk_tree_selection_get_selected (selection, &model, &iter);
 	gtk_tree_model_get (model, &iter, COLUMN_SUGGESTION, &newreplacement, -1);
 	UT_ASSERT(newreplacement);
+#endif
 
 	g_signal_handler_block(G_OBJECT(m_eChange), m_replaceHandlerID);
 	XAP_gtk_entry_set_text(GTK_ENTRY(m_eChange), newreplacement);
 	g_signal_handler_unblock(G_OBJECT(m_eChange), m_replaceHandlerID);
+#if !GTK_CHECK_VERSION(4, 0, 0)
+	g_free(newreplacement);
+#endif
 }
 
 /*!
@@ -565,6 +643,24 @@ AP_UnixDialog_Spell::onSuggestionChanged ()
 	const gchar * modtext = XAP_gtk_entry_get_text(GTK_ENTRY(m_eChange));
 	UT_ASSERT(modtext);
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	guint count = abi_gtk_string_list_view_get_n_items(m_lvSuggestions);
+	GtkSelectionModel *selection = abi_gtk_string_list_view_selection(m_lvSuggestions);
+	for (guint i = 0; i < count; ++i)
+	{
+		const char *label = abi_gtk_string_list_view_get_text(m_lvSuggestions, i);
+		if (label && g_ascii_strncasecmp(modtext, label, strlen(modtext)) == 0)
+		{
+			g_signal_handler_block(G_OBJECT(selection), m_listHandlerID);
+			abi_gtk_string_list_view_select(m_lvSuggestions, static_cast<gint>(i));
+			g_signal_handler_unblock(G_OBJECT(selection), m_listHandlerID);
+			return;
+		}
+	}
+	if (count == 0)
+		abi_gtk_string_list_view_select(m_lvSuggestions, -1);
+	return;
+#else
 	GtkTreeIter iter;
 	GtkTreeModel *model = gtk_tree_view_get_model (GTK_TREE_VIEW (m_lvSuggestions));
 	GtkTreeSelection *selection = gtk_tree_view_get_selection (GTK_TREE_VIEW (m_lvSuggestions));
@@ -593,6 +689,7 @@ AP_UnixDialog_Spell::onSuggestionChanged ()
 		gtk_tree_path_free (first);
 		gtk_tree_selection_unselect_all (gtk_tree_view_get_selection (GTK_TREE_VIEW (m_lvSuggestions)));
 	}
+#endif
 }
 
 

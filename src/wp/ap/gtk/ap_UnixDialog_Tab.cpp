@@ -88,6 +88,7 @@ AP_UnixDialog_Tab__onDefaultTabFocusOut (GtkWidget 	   * /*widget*/,
 }
 #endif
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
 //! Event dispatcher for tab list. 
 static void
 AP_UnixDialog_Tab__onTabSelected (GtkTreeSelection * /*selection*/,
@@ -96,6 +97,17 @@ AP_UnixDialog_Tab__onTabSelected (GtkTreeSelection * /*selection*/,
 	AP_UnixDialog_Tab *dlg = static_cast<AP_UnixDialog_Tab*>(data);
 	dlg->onTabSelected ();
 }
+#else
+static void
+AP_UnixDialog_Tab__onTabListSelected (GtkSelectionModel *,
+									  guint,
+									  guint,
+									  gpointer data)
+{
+	AP_UnixDialog_Tab *dlg = static_cast<AP_UnixDialog_Tab*>(data);
+	dlg->onTabSelected ();
+}
+#endif
 
 //! Event dispatcher for position spinner.
 static void
@@ -362,6 +374,9 @@ AP_UnixDialog_Tab::_constructWindow ()
 
 	// liststore and -view
 	m_lvTabs = GTK_WIDGET(gtk_builder_get_object(m_pBuilder, "lvTabs"));
+#if GTK_CHECK_VERSION(4, 0, 0)
+	m_lvTabs = abi_gtk_string_list_view_take(m_lvTabs);
+#else
 	GtkListStore *store = gtk_list_store_new (NUM_COLUMNS, G_TYPE_STRING);
 	gtk_tree_view_set_model (GTK_TREE_VIEW (m_lvTabs), GTK_TREE_MODEL (store));
 	g_object_unref (G_OBJECT (store));
@@ -375,6 +390,7 @@ AP_UnixDialog_Tab::_constructWindow ()
 												nullptr);
 	GtkTreeViewColumn *column = gtk_tree_view_get_column (GTK_TREE_VIEW (m_lvTabs), 0);
 	gtk_tree_view_column_set_sort_column_id (column, COLUMN_TAB);
+#endif
 
 	// FIXME not implemented dialog before move to GtkBuilder
 	m_LeaderMapping[FL_LEADER_THICKLINE] = nullptr;
@@ -406,11 +422,19 @@ AP_UnixDialog_Tab::_connectSignals (GtkBuilder *builder)
 #endif
 	
 
-    m_tsSelection = gtk_tree_view_get_selection(GTK_TREE_VIEW (m_lvTabs));
+#if GTK_CHECK_VERSION(4, 0, 0)
+    m_tsSelection = G_OBJECT(abi_gtk_string_list_view_selection(m_lvTabs));
+    m_hTabSelected = g_signal_connect (m_tsSelection,
+					  "selection-changed",
+					  G_CALLBACK (AP_UnixDialog_Tab__onTabListSelected),
+					  (gpointer)this);
+#else
+    m_tsSelection = G_OBJECT(gtk_tree_view_get_selection(GTK_TREE_VIEW (m_lvTabs)));
     m_hTabSelected = g_signal_connect (m_tsSelection, 
 					  "changed", 
 					  G_CALLBACK (AP_UnixDialog_Tab__onTabSelected), 
 					  (gpointer)this);
+#endif
 
 
     m_hSigPositionChanged = g_signal_connect (m_sbPosition, 
@@ -524,10 +548,19 @@ void
 AP_UnixDialog_Tab::onAddTab ()
 { 
 	// Add tab one position after the last one
+	float pos, max = 0;
+#if GTK_CHECK_VERSION(4, 0, 0)
+	guint count = abi_gtk_string_list_view_get_n_items(m_lvTabs);
+	for (guint i = 0; i < count; ++i) {
+		const char *value = abi_gtk_string_list_view_get_text(m_lvTabs, i);
+		pos = value ? strtof(value, nullptr) : 0;
+		if (pos > max)
+			max = pos;
+	}
+#else
 	GtkTreeModel *model = gtk_tree_view_get_model (GTK_TREE_VIEW (m_lvTabs));
 	GtkTreeIter iter;
 	char *value; 
-	float pos, max = 0;
 	if (gtk_tree_model_get_iter_first(model, &iter)) {
 		do {
 			gtk_tree_model_get (model, &iter, 0, &value, -1);
@@ -537,7 +570,8 @@ AP_UnixDialog_Tab::onAddTab ()
 				max = pos;
 		} while (gtk_tree_model_iter_next(model, &iter));
 	}
- 
+#endif
+
 	pos = gtk_spin_button_get_value (GTK_SPIN_BUTTON (m_sbDefaultTab));
 	max += pos;
 	std::string text = UT_formatDimensionString(_getDimension (), max);
@@ -661,6 +695,9 @@ AP_UnixDialog_Tab::onLeaderChanged ()
 UT_sint32
 AP_UnixDialog_Tab::_getSelectedIndex ()
 {
+#if GTK_CHECK_VERSION(4, 0, 0)
+	return abi_gtk_string_list_view_get_selected(m_lvTabs);
+#else
 	GtkTreeIter iter;
 	GtkTreeSelection *selection = gtk_tree_view_get_selection (GTK_TREE_VIEW (m_lvTabs));
 	GtkTreeModel *model = gtk_tree_view_get_model (GTK_TREE_VIEW (m_lvTabs));
@@ -674,6 +711,7 @@ AP_UnixDialog_Tab::_getSelectedIndex ()
 		return ndx;
 	}
 	return -1;
+#endif
 }
 
 //! Get alignment of selected tab.
@@ -777,6 +815,11 @@ AP_UnixDialog_Tab::_setDefaultTabStop (const gchar *defaultTabStop)
 void 
 AP_UnixDialog_Tab::_setTabList (UT_uint32 count)
 {
+#if GTK_CHECK_VERSION(4, 0, 0)
+	abi_gtk_string_list_view_clear(m_lvTabs);
+	for (guint i = 0; i < count; i++)
+		abi_gtk_string_list_view_append(m_lvTabs, _getTabDimensionString(i));
+#else
 	GtkListStore *store = GTK_LIST_STORE (gtk_tree_view_get_model (GTK_TREE_VIEW (m_lvTabs)));
 	gtk_list_store_clear (store);
 
@@ -788,6 +831,7 @@ AP_UnixDialog_Tab::_setTabList (UT_uint32 count)
 							COLUMN_TAB, _getTabDimensionString(i),  
 							-1);
 	}
+#endif
 
 	// auto-expand if tabs
 	if (count > 0) {
@@ -806,6 +850,9 @@ AP_UnixDialog_Tab::_gatherSelectTab ()
 void 
 AP_UnixDialog_Tab::_setSelectTab (UT_sint32 v)
 {
+#if GTK_CHECK_VERSION(4, 0, 0)
+	abi_gtk_string_list_view_select(m_lvTabs, v);
+#else
 	GtkTreeSelection *selection = gtk_tree_view_get_selection (GTK_TREE_VIEW (m_lvTabs));
 	if (v > -1) {
 		GtkTreePath *path = gtk_tree_path_new_from_indices (v, -1);
@@ -815,6 +862,7 @@ AP_UnixDialog_Tab::_setSelectTab (UT_sint32 v)
 	else {
 		 gtk_tree_selection_unselect_all (selection);
 	}
+#endif
 }
 
 //! Get selected tab stop position.
@@ -844,8 +892,12 @@ AP_UnixDialog_Tab::_setTabEdit (const char *pszStr)
 void 
 AP_UnixDialog_Tab::_clearList ()
 {
+#if GTK_CHECK_VERSION(4, 0, 0)
+	abi_gtk_string_list_view_clear(m_lvTabs);
+#else
 	GtkListStore *store = GTK_LIST_STORE (gtk_tree_view_get_model (GTK_TREE_VIEW (m_lvTabs)));
 	gtk_list_store_clear (store);
+#endif
 }
 
 /*!

@@ -100,7 +100,7 @@ private:
 	GtkWidget *m_sbPosition;
 	GtkWidget *m_cobAlignment;
 	GtkWidget *m_cobLeader;
-	GtkTreeSelection *m_tsSelection;
+	GObject *m_tsSelection;
 
 	gchar *m_AlignmentMapping[__FL_TAB_MAX];
 	gchar *m_LeaderMapping[__FL_LEADER_MAX];

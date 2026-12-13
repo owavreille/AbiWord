@@ -56,6 +56,13 @@ void XAP_UnixDialog_Encoding::s_encoding_dblclicked(GtkTreeView * /*treeview*/,
 	abi_gtk_dialog_response(me->m_windowMain, GTK_RESPONSE_OK);
 }
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+void XAP_UnixDialog_Encoding::s_encoding_activated(GtkListView *, guint, XAP_UnixDialog_Encoding * me)
+{
+	abi_gtk_dialog_response(me->m_windowMain, GTK_RESPONSE_OK);
+}
+#endif
+
 /*****************************************************************/
 
 void XAP_UnixDialog_Encoding::runModal(XAP_Frame * pFrame)
@@ -79,11 +86,19 @@ void XAP_UnixDialog_Encoding::runModal(XAP_Frame * pFrame)
 
 void XAP_UnixDialog_Encoding::event_Ok(void)
 {
+	gint row = 0;
+
+#if GTK_CHECK_VERSION(4, 0, 0)
+	row = abi_gtk_string_list_view_get_selected(m_listEncodings);
+	if (row < 0)
+	{
+		_setAnswer (XAP_Dialog_Encoding::a_CANCEL);
+		return;
+	}
+#else
 	GtkTreeSelection * selection;
 	GtkTreeIter iter;
 	GtkTreeModel * model;
-
-	gint row = 0;
 
 	selection = gtk_tree_view_get_selection( GTK_TREE_VIEW(m_listEncodings) );
 
@@ -99,7 +114,8 @@ void XAP_UnixDialog_Encoding::event_Ok(void)
 
 	// get the ID of the selected Type
 	gtk_tree_model_get (model, &iter, 1, &row, -1);
-  
+#endif
+
 	if (row >= 0) {
 		_setSelectionIndex(static_cast<UT_uint32>(row));
 		_setEncoding (_getAllEncodings()[row]);
@@ -136,6 +152,15 @@ GtkWidget * XAP_UnixDialog_Encoding::_constructWindow(void)
 	gtk_window_set_title (GTK_WINDOW(m_windowMain), s.c_str());
 	localizeLabelMarkup(GTK_WIDGET(gtk_builder_get_object(builder, "lblEncoding")), pSS, XAP_STRING_ID_DLG_UENC_EncLabel);
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	m_listEncodings = abi_gtk_string_list_view_take(m_listEncodings);
+	g_signal_connect(G_OBJECT(m_listEncodings),
+					 "activate",
+					 G_CALLBACK(s_encoding_activated),
+					 static_cast<gpointer>(this));
+	(void)renderer;
+	(void)column;
+#else
 	// add a column to our TreeViews
 
 	renderer = gtk_cell_renderer_text_new ();
@@ -152,6 +177,7 @@ GtkWidget * XAP_UnixDialog_Encoding::_constructWindow(void)
 						   "row-activated",
 						   G_CALLBACK(s_encoding_dblclicked),
 						   static_cast<gpointer>(this));
+#endif
   
 	g_object_unref(G_OBJECT(builder));
 
@@ -160,6 +186,13 @@ GtkWidget * XAP_UnixDialog_Encoding::_constructWindow(void)
 
 void XAP_UnixDialog_Encoding::_populateWindowData(void)
 {
+#if GTK_CHECK_VERSION(4, 0, 0)
+	abi_gtk_string_list_view_clear(m_listEncodings);
+	for (UT_uint32 i = 0; i < _getEncodingsCount(); i++)
+		abi_gtk_string_list_view_append(m_listEncodings, _getAllEncodings()[i]);
+	gtk_widget_grab_focus(m_listEncodings);
+	return;
+#else
 	GtkListStore *model;
 	GtkTreeIter iter;
 	
@@ -186,4 +219,5 @@ void XAP_UnixDialog_Encoding::_populateWindowData(void)
 	
 	// now select first item in box
  	gtk_widget_grab_focus (m_listEncodings);
+#endif
 }

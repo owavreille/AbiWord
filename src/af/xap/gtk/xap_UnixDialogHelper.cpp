@@ -383,6 +383,143 @@ GtkBuilder* newDialogBuilderFromResource(const char* name)
 	return builder;
 }
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+
+static GtkStringList * abi_string_list_of(GtkWidget * list_view)
+{
+	GtkSelectionModel * selection = gtk_list_view_get_model(GTK_LIST_VIEW(list_view));
+	if (!selection || !GTK_IS_SINGLE_SELECTION(selection))
+		return nullptr;
+	GListModel * model = gtk_single_selection_get_model(GTK_SINGLE_SELECTION(selection));
+	if (!model || !GTK_IS_STRING_LIST(model))
+		return nullptr;
+	return GTK_STRING_LIST(model);
+}
+
+static void abi_string_list_setup(GtkSignalListItemFactory *, GtkListItem * item, gpointer)
+{
+	GtkWidget * label = gtk_label_new(nullptr);
+	gtk_label_set_xalign(GTK_LABEL(label), 0.0f);
+	gtk_widget_set_margin_start(label, 6);
+	gtk_widget_set_margin_end(label, 6);
+	gtk_widget_set_margin_top(label, 2);
+	gtk_widget_set_margin_bottom(label, 2);
+	gtk_list_item_set_child(item, label);
+}
+
+static void abi_string_list_bind(GtkSignalListItemFactory *, GtkListItem * item, gpointer)
+{
+	GtkStringObject * text = GTK_STRING_OBJECT(gtk_list_item_get_item(item));
+	GtkWidget * label = gtk_list_item_get_child(item);
+	if (label && text)
+		gtk_label_set_text(GTK_LABEL(label), gtk_string_object_get_string(text));
+}
+
+GtkWidget * abi_gtk_string_list_view_take(GtkWidget * tree_view)
+{
+	if (!tree_view)
+		return nullptr;
+	if (GTK_IS_LIST_VIEW(tree_view))
+		return tree_view;
+
+	GtkWidget * list = gtk_list_view_new(nullptr, nullptr);
+	gtk_widget_set_hexpand(list, TRUE);
+	gtk_widget_set_vexpand(list, TRUE);
+	gtk_widget_set_visible(list, TRUE);
+
+	GtkStringList * strings = gtk_string_list_new(nullptr);
+	GtkSingleSelection * selection = gtk_single_selection_new(G_LIST_MODEL(strings));
+	g_object_unref(strings);
+	gtk_single_selection_set_autoselect(selection, FALSE);
+	gtk_single_selection_set_can_unselect(selection, TRUE);
+
+	GtkListItemFactory * factory = gtk_signal_list_item_factory_new();
+	g_signal_connect(factory, "setup", G_CALLBACK(abi_string_list_setup), nullptr);
+	g_signal_connect(factory, "bind", G_CALLBACK(abi_string_list_bind), nullptr);
+	gtk_list_view_set_factory(GTK_LIST_VIEW(list), factory);
+	gtk_list_view_set_model(GTK_LIST_VIEW(list), GTK_SELECTION_MODEL(selection));
+	g_object_unref(factory);
+	g_object_unref(selection);
+
+	GtkWidget * parent = gtk_widget_get_parent(tree_view);
+	if (GTK_IS_SCROLLED_WINDOW(parent))
+		gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(parent), list);
+	return list;
+}
+
+GtkSelectionModel * abi_gtk_string_list_view_selection(GtkWidget * list_view)
+{
+	if (!list_view || !GTK_IS_LIST_VIEW(list_view))
+		return nullptr;
+	return gtk_list_view_get_model(GTK_LIST_VIEW(list_view));
+}
+
+void abi_gtk_string_list_view_clear(GtkWidget * list_view)
+{
+	GtkStringList * strings = list_view ? abi_string_list_of(list_view) : nullptr;
+	if (!strings)
+		return;
+	guint count = g_list_model_get_n_items(G_LIST_MODEL(strings));
+	if (count)
+		gtk_string_list_splice(strings, 0, count, nullptr);
+}
+
+void abi_gtk_string_list_view_append(GtkWidget * list_view, const char * text)
+{
+	GtkStringList * strings = list_view ? abi_string_list_of(list_view) : nullptr;
+	if (strings)
+		gtk_string_list_append(strings, text ? text : "");
+}
+
+guint abi_gtk_string_list_view_get_n_items(GtkWidget * list_view)
+{
+	GtkStringList * strings = list_view ? abi_string_list_of(list_view) : nullptr;
+	return strings ? g_list_model_get_n_items(G_LIST_MODEL(strings)) : 0;
+}
+
+const char * abi_gtk_string_list_view_get_text(GtkWidget * list_view, guint index)
+{
+	GtkStringList * strings = list_view ? abi_string_list_of(list_view) : nullptr;
+	if (!strings || index >= g_list_model_get_n_items(G_LIST_MODEL(strings)))
+		return nullptr;
+	return gtk_string_list_get_string(strings, index);
+}
+
+gint abi_gtk_string_list_view_get_selected(GtkWidget * list_view)
+{
+	GtkSelectionModel * selection = abi_gtk_string_list_view_selection(list_view);
+	if (!selection || !GTK_IS_SINGLE_SELECTION(selection))
+		return -1;
+	guint pos = gtk_single_selection_get_selected(GTK_SINGLE_SELECTION(selection));
+	if (pos == GTK_INVALID_LIST_POSITION)
+		return -1;
+	return static_cast<gint>(pos);
+}
+
+const char * abi_gtk_string_list_view_get_selected_text(GtkWidget * list_view)
+{
+	gint index = abi_gtk_string_list_view_get_selected(list_view);
+	if (index < 0)
+		return nullptr;
+	return abi_gtk_string_list_view_get_text(list_view, static_cast<guint>(index));
+}
+
+void abi_gtk_string_list_view_select(GtkWidget * list_view, gint index)
+{
+	GtkSelectionModel * selection = abi_gtk_string_list_view_selection(list_view);
+	if (!selection || !GTK_IS_SINGLE_SELECTION(selection))
+		return;
+	if (index < 0) {
+		gtk_single_selection_set_selected(GTK_SINGLE_SELECTION(selection), GTK_INVALID_LIST_POSITION);
+		return;
+	}
+	guint pos = static_cast<guint>(index);
+	gtk_single_selection_set_selected(GTK_SINGLE_SELECTION(selection), pos);
+	gtk_list_view_scroll_to(GTK_LIST_VIEW(list_view), pos, GTK_LIST_SCROLL_FOCUS, nullptr);
+}
+
+#endif
+
 
 /*****************************************************************/
 

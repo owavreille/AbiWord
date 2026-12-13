@@ -47,6 +47,10 @@ private:
 				  GtkTreePath *arg1,
 				  GtkTreeViewColumn *arg2,
 				  XAP_UnixDialog_ListDocuments * me);
+#if GTK_CHECK_VERSION(4, 0, 0)
+	static void s_list_activated(GtkListView * view, guint position,
+								 XAP_UnixDialog_ListDocuments * me);
+#endif
 
 	GtkWidget *m_listWindows;
 	GtkWidget *m_windowMain;

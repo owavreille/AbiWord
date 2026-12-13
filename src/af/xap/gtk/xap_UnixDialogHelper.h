@@ -70,6 +70,20 @@ static inline gpointer abi_tag_pointer(int value)
  */
 GtkBuilder * newDialogBuilder(const char * name);
 GtkBuilder* newDialogBuilderFromResource(const char* name);
+
+#if GTK_CHECK_VERSION(4, 0, 0)
+/* Remplace un GtkTreeView à une colonne, chargé depuis un fichier .ui,
+ * par un GtkListView de textes. Le fichier .ui reste un TreeView. */
+GtkWidget * abi_gtk_string_list_view_take(GtkWidget * tree_view);
+GtkSelectionModel * abi_gtk_string_list_view_selection(GtkWidget * list_view);
+void abi_gtk_string_list_view_clear(GtkWidget * list_view);
+void abi_gtk_string_list_view_append(GtkWidget * list_view, const char * text);
+guint abi_gtk_string_list_view_get_n_items(GtkWidget * list_view);
+const char * abi_gtk_string_list_view_get_text(GtkWidget * list_view, guint index);
+gint abi_gtk_string_list_view_get_selected(GtkWidget * list_view);
+const char * abi_gtk_string_list_view_get_selected_text(GtkWidget * list_view);
+void abi_gtk_string_list_view_select(GtkWidget * list_view, gint index);
+#endif
 void connectFocus(GtkWidget *widget,const XAP_Frame *frame);
 void connectFocusModeless(GtkWidget *widget,const XAP_App *pApp);
 void connectFocusModelessOther(GtkWidget *widget, const XAP_App *pApp,

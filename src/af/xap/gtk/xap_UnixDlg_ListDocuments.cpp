@@ -69,6 +69,13 @@ void XAP_UnixDialog_ListDocuments::s_list_dblclicked(GtkTreeView * /*treeview*/,
 	abi_gtk_dialog_response(me->m_windowMain, CUSTOM_RESPONSE_VIEW);
 }
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+void XAP_UnixDialog_ListDocuments::s_list_activated(GtkListView *, guint, XAP_UnixDialog_ListDocuments * me)
+{
+	abi_gtk_dialog_response(me->m_windowMain, CUSTOM_RESPONSE_VIEW);
+}
+#endif
+
 void XAP_UnixDialog_ListDocuments::runModal(XAP_Frame * pFrame)
 {
   // Build the window's widgets and arrange them
@@ -91,11 +98,16 @@ void XAP_UnixDialog_ListDocuments::runModal(XAP_Frame * pFrame)
 
 void XAP_UnixDialog_ListDocuments::event_View(void)
 {
+	gint row = 0;
+
+#if GTK_CHECK_VERSION(4, 0, 0)
+	row = abi_gtk_string_list_view_get_selected(m_listWindows);
+	if (row < 0)
+		return;
+#else
 	GtkTreeSelection * selection;
 	GtkTreeIter iter;
 	GtkTreeModel * model;
-
-	gint row = 0;
 
 	selection = gtk_tree_view_get_selection( GTK_TREE_VIEW(m_listWindows) );
 
@@ -108,7 +120,8 @@ void XAP_UnixDialog_ListDocuments::event_View(void)
 	
 	// get the ID of the selected Type
 	gtk_tree_model_get (model, &iter, 1, &row, -1);
-	  
+#endif
+
 	if (row >= 0) {
 		_setSelDocumentIndx(static_cast<UT_uint32>(row));
 	}
@@ -140,6 +153,15 @@ GtkWidget * XAP_UnixDialog_ListDocuments::_constructWindow(void)
 	w = GTK_WIDGET(gtk_builder_get_object(builder, "btView"));
 	gtk_button_set_label(GTK_BUTTON(w), _getOKButtonText());
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	m_listWindows = abi_gtk_string_list_view_take(m_listWindows);
+	g_signal_connect(G_OBJECT(m_listWindows),
+					 "activate",
+					 G_CALLBACK(s_list_activated),
+					 static_cast<gpointer>(this));
+	(void)renderer;
+	(void)column;
+#else
 	// add a column to our TreeViews
 
 	renderer = gtk_cell_renderer_text_new ();
@@ -156,6 +178,7 @@ GtkWidget * XAP_UnixDialog_ListDocuments::_constructWindow(void)
 						   "row-activated",
 						   G_CALLBACK(s_list_dblclicked),
 						   static_cast<gpointer>(this));
+#endif
   
 	g_object_unref(G_OBJECT(builder));
 
@@ -164,6 +187,17 @@ GtkWidget * XAP_UnixDialog_ListDocuments::_constructWindow(void)
 
 void XAP_UnixDialog_ListDocuments::_populateWindowData(void)
 {
+#if GTK_CHECK_VERSION(4, 0, 0)
+	abi_gtk_string_list_view_clear(m_listWindows);
+	for (UT_sint32 i = 0; i < _getDocumentCount(); i++)
+	{
+		const char *s = _getNthDocumentName(i);
+		UT_return_if_fail(s);
+		abi_gtk_string_list_view_append(m_listWindows, s);
+	}
+	gtk_widget_grab_focus(m_listWindows);
+	return;
+#else
 	GtkListStore *model;
 	GtkTreeIter iter;
 	
@@ -190,5 +224,6 @@ void XAP_UnixDialog_ListDocuments::_populateWindowData(void)
 	
 	// now select first item in box
  	gtk_widget_grab_focus (m_listWindows);
+#endif
 }
 
