@@ -46,6 +46,157 @@
 // define to 0 to popup dialogs on top of each other, 1 to hide them
 #define HIDE_MAIN_DIALOG 0
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+
+enum {
+	ABI_STYLE_PROP_0 = 0,
+	ABI_STYLE_PROP_NAME,
+	ABI_STYLE_PROP_VALUE
+};
+
+struct _AbiStyleRow {
+	GObject parent_instance;
+	char *name;
+	char *value;
+};
+
+G_DECLARE_FINAL_TYPE(AbiStyleRow, abi_style_row, ABI, STYLE_ROW, GObject)
+G_DEFINE_TYPE(AbiStyleRow, abi_style_row, G_TYPE_OBJECT)
+
+static void abi_style_row_finalize(GObject *object)
+{
+	AbiStyleRow *self = ABI_STYLE_ROW(object);
+	g_free(self->name);
+	g_free(self->value);
+	G_OBJECT_CLASS(abi_style_row_parent_class)->finalize(object);
+}
+
+static void abi_style_row_get_property(GObject *object, guint prop_id, GValue *value, GParamSpec *pspec)
+{
+	AbiStyleRow *self = ABI_STYLE_ROW(object);
+	switch (prop_id) {
+	case ABI_STYLE_PROP_NAME:
+		g_value_set_string(value, self->name);
+		break;
+	case ABI_STYLE_PROP_VALUE:
+		g_value_set_string(value, self->value);
+		break;
+	default:
+		G_OBJECT_WARN_INVALID_PROPERTY_ID(object, prop_id, pspec);
+		break;
+	}
+}
+
+static void abi_style_row_set_property(GObject *object, guint prop_id, const GValue *value, GParamSpec *pspec)
+{
+	AbiStyleRow *self = ABI_STYLE_ROW(object);
+	switch (prop_id) {
+	case ABI_STYLE_PROP_NAME:
+		g_free(self->name);
+		self->name = g_value_dup_string(value);
+		break;
+	case ABI_STYLE_PROP_VALUE:
+		g_free(self->value);
+		self->value = g_value_dup_string(value);
+		break;
+	default:
+		G_OBJECT_WARN_INVALID_PROPERTY_ID(object, prop_id, pspec);
+		break;
+	}
+}
+
+static void abi_style_row_class_init(AbiStyleRowClass *klass)
+{
+	GObjectClass *object_class = G_OBJECT_CLASS(klass);
+	object_class->finalize = abi_style_row_finalize;
+	object_class->get_property = abi_style_row_get_property;
+	object_class->set_property = abi_style_row_set_property;
+	g_object_class_install_property(object_class, ABI_STYLE_PROP_NAME,
+		g_param_spec_string("name", nullptr, nullptr, nullptr,
+			static_cast<GParamFlags>(G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS)));
+	g_object_class_install_property(object_class, ABI_STYLE_PROP_VALUE,
+		g_param_spec_string("value", nullptr, nullptr, nullptr,
+			static_cast<GParamFlags>(G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS)));
+}
+
+static void abi_style_row_init(AbiStyleRow *)
+{
+}
+
+static AbiStyleRow *abi_style_row_new(const char *name, const char *value)
+{
+	return ABI_STYLE_ROW(g_object_new(abi_style_row_get_type(),
+		"name", name ? name : "",
+		"value", value ? value : "",
+		nullptr));
+}
+
+static void abi_style_row_setup(GtkSignalListItemFactory *, GtkListItem *item, gpointer)
+{
+	GtkWidget *label = gtk_label_new(nullptr);
+	gtk_label_set_xalign(GTK_LABEL(label), 0.0f);
+	gtk_widget_set_margin_start(label, 6);
+	gtk_widget_set_margin_end(label, 6);
+	gtk_widget_set_margin_top(label, 2);
+	gtk_widget_set_margin_bottom(label, 2);
+	gtk_list_item_set_child(item, label);
+}
+
+static void abi_style_row_bind(GtkSignalListItemFactory *, GtkListItem *item, gpointer)
+{
+	AbiStyleRow *row = ABI_STYLE_ROW(gtk_list_item_get_item(item));
+	GtkWidget *label = gtk_list_item_get_child(item);
+	if (label)
+		gtk_label_set_text(GTK_LABEL(label), (row && row->name) ? row->name : "");
+}
+
+static const char *abi_style_selected_value(GtkWidget *list)
+{
+	if (!list || !GTK_IS_LIST_VIEW(list))
+		return nullptr;
+	GtkSingleSelection *selection = GTK_SINGLE_SELECTION(gtk_list_view_get_model(GTK_LIST_VIEW(list)));
+	if (!selection)
+		return nullptr;
+	guint pos = gtk_single_selection_get_selected(selection);
+	if (pos == GTK_INVALID_LIST_POSITION)
+		return nullptr;
+	AbiStyleRow *row = ABI_STYLE_ROW(gtk_single_selection_get_selected_item(selection));
+	if (!row || !row->value)
+		return nullptr;
+	return row->value;
+}
+
+static GtkWidget *abi_style_list_new(GListStore **store_out)
+{
+	GListStore *store = g_list_store_new(abi_style_row_get_type());
+	GtkExpression *expr = gtk_property_expression_new(abi_style_row_get_type(), nullptr, "name");
+	GtkStringSorter *sorter = gtk_string_sorter_new(expr);
+	gtk_string_sorter_set_ignore_case(sorter, FALSE);
+	GtkSortListModel *sort = gtk_sort_list_model_new(G_LIST_MODEL(g_object_ref(store)), GTK_SORTER(g_object_ref(sorter)));
+	g_object_unref(sorter);
+	g_object_unref(store);
+	GtkSingleSelection *selection = gtk_single_selection_new(G_LIST_MODEL(sort));
+	gtk_single_selection_set_autoselect(selection, FALSE);
+	gtk_single_selection_set_can_unselect(selection, TRUE);
+
+	GtkListItemFactory *factory = gtk_signal_list_item_factory_new();
+	g_signal_connect(factory, "setup", G_CALLBACK(abi_style_row_setup), nullptr);
+	g_signal_connect(factory, "bind", G_CALLBACK(abi_style_row_bind), nullptr);
+	GtkWidget *list = gtk_list_view_new(nullptr, nullptr);
+	gtk_list_view_set_factory(GTK_LIST_VIEW(list), factory);
+	gtk_list_view_set_model(GTK_LIST_VIEW(list), GTK_SELECTION_MODEL(selection));
+	g_object_unref(factory);
+	g_object_unref(selection);
+	gtk_widget_set_hexpand(list, TRUE);
+	gtk_widget_set_vexpand(list, TRUE);
+	gtk_widget_set_visible(list, TRUE);
+	if (store_out)
+		*store_out = store;
+	return list;
+}
+
+#endif
+
 XAP_Dialog * AP_UnixDialog_Styles::static_constructor(XAP_DialogFactory * pFactory,
 						      XAP_Dialog_Id id)
 {
@@ -55,7 +206,11 @@ XAP_Dialog * AP_UnixDialog_Styles::static_constructor(XAP_DialogFactory * pFacto
 
 AP_UnixDialog_Styles::AP_UnixDialog_Styles(XAP_DialogFactory * pDlgFactory,
 										 XAP_Dialog_Id id)
-  : AP_Dialog_Styles(pDlgFactory,id), m_selectedStyle(nullptr), m_whichType(AP_UnixDialog_Styles::USED_STYLES)
+  : AP_Dialog_Styles(pDlgFactory,id),
+#if !GTK_CHECK_VERSION(4, 0, 0)
+	m_selectedStyle(nullptr),
+#endif
+	m_whichType(AP_UnixDialog_Styles::USED_STYLES)
 {
 	m_windowMain = nullptr;
 
@@ -97,9 +252,11 @@ AP_UnixDialog_Styles::AP_UnixDialog_Styles(XAP_DialogFactory * pDlgFactory,
 
 AP_UnixDialog_Styles::~AP_UnixDialog_Styles(void)
 {
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	if (m_selectedStyle) {
 		gtk_tree_path_free(m_selectedStyle);
 	}
+#endif
 	DELETEP (m_pParaPreviewWidget);
 	DELETEP (m_pCharPreviewWidget);
 	DELETEP (m_pAbiPreviewWidget);
@@ -107,6 +264,13 @@ AP_UnixDialog_Styles::~AP_UnixDialog_Styles(void)
 
 /*****************************************************************/
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+void AP_UnixDialog_Styles::s_selection_changed(GtkSelectionModel *, guint, guint, AP_UnixDialog_Styles *me)
+{
+	if (me)
+		me->_populatePreviews(false);
+}
+#else
 static void
 s_tvStyles_selection_changed (GtkTreeSelection *selection,
 		gpointer d)
@@ -114,6 +278,7 @@ s_tvStyles_selection_changed (GtkTreeSelection *selection,
 	AP_UnixDialog_Styles * dlg = static_cast <AP_UnixDialog_Styles *>(d);
 	dlg->event_SelectionChanged(selection);
 }
+#endif
 
 static void
 s_typeslist_changed (GtkWidget *w, gpointer d)
@@ -333,8 +498,15 @@ void AP_UnixDialog_Styles::runModal(XAP_Frame * pFrame)
 			 reinterpret_cast<gpointer>(this));
 
 	// connect the select_row signal to the clist
+#if GTK_CHECK_VERSION(4, 0, 0)
+	g_signal_connect(gtk_list_view_get_model(GTK_LIST_VIEW(m_tvStyles)),
+			 "selection-changed",
+			 G_CALLBACK(s_selection_changed),
+			 reinterpret_cast<gpointer>(this));
+#else
 	g_signal_connect (G_OBJECT (gtk_tree_view_get_selection(GTK_TREE_VIEW(m_tvStyles))), "changed",
 			  G_CALLBACK (s_tvStyles_selection_changed), reinterpret_cast<gpointer>(this));
+#endif
 
 	// main loop for the dialog
 	gint response;
@@ -403,6 +575,14 @@ void AP_UnixDialog_Styles::event_charPreviewDraw(void)
 
 void AP_UnixDialog_Styles::event_DeleteClicked(void)
 {
+	std::string styleName;
+#if GTK_CHECK_VERSION(4, 0, 0)
+	const char *selected = abi_style_selected_value(m_tvStyles);
+	if (!selected)
+		return;
+	styleName = selected;
+	m_sNewStyleName = "";
+#else
 	if (m_selectedStyle)
     {
 		m_sNewStyleName = "";
@@ -416,26 +596,30 @@ void AP_UnixDialog_Styles::event_DeleteClicked(void)
 		if (!style)
 			return; // ok, nothing's selected. that's fine
 
-		UT_DEBUGMSG(("DOM: attempting to delete style %s\n", style));
-
-		if (!getDoc()->removeStyle(style)) // actually remove the style
-		{
-			const XAP_StringSet * pSS = m_pApp->getStringSet();
-			std::string s;
-			pSS->getValueUTF8 (AP_STRING_ID_DLG_Styles_ErrStyleCantDelete,s);
-		
-			getFrame()->showMessageBox (s.c_str(),
-										XAP_Dialog_MessageBox::b_O,
-										XAP_Dialog_MessageBox::a_OK);
-			return;
-		}
-
+		styleName = style;
 		g_free(style);
-
-		getFrame()->repopulateCombos();
-		_populateWindowData(); // force a refresh
-		getDoc()->signalListeners(PD_SIGNAL_UPDATE_LAYOUT);
     }
+	else
+		return;
+#endif
+
+	UT_DEBUGMSG(("DOM: attempting to delete style %s\n", styleName.c_str()));
+
+	if (!getDoc()->removeStyle(styleName.c_str())) // actually remove the style
+	{
+		const XAP_StringSet * pSS = m_pApp->getStringSet();
+		std::string s;
+		pSS->getValueUTF8 (AP_STRING_ID_DLG_Styles_ErrStyleCantDelete,s);
+
+		getFrame()->showMessageBox (s.c_str(),
+									XAP_Dialog_MessageBox::b_O,
+									XAP_Dialog_MessageBox::a_OK);
+		return;
+	}
+
+	getFrame()->repopulateCombos();
+	_populateWindowData(); // force a refresh
+	getDoc()->signalListeners(PD_SIGNAL_UPDATE_LAYOUT);
 }
 
 void AP_UnixDialog_Styles::event_NewClicked(void)
@@ -450,6 +634,7 @@ void AP_UnixDialog_Styles::event_NewClicked(void)
 	}
 }
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
 void AP_UnixDialog_Styles::event_SelectionChanged(GtkTreeSelection * selection)
 {
 	GtkTreeView *tree = gtk_tree_selection_get_tree_view(selection);
@@ -467,6 +652,7 @@ void AP_UnixDialog_Styles::event_SelectionChanged(GtkTreeSelection * selection)
 	// refresh the previews
 	_populatePreviews(false);
 }
+#endif
 
 void AP_UnixDialog_Styles::event_ListClicked(const char * which)
 {
@@ -510,7 +696,19 @@ GtkWidget * AP_UnixDialog_Styles::_constructWindow(void)
 	
 	// treeview
 	m_tvStyles = GTK_WIDGET(gtk_builder_get_object(builder, "tvStyles"));
+#if GTK_CHECK_VERSION(4, 0, 0)
+	{
+		GtkWidget *previous = m_tvStyles;
+		GtkWidget *parent = previous ? gtk_widget_get_parent(previous) : nullptr;
+		if (!GTK_IS_SCROLLED_WINDOW(parent))
+			parent = GTK_WIDGET(gtk_builder_get_object(builder, "scrolledwindow2"));
+		m_tvStyles = abi_style_list_new(&m_listStyles);
+		if (GTK_IS_SCROLLED_WINDOW(parent))
+			gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(parent), m_tvStyles);
+	}
+#else
 	gtk_tree_selection_set_mode (gtk_tree_view_get_selection (GTK_TREE_VIEW (m_tvStyles)), GTK_SELECTION_SINGLE);
+#endif
 
 	localizeLabelMarkup(GTK_WIDGET(gtk_builder_get_object(builder, "lbList")), pSS, AP_STRING_ID_DLG_Styles_List);
 
@@ -608,6 +806,73 @@ void AP_UnixDialog_Styles::_connectSignals(void) const
 			  (void*)reinterpret_cast<gconstpointer>(this));
 }
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+void AP_UnixDialog_Styles::_populateCList(void)
+{
+	const PD_Style * pStyle;
+	const gchar *org_name;
+
+	size_t nStyles = getDoc()->getStyleCount();
+	xxx_UT_DEBUGMSG(("DOM: we have %d styles\n", nStyles));
+
+	if (!m_listStyles || !m_tvStyles)
+		return;
+
+	GtkSingleSelection *selection = GTK_SINGLE_SELECTION(gtk_list_view_get_model(GTK_LIST_VIEW(m_tvStyles)));
+	g_signal_handlers_block_by_func(selection, reinterpret_cast<void *>(s_selection_changed), reinterpret_cast<gpointer>(this));
+	g_list_store_remove_all(m_listStyles);
+
+	bool highlight = false;
+	UT_GenericVector<PD_Style*> *pStyles = nullptr;
+	getDoc()->enumStyles(pStyles);
+	for (UT_uint32 i = 0; i < nStyles; i++)
+	{
+		pStyle = pStyles->getNthItem(i);
+		if (!pStyle)
+			continue;
+
+		org_name = pStyle->getName();
+		std::string sLoc;
+		pt_PieceTable::s_getLocalisedStyleName(org_name, sLoc);
+
+		if ((m_whichType == ALL_STYLES) ||
+			(m_whichType == USED_STYLES && pStyle->isUsed()) ||
+			(m_whichType == USER_STYLES && pStyle->isUserDefined()) ||
+			(m_sNewStyleName == sLoc))
+		{
+			AbiStyleRow *row = abi_style_row_new(sLoc.c_str(), org_name);
+			g_list_store_append(m_listStyles, row);
+			g_object_unref(row);
+			if (m_sNewStyleName == sLoc)
+				highlight = true;
+		}
+	}
+	DELETEP(pStyles);
+
+	guint n = g_list_model_get_n_items(G_LIST_MODEL(selection));
+	if (n > 0) {
+		guint select_pos = 0;
+		if (highlight) {
+			for (guint i = 0; i < n; i++) {
+				AbiStyleRow *row = ABI_STYLE_ROW(g_list_model_get_item(G_LIST_MODEL(selection), i));
+				bool match = row && row->name && m_sNewStyleName == row->name;
+				if (row)
+					g_object_unref(row);
+				if (match) {
+					select_pos = i;
+					break;
+				}
+			}
+		}
+		gtk_single_selection_set_selected(selection, select_pos);
+		gtk_list_view_scroll_to(GTK_LIST_VIEW(m_tvStyles), select_pos, GTK_LIST_SCROLL_FOCUS, nullptr);
+	} else {
+		gtk_single_selection_set_selected(selection, GTK_INVALID_LIST_POSITION);
+	}
+	g_signal_handlers_unblock_by_func(selection, reinterpret_cast<void *>(s_selection_changed), reinterpret_cast<gpointer>(this));
+	_populatePreviews(false);
+}
+#else
 void AP_UnixDialog_Styles::_populateCList(void)
 {
 	const PD_Style * pStyle;
@@ -688,6 +953,7 @@ void AP_UnixDialog_Styles::_populateCList(void)
 	// selection "changed" doesn't fire here, so hack manually
 	s_tvStyles_selection_changed (selection, (gpointer)(this));
 }
+#endif
 
 void AP_UnixDialog_Styles::_populateWindowData(void)
 {
@@ -707,6 +973,13 @@ const char * AP_UnixDialog_Styles::getCurrentStyle (void) const
 
 	UT_ASSERT(m_tvStyles);
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	const char *style = abi_style_selected_value(m_tvStyles);
+	if (!style)
+		return nullptr;
+	sStyleBuf = style;
+	return sStyleBuf.c_str();
+#else
 	if (!m_selectedStyle)
 		return nullptr;
 
@@ -723,6 +996,7 @@ const char * AP_UnixDialog_Styles::getCurrentStyle (void) const
 	sStyleBuf = style;
 	g_free(style);
 	return sStyleBuf.c_str();
+#endif
 }
 
 GtkWidget *  AP_UnixDialog_Styles::_constructModifyDialog(void)

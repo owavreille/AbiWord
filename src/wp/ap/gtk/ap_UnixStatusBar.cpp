@@ -125,6 +125,30 @@ void AP_UnixStatusBar::hideProgressBar(void)
   gtk_widget_set_visible(m_wProgressFrame, FALSE);
 }
 
+static void s_style_statusbar_frame(GtkWidget * frame)
+{
+#if GTK_CHECK_VERSION(4, 0, 0)
+	static bool css_installed = false;
+	if (!css_installed) {
+		GdkDisplay * display = gdk_display_get_default();
+		if (display) {
+			css_installed = true;
+			GtkCssProvider * provider = gtk_css_provider_new();
+			const char * css = "frame.abi-statusbar { border-radius: 0; }\n";
+			gtk_css_provider_load_from_data(provider, css, -1);
+			gtk_style_context_add_provider_for_display(
+				display,
+				GTK_STYLE_PROVIDER(provider),
+				GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+			g_object_unref(provider);
+		}
+	}
+	gtk_widget_add_css_class(frame, "abi-statusbar");
+#else
+	gtk_frame_set_shadow_type(GTK_FRAME(frame), GTK_SHADOW_IN);
+#endif
+}
+
 // FIXME: we need more sanity checking here to make sure everything allocates correctly
 GtkWidget * AP_UnixStatusBar::createWidget(void)
 {
@@ -146,9 +170,7 @@ GtkWidget * AP_UnixStatusBar::createWidget(void)
 		if (pf->getFillMethod() == REPRESENTATIVE_STRING || (pf->getFillMethod() == MAX_POSSIBLE)){ //AP_StatusBarField_TextInfo *pf_TextInfo = dynamic_cast<AP_StatusBarField_TextInfo*>(pf))
 		  AP_StatusBarField_TextInfo *pf_TextInfo = static_cast<AP_StatusBarField_TextInfo*>(pf);
 			pStatusBarElement = gtk_frame_new(nullptr);
-#if !GTK_CHECK_VERSION(4, 0, 0)
-			gtk_frame_set_shadow_type(GTK_FRAME(pStatusBarElement), GTK_SHADOW_IN);
-#endif
+			s_style_statusbar_frame(pStatusBarElement);
 			
 			GtkWidget *pStatusBarElementLabel = gtk_label_new(pf_TextInfo->getRepresentativeString());
 			gtk_widget_set_margin_top(pStatusBarElementLabel, 3);
@@ -185,9 +207,7 @@ GtkWidget * AP_UnixStatusBar::createWidget(void)
 			pStatusBarElement = gtk_frame_new(nullptr);
 			gtk_widget_get_preferred_size(pStatusBarElement, &requisition, nullptr);
 			gtk_widget_set_size_request(pStatusBarElement, -1, requisition.height);
-#if !GTK_CHECK_VERSION(4, 0, 0)
-			gtk_frame_set_shadow_type(GTK_FRAME(pStatusBarElement), GTK_SHADOW_IN);
-#endif
+			s_style_statusbar_frame(pStatusBarElement);
 
 			abi_gtk_box_append(GTK_BOX(m_wStatusBar), pStatusBarElement, TRUE, TRUE);
 			GtkWidget *  pProgress= gtk_progress_bar_new();

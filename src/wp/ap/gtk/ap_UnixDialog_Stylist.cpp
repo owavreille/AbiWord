@@ -37,6 +37,180 @@
 #include "ap_Dialog_Id.h"
 #include "ap_UnixDialog_Stylist.h"
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+
+typedef struct _AbiStylistRow AbiStylistRow;
+typedef struct _AbiStylistRowClass AbiStylistRowClass;
+
+struct _AbiStylistRow {
+	GObject parent_instance;
+	char *name;
+	int row;
+	int col;
+	GListStore *children;
+};
+
+struct _AbiStylistRowClass {
+	GObjectClass parent_class;
+};
+
+static void abi_stylist_row_init(AbiStylistRow *self);
+static void abi_stylist_row_class_init(AbiStylistRowClass *klass);
+
+G_DEFINE_TYPE(AbiStylistRow, abi_stylist_row, G_TYPE_OBJECT)
+
+#define ABI_STYLIST_ROW(obj) (G_TYPE_CHECK_INSTANCE_CAST((obj), abi_stylist_row_get_type(), AbiStylistRow))
+
+static void abi_stylist_row_finalize(GObject *object)
+{
+	AbiStylistRow *self = ABI_STYLIST_ROW(object);
+	g_free(self->name);
+	g_clear_object(&self->children);
+	G_OBJECT_CLASS(abi_stylist_row_parent_class)->finalize(object);
+}
+
+static void abi_stylist_row_class_init(AbiStylistRowClass *klass)
+{
+	G_OBJECT_CLASS(klass)->finalize = abi_stylist_row_finalize;
+}
+
+static void abi_stylist_row_init(AbiStylistRow *self)
+{
+	self->name = nullptr;
+	self->row = 0;
+	self->col = 0;
+	self->children = nullptr;
+}
+
+static AbiStylistRow *abi_stylist_row_new(const char *name, int row, int col)
+{
+	AbiStylistRow *self = ABI_STYLIST_ROW(g_object_new(abi_stylist_row_get_type(), nullptr));
+	self->name = g_strdup(name ? name : "");
+	self->row = row;
+	self->col = col;
+	return self;
+}
+
+static GListModel *abi_stylist_children(gpointer item, gpointer)
+{
+	AbiStylistRow *row = ABI_STYLIST_ROW(item);
+	if (!row->children || g_list_model_get_n_items(G_LIST_MODEL(row->children)) == 0)
+		return nullptr;
+	return G_LIST_MODEL(g_object_ref(row->children));
+}
+
+static void abi_stylist_insert_sorted(GListStore *store, AbiStylistRow *row)
+{
+	guint n = g_list_model_get_n_items(G_LIST_MODEL(store));
+	guint pos = n;
+	for (guint i = 0; i < n; i++) {
+		AbiStylistRow *other = ABI_STYLIST_ROW(g_list_model_get_item(G_LIST_MODEL(store), i));
+		const int cmp = g_utf8_collate(row->name ? row->name : "", other->name ? other->name : "");
+		g_object_unref(other);
+		if (cmp < 0) {
+			pos = i;
+			break;
+		}
+	}
+	g_list_store_insert(store, pos, row);
+}
+
+static void abi_stylist_setup(GtkSignalListItemFactory *, GtkListItem *item, gpointer)
+{
+	GtkWidget *expander = gtk_tree_expander_new();
+	gtk_tree_expander_set_indent_for_depth(GTK_TREE_EXPANDER(expander), FALSE);
+	GtkWidget *label = gtk_label_new(nullptr);
+	gtk_label_set_xalign(GTK_LABEL(label), 0.0f);
+	gtk_widget_set_margin_end(label, 6);
+	gtk_widget_set_margin_top(label, 2);
+	gtk_widget_set_margin_bottom(label, 2);
+	gtk_tree_expander_set_child(GTK_TREE_EXPANDER(expander), label);
+	gtk_list_item_set_child(item, expander);
+}
+
+static void abi_stylist_bind(GtkSignalListItemFactory *, GtkListItem *item, gpointer)
+{
+	GtkTreeListRow *list_row = GTK_TREE_LIST_ROW(gtk_list_item_get_item(item));
+	GtkWidget *expander = gtk_list_item_get_child(item);
+	if (!list_row || !expander)
+		return;
+	gtk_tree_expander_set_list_row(GTK_TREE_EXPANDER(expander), list_row);
+	const guint depth = gtk_tree_list_row_get_depth(list_row);
+	gtk_widget_set_margin_start(expander, static_cast<int>(depth) * 16);
+	AbiStylistRow *style = ABI_STYLIST_ROW(gtk_tree_list_row_get_item(list_row));
+	GtkWidget *label = gtk_tree_expander_get_child(GTK_TREE_EXPANDER(expander));
+	if (label && style)
+		gtk_label_set_text(GTK_LABEL(label), style->name ? style->name : "");
+	if (style)
+		g_object_unref(style);
+}
+
+static void abi_stylist_unbind(GtkSignalListItemFactory *, GtkListItem *item, gpointer)
+{
+	GtkWidget *expander = gtk_list_item_get_child(item);
+	if (expander)
+		gtk_tree_expander_set_list_row(GTK_TREE_EXPANDER(expander), nullptr);
+}
+
+static AbiStylistRow *abi_stylist_row_at(GtkSelectionModel *model, guint position)
+{
+	if (!model || position == GTK_INVALID_LIST_POSITION)
+		return nullptr;
+	if (position >= g_list_model_get_n_items(G_LIST_MODEL(model)))
+		return nullptr;
+	GtkTreeListRow *list_row = GTK_TREE_LIST_ROW(g_list_model_get_item(G_LIST_MODEL(model), position));
+	if (!list_row)
+		return nullptr;
+	if (gtk_tree_list_row_get_depth(list_row) == 0) {
+		g_object_unref(list_row);
+		return nullptr;
+	}
+	AbiStylistRow *style = ABI_STYLIST_ROW(gtk_tree_list_row_get_item(list_row));
+	g_object_unref(list_row);
+	return style;
+}
+
+static void abi_stylist_selection_changed(GtkSelectionModel *model, guint, guint, gpointer data)
+{
+	static bool in_select = false;
+	if (in_select)
+		return;
+	auto *dlg = static_cast<AP_UnixDialog_Stylist *>(data);
+	guint pos = gtk_single_selection_get_selected(GTK_SINGLE_SELECTION(model));
+	if (pos == GTK_INVALID_LIST_POSITION)
+		return;
+	GtkTreeListRow *list_row = GTK_TREE_LIST_ROW(g_list_model_get_item(G_LIST_MODEL(model), pos));
+	if (!list_row)
+		return;
+	if (gtk_tree_list_row_get_depth(list_row) == 0) {
+		g_object_unref(list_row);
+		in_select = true;
+		gtk_single_selection_set_selected(GTK_SINGLE_SELECTION(model), GTK_INVALID_LIST_POSITION);
+		in_select = false;
+		return;
+	}
+	AbiStylistRow *style = ABI_STYLIST_ROW(gtk_tree_list_row_get_item(list_row));
+	const int row = style->row;
+	const int col = style->col;
+	g_object_unref(style);
+	g_object_unref(list_row);
+	dlg->styleClicked(row, col);
+}
+
+static void abi_stylist_activated(GtkListView *view, guint position, gpointer data)
+{
+	auto *dlg = static_cast<AP_UnixDialog_Stylist *>(data);
+	GtkSelectionModel *model = gtk_list_view_get_model(view);
+	AbiStylistRow *style = abi_stylist_row_at(model, position);
+	if (style) {
+		dlg->styleClicked(style->row, style->col);
+		g_object_unref(style);
+	}
+	dlg->event_Apply();
+}
+
+#else
+
 static gint s_compare (GtkTreeModel *model, GtkTreeIter *a, GtkTreeIter *b, gpointer /*userdata*/)
 {
 	GtkTreePath *path;
@@ -115,6 +289,8 @@ static void s_types_dblclicked(GtkTreeView *treeview,
 	me->event_Apply ();
 }
 
+#endif
+
 static void s_destroy_clicked(GtkWidget * /*wid*/, AP_UnixDialog_Stylist * me )
 {
    me->event_Close();
@@ -140,7 +316,9 @@ AP_UnixDialog_Stylist::AP_UnixDialog_Stylist(XAP_DialogFactory * pDlgFactory,
 												   XAP_Dialog_Id id)
 	: AP_Dialog_Stylist(pDlgFactory,id), 
 	  m_wStyleList(nullptr),
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	  m_wRenderer(nullptr),
+#endif
 	  m_wModel(nullptr),
 	  m_wStyleListContainer(nullptr)
 {
@@ -157,9 +335,6 @@ void AP_UnixDialog_Stylist::event_Close(void)
 
 void AP_UnixDialog_Stylist::setStyleInGUI(void)
 {
-	GtkTreeIter child, parent;
-	gboolean itering;
-	gchar *entry;
 	std::string sLocCurStyle;
 	std::string sCurStyle = getCurStyle();
 
@@ -174,6 +349,53 @@ void AP_UnixDialog_Stylist::setStyleInGUI(void)
 
 	pt_PieceTable::s_getLocalisedStyleName(sCurStyle.c_str(), sLocCurStyle);
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	if (!m_wStyleList || !m_wModel)
+		return;
+	GtkSelectionModel *selection = gtk_list_view_get_model(GTK_LIST_VIEW(m_wStyleList));
+	GtkTreeListModel *tree = GTK_TREE_LIST_MODEL(gtk_single_selection_get_model(GTK_SINGLE_SELECTION(selection)));
+	const guint parents = g_list_model_get_n_items(G_LIST_MODEL(m_wModel));
+	for (guint i = 0; i < parents; i++) {
+		AbiStylistRow *parent = ABI_STYLIST_ROW(g_list_model_get_item(G_LIST_MODEL(m_wModel), i));
+		if (!parent->children) {
+			g_object_unref(parent);
+			continue;
+		}
+		const guint cn = g_list_model_get_n_items(G_LIST_MODEL(parent->children));
+		for (guint j = 0; j < cn; j++) {
+			AbiStylistRow *child = ABI_STYLIST_ROW(g_list_model_get_item(G_LIST_MODEL(parent->children), j));
+			const bool match = child->name && sLocCurStyle == child->name;
+			g_object_unref(child);
+			if (!match)
+				continue;
+			const guint rows = g_list_model_get_n_items(G_LIST_MODEL(tree));
+			for (guint p = 0; p < rows; p++) {
+				GtkTreeListRow *list_row = gtk_tree_list_model_get_row(tree, p);
+				gpointer item = gtk_tree_list_row_get_item(list_row);
+				const bool is_parent = item == parent && gtk_tree_list_row_get_depth(list_row) == 0;
+				g_object_unref(item);
+				if (!is_parent) {
+					g_object_unref(list_row);
+					continue;
+				}
+				gtk_tree_list_row_set_expanded(list_row, TRUE);
+				const guint pos = gtk_tree_list_row_get_position(list_row) + 1 + j;
+				gtk_single_selection_set_selected(GTK_SINGLE_SELECTION(selection), pos);
+				gtk_list_view_scroll_to(GTK_LIST_VIEW(m_wStyleList), pos, GTK_LIST_SCROLL_FOCUS, nullptr);
+				g_object_unref(list_row);
+				g_object_unref(parent);
+				setStyleChanged(false);
+				return;
+			}
+		}
+		g_object_unref(parent);
+	}
+	setStyleChanged(false);
+	return;
+#else
+	GtkTreeIter child, parent;
+	gboolean itering;
+	gchar *entry;
 	GtkTreeModel *model = gtk_tree_view_get_model(GTK_TREE_VIEW(m_wStyleList));
 	itering = gtk_tree_model_get_iter_first(model, &parent);
 
@@ -215,6 +437,7 @@ void AP_UnixDialog_Stylist::setStyleInGUI(void)
 		gtk_tree_path_free(gPathFull);
 	}
 	setStyleChanged(false);
+#endif
 }
 
 void AP_UnixDialog_Stylist::destroy(void)
@@ -222,7 +445,11 @@ void AP_UnixDialog_Stylist::destroy(void)
 	finalize();
 	abi_gtk_widget_destroy(m_windowMain); // TOPLEVEL
 	m_windowMain = nullptr;
+#if GTK_CHECK_VERSION(4, 0, 0)
+	g_clear_object(&m_wModel);
+#else
 	m_wRenderer = nullptr;
+#endif
 	m_wStyleList = nullptr;
 }
 
@@ -348,14 +575,78 @@ void  AP_UnixDialog_Stylist::_fillTree(void)
 		pStyleTree = getStyleTree();
 	}
 	UT_DEBUGMSG(("Number of rows of styles in document %d \n", pStyleTree->getNumRows()));
+#if GTK_CHECK_VERSION(4, 0, 0)
+	if (m_wStyleList)
+	{
+		gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(m_wStyleListContainer), nullptr);
+		m_wStyleList = nullptr;
+	}
+	g_clear_object(&m_wModel);
+	m_wModel = g_list_store_new(abi_stylist_row_get_type());
+
+	std::string sTmp, sLoc;
+	for (UT_sint32 row = 0; row < pStyleTree->getNumRows(); row++)
+	{
+		if (!pStyleTree->getNameOfRow(sTmp, row))
+		{
+			UT_ASSERT(UT_SHOULD_NOT_HAPPEN);
+			break;
+		}
+		if (pStyleTree->getNumCols(row) > 0)
+		{
+			AbiStylistRow *parent = abi_stylist_row_new(sTmp.c_str(), row, 0);
+			parent->children = g_list_store_new(abi_stylist_row_get_type());
+			for (UT_sint32 col = 0; col < pStyleTree->getNumCols(row); col++)
+			{
+				std::string style;
+				if (!pStyleTree->getStyleAtRowCol(style, row, col))
+				{
+					UT_ASSERT(UT_SHOULD_NOT_HAPPEN);
+					break;
+				}
+				pt_PieceTable::s_getLocalisedStyleName(style.c_str(), sLoc);
+				AbiStylistRow *child = abi_stylist_row_new(sLoc.c_str(), row, col + 1);
+				abi_stylist_insert_sorted(parent->children, child);
+				g_object_unref(child);
+			}
+			g_list_store_append(m_wModel, parent);
+			g_object_unref(parent);
+		}
+		else
+		{
+			pt_PieceTable::s_getLocalisedStyleName(sTmp.c_str(), sLoc);
+			AbiStylistRow *parent = abi_stylist_row_new(sLoc.c_str(), row, 0);
+			g_list_store_append(m_wModel, parent);
+			g_object_unref(parent);
+		}
+	}
+
+	GtkTreeListModel *tree = gtk_tree_list_model_new(G_LIST_MODEL(g_object_ref(m_wModel)),
+		FALSE, FALSE, abi_stylist_children, nullptr, nullptr);
+	GtkSingleSelection *selection = gtk_single_selection_new(nullptr);
+	gtk_single_selection_set_autoselect(selection, FALSE);
+	gtk_single_selection_set_can_unselect(selection, TRUE);
+	gtk_single_selection_set_model(selection, G_LIST_MODEL(tree));
+	g_object_unref(tree);
+
+	GtkListItemFactory *factory = gtk_signal_list_item_factory_new();
+	g_signal_connect(factory, "setup", G_CALLBACK(abi_stylist_setup), nullptr);
+	g_signal_connect(factory, "bind", G_CALLBACK(abi_stylist_bind), nullptr);
+	g_signal_connect(factory, "unbind", G_CALLBACK(abi_stylist_unbind), nullptr);
+	m_wStyleList = gtk_list_view_new(GTK_SELECTION_MODEL(selection), factory);
+	gtk_widget_set_hexpand(m_wStyleList, TRUE);
+	gtk_widget_set_vexpand(m_wStyleList, TRUE);
+	abi_gtk_scrolled_window_set_child(m_wStyleListContainer, m_wStyleList);
+	g_signal_connect(selection, "selection-changed", G_CALLBACK(abi_stylist_selection_changed), static_cast<gpointer>(this));
+	g_signal_connect(m_wStyleList, "activate", G_CALLBACK(abi_stylist_activated), static_cast<gpointer>(this));
+	abi_gtk_widget_show_all(m_wStyleList);
+	setStyleTreeChanged(false);
+	return;
+#else
 	if (m_wRenderer)
 	{
 //		g_object_unref (G_OBJECT (m_wRenderer));
-#if GTK_CHECK_VERSION(4, 0, 0)
-		gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(m_wStyleListContainer), nullptr);
-#else
 		gtk_container_remove(GTK_CONTAINER(gtk_widget_get_parent(m_wStyleList)), m_wStyleList);
-#endif
 		m_wStyleList = nullptr;
 	}
 
@@ -437,6 +728,7 @@ void  AP_UnixDialog_Stylist::_fillTree(void)
 						   static_cast<gpointer>(this));
 	abi_gtk_widget_show_all(m_wStyleList);
 	setStyleTreeChanged(false);
+#endif
 }
 
 void  AP_UnixDialog_Stylist::_populateWindowData(void)

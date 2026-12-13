@@ -46,6 +46,9 @@
 #include "ie_types.h"
 #include "ut_string_class.h"
 
+#include <string>
+#include <vector>
+
 /*****************************************************************/
 
 static void _errorMessage (XAP_Frame * pFrame, XAP_String_Id id)
@@ -83,16 +86,43 @@ void XAP_UnixDialog_PluginManager::event_DeactivateAll ()
 	// deactivate all plugins in the Plugin Manager
 	deactivateAllPlugins ();
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	abi_gtk_string_list_view_clear(m_list);
+#else
 	// remove all plugins from the TreeView
 	GtkTreeModel * model;
 	model = gtk_tree_view_get_model(GTK_TREE_VIEW(m_list));
 	gtk_list_store_clear(GTK_LIST_STORE (model));
+#endif
 }
 
 void XAP_UnixDialog_PluginManager::event_Deactivate ()
 {  
 	XAP_Module * pModule = nullptr;
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	gint rowNumber = abi_gtk_string_list_view_get_selected(m_list);
+	if (rowNumber >= 0)
+	{
+		guint count = abi_gtk_string_list_view_get_n_items(m_list);
+		std::vector<std::string> kept;
+		kept.reserve(count);
+		for (guint i = 0; i < count; ++i)
+		{
+			if (static_cast<gint>(i) == rowNumber)
+				continue;
+			const char * text = abi_gtk_string_list_view_get_text(m_list, i);
+			kept.emplace_back(text ? text : "");
+		}
+		abi_gtk_string_list_view_clear(m_list);
+		for (const std::string & text : kept)
+			abi_gtk_string_list_view_append(m_list, text.c_str());
+
+		if (static_cast<UT_sint32>(rowNumber) < XAP_ModuleManager::instance().enumModules()->size() - 1)
+			abi_gtk_string_list_view_select(m_list, rowNumber);
+
+		pModule = static_cast<XAP_Module *>(XAP_ModuleManager::instance().enumModules()->getNthItem(rowNumber));
+#else
 	GtkTreeSelection * selection;
 	GtkTreeIter iter;
 	GtkTreeModel * model;
@@ -117,6 +147,7 @@ void XAP_UnixDialog_PluginManager::event_Deactivate ()
 		gtk_tree_path_free (path);		
 
 		pModule = static_cast<XAP_Module *>(XAP_ModuleManager::instance().enumModules()->getNthItem(rowNumber));
+#endif
 		if (pModule)
 		{
 			if (deactivatePlugin (pModule))
@@ -155,7 +186,17 @@ void XAP_UnixDialog_PluginManager::event_Deactivate ()
 void XAP_UnixDialog_PluginManager::_updatePluginList ()
 {
 	const UT_GenericVector<XAP_Module*> * pVec = XAP_ModuleManager::instance().enumModules ();
-	
+
+#if GTK_CHECK_VERSION(4, 0, 0)
+	abi_gtk_string_list_view_clear(m_list);
+	for (UT_sint32 i = 0; i < pVec->size(); i++) {
+		XAP_Module * pModule = pVec->getNthItem (i);
+		const char * name = pModule->getModuleInfo()->name;
+		abi_gtk_string_list_view_append(m_list, name ? name : "");
+	}
+	if (pVec->size())
+		_selectFirstEntry ();
+#else
 	GtkTreeModel *tm = gtk_tree_view_get_model (GTK_TREE_VIEW (m_list));
 	GtkListStore *model = nullptr;
 	if (tm != nullptr) {
@@ -186,18 +227,26 @@ void XAP_UnixDialog_PluginManager::_updatePluginList ()
 		_selectFirstEntry ();
 
 	g_object_unref (model);
+#endif
 }
 
 void XAP_UnixDialog_PluginManager::_refresh ()
 {
 	XAP_Module * pModule = nullptr;
-	
+
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	GtkTreeSelection * selection;
 	GtkTreeIter iter;
 	GtkTreeModel * model;
+#endif
 	
 	if (XAP_ModuleManager::instance().enumModules()->size())
 	{
+#if GTK_CHECK_VERSION(4, 0, 0)
+		gint rowNumber = abi_gtk_string_list_view_get_selected(m_list);
+		if (rowNumber >= 0)
+			pModule = static_cast<XAP_Module *>(XAP_ModuleManager::instance().enumModules()->getNthItem(rowNumber));
+#else
 		selection = gtk_tree_view_get_selection( GTK_TREE_VIEW(m_list) );
 		if (selection && gtk_tree_selection_get_selected (selection, &model, &iter))
 		{
@@ -208,7 +257,8 @@ void XAP_UnixDialog_PluginManager::_refresh ()
 			
 			pModule = static_cast<XAP_Module *>(XAP_ModuleManager::instance().enumModules()->getNthItem(rowNumber));
 			gtk_tree_path_free(path);
-		} 
+		}
+#endif
 	}
 	
 	// just a blank space, to represent an empty entry
@@ -251,6 +301,17 @@ void XAP_UnixDialog_PluginManager::s_list_clicked(GtkTreeSelection *,
 	dlg->_refresh ();
 }
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+void XAP_UnixDialog_PluginManager::s_list_selection_changed(GtkSelectionModel *,
+															guint,
+															guint,
+															XAP_UnixDialog_PluginManager * dlg)
+{
+	UT_return_if_fail(dlg);
+	dlg->_refresh ();
+}
+#endif
+
 /*****************************************************************/
 
 void XAP_UnixDialog_PluginManager::runModal(XAP_Frame * pFrame)
@@ -291,6 +352,13 @@ GtkWidget * XAP_UnixDialog_PluginManager::_constructWindow ()
 	localizeLabel(GTK_WIDGET(gtk_builder_get_object(builder, "lbAuthorLabel")), pSS, XAP_STRING_ID_DLG_PLUGIN_MANAGER_AUTHOR);
 	localizeLabel(GTK_WIDGET(gtk_builder_get_object(builder, "lbVersionLabel")), pSS, XAP_STRING_ID_DLG_PLUGIN_MANAGER_VERSION);
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	m_list = abi_gtk_string_list_view_take(m_list);
+	g_signal_connect(G_OBJECT(abi_gtk_string_list_view_selection(m_list)),
+					 "selection-changed",
+					 G_CALLBACK(s_list_selection_changed),
+					 static_cast<gpointer>(this));
+#else
 	GtkCellRenderer *renderer;
 	GtkTreeViewColumn *column;
 
@@ -306,6 +374,7 @@ GtkWidget * XAP_UnixDialog_PluginManager::_constructWindow ()
 						   "changed",
 						   G_CALLBACK(s_list_clicked),
 						   static_cast<gpointer>(this));
+#endif
 
 	g_object_unref(G_OBJECT(builder));
 
@@ -318,8 +387,13 @@ GtkWidget * XAP_UnixDialog_PluginManager::_constructWindow ()
 void 
 XAP_UnixDialog_PluginManager::_selectFirstEntry ()
 {
+#if GTK_CHECK_VERSION(4, 0, 0)
+	if (abi_gtk_string_list_view_get_n_items(m_list) > 0)
+		abi_gtk_string_list_view_select(m_list, 0);
+#else
 	GtkTreeSelection *selection = gtk_tree_view_get_selection ( GTK_TREE_VIEW (m_list));
 	GtkTreePath* path = gtk_tree_path_new_first();
 	gtk_tree_selection_select_path (selection, path);
 	gtk_tree_path_free (path);
+#endif
 }

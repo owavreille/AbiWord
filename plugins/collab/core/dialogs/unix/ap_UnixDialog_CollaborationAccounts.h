@@ -40,23 +40,37 @@ public:
 
 	virtual void signal(const Event& event, BuddyPtr pSource) override;
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	GListStore*			getModel()
+		{ return m_wModel; }
+#else
 	GtkListStore*		getModel()
 		{ return m_wModel; }
+#endif
 
 private:
 	GtkWidget*	 		_constructWindow(void);
 	void				_populateWindowData(void);
+#if GTK_CHECK_VERSION(4, 0, 0)
+	GListStore*			_constructModel();
+	void				_setModel(GListStore* model);
+#else
 	GtkListStore*		_constructModel();
 	void				_setModel(GtkListStore* model);
+#endif
 	AccountHandler*		_getSelectedAccountHandler();
 
 	GtkWidget*			m_wWindowMain;
 	GtkWidget*			m_wAdd;
 	GtkWidget*			m_wProperties;
 	GtkWidget*			m_wDelete;
+#if GTK_CHECK_VERSION(4, 0, 0)
+	GListStore*			m_wModel;
+#else
 	GtkCellRenderer*	m_wRenderer;
 	GtkCellRenderer*	m_wToggleRenderer;
 	GtkListStore*		m_wModel;
+#endif
 	GtkWidget*			m_wAccountsTree;
 };
 

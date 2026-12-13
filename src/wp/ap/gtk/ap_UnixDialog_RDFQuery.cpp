@@ -44,6 +44,140 @@
 #include "ap_Dialog_RDFQuery.h"
 #include "ap_UnixDialog_RDFQuery.h"
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+
+typedef struct _AbiRdfQueryRow AbiRdfQueryRow;
+typedef struct _AbiRdfQueryRowClass AbiRdfQueryRowClass;
+
+struct _AbiRdfQueryRow {
+	GObject parent_instance;
+	GPtrArray *cells;
+};
+
+struct _AbiRdfQueryRowClass {
+	GObjectClass parent_class;
+};
+
+static void abi_rdf_query_row_init(AbiRdfQueryRow *self);
+static void abi_rdf_query_row_class_init(AbiRdfQueryRowClass *klass);
+
+G_DEFINE_TYPE(AbiRdfQueryRow, abi_rdf_query_row, G_TYPE_OBJECT)
+
+#define ABI_RDF_QUERY_ROW(obj) (G_TYPE_CHECK_INSTANCE_CAST((obj), abi_rdf_query_row_get_type(), AbiRdfQueryRow))
+
+static void abi_rdf_query_row_finalize(GObject *object)
+{
+	AbiRdfQueryRow *self = ABI_RDF_QUERY_ROW(object);
+	if (self->cells)
+		g_ptr_array_unref(self->cells);
+	self->cells = nullptr;
+	G_OBJECT_CLASS(abi_rdf_query_row_parent_class)->finalize(object);
+}
+
+static void abi_rdf_query_row_class_init(AbiRdfQueryRowClass *klass)
+{
+	G_OBJECT_CLASS(klass)->finalize = abi_rdf_query_row_finalize;
+}
+
+static void abi_rdf_query_row_init(AbiRdfQueryRow *self)
+{
+	self->cells = g_ptr_array_new_with_free_func(g_free);
+}
+
+static const char *abi_rdf_query_cell(const AbiRdfQueryRow *row, int col)
+{
+	if (!row || !row->cells || col < 0 || static_cast<guint>(col) >= row->cells->len)
+		return "";
+	const char *text = static_cast<const char *>(g_ptr_array_index(row->cells, col));
+	return text ? text : "";
+}
+
+static int abi_rdf_query_cmp(gconstpointer a, gconstpointer b, gpointer data)
+{
+	const int col = GPOINTER_TO_INT(data);
+	return g_utf8_collate(
+		abi_rdf_query_cell(ABI_RDF_QUERY_ROW((gpointer)a), col),
+		abi_rdf_query_cell(ABI_RDF_QUERY_ROW((gpointer)b), col));
+}
+
+static GtkWidget *abi_column_view_take(GtkWidget *tree_view, GtkSelectionModel *selection)
+{
+	GtkWidget *view = gtk_column_view_new(selection);
+	gtk_widget_set_hexpand(view, TRUE);
+	gtk_widget_set_vexpand(view, TRUE);
+	gtk_widget_set_visible(view, TRUE);
+	gtk_column_view_set_show_column_separators(GTK_COLUMN_VIEW(view), TRUE);
+	gtk_column_view_set_show_row_separators(GTK_COLUMN_VIEW(view), TRUE);
+	GtkWidget *parent = gtk_widget_get_parent(tree_view);
+	if (parent && GTK_IS_SCROLLED_WINDOW(parent))
+		gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(parent), view);
+	else if (parent && GTK_IS_BOX(parent)) {
+		GtkWidget *previous = gtk_widget_get_prev_sibling(tree_view);
+		gtk_box_remove(GTK_BOX(parent), tree_view);
+		if (previous)
+			gtk_box_insert_child_after(GTK_BOX(parent), view, previous);
+		else
+			gtk_box_prepend(GTK_BOX(parent), view);
+	}
+	return view;
+}
+
+static void abi_rdf_query_setup(GtkSignalListItemFactory *, GtkListItem *item, gpointer)
+{
+	GtkWidget *label = gtk_label_new(nullptr);
+	gtk_label_set_xalign(GTK_LABEL(label), 0.0f);
+	gtk_widget_set_margin_start(label, 6);
+	gtk_widget_set_margin_end(label, 6);
+	gtk_widget_set_margin_top(label, 2);
+	gtk_widget_set_margin_bottom(label, 2);
+	gtk_list_item_set_child(item, label);
+}
+
+static void abi_rdf_query_bind(GtkSignalListItemFactory *, GtkListItem *item, gpointer data)
+{
+	const int col = GPOINTER_TO_INT(data);
+	AbiRdfQueryRow *row = ABI_RDF_QUERY_ROW(gtk_list_item_get_item(item));
+	GtkWidget *label = gtk_list_item_get_child(item);
+	if (label)
+		gtk_label_set_text(GTK_LABEL(label), abi_rdf_query_cell(row, col));
+}
+
+static void abi_rdf_query_install_store(GtkWidget *view, GListStore *store)
+{
+	GtkSorter *sorter = gtk_column_view_get_sorter(GTK_COLUMN_VIEW(view));
+	GtkSortListModel *sorted = gtk_sort_list_model_new(G_LIST_MODEL(g_object_ref(store)), g_object_ref(sorter));
+	GtkMultiSelection *selection = gtk_multi_selection_new(G_LIST_MODEL(sorted));
+	gtk_column_view_set_model(GTK_COLUMN_VIEW(view), GTK_SELECTION_MODEL(selection));
+	g_object_unref(selection);
+}
+
+static void abi_rdf_query_clear_columns(GtkColumnView *view)
+{
+	GListModel *columns = gtk_column_view_get_columns(view);
+	while (g_list_model_get_n_items(columns) > 0) {
+		GtkColumnViewColumn *column = GTK_COLUMN_VIEW_COLUMN(g_list_model_get_item(columns, 0));
+		gtk_column_view_remove_column(view, column);
+		g_object_unref(column);
+	}
+}
+
+static void abi_rdf_query_add_column(GtkColumnView *view, const char *title, int col)
+{
+	GtkListItemFactory *factory = gtk_signal_list_item_factory_new();
+	g_signal_connect(factory, "setup", G_CALLBACK(abi_rdf_query_setup), nullptr);
+	g_signal_connect(factory, "bind", G_CALLBACK(abi_rdf_query_bind), GINT_TO_POINTER(col));
+	GtkColumnViewColumn *column = gtk_column_view_column_new(title, factory);
+	gtk_column_view_column_set_resizable(column, TRUE);
+	gtk_column_view_column_set_expand(column, TRUE);
+	GtkSorter *sorter = GTK_SORTER(gtk_custom_sorter_new(abi_rdf_query_cmp, GINT_TO_POINTER(col), nullptr));
+	gtk_column_view_column_set_sorter(column, sorter);
+	g_object_unref(sorter);
+	gtk_column_view_append_column(view, column);
+	g_object_unref(column);
+}
+
+#endif
+
 void
 AP_UnixDialog_RDFQuery__onExecuteClicked ( GtkButton * /*button*/,
                                            gpointer   data )
@@ -146,7 +280,12 @@ void
 AP_UnixDialog_RDFQuery::clear()
 {
     AP_Dialog_RDFQuery::clear();
+#if GTK_CHECK_VERSION(4, 0, 0)
+    if (m_resultsModel)
+        g_list_store_remove_all(m_resultsModel);
+#else
     gtk_tree_store_clear( m_resultsModel );
+#endif
 }
 
 void
@@ -162,6 +301,37 @@ AP_UnixDialog_RDFQuery::setupBindingsView( std::map< std::string, std::string >&
     {
         return;
     }
+#if GTK_CHECK_VERSION(4, 0, 0)
+    if (!m_resultsView)
+        return;
+    g_clear_object(&m_resultsModel);
+    m_resultsModel = g_list_store_new(abi_rdf_query_row_get_type());
+    abi_rdf_query_install_store(m_resultsView, m_resultsModel);
+    abi_rdf_query_clear_columns(GTK_COLUMN_VIEW(m_resultsView));
+
+    struct ColSpec {
+        std::string name;
+        int index;
+    };
+    std::list<ColSpec> cols;
+    int colid = 0;
+    for (std::map<std::string, std::string>::iterator iter = b.begin(); iter != b.end(); ++iter, ++colid)
+        cols.push_back(ColSpec{iter->first, colid});
+
+    const char *hotColumns[] = { "o", "p", "s", "object", "predicate", "subject" };
+    for (const char *hot : hotColumns) {
+        for (std::list<ColSpec>::iterator ci = cols.begin(); ci != cols.end(); ++ci) {
+            if (ci->name == hot) {
+                cols.push_front(*ci);
+                cols.erase(ci);
+                break;
+            }
+        }
+    }
+    for (std::list<ColSpec>::iterator ci = cols.begin(); ci != cols.end(); ++ci)
+        abi_rdf_query_add_column(GTK_COLUMN_VIEW(m_resultsView), ci->name.c_str(), ci->index);
+    return;
+#else
 
     GType types[ C_COLUMN_ARRAY_SIZE ];
     for( int i = b.size() + 1; i >= 0; i-- )
@@ -229,7 +399,7 @@ AP_UnixDialog_RDFQuery::setupBindingsView( std::map< std::string, std::string >&
     {
         gtk_tree_view_append_column( GTK_TREE_VIEW( m_resultsView ), ci->second );
     }
-    
+#endif
 }
 
 
@@ -242,7 +412,15 @@ AP_UnixDialog_RDFQuery::addBinding( std::map< std::string, std::string >& b )
         return;
     }
     AP_Dialog_RDFQuery::addBinding(b);
-    
+#if GTK_CHECK_VERSION(4, 0, 0)
+    if (!m_resultsModel)
+        return;
+    AbiRdfQueryRow *row = ABI_RDF_QUERY_ROW(g_object_new(abi_rdf_query_row_get_type(), nullptr));
+    for (std::map<std::string, std::string>::iterator iter = b.begin(); iter != b.end(); ++iter)
+        g_ptr_array_add(row->cells, g_strdup(uriToPrefixed(iter->second).c_str()));
+    g_list_store_append(m_resultsModel, row);
+    g_object_unref(row);
+#else
     GtkTreeStore* m = m_resultsModel;
     GtkTreeIter giter;
     gtk_tree_store_append(m, &giter, nullptr);
@@ -254,7 +432,7 @@ AP_UnixDialog_RDFQuery::addBinding( std::map< std::string, std::string >& b )
         xxx_UT_DEBUGMSG(("addBinding() iter->second: %d\n", iter->second.c_str()));
         gtk_tree_store_set( m, &giter, i, uriToPrefixed(iter->second).c_str(), -1 );
     }
-    
+#endif
 }
 
 
@@ -263,7 +441,11 @@ void
 AP_UnixDialog_RDFQuery::onExecuteClicked()
 {
     UT_DEBUGMSG(("onExecuteClicked() model1:%p\n", m_resultsModel ));
+#if GTK_CHECK_VERSION(4, 0, 0)
+    UT_DEBUGMSG(("onExecuteClicked() model2:%p\n", m_resultsView ? gtk_column_view_get_model(GTK_COLUMN_VIEW(m_resultsView)) : nullptr));
+#else
     UT_DEBUGMSG(("onExecuteClicked() model2:%p\n", gtk_tree_view_get_model( m_resultsView ) ));
+#endif
 
     std::string q = tostr(GTK_TEXT_VIEW (m_query));
     executeQuery( q );
@@ -311,7 +493,11 @@ AP_UnixDialog_RDFQuery::_constructWindow (XAP_Frame * /*pFrame*/)
 	m_btExecute = GTK_WIDGET(gtk_builder_get_object(builder, "btExecute"));
     m_btShowAll = GTK_WIDGET(gtk_builder_get_object(builder, "btShowAll"));
     m_query     = GTK_WIDGET(gtk_builder_get_object(builder, "query"));
+#if GTK_CHECK_VERSION(4, 0, 0)
+	m_resultsView  = GTK_WIDGET(gtk_builder_get_object(builder, "resultsView"));
+#else
 	m_resultsView  = GTK_TREE_VIEW(gtk_builder_get_object(builder, "resultsView"));
+#endif
     m_status    = GTK_WIDGET(gtk_builder_get_object(builder, "status"));
 
     // localization
@@ -323,6 +509,20 @@ AP_UnixDialog_RDFQuery::_constructWindow (XAP_Frame * /*pFrame*/)
     pSS->getValueUTF8(AP_STRING_ID_DLG_RDF_Query_Comment, text);
     gtk_text_buffer_insert(buffer, &iter, text.c_str(), -1);     
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+    {
+        GtkWidget *loaded = m_resultsView;
+        m_resultsView = abi_column_view_take(loaded, nullptr);
+        m_resultsModel = g_list_store_new(abi_rdf_query_row_get_type());
+        abi_rdf_query_install_store(m_resultsView, m_resultsModel);
+        pSS->getValueUTF8(AP_STRING_ID_DLG_RDF_Query_Column_Subject, text);
+        abi_rdf_query_add_column(GTK_COLUMN_VIEW(m_resultsView), text.c_str(), C_SUBJ_COLUMN);
+        pSS->getValueUTF8(AP_STRING_ID_DLG_RDF_Query_Column_Predicate, text);
+        abi_rdf_query_add_column(GTK_COLUMN_VIEW(m_resultsView), text.c_str(), C_PRED_COLUMN);
+        pSS->getValueUTF8(AP_STRING_ID_DLG_RDF_Query_Column_Object, text);
+        abi_rdf_query_add_column(GTK_COLUMN_VIEW(m_resultsView), text.c_str(), C_OBJ_COLUMN);
+    }
+#else
     GObject *selection;
     selection = G_OBJECT (gtk_tree_view_get_selection (GTK_TREE_VIEW (m_resultsView)));
     gtk_tree_selection_set_mode (GTK_TREE_SELECTION (selection), GTK_SELECTION_MULTIPLE);
@@ -358,6 +558,7 @@ AP_UnixDialog_RDFQuery::_constructWindow (XAP_Frame * /*pFrame*/)
     gtk_tree_view_append_column( GTK_TREE_VIEW( m_resultsView ), w_cols[ colid ] );
     gtk_tree_view_column_set_sort_column_id( w_cols[ colid ], colid );
     gtk_tree_view_column_set_resizable ( w_cols[ colid ], true );
+#endif
 
     /////////////
 	/// Signals
@@ -433,5 +634,9 @@ AP_UnixDialog_RDFQuery::destroy ()
 		abi_gtk_widget_destroy(m_wDialog); // TOPLEVEL
 		m_wDialog = nullptr;
 	}
+#if GTK_CHECK_VERSION(4, 0, 0)
+	g_clear_object(&m_resultsModel);
+	m_resultsView = nullptr;
+#endif
 }
 

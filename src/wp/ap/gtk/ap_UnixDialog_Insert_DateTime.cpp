@@ -99,10 +99,29 @@ void AP_UnixDialog_Insert_DateTime::s_date_dblclicked(GtkTreeView * /*treeview*/
 	abi_gtk_dialog_response(me->m_windowMain, CUSTOM_RESPONSE_INSERT);
 }
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+void AP_UnixDialog_Insert_DateTime::s_date_activated(GtkListView *, guint,
+													 AP_UnixDialog_Insert_DateTime * me)
+{
+	abi_gtk_dialog_response(me->m_windowMain, CUSTOM_RESPONSE_INSERT);
+}
+#endif
+
 void AP_UnixDialog_Insert_DateTime::event_Insert(void)
 {
 	UT_ASSERT(m_windowMain && m_tvFormats);
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	gint row = abi_gtk_string_list_view_get_selected(m_tvFormats);
+	if (row < 0 || static_cast<size_t>(row) >= m_formatRows.size())
+	{
+		m_answer = AP_Dialog_Insert_DateTime::a_CANCEL;
+		return;
+	}
+
+	m_iFormatIndex = m_formatRows[static_cast<size_t>(row)];
+	m_answer = AP_Dialog_Insert_DateTime::a_OK;
+#else
 	GtkTreeSelection * selection;
 	GtkTreeIter iter;
 	GtkTreeModel * model;
@@ -122,6 +141,7 @@ void AP_UnixDialog_Insert_DateTime::event_Insert(void)
 	// get the ID of the selected DataTime format	
 	gtk_tree_model_get (model, &iter, 1, &m_iFormatIndex, -1);
 	m_answer = AP_Dialog_Insert_DateTime::a_OK;
+#endif
 }
 
 /*****************************************************************/
@@ -129,8 +149,6 @@ GtkWidget * AP_UnixDialog_Insert_DateTime::_constructWindow(void)
 {
 	GtkWidget * window;	
 	const XAP_StringSet * pSS = m_pApp->getStringSet();
-	GtkCellRenderer *renderer;
-	GtkTreeViewColumn *column;	
 	
 	GtkBuilder * builder = newDialogBuilderFromResource("ap_UnixDialog_Insert_DateTime.ui");
 	
@@ -139,8 +157,12 @@ GtkWidget * AP_UnixDialog_Insert_DateTime::_constructWindow(void)
 	window = GTK_WIDGET(gtk_builder_get_object(builder, "ap_UnixDialog_Insert_DateTime"));
 	m_tvFormats = GTK_WIDGET(gtk_builder_get_object(builder, "tvFormats"));
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	m_tvFormats = abi_gtk_string_list_view_take(m_tvFormats);
+#else
 	// set the single selection mode for the TreeView
-    gtk_tree_selection_set_mode (gtk_tree_view_get_selection (GTK_TREE_VIEW (m_tvFormats)), GTK_SELECTION_SINGLE);		
+    gtk_tree_selection_set_mode (gtk_tree_view_get_selection (GTK_TREE_VIEW (m_tvFormats)), GTK_SELECTION_SINGLE);
+#endif
 	
 	// set the dialog title
 	std::string s;
@@ -151,10 +173,16 @@ GtkWidget * AP_UnixDialog_Insert_DateTime::_constructWindow(void)
 	
 	localizeLabelMarkup(GTK_WIDGET(gtk_builder_get_object(builder, "lbAvailableFormats")), pSS, AP_STRING_ID_DLG_DateTime_AvailableFormats);
 	localizeButtonUnderline(GTK_WIDGET(gtk_builder_get_object(builder, "btInsert")), pSS, AP_STRING_ID_DLG_InsertButton);
-	
+
+#if GTK_CHECK_VERSION(4, 0, 0)
+	g_signal_connect(G_OBJECT(m_tvFormats),
+					 "activate",
+					 G_CALLBACK(s_date_activated),
+					 static_cast<gpointer>(this));
+#else
 	// add a column to our TreeView
-	renderer = gtk_cell_renderer_text_new ();
-	column = gtk_tree_view_column_new_with_attributes ("Format",
+	GtkCellRenderer *renderer = gtk_cell_renderer_text_new ();
+	GtkTreeViewColumn *column = gtk_tree_view_column_new_with_attributes ("Format",
 							 renderer,
 							 "text", 
 							 0,
@@ -165,6 +193,7 @@ GtkWidget * AP_UnixDialog_Insert_DateTime::_constructWindow(void)
 						   "row-activated",
 						   G_CALLBACK(s_date_dblclicked),
 						   static_cast<gpointer>(this));
+#endif
 	
 	g_object_unref(G_OBJECT(builder));
 	return window;
@@ -188,6 +217,10 @@ void AP_UnixDialog_Insert_DateTime::_populateWindowData(void)
 	
     struct tm *pTime = localtime(&tim);
 	
+#if GTK_CHECK_VERSION(4, 0, 0)
+	abi_gtk_string_list_view_clear(m_tvFormats);
+	m_formatRows.clear();
+#else
 	GtkListStore *model;
 	GtkTreeIter iter;
 	
@@ -195,6 +228,7 @@ void AP_UnixDialog_Insert_DateTime::_populateWindowData(void)
 							    G_TYPE_STRING,
 								G_TYPE_INT
 	                            );
+#endif
 	
  	// build a list of all items
     for (i = 0; InsertDateTimeFmts[i] != nullptr; i++)
@@ -206,20 +240,29 @@ void AP_UnixDialog_Insert_DateTime::_populateWindowData(void)
 
 		utf = g_locale_to_utf8(szCurrentDateTime, -1, &bytes_read, &bytes_written, nullptr);
 		if (utf) {
+#if GTK_CHECK_VERSION(4, 0, 0)
+			abi_gtk_string_list_view_append(m_tvFormats, utf);
+			m_formatRows.push_back(i);
+#else
 			// Add a new row to the model
 			gtk_list_store_append (model, &iter);
 			gtk_list_store_set (model, &iter,
 								0, utf,
 								1, i,
 								-1);
+#endif
 		}
 		g_free(utf);
 	}
-	
+
+#if GTK_CHECK_VERSION(4, 0, 0)
+	gtk_widget_grab_focus (m_tvFormats);
+#else
 	gtk_tree_view_set_model( GTK_TREE_VIEW(m_tvFormats), reinterpret_cast<GtkTreeModel *>(model));
 	
 	g_object_unref (model);
 	
 	// now select first item in box
  	gtk_widget_grab_focus (m_tvFormats);
+#endif
 }

@@ -41,7 +41,164 @@
 
 /*****************************************************************/
 
-#if 1
+#if GTK_CHECK_VERSION(4, 0, 0)
+
+enum {
+	ABI_HIST_PROP_0 = 0,
+	ABI_HIST_PROP_VERSION,
+	ABI_HIST_PROP_STARTED,
+	ABI_HIST_PROP_COMMENT,
+	ABI_HIST_PROP_ID
+};
+
+struct _AbiHistoryRow {
+	GObject parent_instance;
+	char *version;
+	char *started;
+	char *comment;
+	int item_id;
+};
+
+G_DECLARE_FINAL_TYPE(AbiHistoryRow, abi_history_row, ABI, HISTORY_ROW, GObject)
+G_DEFINE_TYPE(AbiHistoryRow, abi_history_row, G_TYPE_OBJECT)
+
+static void abi_history_row_finalize(GObject *object)
+{
+	AbiHistoryRow *self = ABI_HISTORY_ROW(object);
+	g_free(self->version);
+	g_free(self->started);
+	g_free(self->comment);
+	G_OBJECT_CLASS(abi_history_row_parent_class)->finalize(object);
+}
+
+static void abi_history_row_get_property(GObject *object, guint prop_id, GValue *value, GParamSpec *pspec)
+{
+	AbiHistoryRow *self = ABI_HISTORY_ROW(object);
+	switch (prop_id) {
+	case ABI_HIST_PROP_VERSION:
+		g_value_set_string(value, self->version);
+		break;
+	case ABI_HIST_PROP_STARTED:
+		g_value_set_string(value, self->started);
+		break;
+	case ABI_HIST_PROP_COMMENT:
+		g_value_set_string(value, self->comment);
+		break;
+	case ABI_HIST_PROP_ID:
+		g_value_set_int(value, self->item_id);
+		break;
+	default:
+		G_OBJECT_WARN_INVALID_PROPERTY_ID(object, prop_id, pspec);
+		break;
+	}
+}
+
+static void abi_history_row_set_property(GObject *object, guint prop_id, const GValue *value, GParamSpec *pspec)
+{
+	AbiHistoryRow *self = ABI_HISTORY_ROW(object);
+	switch (prop_id) {
+	case ABI_HIST_PROP_VERSION:
+		g_free(self->version);
+		self->version = g_value_dup_string(value);
+		break;
+	case ABI_HIST_PROP_STARTED:
+		g_free(self->started);
+		self->started = g_value_dup_string(value);
+		break;
+	case ABI_HIST_PROP_COMMENT:
+		g_free(self->comment);
+		self->comment = g_value_dup_string(value);
+		break;
+	case ABI_HIST_PROP_ID:
+		self->item_id = g_value_get_int(value);
+		break;
+	default:
+		G_OBJECT_WARN_INVALID_PROPERTY_ID(object, prop_id, pspec);
+		break;
+	}
+}
+
+static void abi_history_row_class_init(AbiHistoryRowClass *klass)
+{
+	GObjectClass *object_class = G_OBJECT_CLASS(klass);
+	object_class->finalize = abi_history_row_finalize;
+	object_class->get_property = abi_history_row_get_property;
+	object_class->set_property = abi_history_row_set_property;
+	g_object_class_install_property(object_class, ABI_HIST_PROP_VERSION,
+		g_param_spec_string("version", nullptr, nullptr, nullptr,
+			static_cast<GParamFlags>(G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS)));
+	g_object_class_install_property(object_class, ABI_HIST_PROP_STARTED,
+		g_param_spec_string("started", nullptr, nullptr, nullptr,
+			static_cast<GParamFlags>(G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS)));
+	g_object_class_install_property(object_class, ABI_HIST_PROP_COMMENT,
+		g_param_spec_string("comment", nullptr, nullptr, nullptr,
+			static_cast<GParamFlags>(G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS)));
+	g_object_class_install_property(object_class, ABI_HIST_PROP_ID,
+		g_param_spec_int("item-id", nullptr, nullptr, G_MININT, G_MAXINT, 0,
+			static_cast<GParamFlags>(G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS)));
+}
+
+static void abi_history_row_init(AbiHistoryRow *)
+{
+}
+
+static AbiHistoryRow *abi_history_row_new(const char *version, const char *started, const char *comment, int item_id)
+{
+	return ABI_HISTORY_ROW(g_object_new(abi_history_row_get_type(),
+		"version", version ? version : "",
+		"started", started ? started : "",
+		"comment", comment ? comment : "",
+		"item-id", item_id,
+		nullptr));
+}
+
+static void history_column_setup(GtkSignalListItemFactory *, GtkListItem *item, gpointer)
+{
+	GtkWidget *label = gtk_label_new(nullptr);
+	gtk_label_set_xalign(GTK_LABEL(label), 0.0f);
+	gtk_widget_set_margin_start(label, 4);
+	gtk_widget_set_margin_end(label, 4);
+	gtk_list_item_set_child(item, label);
+}
+
+static void history_column_bind(GtkSignalListItemFactory *, GtkListItem *item, gpointer prop)
+{
+	GObject *row = G_OBJECT(gtk_list_item_get_item(item));
+	GtkWidget *label = gtk_list_item_get_child(item);
+	if (!row || !label || !prop)
+		return;
+	gchar *text = nullptr;
+	g_object_get(row, static_cast<const char *>(prop), &text, nullptr);
+	gtk_label_set_text(GTK_LABEL(label), text ? text : "");
+	g_free(text);
+}
+
+static void history_add_column(GtkColumnView *view, const char *title, const char *prop)
+{
+	GtkListItemFactory *factory = gtk_signal_list_item_factory_new();
+	g_signal_connect(factory, "setup", G_CALLBACK(history_column_setup), nullptr);
+	g_signal_connect(factory, "bind", G_CALLBACK(history_column_bind), const_cast<char *>(prop));
+	GtkColumnViewColumn *column = gtk_column_view_column_new(title ? title : "", factory);
+	gtk_column_view_append_column(view, column);
+	g_object_unref(column);
+}
+
+static void s_history_selection_changed(GtkSelectionModel *model, guint, guint, XAP_UnixDialog_History *dlg)
+{
+	if (!dlg || !GTK_IS_SINGLE_SELECTION(model))
+		return;
+	GtkSingleSelection *selection = GTK_SINGLE_SELECTION(model);
+	guint pos = gtk_single_selection_get_selected(selection);
+	if (pos == GTK_INVALID_LIST_POSITION)
+		return;
+	AbiHistoryRow *row = ABI_HISTORY_ROW(gtk_single_selection_get_selected_item(selection));
+	if (!row)
+		return;
+	UT_DEBUGMSG(("Vlaue of id selected %d \n", row->item_id));
+	dlg->setSelectionId(static_cast<UT_uint32>(row->item_id));
+}
+
+#else
 static void s_history_selected(GtkTreeView *treeview,
                             XAP_UnixDialog_History * dlg)
 {
@@ -65,7 +222,6 @@ static void s_history_selected(GtkTreeView *treeview,
     g_value_unset(&value);
 	dlg->setSelectionId(item);
 }
-
 #endif
 XAP_Dialog * XAP_UnixDialog_History::static_constructor(XAP_DialogFactory * pFactory,
 													 XAP_Dialog_Id id)
@@ -127,15 +283,20 @@ GtkWidget * XAP_UnixDialog_History::_constructWindow(void)
 
 	_fillHistoryTree();
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	g_signal_connect(gtk_column_view_get_model(GTK_COLUMN_VIEW(m_wTreeView)),
+			 "selection-changed",
+			 G_CALLBACK(s_history_selection_changed),
+			 static_cast<gpointer>(this));
+#else
 	// set the single selection mode for the TreeView
     gtk_tree_selection_set_mode (gtk_tree_view_get_selection (GTK_TREE_VIEW (m_wTreeView)), GTK_SELECTION_SINGLE);	
-	abi_gtk_scrolled_window_set_child (m_wListWindow, m_wTreeView);
-#if 1
 	g_signal_connect_after(G_OBJECT(m_wTreeView),
 						   "cursor-changed",
 						   G_CALLBACK(s_history_selected),
 						   static_cast<gpointer>(this));
 #endif
+	abi_gtk_scrolled_window_set_child (m_wListWindow, m_wTreeView);
 	abi_gtk_widget_show_all(m_wTreeView);	
 
 	_populateWindowData(builder);
@@ -147,7 +308,33 @@ GtkWidget * XAP_UnixDialog_History::_constructWindow(void)
 
 void XAP_UnixDialog_History::_fillHistoryTree(void)
 {
+#if GTK_CHECK_VERSION(4, 0, 0)
+	GListStore *store = g_list_store_new(abi_history_row_get_type());
+	GtkSingleSelection *selection = gtk_single_selection_new(G_LIST_MODEL(store));
+	gtk_single_selection_set_autoselect(selection, FALSE);
+	gtk_single_selection_set_can_unselect(selection, TRUE);
+	m_wTreeView = gtk_column_view_new(nullptr);
+	gtk_column_view_set_model(GTK_COLUMN_VIEW(m_wTreeView), GTK_SELECTION_MODEL(selection));
+	g_object_unref(selection);
+	gtk_widget_set_hexpand(m_wTreeView, TRUE);
+	gtk_widget_set_vexpand(m_wTreeView, TRUE);
+	gtk_widget_set_visible(m_wTreeView, TRUE);
+	history_add_column(GTK_COLUMN_VIEW(m_wTreeView), getListHeader(0), "version");
+	history_add_column(GTK_COLUMN_VIEW(m_wTreeView), getListHeader(1), "started");
+	history_add_column(GTK_COLUMN_VIEW(m_wTreeView), getListHeader(2), "comment");
 
+	for (UT_uint32 i = 0; i < getListItemCount(); i++)
+	{
+		gchar *itime = g_locale_to_utf8(getListValue(i, 1).c_str(), -1, nullptr, nullptr, nullptr);
+		AbiHistoryRow *row = abi_history_row_new(getListValue(i, 0).c_str(),
+							 itime ? itime : "",
+							 getListValue(i, 2).c_str(),
+							 static_cast<int>(getListItemId(i)));
+		g_list_store_append(store, row);
+		g_object_unref(row);
+		g_free(itime);
+	}
+#else
 	UT_uint32 i;
 	
 	GtkTreeIter iter;
@@ -193,8 +380,7 @@ void XAP_UnixDialog_History::_fillHistoryTree(void)
                                                       "text", 2,
                                                       nullptr);
 	gtk_tree_view_append_column (GTK_TREE_VIEW (m_wTreeView), column2);
-	
- 	
+#endif
 	
 	// now select first item in box
  	gtk_widget_grab_focus (m_wTreeView);

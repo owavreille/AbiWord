@@ -70,15 +70,22 @@ private:
         C_COLUMN_ARRAY_SIZE = 1024
 	};
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
     GtkTreeViewColumn* w_cols[C_COLUMN_ARRAY_SIZE];
+#endif
 
 	GtkWidget *m_wDialog;
 	GtkWidget *m_btClose;
     GtkWidget *m_btExecute;
     GtkWidget *m_btShowAll;
     GtkWidget *m_query;
+#if GTK_CHECK_VERSION(4, 0, 0)
+	GtkWidget*  m_resultsView;
+	GListStore* m_resultsModel;
+#else
 	GtkTreeView*  m_resultsView;
 	GtkTreeStore* m_resultsModel;
+#endif
     GtkWidget *m_status;
 
 };

@@ -56,6 +56,10 @@ private:
 									  GtkTreePath *arg1,
 									  GtkTreeViewColumn *arg2,
 									  AP_UnixDialog_New * me);
+#if GTK_CHECK_VERSION(4, 0, 0)
+	static void s_template_activated(GtkListView * view, guint position,
+									 AP_UnixDialog_New * me);
+#endif
 
 	/* private ... */
 	GtkWidget * m_mainWindow;

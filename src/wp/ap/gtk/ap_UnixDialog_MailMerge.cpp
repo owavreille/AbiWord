@@ -47,6 +47,23 @@
 
 /*****************************************************************/
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+void AP_UnixDialog_MailMerge::s_fields_selected(GtkSelectionModel *, guint, guint,
+												AP_UnixDialog_MailMerge * dlg)
+{
+	gint row = abi_gtk_string_list_view_get_selected(dlg->m_treeview);
+	if (row < 0)
+		return;
+	dlg->fieldClicked(static_cast<UT_uint32>(row));
+}
+
+void AP_UnixDialog_MailMerge::s_fields_activated(GtkListView *, guint position,
+												 AP_UnixDialog_MailMerge * me)
+{
+	me->fieldClicked(position);
+	me->event_AddClicked();
+}
+#else
 static void s_types_clicked(GtkTreeView *treeview,
                             AP_UnixDialog_MailMerge * dlg)
 {
@@ -78,6 +95,7 @@ static void s_types_dblclicked(GtkTreeView *treeview,
 	s_types_clicked (treeview, me);
 	me->event_AddClicked ();
 }
+#endif
 
 /*****************************************************************/
 
@@ -159,8 +177,12 @@ GtkWidget * AP_UnixDialog_MailMerge::_constructWindow(void)
 	m_entry = GTK_WIDGET(gtk_builder_get_object(builder, "edFieldName"));
 	m_treeview = GTK_WIDGET(gtk_builder_get_object(builder, "tvAvailableFields"));
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	m_treeview = abi_gtk_string_list_view_take(m_treeview);
+#else
 	// set the single selection mode for the TreeView
-    gtk_tree_selection_set_mode (gtk_tree_view_get_selection (GTK_TREE_VIEW (m_treeview)), GTK_SELECTION_SINGLE);	
+    gtk_tree_selection_set_mode (gtk_tree_view_get_selection (GTK_TREE_VIEW (m_treeview)), GTK_SELECTION_SINGLE);
+#endif
 
 	// set the dialog title
 	std::string s;
@@ -178,6 +200,16 @@ GtkWidget * AP_UnixDialog_MailMerge::_constructWindow(void)
 	localizeButtonUnderline(GTK_WIDGET(gtk_builder_get_object(builder, "btInsert")), pSS, AP_STRING_ID_DLG_InsertButton);
 
 	connectBasicSignals();
+#if GTK_CHECK_VERSION(4, 0, 0)
+	g_signal_connect(G_OBJECT(abi_gtk_string_list_view_selection(m_treeview)),
+					 "selection-changed",
+					 G_CALLBACK(s_fields_selected),
+					 static_cast<gpointer>(this));
+	g_signal_connect(G_OBJECT(m_treeview),
+					 "activate",
+					 G_CALLBACK(s_fields_activated),
+					 static_cast<gpointer>(this));
+#else
 	g_signal_connect_after(G_OBJECT(m_treeview),
 						   "cursor-changed",
 						   G_CALLBACK(s_types_clicked),
@@ -186,6 +218,7 @@ GtkWidget * AP_UnixDialog_MailMerge::_constructWindow(void)
 						   "row-activated",
 						   G_CALLBACK(s_types_dblclicked),
 						   static_cast<gpointer>(this));
+#endif
 
 	abi_gtk_dialog_connect_response(m_windowMain, 
 					 G_CALLBACK(s_response_triggered), this);
@@ -207,7 +240,13 @@ void AP_UnixDialog_MailMerge::setFieldList()
 		return;
 
 	UT_uint32 i;
-	
+
+#if GTK_CHECK_VERSION(4, 0, 0)
+	abi_gtk_string_list_view_clear(m_treeview);
+	for (i = 0; i < m_vecFields.size(); i++)
+		abi_gtk_string_list_view_append(m_treeview, m_vecFields[i].c_str());
+	gtk_widget_grab_focus (m_treeview);
+#else
 	GtkTreeIter iter;
 	
 	GtkTreeViewColumn * column;
@@ -236,6 +275,7 @@ void AP_UnixDialog_MailMerge::setFieldList()
 	
 	// now select first item in box
  	gtk_widget_grab_focus (m_treeview);
+#endif
 }
 
 void AP_UnixDialog_MailMerge::fieldClicked(UT_uint32 index)

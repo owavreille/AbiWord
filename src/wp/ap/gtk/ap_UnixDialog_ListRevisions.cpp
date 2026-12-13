@@ -38,6 +38,201 @@
 #include "ap_Dialog_ListRevisions.h"
 #include "ap_UnixDialog_ListRevisions.h"
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+
+enum {
+	ABI_REV_PROP_0 = 0,
+	ABI_REV_PROP_COMMENT,
+	ABI_REV_PROP_DATE,
+	ABI_REV_PROP_REVID,
+	ABI_REV_PROP_TIMET
+};
+
+struct _AbiRevisionRow {
+	GObject parent_instance;
+	char *comment;
+	char *date;
+	guint revid;
+	gint64 timet;
+};
+
+G_DECLARE_FINAL_TYPE(AbiRevisionRow, abi_revision_row, ABI, REVISION_ROW, GObject)
+G_DEFINE_TYPE(AbiRevisionRow, abi_revision_row, G_TYPE_OBJECT)
+
+static void abi_revision_row_finalize(GObject *object)
+{
+	AbiRevisionRow *self = ABI_REVISION_ROW(object);
+	g_free(self->comment);
+	g_free(self->date);
+	G_OBJECT_CLASS(abi_revision_row_parent_class)->finalize(object);
+}
+
+static void abi_revision_row_get_property(GObject *object, guint prop_id, GValue *value, GParamSpec *pspec)
+{
+	AbiRevisionRow *self = ABI_REVISION_ROW(object);
+	switch (prop_id) {
+	case ABI_REV_PROP_COMMENT:
+		g_value_set_string(value, self->comment);
+		break;
+	case ABI_REV_PROP_DATE:
+		g_value_set_string(value, self->date);
+		break;
+	case ABI_REV_PROP_REVID:
+		g_value_set_uint(value, self->revid);
+		break;
+	case ABI_REV_PROP_TIMET:
+		g_value_set_int64(value, self->timet);
+		break;
+	default:
+		G_OBJECT_WARN_INVALID_PROPERTY_ID(object, prop_id, pspec);
+		break;
+	}
+}
+
+static void abi_revision_row_set_property(GObject *object, guint prop_id, const GValue *value, GParamSpec *pspec)
+{
+	AbiRevisionRow *self = ABI_REVISION_ROW(object);
+	switch (prop_id) {
+	case ABI_REV_PROP_COMMENT:
+		g_free(self->comment);
+		self->comment = g_value_dup_string(value);
+		break;
+	case ABI_REV_PROP_DATE:
+		g_free(self->date);
+		self->date = g_value_dup_string(value);
+		break;
+	case ABI_REV_PROP_REVID:
+		self->revid = g_value_get_uint(value);
+		break;
+	case ABI_REV_PROP_TIMET:
+		self->timet = g_value_get_int64(value);
+		break;
+	default:
+		G_OBJECT_WARN_INVALID_PROPERTY_ID(object, prop_id, pspec);
+		break;
+	}
+}
+
+static void abi_revision_row_class_init(AbiRevisionRowClass *klass)
+{
+	GObjectClass *object_class = G_OBJECT_CLASS(klass);
+	object_class->finalize = abi_revision_row_finalize;
+	object_class->get_property = abi_revision_row_get_property;
+	object_class->set_property = abi_revision_row_set_property;
+	g_object_class_install_property(object_class, ABI_REV_PROP_COMMENT,
+		g_param_spec_string("comment", nullptr, nullptr, nullptr,
+			static_cast<GParamFlags>(G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS)));
+	g_object_class_install_property(object_class, ABI_REV_PROP_DATE,
+		g_param_spec_string("date", nullptr, nullptr, nullptr,
+			static_cast<GParamFlags>(G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS)));
+	g_object_class_install_property(object_class, ABI_REV_PROP_REVID,
+		g_param_spec_uint("revid", nullptr, nullptr, 0, G_MAXUINT, 0,
+			static_cast<GParamFlags>(G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS)));
+	g_object_class_install_property(object_class, ABI_REV_PROP_TIMET,
+		g_param_spec_int64("timet", nullptr, nullptr, G_MININT64, G_MAXINT64, 0,
+			static_cast<GParamFlags>(G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS)));
+}
+
+static void abi_revision_row_init(AbiRevisionRow *)
+{
+}
+
+static AbiRevisionRow *abi_revision_row_new(const char *comment, const char *date, guint revid, gint64 timet)
+{
+	return ABI_REVISION_ROW(g_object_new(abi_revision_row_get_type(),
+		"comment", comment ? comment : "",
+		"date", date ? date : "",
+		"revid", revid,
+		"timet", timet,
+		nullptr));
+}
+
+static void revision_column_setup(GtkSignalListItemFactory *, GtkListItem *item, gpointer)
+{
+	GtkWidget *label = gtk_label_new(nullptr);
+	gtk_label_set_xalign(GTK_LABEL(label), 0.0f);
+	gtk_widget_set_margin_start(label, 4);
+	gtk_widget_set_margin_end(label, 4);
+	gtk_list_item_set_child(item, label);
+}
+
+static void revision_bind_string(GtkSignalListItemFactory *, GtkListItem *item, gpointer prop)
+{
+	GObject *row = G_OBJECT(gtk_list_item_get_item(item));
+	GtkWidget *label = gtk_list_item_get_child(item);
+	if (!row || !label || !prop)
+		return;
+	gchar *text = nullptr;
+	g_object_get(row, static_cast<const char *>(prop), &text, nullptr);
+	gtk_label_set_text(GTK_LABEL(label), text ? text : "");
+	g_free(text);
+}
+
+static void revision_bind_uint(GtkSignalListItemFactory *, GtkListItem *item, gpointer prop)
+{
+	GObject *row = G_OBJECT(gtk_list_item_get_item(item));
+	GtkWidget *label = gtk_list_item_get_child(item);
+	if (!row || !label || !prop)
+		return;
+	guint value = 0;
+	g_object_get(row, static_cast<const char *>(prop), &value, nullptr);
+	char buf[32];
+	g_snprintf(buf, sizeof(buf), "%u", value);
+	gtk_label_set_text(GTK_LABEL(label), buf);
+}
+
+static GtkSorter *revision_string_sorter(const char *prop)
+{
+	GtkStringSorter *sorter = gtk_string_sorter_new(gtk_property_expression_new(abi_revision_row_get_type(), nullptr, prop));
+	gtk_string_sorter_set_ignore_case(sorter, FALSE);
+	return GTK_SORTER(sorter);
+}
+
+static GtkSorter *revision_numeric_sorter(const char *prop)
+{
+	return GTK_SORTER(gtk_numeric_sorter_new(gtk_property_expression_new(abi_revision_row_get_type(), nullptr, prop)));
+}
+
+static GtkColumnViewColumn *revision_add_column(GtkColumnView *view, const char *title, GCallback bind, const char *prop, GtkSorter *sorter)
+{
+	GtkListItemFactory *factory = gtk_signal_list_item_factory_new();
+	g_signal_connect(factory, "setup", G_CALLBACK(revision_column_setup), nullptr);
+	g_signal_connect(factory, "bind", bind, const_cast<char *>(prop));
+	GtkColumnViewColumn *column = gtk_column_view_column_new(title ? title : "", factory);
+	if (sorter) {
+		gtk_column_view_column_set_sorter(column, sorter);
+		g_object_unref(sorter);
+	}
+	gtk_column_view_append_column(view, column);
+	return column;
+}
+
+void AP_UnixDialog_ListRevisions::selection_changed_cb(GtkSelectionModel *model, guint, guint, AP_UnixDialog_ListRevisions *me)
+{
+	if (!me || !GTK_IS_SINGLE_SELECTION(model))
+		return;
+	GtkSingleSelection *selection = GTK_SINGLE_SELECTION(model);
+	guint pos = gtk_single_selection_get_selected(selection);
+	if (pos == GTK_INVALID_LIST_POSITION)
+		return;
+	AbiRevisionRow *row = ABI_REVISION_ROW(gtk_single_selection_get_selected_item(selection));
+	if (!row)
+		return;
+	me->m_iId = row->revid;
+	UT_DEBUGMSG(("DOM: select row: %d\n", me->m_iId));
+}
+
+void AP_UnixDialog_ListRevisions::row_activated_cb(GtkColumnView *view, guint position, AP_UnixDialog_ListRevisions *me)
+{
+	UT_DEBUGMSG(("row_activated\n"));
+	GtkSelectionModel *model = gtk_column_view_get_model(view);
+	if (GTK_IS_SINGLE_SELECTION(model))
+		gtk_single_selection_set_selected(GTK_SINGLE_SELECTION(model), position);
+	selection_changed_cb(model, position, 1, me);
+	abi_gtk_dialog_response(me->m_mainWindow, BUTTON_OK);
+}
+
+#else
 
 void 
 AP_UnixDialog_ListRevisions::select_row_cb(GtkTreeSelection * select, 
@@ -62,6 +257,8 @@ AP_UnixDialog_ListRevisions::row_activated_cb(GtkTreeView *,
 	abi_gtk_dialog_response(me->m_mainWindow, BUTTON_OK);
 }
 
+#endif
+
 
 /*****************************************************************/
 
@@ -76,7 +273,9 @@ AP_UnixDialog_ListRevisions::AP_UnixDialog_ListRevisions(XAP_DialogFactory * pDl
 							 XAP_Dialog_Id id)
   : AP_Dialog_ListRevisions(pDlgFactory,id)
   , m_mainWindow(nullptr)
+#if !GTK_CHECK_VERSION(4, 0, 0)
   , m_treeModel(nullptr)
+#endif
 {
 }
 
@@ -112,6 +311,7 @@ void AP_UnixDialog_ListRevisions::event_OK ()
   m_answer = AP_Dialog_ListRevisions::a_OK ;
 }
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
 void AP_UnixDialog_ListRevisions::select_Row (GtkTreeIter iter)
 {
     guint t = 0;
@@ -119,6 +319,7 @@ void AP_UnixDialog_ListRevisions::select_Row (GtkTreeIter iter)
     m_iId = t;
     UT_DEBUGMSG(("DOM: select row: %d\n", m_iId));  
 }
+#endif
 
 void AP_UnixDialog_ListRevisions::unselect_Row()
 {
@@ -179,6 +380,52 @@ void AP_UnixDialog_ListRevisions::constructWindowContents ( GtkWidget * vbDialog
   abi_gtk_box_append (GTK_BOX (vbContent), swExistingRevisions, TRUE, TRUE);
   gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (swExistingRevisions), GTK_POLICY_AUTOMATIC, GTK_POLICY_AUTOMATIC);
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+  GListStore *store = g_list_store_new(abi_revision_row_get_type());
+  GtkSortListModel *sort = gtk_sort_list_model_new(G_LIST_MODEL(g_object_ref(store)), nullptr);
+  g_object_unref(store);
+  GtkSingleSelection *selection = gtk_single_selection_new(G_LIST_MODEL(sort));
+  gtk_single_selection_set_autoselect(selection, FALSE);
+  gtk_single_selection_set_can_unselect(selection, TRUE);
+  clExistingRevisions = gtk_column_view_new(nullptr);
+  gtk_column_view_set_model(GTK_COLUMN_VIEW(clExistingRevisions), GTK_SELECTION_MODEL(selection));
+  g_object_unref(selection);
+  gtk_widget_set_hexpand(clExistingRevisions, TRUE);
+  gtk_widget_set_vexpand(clExistingRevisions, TRUE);
+  gtk_widget_set_visible(clExistingRevisions, TRUE);
+  abi_gtk_scrolled_window_set_child (swExistingRevisions, clExistingRevisions);
+
+  g_object_unref(revision_add_column(GTK_COLUMN_VIEW(clExistingRevisions), getColumn3Label(),
+				     G_CALLBACK(revision_bind_string), "comment", revision_string_sorter("comment")));
+  GtkColumnViewColumn *date_column = revision_add_column(GTK_COLUMN_VIEW(clExistingRevisions), getColumn2Label(),
+							 G_CALLBACK(revision_bind_string), "date", revision_numeric_sorter("timet"));
+  g_object_unref(revision_add_column(GTK_COLUMN_VIEW(clExistingRevisions), getColumn1Label(),
+				     G_CALLBACK(revision_bind_uint), "revid", revision_numeric_sorter("revid")));
+  gtk_sort_list_model_set_sorter(sort, gtk_column_view_get_sorter(GTK_COLUMN_VIEW(clExistingRevisions)));
+
+  UT_uint32 itemCnt = getItemCount () ;
+  UT_DEBUGMSG(("DOM: %d items\n", itemCnt));
+  for ( UT_uint32 i = 0; i < itemCnt; i++ )
+  {
+    char buf [ 35 ] ;
+    g_snprintf(buf, 35, "%d", getNthItemId(i));
+    gchar * txt = getNthItemText(i, true);
+    gchar * itemtime = g_locale_to_utf8(getNthItemTime(i), -1, nullptr, nullptr, nullptr);
+    AbiRevisionRow *row = abi_revision_row_new(txt, itemtime ? itemtime : "", getNthItemId(i),
+					       static_cast<gint64>(getNthItemTimeT(i)));
+    g_list_store_append(store, row);
+    g_object_unref(row);
+    UT_DEBUGMSG(("appending revision %s : %s, %s\n", itemtime, buf, txt));
+    g_free(itemtime);
+    FREEP(txt);
+  }
+
+  gtk_column_view_sort_by_column(GTK_COLUMN_VIEW(clExistingRevisions), date_column, GTK_SORT_DESCENDING);
+  g_object_unref(date_column);
+
+  g_signal_connect(selection, "selection-changed", G_CALLBACK(selection_changed_cb), this);
+  g_signal_connect(clExistingRevisions, "activate", G_CALLBACK(row_activated_cb), static_cast<gpointer>(this));
+#else
   m_treeModel = gtk_list_store_new(4, G_TYPE_UINT, G_TYPE_STRING,
                                    G_TYPE_STRING, G_TYPE_LONG );
 
@@ -265,4 +512,5 @@ void AP_UnixDialog_ListRevisions::constructWindowContents ( GtkWidget * vbDialog
 
   gtk_tree_sortable_set_sort_column_id( GTK_TREE_SORTABLE(m_treeModel),
                                         3, GTK_SORT_DESCENDING );
+#endif
 }

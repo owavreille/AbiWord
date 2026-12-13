@@ -42,13 +42,15 @@ public:
     void onExecuteClicked();
     void onShowAllClicked();
     void onDelClicked();
+    void onImportRDFXML();
+    void onExportRDFXML();
+    void onCursorChanged();
+#if !GTK_CHECK_VERSION(4, 0, 0)
     void onCellEdited( GtkCellRendererText *cell,
                        gchar *path_string,
                        gchar *new_text,
                        int cidx );
-    void onImportRDFXML();
-    void onExportRDFXML();
-    void onCursorChanged();
+#endif
 
 	const GtkWidget *getWindow (void) { return m_wDialog; }
 
@@ -77,13 +79,20 @@ private:
 	C_COLUMN_COUNT
     };
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
     GtkTreeViewColumn* w_cols[C_COLUMN_COUNT];
+#endif
 
 	GtkWidget *m_wDialog;
 	GtkWidget *m_btClose;
     GtkWidget *m_btShowAll;
+#if GTK_CHECK_VERSION(4, 0, 0)
+	GtkWidget*  m_resultsView;
+	GListStore* m_resultsModel;
+#else
 	GtkTreeView*  m_resultsView;
 	GtkTreeStore* m_resultsModel;
+#endif
     GtkWidget *m_status;
     GSimpleAction *m_anewtriple;
     GSimpleAction *m_acopytriple;
@@ -93,7 +102,9 @@ private:
     GtkWidget *m_selectedxmlid;
     GtkWidget   *m_restrictxmlidhidew;
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
     GtkTreeIter getGIter( PD_RDFStatement st );
     PD_RDFStatement GIterToStatement( GtkTreeIter* giter );
+#endif
 
 };

@@ -61,7 +61,9 @@ public:
 	virtual void event_DeleteClicked(void);
 	virtual void event_NewClicked(void);
 	virtual void event_ModifyClicked(void);
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	virtual void event_SelectionChanged(GtkTreeSelection * selection);
+#endif
 	virtual void event_ListClicked(const char * which);
 	virtual void			event_WindowDelete(void);
 	void new_styleName(void);
@@ -129,14 +131,20 @@ protected:
 	GtkWidget * m_wCharPreviewArea;
 	GtkWidget * m_wGnomeButtons;
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	GListStore * m_listStyles;
+#else
 	GtkListStore * m_listStyles;
+#endif
 	GtkWidget * m_tvStyles;
 	GtkWidget * m_rbList1;
 	GtkWidget * m_rbList2;
 	GtkWidget * m_rbList3;
 	GtkWidget * m_lbAttributes;
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	GtkTreePath * m_selectedStyle;
+#endif
 	StyleType m_whichType;
 
 //////////////////////////////////////////////////////////////////////////
@@ -179,6 +187,9 @@ protected:
 	gchar    m_followedbyName[40];
 	gchar    m_styleType[40];
 private:
+#if GTK_CHECK_VERSION(4, 0, 0)
+	static void s_selection_changed(GtkSelectionModel * model, guint position, guint n_items, AP_UnixDialog_Styles * me);
+#endif
 	bool m_bIsNew;
 	bool m_bBlockModifySignal;
 	std::string m_sNewStyleName;

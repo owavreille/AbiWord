@@ -34,6 +34,150 @@ enum: uint8_t
 	HANDLER_COLUMN
 };
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+
+typedef struct _AbiAccountRow AbiAccountRow;
+typedef struct _AbiAccountRowClass AbiAccountRowClass;
+
+struct _AbiAccountRow {
+	GObject parent_instance;
+	gboolean online;
+	char *description;
+	char *type;
+	AccountHandler *handler;
+};
+
+struct _AbiAccountRowClass {
+	GObjectClass parent_class;
+};
+
+static void abi_account_row_init(AbiAccountRow *self);
+static void abi_account_row_class_init(AbiAccountRowClass *klass);
+
+G_DEFINE_TYPE(AbiAccountRow, abi_account_row, G_TYPE_OBJECT)
+
+#define ABI_ACCOUNT_ROW(obj) (G_TYPE_CHECK_INSTANCE_CAST((obj), abi_account_row_get_type(), AbiAccountRow))
+
+static void abi_account_row_finalize(GObject *object)
+{
+	AbiAccountRow *self = ABI_ACCOUNT_ROW(object);
+	g_free(self->description);
+	g_free(self->type);
+	G_OBJECT_CLASS(abi_account_row_parent_class)->finalize(object);
+}
+
+static void abi_account_row_class_init(AbiAccountRowClass *klass)
+{
+	G_OBJECT_CLASS(klass)->finalize = abi_account_row_finalize;
+}
+
+static void abi_account_row_init(AbiAccountRow *self)
+{
+	self->online = FALSE;
+	self->description = nullptr;
+	self->type = nullptr;
+	self->handler = nullptr;
+}
+
+static AbiAccountRow *abi_account_row_new(gboolean online, const char *description, const char *type, AccountHandler *handler)
+{
+	AbiAccountRow *self = ABI_ACCOUNT_ROW(g_object_new(abi_account_row_get_type(), nullptr));
+	self->online = online;
+	self->description = g_strdup(description ? description : "");
+	self->type = g_strdup(type ? type : "");
+	self->handler = handler;
+	return self;
+}
+
+static GtkWidget *abi_account_column_take(GtkWidget *tree_view, GtkSelectionModel *selection)
+{
+	GtkWidget *view = gtk_column_view_new(selection);
+	gtk_widget_set_hexpand(view, TRUE);
+	gtk_widget_set_vexpand(view, TRUE);
+	gtk_widget_set_visible(view, TRUE);
+	gtk_column_view_set_show_column_separators(GTK_COLUMN_VIEW(view), TRUE);
+	GtkWidget *parent = gtk_widget_get_parent(tree_view);
+	if (parent && GTK_IS_SCROLLED_WINDOW(parent))
+		gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(parent), view);
+	else if (parent && GTK_IS_BOX(parent)) {
+		GtkWidget *previous = gtk_widget_get_prev_sibling(tree_view);
+		gtk_box_remove(GTK_BOX(parent), tree_view);
+		if (previous)
+			gtk_box_insert_child_after(GTK_BOX(parent), view, previous);
+		else
+			gtk_box_prepend(GTK_BOX(parent), view);
+	}
+	return view;
+}
+
+static void abi_account_toggled(GtkCheckButton *button, gpointer data)
+{
+	auto *dlg = static_cast<AP_UnixDialog_CollaborationAccounts *>(data);
+	AbiAccountRow *row = ABI_ACCOUNT_ROW(g_object_get_data(G_OBJECT(button), "abi-row"));
+	if (!row || !row->handler)
+		return;
+	const bool online = row->online;
+	g_signal_handlers_block_by_func(button, (gpointer)abi_account_toggled, data);
+	gtk_check_button_set_active(button, online);
+	g_signal_handlers_unblock_by_func(button, (gpointer)abi_account_toggled, data);
+	dlg->eventOnline(row->handler, !online);
+}
+
+static void abi_account_toggle_setup(GtkSignalListItemFactory *, GtkListItem *item, gpointer data)
+{
+	GtkWidget *check = gtk_check_button_new();
+	gtk_widget_set_halign(check, GTK_ALIGN_START);
+	g_signal_connect(check, "toggled", G_CALLBACK(abi_account_toggled), data);
+	gtk_list_item_set_child(item, check);
+}
+
+static void abi_account_toggle_bind(GtkSignalListItemFactory *, GtkListItem *item, gpointer data)
+{
+	AbiAccountRow *row = ABI_ACCOUNT_ROW(gtk_list_item_get_item(item));
+	GtkCheckButton *check = GTK_CHECK_BUTTON(gtk_list_item_get_child(item));
+	if (!row || !check)
+		return;
+	g_object_set_data(G_OBJECT(check), "abi-row", row);
+	g_signal_handlers_block_by_func(check, (gpointer)abi_account_toggled, data);
+	gtk_check_button_set_active(check, row->online);
+	g_signal_handlers_unblock_by_func(check, (gpointer)abi_account_toggled, data);
+}
+
+static void abi_account_toggle_unbind(GtkSignalListItemFactory *, GtkListItem *item, gpointer)
+{
+	GtkWidget *check = gtk_list_item_get_child(item);
+	if (check)
+		g_object_set_data(G_OBJECT(check), "abi-row", nullptr);
+}
+
+static void abi_account_text_setup(GtkSignalListItemFactory *, GtkListItem *item, gpointer)
+{
+	GtkWidget *label = gtk_label_new(nullptr);
+	gtk_label_set_xalign(GTK_LABEL(label), 0.0f);
+	gtk_widget_set_margin_start(label, 6);
+	gtk_widget_set_margin_end(label, 6);
+	gtk_list_item_set_child(item, label);
+}
+
+static void abi_account_text_bind(GtkSignalListItemFactory *, GtkListItem *item, gpointer data)
+{
+	const int col = GPOINTER_TO_INT(data);
+	AbiAccountRow *row = ABI_ACCOUNT_ROW(gtk_list_item_get_item(item));
+	GtkWidget *label = gtk_list_item_get_child(item);
+	if (!row || !label)
+		return;
+	const char *text = col == TYPE_COLUMN ? row->type : row->description;
+	gtk_label_set_text(GTK_LABEL(label), text ? text : "");
+}
+
+static void abi_account_selection_changed(GtkSelectionModel *, guint, guint, gpointer data)
+{
+	auto *dlg = static_cast<AP_UnixDialog_CollaborationAccounts *>(data);
+	dlg->eventSelectAccount();
+}
+
+#endif
+
 static void s_add_clicked(GtkWidget * /*wid*/, AP_UnixDialog_CollaborationAccounts * dlg)
 {
 	dlg->eventAdd();
@@ -49,11 +193,14 @@ static void s_delete_clicked(GtkWidget * /*wid*/, AP_UnixDialog_CollaborationAcc
 	dlg->eventDelete();
 }
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
 static void s_account_selected(GtkWidget * /*wid*/, AP_UnixDialog_CollaborationAccounts * dlg)
 {
 	dlg->eventSelectAccount();
 }
+#endif
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
 static void s_online_toggled (GtkCellRendererToggle * /*cell*/,
 	      gchar                 *path_str,
 	      gpointer               data)
@@ -87,6 +234,7 @@ static void s_online_toggled (GtkCellRendererToggle * /*cell*/,
 	// clean up
 	gtk_tree_path_free (path);
 }
+#endif
 
 XAP_Dialog * AP_UnixDialog_CollaborationAccounts::static_constructor(XAP_DialogFactory * pFactory, XAP_Dialog_Id id)
 {
@@ -100,8 +248,10 @@ AP_UnixDialog_CollaborationAccounts::AP_UnixDialog_CollaborationAccounts(XAP_Dia
 	m_wAdd(NULL),
 	m_wProperties(NULL),
 	m_wDelete(NULL),
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	m_wRenderer(NULL),
 	m_wToggleRenderer(NULL),
+#endif
 	m_wModel(NULL),
 	m_wAccountsTree(NULL)
 {
@@ -171,10 +321,12 @@ GtkWidget * AP_UnixDialog_CollaborationAccounts::_constructWindow(void)
 							static_cast<gpointer>(this));	
 
 							
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	g_signal_connect(G_OBJECT(m_wAccountsTree),
 							"cursor-changed",
 							G_CALLBACK(s_account_selected),
 							static_cast<gpointer>(this));
+#endif
 
 	g_object_unref (G_OBJECT(builder));
 	
@@ -183,6 +335,43 @@ GtkWidget * AP_UnixDialog_CollaborationAccounts::_constructWindow(void)
 
 void AP_UnixDialog_CollaborationAccounts::_populateWindowData()
 {
+#if GTK_CHECK_VERSION(4, 0, 0)
+	GtkSingleSelection *selection = gtk_single_selection_new(nullptr);
+	gtk_single_selection_set_autoselect(selection, TRUE);
+	gtk_single_selection_set_can_unselect(selection, FALSE);
+	m_wAccountsTree = abi_account_column_take(m_wAccountsTree, GTK_SELECTION_MODEL(selection));
+
+	GtkListItemFactory *toggle_factory = gtk_signal_list_item_factory_new();
+	g_signal_connect(toggle_factory, "setup", G_CALLBACK(abi_account_toggle_setup), this);
+	g_signal_connect(toggle_factory, "bind", G_CALLBACK(abi_account_toggle_bind), this);
+	g_signal_connect(toggle_factory, "unbind", G_CALLBACK(abi_account_toggle_unbind), nullptr);
+	GtkColumnViewColumn *online = gtk_column_view_column_new("Online", toggle_factory);
+	gtk_column_view_append_column(GTK_COLUMN_VIEW(m_wAccountsTree), online);
+	g_object_unref(online);
+
+	GtkListItemFactory *desc_factory = gtk_signal_list_item_factory_new();
+	g_signal_connect(desc_factory, "setup", G_CALLBACK(abi_account_text_setup), nullptr);
+	g_signal_connect(desc_factory, "bind", G_CALLBACK(abi_account_text_bind), GINT_TO_POINTER(DESC_COLUMN));
+	GtkColumnViewColumn *account = gtk_column_view_column_new("Account", desc_factory);
+	gtk_column_view_column_set_resizable(account, TRUE);
+	gtk_column_view_column_set_expand(account, TRUE);
+	gtk_column_view_append_column(GTK_COLUMN_VIEW(m_wAccountsTree), account);
+	g_object_unref(account);
+
+	GtkListItemFactory *type_factory = gtk_signal_list_item_factory_new();
+	g_signal_connect(type_factory, "setup", G_CALLBACK(abi_account_text_setup), nullptr);
+	g_signal_connect(type_factory, "bind", G_CALLBACK(abi_account_text_bind), GINT_TO_POINTER(TYPE_COLUMN));
+	GtkColumnViewColumn *type = gtk_column_view_column_new("Type", type_factory);
+	gtk_column_view_column_set_resizable(type, TRUE);
+	gtk_column_view_column_set_expand(type, TRUE);
+	gtk_column_view_append_column(GTK_COLUMN_VIEW(m_wAccountsTree), type);
+	g_object_unref(type);
+
+	g_signal_connect(gtk_column_view_get_model(GTK_COLUMN_VIEW(m_wAccountsTree)),
+		"selection-changed", G_CALLBACK(abi_account_selection_changed), static_cast<gpointer>(this));
+	_setModel(_constructModel());
+	return;
+#else
 	GtkTreeSelection *sel;
 	_setModel(_constructModel());
 	
@@ -208,8 +397,39 @@ void AP_UnixDialog_CollaborationAccounts::_populateWindowData()
 	
 	gtk_tree_view_expand_all (GTK_TREE_VIEW (m_wAccountsTree));
 	abi_gtk_widget_show_all(m_wAccountsTree);
+#endif
 }
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+GListStore* AP_UnixDialog_CollaborationAccounts::_constructModel()
+{
+	GListStore *model = g_list_store_new(abi_account_row_get_type());
+	AbiCollabSessionManager* pManager = AbiCollabSessionManager::getManager();
+	for (UT_uint32 i = 0; i < pManager->getAccounts().size(); i++)
+	{
+		AccountHandler* pHandler = pManager->getAccounts()[i];
+		if (!pHandler)
+			continue;
+		AbiAccountRow *row = abi_account_row_new(pHandler->isOnline(),
+			pHandler->getDescription().utf8_str(),
+			pHandler->getDisplayType().utf8_str(),
+			pHandler);
+		g_list_store_append(model, row);
+		g_object_unref(row);
+	}
+	return model;
+}
+
+void AP_UnixDialog_CollaborationAccounts::_setModel(GListStore* model)
+{
+	GtkSingleSelection *selection = GTK_SINGLE_SELECTION(gtk_column_view_get_model(GTK_COLUMN_VIEW(m_wAccountsTree)));
+	gtk_single_selection_set_model(selection, G_LIST_MODEL(model));
+	g_clear_object(&m_wModel);
+	m_wModel = model;
+	abi_gtk_widget_show_all(m_wAccountsTree);
+	eventSelectAccount();
+}
+#else
 GtkListStore* AP_UnixDialog_CollaborationAccounts::_constructModel()
 {
 	GtkTreeIter iter;
@@ -250,9 +470,25 @@ void AP_UnixDialog_CollaborationAccounts::_setModel(GtkListStore* model)
 	abi_gtk_widget_show_all(m_wAccountsTree);
 	eventSelectAccount();
 }
+#endif
 
 AccountHandler* AP_UnixDialog_CollaborationAccounts::_getSelectedAccountHandler()
 {
+#if GTK_CHECK_VERSION(4, 0, 0)
+	if (!m_wAccountsTree)
+		return nullptr;
+	GtkSingleSelection *selection = GTK_SINGLE_SELECTION(gtk_column_view_get_model(GTK_COLUMN_VIEW(m_wAccountsTree)));
+	if (!selection)
+		return nullptr;
+	const guint pos = gtk_single_selection_get_selected(selection);
+	if (pos == GTK_INVALID_LIST_POSITION)
+		return nullptr;
+	AbiAccountRow *row = ABI_ACCOUNT_ROW(g_list_model_get_item(G_LIST_MODEL(selection), pos));
+	AccountHandler *handler = row ? row->handler : nullptr;
+	if (row)
+		g_object_unref(row);
+	return handler;
+#else
 	GtkTreeIter iter;
 	GtkTreeSelection* selection = gtk_tree_view_get_selection(GTK_TREE_VIEW(m_wAccountsTree));
 
@@ -266,6 +502,7 @@ AccountHandler* AP_UnixDialog_CollaborationAccounts::_getSelectedAccountHandler(
 						-1);
 
 	return reinterpret_cast<AccountHandler*>(ptr_data);
+#endif
 }
 
 void AP_UnixDialog_CollaborationAccounts::eventAdd()

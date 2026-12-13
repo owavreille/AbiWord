@@ -557,6 +557,7 @@ public:									// we create...
 	gulong				m_handlerId;
 };
 
+#ifdef HAVE_GOFFICE
 static void
 s_fore_color_changed (GOComboColor 	* /*cc*/, 
 					  GOColor 		 color,
@@ -599,6 +600,202 @@ s_back_color_changed (GOComboColor 	* /*cc*/,
 
 	wd->m_pUnixToolbar->toolbarEvent(wd, str.ucs4_str().ucs4_str(), str.size());
 }
+#endif
+
+#if GTK_CHECK_VERSION(4, 0, 0)
+/* Palette des 40 couleurs standard de GOffice (8 colonnes), sans le canal alpha. */
+static const guint s_abi_palette[] = {
+	0x000000, 0x993300, 0x333300, 0x003300, 0x003366, 0x000080, 0x333399, 0x333333,
+	0x800000, 0xff6600, 0x808000, 0x008000, 0x008080, 0x0000ff, 0x666699, 0x808080,
+	0xff0000, 0xff9900, 0x99cc00, 0x339966, 0x33cccc, 0x3366ff, 0x800080, 0x969696,
+	0xff00ff, 0xffcc00, 0xffff00, 0x00ff00, 0x00ffff, 0x00ccff, 0x993366, 0xc0c0c0,
+	0xff99cc, 0xffcc99, 0xffff99, 0xccffcc, 0xccffff, 0x99ccff, 0xcc99ff, 0xffffff
+};
+
+struct AbiColorCombo {
+	GtkWidget *button;
+	GtkWidget *indicator;
+	_wd *wd;
+	gboolean is_back;
+};
+
+static void s_paint_swatch(GtkDrawingArea *area, cairo_t *cr, int width, int height, gpointer)
+{
+	if (g_object_get_data(G_OBJECT(area), "abi-clear")) {
+		cairo_set_source_rgb(cr, 0.92, 0.92, 0.92);
+		cairo_rectangle(cr, 0, 0, width, height);
+		cairo_fill(cr);
+		cairo_set_source_rgb(cr, 0.55, 0.55, 0.55);
+		cairo_set_line_width(cr, 1.0);
+		cairo_move_to(cr, 1, height - 1);
+		cairo_line_to(cr, width - 1, 1);
+		cairo_stroke(cr);
+		return;
+	}
+	guint rgb = GPOINTER_TO_UINT(g_object_get_data(G_OBJECT(area), "abi-rgb"));
+	cairo_set_source_rgb(cr,
+		((rgb >> 16) & 0xff) / 255.0,
+		((rgb >> 8) & 0xff) / 255.0,
+		(rgb & 0xff) / 255.0);
+	cairo_rectangle(cr, 0, 0, width, height);
+	cairo_fill(cr);
+	cairo_set_source_rgba(cr, 0, 0, 0, 0.35);
+	cairo_set_line_width(cr, 1.0);
+	cairo_rectangle(cr, 0.5, 0.5, width - 1, height - 1);
+	cairo_stroke(cr);
+}
+
+static void abi_color_combo_apply(AbiColorCombo *cc, guint rgb, gboolean is_default)
+{
+	if (!cc || !cc->wd || !cc->wd->m_pUnixToolbar)
+		return;
+	if (cc->indicator) {
+		if (is_default && cc->is_back)
+			g_object_set_data(G_OBJECT(cc->indicator), "abi-clear", GINT_TO_POINTER(1));
+		else {
+			g_object_set_data(G_OBJECT(cc->indicator), "abi-clear", nullptr);
+			g_object_set_data(G_OBJECT(cc->indicator), "abi-rgb", GUINT_TO_POINTER(rgb));
+		}
+		gtk_widget_queue_draw(cc->indicator);
+	}
+	UT_UTF8String str;
+	if (cc->is_back && is_default)
+		str = "transparent";
+	else
+		str = UT_UTF8String_sprintf("%02x%02x%02x",
+			(rgb >> 16) & 0xff, (rgb >> 8) & 0xff, rgb & 0xff);
+	cc->wd->m_pUnixToolbar->toolbarEvent(cc->wd, str.ucs4_str().ucs4_str(), str.size());
+	if (cc->button)
+		gtk_menu_button_popdown(GTK_MENU_BUTTON(cc->button));
+}
+
+static void s_palette_clicked(GtkButton *button, gpointer data)
+{
+	AbiColorCombo *cc = static_cast<AbiColorCombo *>(data);
+	guint rgb = GPOINTER_TO_UINT(g_object_get_data(G_OBJECT(button), "abi-rgb"));
+	abi_color_combo_apply(cc, rgb, FALSE);
+}
+
+static void s_clear_clicked(GtkButton *, gpointer data)
+{
+	abi_color_combo_apply(static_cast<AbiColorCombo *>(data), 0, TRUE);
+}
+
+struct AbiColorPick {
+	AbiColorCombo *cc;
+	GtkColorDialog *dialog;
+};
+
+static void s_custom_done(GObject *source, GAsyncResult *result, gpointer data)
+{
+	AbiColorPick *pick = static_cast<AbiColorPick *>(data);
+	GdkRGBA *rgba = gtk_color_dialog_choose_rgba_finish(GTK_COLOR_DIALOG(source), result, nullptr);
+	if (rgba && pick->cc) {
+		guint rgb = (static_cast<guint>(rgba->red * 255.0 + 0.5) << 16)
+			| (static_cast<guint>(rgba->green * 255.0 + 0.5) << 8)
+			| static_cast<guint>(rgba->blue * 255.0 + 0.5);
+		abi_color_combo_apply(pick->cc, rgb, FALSE);
+		gdk_rgba_free(rgba);
+	}
+	g_object_unref(pick->dialog);
+	g_free(pick);
+}
+
+static void s_custom_clicked(GtkButton *, gpointer data)
+{
+	AbiColorCombo *cc = static_cast<AbiColorCombo *>(data);
+	if (!cc || !cc->button)
+		return;
+	gtk_menu_button_popdown(GTK_MENU_BUTTON(cc->button));
+	GtkColorDialog *dialog = gtk_color_dialog_new();
+	gtk_color_dialog_set_modal(dialog, TRUE);
+	gtk_color_dialog_set_with_alpha(dialog, FALSE);
+	guint rgb = GPOINTER_TO_UINT(g_object_get_data(G_OBJECT(cc->indicator), "abi-rgb"));
+	GdkRGBA rgba = {
+		static_cast<float>(((rgb >> 16) & 0xff) / 255.0),
+		static_cast<float>(((rgb >> 8) & 0xff) / 255.0),
+		static_cast<float>((rgb & 0xff) / 255.0),
+		1.0f
+	};
+	GtkWidget *root = GTK_WIDGET(gtk_widget_get_root(cc->button));
+	GtkWindow *parent = GTK_IS_WINDOW(root) ? GTK_WINDOW(root) : nullptr;
+	AbiColorPick *pick = g_new0(AbiColorPick, 1);
+	pick->cc = cc;
+	pick->dialog = dialog;
+	gtk_color_dialog_choose_rgba(dialog, parent, &rgba, nullptr, s_custom_done, pick);
+}
+
+static GtkWidget *s_swatch_button(guint rgb, AbiColorCombo *cc)
+{
+	GtkWidget *swatch = gtk_drawing_area_new();
+	g_object_set_data(G_OBJECT(swatch), "abi-rgb", GUINT_TO_POINTER(rgb));
+	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(swatch), s_paint_swatch, nullptr, nullptr);
+	gtk_widget_set_size_request(swatch, 16, 16);
+	GtkWidget *button = gtk_button_new();
+	gtk_widget_add_css_class(button, "flat");
+	gtk_button_set_child(GTK_BUTTON(button), swatch);
+	g_object_set_data(G_OBJECT(button), "abi-rgb", GUINT_TO_POINTER(rgb));
+	g_signal_connect(button, "clicked", G_CALLBACK(s_palette_clicked), cc);
+	return button;
+}
+
+static GtkWidget *abi_color_combo_new(const char *stock_id, const char *clear_label, gboolean is_back, _wd *wd)
+{
+	AbiColorCombo *cc = g_new0(AbiColorCombo, 1);
+	cc->is_back = is_back;
+	cc->wd = wd;
+
+	const char *icon_name = abi_stock_get_gtk_stock_id(stock_id);
+	GtkWidget *icon = abi_gtk_image_new_from_icon_name(icon_name);
+	gtk_image_set_pixel_size(GTK_IMAGE(icon), 16);
+
+	cc->indicator = gtk_drawing_area_new();
+	g_object_set_data(G_OBJECT(cc->indicator), "abi-rgb", GUINT_TO_POINTER(0));
+	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(cc->indicator), s_paint_swatch, nullptr, nullptr);
+	gtk_widget_set_size_request(cc->indicator, 16, 4);
+
+	GtkWidget *face = gtk_box_new(GTK_ORIENTATION_VERTICAL, 1);
+	gtk_widget_set_halign(face, GTK_ALIGN_CENTER);
+	gtk_box_append(GTK_BOX(face), icon);
+	gtk_box_append(GTK_BOX(face), cc->indicator);
+
+	cc->button = gtk_menu_button_new();
+	gtk_widget_add_css_class(cc->button, "flat");
+	gtk_menu_button_set_always_show_arrow(GTK_MENU_BUTTON(cc->button), TRUE);
+	gtk_menu_button_set_child(GTK_MENU_BUTTON(cc->button), face);
+	g_object_set_data_full(G_OBJECT(cc->button), "abi-color-combo", cc, g_free);
+
+	GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
+	gtk_widget_set_margin_start(box, 6);
+	gtk_widget_set_margin_end(box, 6);
+	gtk_widget_set_margin_top(box, 6);
+	gtk_widget_set_margin_bottom(box, 6);
+
+	GtkWidget *clear = gtk_button_new_with_label(clear_label ? clear_label : "");
+	g_signal_connect(clear, "clicked", G_CALLBACK(s_clear_clicked), cc);
+	gtk_box_append(GTK_BOX(box), clear);
+
+	GtkWidget *grid = gtk_grid_new();
+	gtk_grid_set_row_spacing(GTK_GRID(grid), 2);
+	gtk_grid_set_column_spacing(GTK_GRID(grid), 2);
+	for (guint i = 0; i < G_N_ELEMENTS(s_abi_palette); ++i)
+		gtk_grid_attach(GTK_GRID(grid), s_swatch_button(s_abi_palette[i], cc), i % 8, i / 8, 1, 1);
+	gtk_box_append(GTK_BOX(box), grid);
+
+	const XAP_StringSet *pSS = XAP_App::getApp()->getStringSet();
+	std::string custom;
+	if (pSS)
+		pSS->getValueUTF8(XAP_STRING_ID_DLG_UP_Color, custom);
+	GtkWidget *custom_button = gtk_button_new_with_label(custom.empty() ? "Color" : custom.c_str());
+	g_signal_connect(custom_button, "clicked", G_CALLBACK(s_custom_clicked), cc);
+	gtk_box_append(GTK_BOX(box), custom_button);
+
+	GtkWidget *popover = gtk_popover_new();
+	gtk_popover_set_child(GTK_POPOVER(popover), box);
+	gtk_menu_button_set_popover(GTK_MENU_BUTTON(cc->button), popover);
+	return cc->button;
+}
+#endif
 
 EV_UnixToolbar::EV_UnixToolbar(XAP_UnixApp 	*pUnixApp, 
 							   XAP_Frame 	*pFrame, 
@@ -994,68 +1191,47 @@ bool EV_UnixToolbar::synthesize(void)
 			case EV_TBIT_ColorFore:
 			case EV_TBIT_ColorBack:
 			{
-				GdkPixbuf 		*pixbuf;
-				GtkWidget		*combo;
-				GOColorGroup 	*cg;
-
-				const gchar* abi_stock_id;
-				XAP_String_Id label_id;
-				const gchar* color_group;
-				GCallback callback;
-
 				UT_ASSERT (g_ascii_strcasecmp(pLabel->getIconName(),"NoIcon") != 0);
 
-				if (pAction->getItemType() == EV_TBIT_ColorFore) {
-					abi_stock_id = ABIWORD_COLOR_FORE;
-					label_id = XAP_STRING_ID_TB_ClearForeground;
-					color_group = "fore_color_group";
-					callback = G_CALLBACK(s_fore_color_changed);
-				} else {
-					abi_stock_id = ABIWORD_COLOR_BACK;
-					label_id = XAP_STRING_ID_TB_ClearBackground;
-					color_group = "back_color_group";
-					callback = G_CALLBACK(s_back_color_changed);
-				}
+				const bool is_back = pAction->getItemType() != EV_TBIT_ColorFore;
+				const gchar *abi_stock_id = is_back ? ABIWORD_COLOR_BACK : ABIWORD_COLOR_FORE;
+				XAP_String_Id label_id = is_back ? XAP_STRING_ID_TB_ClearBackground : XAP_STRING_ID_TB_ClearForeground;
 				const XAP_StringSet * pSS = XAP_App::getApp()->getStringSet();
 				std::string sClear;
 				pSS->getValueUTF8(label_id, sClear);
 
-#ifdef HAVE_GOFFICE
-				GError* err = nullptr;
-				pixbuf
-					= gtk_icon_theme_load_icon(gtk_icon_theme_get_default(),
-											   abi_stock_get_gtk_stock_id(abi_stock_id),
-											   GTK_ICON_SIZE_LARGE_TOOLBAR,
-											   GTK_ICON_LOOKUP_USE_BUILTIN,
-											   &err);
+				GtkWidget *combo = nullptr;
+#if GTK_CHECK_VERSION(4, 0, 0)
+				combo = abi_color_combo_new(abi_stock_id, sClear.c_str(), is_back, wd);
+#elif defined(HAVE_GOFFICE)
+				GError *err = nullptr;
+				GdkPixbuf *pixbuf = gtk_icon_theme_load_icon(
+					gtk_icon_theme_get_default(),
+					abi_stock_get_gtk_stock_id(abi_stock_id),
+					GTK_ICON_SIZE_LARGE_TOOLBAR,
+					GTK_ICON_LOOKUP_USE_BUILTIN,
+					&err);
 				if (err) {
 					UT_DEBUGMSG(("err: %s\n", err->message));
 					g_error_free(err);
 				}
 				UT_ASSERT(pixbuf);
-				cg = go_color_group_fetch (color_group, m_wToolbar);
-				combo = go_combo_color_new (pixbuf, sClear.c_str(), 0, cg);
-
-				wd->m_widget = combo;
-				g_signal_connect (G_OBJECT (combo), "color-changed",
-								  callback, wd);
-				go_combo_box_set_relief (GO_COMBO_BOX (combo), GTK_RELIEF_NONE);
-				go_combo_color_set_instant_apply (GO_COMBO_COLOR (combo), TRUE);
-				if (pixbuf) {
-					g_object_unref (G_OBJECT (pixbuf));
-				}
-
-				toolbar_append_item(GTK_BOX(m_wToolbar), combo, szToolTip, TRUE);
+				const gchar *color_group = is_back ? "back_color_group" : "fore_color_group";
+				GOColorGroup *cg = go_color_group_fetch(color_group, m_wToolbar);
+				combo = go_combo_color_new(pixbuf, sClear.c_str(), 0, cg);
+				g_signal_connect(G_OBJECT(combo), "color-changed",
+					is_back ? G_CALLBACK(s_back_color_changed) : G_CALLBACK(s_fore_color_changed),
+					wd);
+				go_combo_box_set_relief(GO_COMBO_BOX(combo), GTK_RELIEF_NONE);
+				go_combo_color_set_instant_apply(GO_COMBO_COLOR(combo), TRUE);
+				if (pixbuf)
+					g_object_unref(G_OBJECT(pixbuf));
 #else
 				(void)abi_stock_id;
-				(void)color_group;
-				(void)callback;
-				(void)pixbuf;
-				(void)cg;
 				combo = gtk_button_new_with_label(sClear.c_str());
+#endif
 				wd->m_widget = combo;
 				toolbar_append_item(GTK_BOX(m_wToolbar), combo, szToolTip, TRUE);
-#endif
 			}
 			break;
 				

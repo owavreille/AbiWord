@@ -290,15 +290,161 @@ enum: uint8_t {
     NUM_REFDLG_COLUMNS
 };
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+
+typedef struct _AbiRefRow AbiRefRow;
+typedef struct _AbiRefRowClass AbiRefRowClass;
+
+struct _AbiRefRow {
+	GObject parent_instance;
+	char *name;
+	GListStore *children;
+};
+
+struct _AbiRefRowClass {
+	GObjectClass parent_class;
+};
+
+static void abi_ref_row_init(AbiRefRow *self);
+static void abi_ref_row_class_init(AbiRefRowClass *klass);
+
+G_DEFINE_TYPE(AbiRefRow, abi_ref_row, G_TYPE_OBJECT)
+
+#define ABI_REF_ROW(obj) (G_TYPE_CHECK_INSTANCE_CAST((obj), abi_ref_row_get_type(), AbiRefRow))
+
+static void abi_ref_row_finalize(GObject *object)
+{
+	AbiRefRow *self = ABI_REF_ROW(object);
+	g_free(self->name);
+	g_clear_object(&self->children);
+	G_OBJECT_CLASS(abi_ref_row_parent_class)->finalize(object);
+}
+
+static void abi_ref_row_class_init(AbiRefRowClass *klass)
+{
+	G_OBJECT_CLASS(klass)->finalize = abi_ref_row_finalize;
+}
+
+static void abi_ref_row_init(AbiRefRow *self)
+{
+	self->name = nullptr;
+	self->children = nullptr;
+}
+
+static AbiRefRow *abi_ref_row_new(const char *name)
+{
+	AbiRefRow *self = ABI_REF_ROW(g_object_new(abi_ref_row_get_type(), nullptr));
+	self->name = g_strdup(name ? name : "");
+	return self;
+}
+
+static GListModel *abi_ref_children(gpointer item, gpointer)
+{
+	AbiRefRow *row = ABI_REF_ROW(item);
+	if (!row->children || g_list_model_get_n_items(G_LIST_MODEL(row->children)) == 0)
+		return nullptr;
+	return G_LIST_MODEL(g_object_ref(row->children));
+}
+
+static void abi_ref_setup(GtkSignalListItemFactory *, GtkListItem *item, gpointer)
+{
+	GtkWidget *expander = gtk_tree_expander_new();
+	gtk_tree_expander_set_indent_for_depth(GTK_TREE_EXPANDER(expander), FALSE);
+	GtkWidget *label = gtk_label_new(nullptr);
+	gtk_label_set_xalign(GTK_LABEL(label), 0.0f);
+	gtk_widget_set_margin_end(label, 6);
+	gtk_widget_set_margin_top(label, 2);
+	gtk_widget_set_margin_bottom(label, 2);
+	gtk_tree_expander_set_child(GTK_TREE_EXPANDER(expander), label);
+	gtk_list_item_set_child(item, expander);
+}
+
+static void abi_ref_bind(GtkSignalListItemFactory *, GtkListItem *item, gpointer)
+{
+	GtkTreeListRow *list_row = GTK_TREE_LIST_ROW(gtk_list_item_get_item(item));
+	GtkWidget *expander = gtk_list_item_get_child(item);
+	if (!list_row || !expander)
+		return;
+	gtk_tree_expander_set_list_row(GTK_TREE_EXPANDER(expander), list_row);
+	const guint depth = gtk_tree_list_row_get_depth(list_row);
+	gtk_widget_set_margin_start(expander, static_cast<int>(depth) * 16);
+	AbiRefRow *ref = ABI_REF_ROW(gtk_tree_list_row_get_item(list_row));
+	GtkWidget *label = gtk_tree_expander_get_child(GTK_TREE_EXPANDER(expander));
+	if (label && ref)
+		gtk_label_set_text(GTK_LABEL(label), ref->name ? ref->name : "");
+	if (ref)
+		g_object_unref(ref);
+}
+
+static void abi_ref_unbind(GtkSignalListItemFactory *, GtkListItem *item, gpointer)
+{
+	GtkWidget *expander = gtk_list_item_get_child(item);
+	if (expander)
+		gtk_tree_expander_set_list_row(GTK_TREE_EXPANDER(expander), nullptr);
+}
+
+static std::string abi_ref_selected_name(GtkWidget *view)
+{
+	if (!view)
+		return "";
+	GtkSelectionModel *selection = gtk_list_view_get_model(GTK_LIST_VIEW(view));
+	if (!selection)
+		return "";
+	const guint pos = gtk_single_selection_get_selected(GTK_SINGLE_SELECTION(selection));
+	if (pos == GTK_INVALID_LIST_POSITION)
+		return "";
+	GtkTreeListRow *list_row = GTK_TREE_LIST_ROW(g_list_model_get_item(G_LIST_MODEL(selection), pos));
+	if (!list_row)
+		return "";
+	AbiRefRow *ref = ABI_REF_ROW(gtk_tree_list_row_get_item(list_row));
+	std::string name = ref && ref->name ? ref->name : "";
+	if (ref)
+		g_object_unref(ref);
+	g_object_unref(list_row);
+	return name;
+}
+
+static GtkWidget *abi_ref_list_take(GtkWidget *tree_view, GtkSelectionModel *selection, GtkListItemFactory *factory)
+{
+	GtkWidget *list = gtk_list_view_new(selection, factory);
+	gtk_widget_set_hexpand(list, TRUE);
+	gtk_widget_set_vexpand(list, TRUE);
+	gtk_widget_set_visible(list, TRUE);
+	GtkWidget *parent = gtk_widget_get_parent(tree_view);
+	if (parent && GTK_IS_SCROLLED_WINDOW(parent))
+		gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(parent), list);
+	else if (parent && GTK_IS_BOX(parent)) {
+		GtkWidget *previous = gtk_widget_get_prev_sibling(tree_view);
+		gtk_box_remove(GTK_BOX(parent), tree_view);
+		if (previous)
+			gtk_box_insert_child_after(GTK_BOX(parent), list, previous);
+		else
+			gtk_box_prepend(GTK_BOX(parent), list);
+	}
+	return list;
+}
+
+static void abi_ref_activated(GtkListView *view, guint position, gpointer user_data);
+
+#endif
+
 static void
 OnInsertReferenceBase( GtkWidget* dialog,
+#if GTK_CHECK_VERSION(4, 0, 0)
+                   GtkWidget* tree,
+#else
                    GtkTreeView* tree,
+#endif
                    FV_View* pView )
 {
     PD_Document* pDoc = pView->getDocument();
     PD_DocumentRDFHandle rdf = pDoc->getDocumentRDF();
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+    std::string n = abi_ref_selected_name(tree);
+#else
     std::string n = getSelectedText( GTK_TREE_VIEW (tree), COLUMN_REFDLG_NAME );
+#endif
     UT_DEBUGMSG(("clicked on: %s\n", n.c_str() ));
 
     bool found = false;
@@ -323,10 +469,25 @@ static void OnInsertReference( GtkDialog* d, gint /*response_id*/, gpointer user
     UT_DEBUGMSG(("OnInsertReference()\n"));
     FV_View* pView = (FV_View*)user_data;
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+    GtkWidget* tv = GTK_WIDGET( g_object_get_data( G_OBJECT(d), G_OBJECT_TREEVIEW ));
+#else
     GtkTreeView* tv = GTK_TREE_VIEW( g_object_get_data( G_OBJECT(d), G_OBJECT_TREEVIEW ));
+#endif
     OnInsertReferenceBase( GTK_WIDGET(d), tv, pView );
 }
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+static void abi_ref_activated(GtkListView *view, guint position, gpointer user_data)
+{
+    GtkSelectionModel *selection = gtk_list_view_get_model(view);
+    if (selection)
+        gtk_single_selection_set_selected(GTK_SINGLE_SELECTION(selection), position);
+    FV_View *pView = static_cast<FV_View *>(user_data);
+    GtkWidget *d = GTK_WIDGET(g_object_get_data(G_OBJECT(view), G_OBJECT_WINDOW));
+    OnInsertReferenceBase(d, GTK_WIDGET(view), pView);
+}
+#else
 static void
 OnInsertReferenceDblClicked( GtkTreeView       * tree,
                              GtkTreePath       * /*path*/,
@@ -338,6 +499,7 @@ OnInsertReferenceDblClicked( GtkTreeView       * tree,
     GtkWidget* d = GTK_WIDGET(g_object_get_data( G_OBJECT(tree), G_OBJECT_WINDOW ));
     OnInsertReferenceBase( d, tree, pView );
 }
+#endif
 
 
 /******************************/
@@ -467,6 +629,45 @@ public:
         PD_Document* pDoc = pView->getDocument();
         PD_DocumentRDFHandle rdf = pDoc->getDocumentRDF();
 
+        PD_RDFContacts l = rdf->getContacts();
+#if GTK_CHECK_VERSION(4, 0, 0)
+        GListStore *root = g_list_store_new(abi_ref_row_get_type());
+        if (l.begin() != l.end())
+        {
+            pSS->getValueUTF8(AP_STRING_ID_DLG_RDF_SemanticItemInsert_Column_Refdlg, text);
+            AbiRefRow *parent = abi_ref_row_new(text.c_str());
+            parent->children = g_list_store_new(abi_ref_row_get_type());
+            for (PD_RDFContacts::iterator iter = l.begin(); iter != l.end(); ++iter) {
+                AbiRefRow *child = abi_ref_row_new((*iter)->name().c_str());
+                g_list_store_append(parent->children, child);
+                g_object_unref(child);
+            }
+            g_list_store_append(root, parent);
+            g_object_unref(parent);
+        }
+        GtkTreeListModel *tree = gtk_tree_list_model_new(G_LIST_MODEL(root),
+            FALSE, FALSE, abi_ref_children, nullptr, nullptr);
+        GtkSingleSelection *selection = gtk_single_selection_new(nullptr);
+        gtk_single_selection_set_autoselect(selection, FALSE);
+        gtk_single_selection_set_can_unselect(selection, TRUE);
+        gtk_single_selection_set_model(selection, G_LIST_MODEL(tree));
+        g_object_unref(tree);
+        GtkListItemFactory *factory = gtk_signal_list_item_factory_new();
+        g_signal_connect(factory, "setup", G_CALLBACK(abi_ref_setup), nullptr);
+        g_signal_connect(factory, "bind", G_CALLBACK(abi_ref_bind), nullptr);
+        g_signal_connect(factory, "unbind", G_CALLBACK(abi_ref_unbind), nullptr);
+        tv = abi_ref_list_take(tv, GTK_SELECTION_MODEL(selection), factory);
+        GtkTreeListModel *installed = GTK_TREE_LIST_MODEL(gtk_single_selection_get_model(
+            GTK_SINGLE_SELECTION(gtk_list_view_get_model(GTK_LIST_VIEW(tv)))));
+        if (g_list_model_get_n_items(G_LIST_MODEL(installed)) > 0) {
+            GtkTreeListRow *row = gtk_tree_list_model_get_row(installed, 0);
+            gtk_tree_list_row_set_expanded(row, TRUE);
+            g_object_unref(row);
+        }
+        g_object_set_data( G_OBJECT(tv),     G_OBJECT_WINDOW,   window );
+        g_object_set_data( G_OBJECT(window), G_OBJECT_TREEVIEW, tv );
+        g_signal_connect(tv, "activate", G_CALLBACK(abi_ref_activated), static_cast<gpointer>(pView));
+#else
         {
             GtkTreeStore *store = gtk_tree_store_new ( NUM_REFDLG_COLUMNS, G_TYPE_STRING );
             gtk_tree_view_set_model (GTK_TREE_VIEW (tv), GTK_TREE_MODEL (store));
@@ -485,7 +686,6 @@ public:
         column = gtk_tree_view_get_column (GTK_TREE_VIEW (tv), COLUMN_REFDLG_NAME );
         gtk_tree_view_column_set_sort_column_id (column, COLUMN_REFDLG_NAME );
 
-        PD_RDFContacts l = rdf->getContacts();
         GtkTreeIter giter;
         GtkTreeIter parentiter;
 
@@ -513,6 +713,7 @@ public:
     
         g_signal_connect (GTK_TREE_VIEW (tv), "row-activated", 
                           G_CALLBACK (OnInsertReferenceDblClicked), static_cast <gpointer>(pView));
+#endif
         abi_gtk_dialog_connect_response(window,  G_CALLBACK(OnInsertReference), pView );
         abi_gtk_widget_show_all (window);
 

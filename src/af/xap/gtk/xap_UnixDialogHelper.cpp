@@ -429,7 +429,6 @@ GtkWidget * abi_gtk_string_list_view_take(GtkWidget * tree_view)
 
 	GtkStringList * strings = gtk_string_list_new(nullptr);
 	GtkSingleSelection * selection = gtk_single_selection_new(G_LIST_MODEL(strings));
-	g_object_unref(strings);
 	gtk_single_selection_set_autoselect(selection, FALSE);
 	gtk_single_selection_set_can_unselect(selection, TRUE);
 
@@ -444,6 +443,14 @@ GtkWidget * abi_gtk_string_list_view_take(GtkWidget * tree_view)
 	GtkWidget * parent = gtk_widget_get_parent(tree_view);
 	if (GTK_IS_SCROLLED_WINDOW(parent))
 		gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(parent), list);
+	else if (parent && GTK_IS_BOX(parent)) {
+		GtkWidget * previous = gtk_widget_get_prev_sibling(tree_view);
+		gtk_box_remove(GTK_BOX(parent), tree_view);
+		if (previous)
+			gtk_box_insert_child_after(GTK_BOX(parent), list, previous);
+		else
+			gtk_box_prepend(GTK_BOX(parent), list);
+	}
 	return list;
 }
 
