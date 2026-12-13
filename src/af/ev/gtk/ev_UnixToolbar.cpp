@@ -33,6 +33,7 @@
 #include <string.h>
 #include <stdlib.h>
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -73,6 +74,7 @@ typedef void GOColorGroup;
 #include "ap_Toolbar_Id.h"
 #include "ap_UnixStockIcons.h"
 #include "ev_UnixFontCombo.h"
+#include "xap_GtkComboBoxHelpers.h"
 #include "ap_FontMenu.h"
 #include "xap_GtkUtils.h"
 
@@ -238,63 +240,31 @@ toolbar_append_separator (GtkBox *toolbar)
  * Set active text in a simple combobox.
  */
 static gboolean
-combo_box_set_active_text (GtkComboBox *combo, 
-						   const gchar *text, 
+combo_box_set_active_text (GtkWidget *combo,
+						   const gchar *text,
 						   gulong		handler_id)
 {
-	GtkTreeModel 	*model;
-	GtkTreeIter		 iter;
-	gboolean 		 iter_valid;
-	gboolean		 next;
-	gchar			*value;
-	gulong			 prelight_handler_id;
+	if (!combo || !text)
+		return FALSE;
 
-	model = gtk_combo_box_get_model (combo);
-	next = gtk_tree_model_get_iter_first (model, &iter);
-	value = nullptr;
-	iter_valid = FALSE;
-	while (next) {
-		gtk_tree_model_get (model, &iter, 
-							0, &value, 
-							-1);
-		if (0 == strcmp (text, value)) {
-			g_free (value); value = nullptr;
-			iter_valid = true;
-			break;
-		}
-		g_free (value);
-		value = nullptr;
-		next = gtk_tree_model_iter_next (model, &iter);
-	}
-
-	if (iter_valid) {
-		g_signal_handler_block (G_OBJECT (combo), handler_id);
-		prelight_handler_id = 0;
-		if (ABI_IS_FONT_COMBO (combo)) {
-			prelight_handler_id = GPOINTER_TO_UINT(g_object_get_data (G_OBJECT (combo), PROP_HANDLER_ID));
+	g_signal_handler_block (G_OBJECT (combo), handler_id);
+	gulong prelight_handler_id = 0;
+	if (ABI_IS_FONT_COMBO (combo)) {
+		prelight_handler_id = GPOINTER_TO_UINT (g_object_get_data (G_OBJECT (combo), PROP_HANDLER_ID));
+		if (prelight_handler_id)
 			g_signal_handler_block (G_OBJECT (combo), prelight_handler_id);
-		}
-
-		gtk_combo_box_set_active_iter (combo, &iter);
-
-		g_signal_handler_unblock (G_OBJECT (combo), handler_id);
-		if (prelight_handler_id) {
-			g_signal_handler_unblock (G_OBJECT (combo), prelight_handler_id);
-		}
 	}
-	else if (ABI_IS_FONT_COMBO (combo)) {
-		// special case font combo, non existant entries are added
-		g_signal_handler_block (G_OBJECT (combo), handler_id);
-		prelight_handler_id = GPOINTER_TO_UINT(g_object_get_data (G_OBJECT (combo), PROP_HANDLER_ID));
-		g_signal_handler_block (G_OBJECT (combo), prelight_handler_id);
 
-		abi_font_combo_insert_font (ABI_FONT_COMBO (combo), text, TRUE);
+	gboolean found = abi_gtk_combo_text_set_active_text (combo, text);
+	if (!found && ABI_IS_FONT_COMBO (combo)) {
+		abi_font_combo_insert_font (combo, text, TRUE);
+		found = TRUE;
+	}
 
-		g_signal_handler_unblock (G_OBJECT (combo), handler_id);
+	g_signal_handler_unblock (G_OBJECT (combo), handler_id);
+	if (prelight_handler_id)
 		g_signal_handler_unblock (G_OBJECT (combo), prelight_handler_id);
-	}
-
-	return next;
+	return found;
 }
 
 class _wd								// a private little class to help
@@ -381,8 +351,7 @@ public:									// we create...
 	{
 		if (keyval == GDK_KEY_Return) {
 			GtkWidget * widget = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(ctrl));
-			GtkComboBox * combo = GTK_COMBO_BOX(gtk_widget_get_parent(widget));
-			s_combo_apply_changes(combo, wd);
+			s_combo_apply_changes(gtk_widget_get_parent(widget), wd);
 		}
 		return FALSE;
 	}
@@ -390,8 +359,7 @@ public:									// we create...
 	static void s_focus_leave_cb(GtkEventControllerFocus * ctrl, _wd * wd)
 	{
 		GtkWidget * widget = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(ctrl));
-		GtkComboBox * combo = GTK_COMBO_BOX(gtk_widget_get_parent(widget));
-		s_combo_apply_changes(combo, wd);
+		s_combo_apply_changes(gtk_widget_get_parent(widget), wd);
 	}
 #else
 	/*!
@@ -407,7 +375,7 @@ public:									// we create...
 		gdk_event_get_keyval((GdkEvent*)event, &ev_keyval);
 		if (ev_keyval == GDK_KEY_Return) {
 			combo = GTK_COMBO_BOX (gtk_widget_get_parent (widget));
-			s_combo_apply_changes (combo, wd);
+			s_combo_apply_changes (GTK_WIDGET (combo), wd);
 		}
 
 		return FALSE;
@@ -423,7 +391,7 @@ public:									// we create...
 
 		GtkComboBox *combo;
 		combo = GTK_COMBO_BOX (gtk_widget_get_parent (widget));
-		s_combo_apply_changes (combo, wd);
+		s_combo_apply_changes (GTK_WIDGET (combo), wd);
 
 		return FALSE;
 	}
@@ -490,7 +458,7 @@ public:									// we create...
 		g_signal_handler_block (G_OBJECT (combo), wd->m_handlerId);
 		wd->m_pUnixToolbar->refillFontCombo (GTK_WIDGET (combo));
 		if (current && !AP_fontMenuIsSeparator (current))
-			combo_box_set_active_text (combo, current, wd->m_handlerId);
+			combo_box_set_active_text (GTK_WIDGET (combo), current, wd->m_handlerId);
 		g_signal_handler_unblock (G_OBJECT (combo), wd->m_handlerId);
 		wd->m_blockSignal = wasBlocked;
 		g_free (current);
@@ -519,7 +487,7 @@ public:									// we create...
 		}
 	};
 
-	static void s_combo_changed(GtkComboBox * combo, _wd * wd)
+	static void s_combo_changed(GtkWidget * combo, _wd * wd)
 	{
 		UT_return_if_fail(wd);
 
@@ -531,8 +499,8 @@ public:									// we create...
 		if (wd->m_id == (XAP_Toolbar_Id)AP_TOOLBAR_ID_FMT_SIZE) {
 			// no updates of the font size while the entry is being edited
 			GtkWidget *entry;
-			entry = abi_gtk_combo_box_get_child (GTK_WIDGET(combo));
-			if (gtk_widget_has_focus(entry)) {
+			entry = abi_gtk_combo_box_get_child (combo);
+			if (entry && gtk_widget_has_focus(entry)) {
 				return;
 			}
 		}
@@ -546,33 +514,15 @@ public:									// we create...
 	 * implement common functionality after the decision has been made 
 	 * whether to apply or not.
  	 */
-	static void s_combo_apply_changes(GtkComboBox * combo, _wd * wd)
+	static void s_combo_apply_changes(GtkWidget * combo, _wd * wd)
 	{
 		const char *text;
-		// TODO Rob: move this into ev_UnixFontCombo
-		gchar *buffer = nullptr;
-		GtkTreeModel *model = gtk_combo_box_get_model (combo);
-		if (ABI_IS_FONT_COMBO (combo)) {
-			GtkTreeIter iter;
-			if (!gtk_combo_box_get_active_iter (combo, &iter))
-				return;
-			gtk_tree_model_get (model, &iter, 0, &buffer, -1);
-			if (AP_fontMenuIsSeparator (buffer)) {
-				g_free (buffer);
-				return;
-			}
-		} else if (GTK_IS_TREE_MODEL_SORT (model)) {
-
-			GtkTreeIter sort_iter;
-			gtk_combo_box_get_active_iter (combo, &sort_iter);
-
-			GtkTreeIter iter;		
-			gtk_tree_model_sort_convert_iter_to_child_iter (GTK_TREE_MODEL_SORT (model), &iter, &sort_iter);
-
-			GtkTreeModel *store = gtk_tree_model_sort_get_model (GTK_TREE_MODEL_SORT (model));
-			gtk_tree_model_get (store, &iter, 0, &buffer, -1);
-		} else {
-			buffer = gtk_combo_box_text_get_active_text (GTK_COMBO_BOX_TEXT(combo));
+		gchar *buffer = abi_gtk_combo_text_get_active_text (combo);
+		if (!buffer)
+			return;
+		if (ABI_IS_FONT_COMBO (combo) && AP_fontMenuIsSeparator (buffer)) {
+			g_free (buffer);
+			return;
 		}
 
 		if (wd->m_id == (XAP_Toolbar_Id)AP_TOOLBAR_ID_FMT_FONT) {
@@ -942,7 +892,7 @@ bool EV_UnixToolbar::synthesize(void)
 
 				GtkWidget *combo;
 				if (wd->m_id == (XAP_Toolbar_Id)AP_TOOLBAR_ID_FMT_SIZE) {
-					combo = gtk_combo_box_text_new_with_entry();
+					combo = abi_gtk_combo_text_new(TRUE);
 					GtkWidget * entryWidget = abi_gtk_combo_box_get_child(combo);
 					g_object_set (G_OBJECT(entryWidget), "can-focus", TRUE, nullptr);
 #if GTK_CHECK_VERSION(4, 0, 0)
@@ -964,10 +914,10 @@ bool EV_UnixToolbar::synthesize(void)
 #endif
 				}
 				else if (wd->m_id == (XAP_Toolbar_Id)AP_TOOLBAR_ID_FMT_FONT) {
-					gulong handler_id;
 					combo = abi_font_combo_new ();
 					gtk_widget_set_name (combo, "AbiFontCombo");
-					handler_id = g_signal_connect (G_OBJECT(combo), "prelight", 
+#if !GTK_CHECK_VERSION(4, 0, 0)
+					gulong handler_id = g_signal_connect (G_OBJECT(combo), "prelight", 
 												    G_CALLBACK(_wd::s_font_prelight), 
 												    wd);
 					g_signal_connect (G_OBJECT(combo), "popup-opened", 
@@ -981,24 +931,25 @@ bool EV_UnixToolbar::synthesize(void)
 									  wd);
 					g_object_set_data (G_OBJECT (combo), PROP_HANDLER_ID,
 									   GUINT_TO_POINTER(handler_id));
+#endif
 					// same size for font and font-size combos
 					// gtk_widget_set_size_request (combo, 0, -1);
 					// gtk_size_group_add_widget (m_wHSizeGroup, combo);
 				}
 				else if (wd->m_id == (XAP_Toolbar_Id)AP_TOOLBAR_ID_ZOOM) {
-					combo = gtk_combo_box_text_new();
+					combo = abi_gtk_combo_text_new(FALSE);
 					gtk_widget_set_name (combo, "AbiZoomCombo");
 				}
 				else if (wd->m_id == (XAP_Toolbar_Id)AP_TOOLBAR_ID_FMT_STYLE) {
-					combo = gtk_combo_box_text_new();
+					combo = abi_gtk_combo_text_new(FALSE);
 					gtk_widget_set_name (combo, "AbiStyleCombo");
 				}
 				else {
 					g_assert_not_reached();
 				}
 
-				wd->m_handlerId = g_signal_connect (G_OBJECT(combo), "changed", 
-													G_CALLBACK(_wd::s_combo_changed), 
+				wd->m_handlerId = abi_gtk_dropdown_connect_changed (combo,
+													G_CALLBACK(_wd::s_combo_changed),
 													wd);
 
 				// populate it
@@ -1012,7 +963,7 @@ bool EV_UnixToolbar::synthesize(void)
 						for (gint m=0; m < items; m++) {
 							fonts[m] = v->getNthItem(m);
 						}						
-						abi_font_combo_set_fonts (ABI_FONT_COMBO (combo), fonts);
+						abi_font_combo_set_fonts (combo, fonts);
 						g_free (fonts); fonts = nullptr;
 					}
 					else {
@@ -1024,7 +975,7 @@ bool EV_UnixToolbar::synthesize(void)
 								pt_PieceTable::s_getLocalisedStyleName(sz, sLoc);
 								sz = sLoc.c_str();
 							}
-							gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (combo), sz);
+							abi_gtk_combo_text_append (combo, sz);
 						}
 					}
 				}
@@ -1286,16 +1237,16 @@ bool EV_UnixToolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 					UT_nonnull_or_return(wd, false);
 					UT_nonnull_or_return(wd->m_widget, false);
 
-					GtkComboBox * combo = GTK_COMBO_BOX(wd->m_widget);
+					GtkWidget * combo = wd->m_widget;
 					UT_ASSERT(combo);
 					// Disable/enable toolbar combo
-					gtk_widget_set_sensitive(GTK_WIDGET(combo), !bGrayed);
+					gtk_widget_set_sensitive(combo, !bGrayed);
 
 					// Block the signal, set the contents
 					bool wasBlocked = wd->m_blockSignal;
 					wd->m_blockSignal = true;
 					if (!szState) {
-						gtk_combo_box_set_active (combo, -1);
+						abi_gtk_combo_text_set_active (combo, -1);
 					}
 					else if (wd->m_id == (XAP_Toolbar_Id)AP_TOOLBAR_ID_FMT_SIZE) {
 						const char * fsz = XAP_EncodingManager::fontsizes_mapping.lookupBySource(szState);
@@ -1304,8 +1255,9 @@ bool EV_UnixToolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 							ret = combo_box_set_active_text(combo, fsz, wd->m_handlerId);
 						}
 						if (!ret) {
-							abi_gtk_entry_set_text(abi_gtk_combo_box_get_child(GTK_WIDGET(combo)), 
-											   szState);
+							GtkWidget * entry = abi_gtk_combo_box_get_child(combo);
+							if (entry)
+								abi_gtk_entry_set_text(entry, szState);
 						}
 					}
 					else if (wd->m_id == (XAP_Toolbar_Id)AP_TOOLBAR_ID_FMT_STYLE) {
@@ -1314,7 +1266,7 @@ bool EV_UnixToolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 						szState = sLoc.c_str();
 						gint idx = GPOINTER_TO_INT(g_object_steal_data(G_OBJECT(combo), BUILTIN_INDEX));
 						if (idx > 0) {
-							gtk_combo_box_text_remove(GTK_COMBO_BOX_TEXT(combo), idx);
+							abi_gtk_combo_text_remove(combo, idx);
 						}
 						gboolean ret = combo_box_set_active_text(combo, szState, wd->m_handlerId);
 						if (!ret) {
@@ -1324,10 +1276,10 @@ bool EV_UnixToolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 							if (!ret) {
 								// still not, hmm, this seems to be an internal style
 								// we'll just display it and remove the entry when the carent moves away
-								gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT(combo), szState);
+								abi_gtk_combo_text_append (combo, szState);
 								combo_box_set_active_text(combo, szState, wd->m_handlerId);
-								g_object_set_data (G_OBJECT (combo), BUILTIN_INDEX, 
-												   GINT_TO_POINTER(gtk_combo_box_get_active(combo)));
+								g_object_set_data (G_OBJECT (combo), BUILTIN_INDEX,
+												   GINT_TO_POINTER(abi_gtk_combo_text_get_active(combo)));
 							}
 						}
 #undef BUILTIN_INDEX
@@ -1439,7 +1391,7 @@ void EV_UnixToolbar::refillFontCombo(GtkWidget * combo)
 			fonts.push_back(v->getNthItem(i));
 	}
 	fonts.push_back(nullptr);
-	abi_font_combo_set_fonts (ABI_FONT_COMBO (combo), fonts.data());
+	abi_font_combo_set_fonts (combo, fonts.data());
 	DELETEP(pControl);
 }
 
@@ -1472,61 +1424,29 @@ bool EV_UnixToolbar::repopulateStyles(void)
 	EV_Toolbar_Control * pControl = pFactory->getControl(this, id);
 	AP_UnixToolbar_StyleCombo * pStyleC = static_cast<AP_UnixToolbar_StyleCombo *>(pControl);
 	pStyleC->repopulate();
-	GtkComboBox * combo = GTK_COMBO_BOX(wd->m_widget);
-	GtkTreeModel *model = gtk_combo_box_get_model(combo);
-//
-// Now the combo box has to be refilled from this
-//						
+	GtkWidget * combo = wd->m_widget;
 	const UT_GenericVector<const char*> * v = pControl->getContents();
 	UT_ASSERT(v);
-//
-// Now  we must remove and delete the old glist so we can attach the new
-// list of styles to the combo box.
-//
-// Try this....
-//
+
 	bool wasBlocked = wd->m_blockSignal;
-	wd->m_blockSignal = true; // block the signal, so we don't try to read the text entry while this is happening..
-    gtk_list_store_clear (GTK_LIST_STORE (model));
-	
-//
-// Now make a new one.
-//
-	gint items = v->getItemCount();
+	wd->m_blockSignal = true;
+	if (wd->m_handlerId)
+		g_signal_handler_block(G_OBJECT(combo), wd->m_handlerId);
+	abi_gtk_combo_text_remove_all(combo);
 
-	GtkTreeIter iter;
-	GtkListStore *list = gtk_list_store_new(1, G_TYPE_STRING);
-
-	for (gint m=0; m < items; m++) {
+	std::vector<std::string> names;
+	names.reserve(static_cast<size_t>(v->getItemCount()));
+	for (UT_sint32 m = 0; m < v->getItemCount(); ++m) {
 		std::string sLoc;
-		const char * sz = v->getNthItem(m);
-
-		pt_PieceTable::s_getLocalisedStyleName(sz, sLoc);
-		sz = sLoc.c_str();
-		gtk_list_store_append(list, &iter);
-		gtk_list_store_set(list, &iter, 0, sz, -1);
+		pt_PieceTable::s_getLocalisedStyleName(v->getNthItem(m), sLoc);
+		names.push_back(sLoc);
 	}
+	std::sort(names.begin(), names.end());
+	for (const std::string & name : names)
+		abi_gtk_combo_text_append(combo, name.c_str());
 
-	GtkTreeSortable *sort;
-	sort = GTK_TREE_SORTABLE(list);
-	gtk_tree_sortable_set_sort_column_id(sort, 0, GTK_SORT_ASCENDING);
-
-	gboolean itering = gtk_tree_model_get_iter_first(GTK_TREE_MODEL(list), &iter);
-
-	while (itering)
-	{
-		gchar *entry;
-
-		gtk_tree_model_get(GTK_TREE_MODEL(list), &iter, 0, &entry, -1);
-		gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(combo), entry);
-
-		g_free(entry);
-
-		itering = gtk_tree_model_iter_next(GTK_TREE_MODEL(list), &iter);
-	}
-
-	g_object_unref(G_OBJECT(list));    
-
+	if (wd->m_handlerId)
+		g_signal_handler_unblock(G_OBJECT(combo), wd->m_handlerId);
 	wd->m_blockSignal = wasBlocked;
 
 //

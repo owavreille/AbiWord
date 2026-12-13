@@ -27,7 +27,6 @@
 #include "xap_UnixDialog.h"
 #include "ap_Dialog_Lists.h"
 #include "ut_timer.h"
-#include "xap_GtkObjectHolder.h"
 
 class XAP_UnixFrame;
 class GR_CairoGraphics;
@@ -76,12 +75,13 @@ class AP_UnixDialog_Lists
 	GtkWidget *				_constructWindowContents(void);
 	void					_setRadioButtonLabels(void);
 	void					_connectSignals(void);
-	void					_fillNumberedStyleMenu( GtkListStore *listmenu);
-	void					_fillBulletedStyleMenu( GtkListStore *listmenu);
-	void					_fillNoneStyleMenu( GtkListStore *listmenu);
+	void					_fillNumberedStyleMenu(GtkWidget * combo);
+	void					_fillBulletedStyleMenu(GtkWidget * combo);
+	void					_fillNoneStyleMenu(GtkWidget * combo);
 	void					_gatherData(void);
 	void					_getGlistFonts (std::vector<std::string> & glFonts);
-	void					_fillFontMenu(GtkListStore* store);
+	void					_fillFontMenu(GtkWidget * combo);
+	void					_refillStyleBox(gint type);
 
 	inline GtkWidget *		_getCloseButton(void) { return m_wClose; }
 	inline GtkWidget *		_getApplyButton(void) { return m_wApply; }
@@ -124,25 +124,19 @@ class AP_UnixDialog_Lists
 	GtkWidget * m_wAlignListSpin;
 	GtkAdjustment * m_oIndentAlign_adj;
 	GtkWidget * m_wIndentAlignSpin;
-	GtkComboBox * m_wFontOptions;
-	GtkListStore * m_wFontOptions_menu;
+	GtkWidget * m_wFontOptions;
 	GtkWidget * m_wCustomFrame;
 	GtkWidget * m_wCustomTable;
 	GtkWidget * m_wCustomLabel;
-	GtkComboBox * m_wListStyleBox;
-	XAP_GtkObjectHolder<GtkListStore> m_wListStyleNumbered_menu;
-	XAP_GtkObjectHolder<GtkListStore> m_wListStyleBulleted_menu;
-	XAP_GtkObjectHolder<GtkListStore> m_wListStyleNone_menu;
-	XAP_GtkObjectHolder<GtkListStore> m_wListStyle_menu;
-	GtkComboBox * m_wListTypeBox;
-	XAP_GtkObjectHolder<GtkListStore> m_wListType_menu;
+	GtkWidget * m_wListStyleBox;
+	GtkWidget * m_wListTypeBox;
 	GtkAdjustment * m_oStartSpin_adj;
 	GtkWidget * m_wStartSpin;
 	GtkWidget * m_wStartSub_label;
 	GtkWidget * m_wStartNew_label;
 	gint m_iDelimEntryID;
 	gint m_iDecimalEntryID;
-	gint m_iStyleBoxID;
+	gulong m_iStyleBoxID;
 	gint m_iAlignListSpinID;
 	gint m_iIndentAlignSpinID;
 	UT_sint32  m_iPageLists;

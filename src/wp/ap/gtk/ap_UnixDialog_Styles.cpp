@@ -25,6 +25,7 @@
 #include "ut_assert.h"
 #include "ut_debugmsg.h"
 #include "xap_UnixDialogHelper.h"
+#include "xap_GtkComboBoxHelpers.h"
 
 #include "xap_App.h"
 #include "xap_UnixApp.h"
@@ -229,9 +230,9 @@ static gboolean s_modifyPreview_draw(GtkWidget * widget, gpointer /* data */, AP
 static void s_modify_format_cb(GtkWidget * widget, 
 			     AP_UnixDialog_Styles * me)
 {
-	gint active = gtk_combo_box_get_active(GTK_COMBO_BOX(widget));
+	gint active = abi_gtk_combo_text_get_active(widget);
 	if(active) {
-		gtk_combo_box_set_active(GTK_COMBO_BOX(widget), 0);
+		abi_gtk_combo_text_set_active(widget, 0);
 	}
 	switch(active) {
 	case 1:
@@ -840,7 +841,7 @@ void  AP_UnixDialog_Styles::_constructModifyDialogContents(GtkWidget * container
 	gtk_grid_attach (GTK_GRID (comboTable), styleNameEntry, 0, 1, 1, 1);
 	gtk_widget_set_size_request (styleNameEntry, 158, -1);
 
-	basedOnCombo = gtk_combo_box_text_new_with_entry ();
+	basedOnCombo = abi_gtk_combo_text_new(TRUE);
 	gtk_widget_set_visible(basedOnCombo, TRUE);
 	gtk_grid_attach (GTK_GRID (comboTable), basedOnCombo, 0, 3, 1, 1);
 		
@@ -848,7 +849,7 @@ void  AP_UnixDialog_Styles::_constructModifyDialogContents(GtkWidget * container
 	gtk_widget_set_visible(basedOnEntry, TRUE);
 	gtk_widget_set_size_request (basedOnEntry, 158, -1);
 
-	followingCombo = gtk_combo_box_text_new_with_entry();
+	followingCombo = abi_gtk_combo_text_new(TRUE);
 	gtk_widget_set_visible(followingCombo, TRUE);
 	gtk_grid_attach(GTK_GRID(comboTable), followingCombo, 1, 3, 1, 1);
 
@@ -860,7 +861,7 @@ void  AP_UnixDialog_Styles::_constructModifyDialogContents(GtkWidget * container
 //	
 	if(isNew())
 	{
-		styleTypeCombo = gtk_combo_box_text_new_with_entry();
+		styleTypeCombo = abi_gtk_combo_text_new(TRUE);
 		gtk_widget_set_visible(styleTypeCombo, TRUE);
 		gtk_grid_attach (GTK_GRID (comboTable), styleTypeCombo, 1, 1, 1, 1);
 
@@ -946,9 +947,7 @@ void  AP_UnixDialog_Styles::_constructModifyDialogContents(GtkWidget * container
 	gtk_widget_set_visible(deleteLabel, TRUE);
 	abi_gtk_box_append (GTK_BOX (deleteRow), deleteLabel, TRUE, TRUE);
 
-	GtkListStore * store = gtk_list_store_new(1, G_TYPE_STRING);
-	deletePropCombo = gtk_combo_box_new_with_model_and_entry(GTK_TREE_MODEL(store));
-	gtk_combo_box_set_entry_text_column(GTK_COMBO_BOX(deletePropCombo), 0);
+	deletePropCombo = abi_gtk_combo_text_new(TRUE);
 	gtk_widget_set_visible(deletePropCombo, TRUE);
 	abi_gtk_box_append (GTK_BOX (deleteRow), deletePropCombo, TRUE, TRUE);
 
@@ -978,7 +977,7 @@ void  AP_UnixDialog_Styles::_constructModifyDialogContents(GtkWidget * container
 	GtkWidget* box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
 	abi_gtk_box_append(GTK_BOX(OverallVbox), box, TRUE, TRUE);
 	gtk_widget_set_visible(box, TRUE);
-	GtkWidget* formatMenu = gtk_combo_box_text_new();
+	GtkWidget* formatMenu = abi_gtk_combo_text_new(FALSE);
 	gtk_widget_set_visible(formatMenu, TRUE);
 	abi_gtk_box_append(GTK_BOX(box), formatMenu, FALSE, FALSE);
 	_constructFormatList(formatMenu);
@@ -1030,35 +1029,33 @@ void   AP_UnixDialog_Styles::_constructGnomeModifyButtons()
 
 void  AP_UnixDialog_Styles::_constructFormatList(GtkWidget * FormatCombo)
 {
-	GtkComboBoxText *combo = GTK_COMBO_BOX_TEXT(FormatCombo);
 	const XAP_StringSet * pSS = m_pApp->getStringSet();
 	std::string s;
-	
+
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Styles_ModifyFormat,s);
-	gtk_combo_box_text_append_text(combo, s.c_str());
+	abi_gtk_combo_text_append(FormatCombo, s.c_str());
 
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Styles_ModifyParagraph,s);
-	gtk_combo_box_text_append_text(combo, s.c_str());
+	abi_gtk_combo_text_append(FormatCombo, s.c_str());
 
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Styles_ModifyFont,s);
-	gtk_combo_box_text_append_text(combo, s.c_str());
+	abi_gtk_combo_text_append(FormatCombo, s.c_str());
 
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Styles_ModifyTabs,s);
-	gtk_combo_box_text_append_text(combo, s.c_str());
+	abi_gtk_combo_text_append(FormatCombo, s.c_str());
 
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Styles_ModifyNumbering,s);
-	gtk_combo_box_text_append_text(combo, s.c_str());
+	abi_gtk_combo_text_append(FormatCombo, s.c_str());
 
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Styles_ModifyLanguage,s);
-	gtk_combo_box_text_append_text(combo, s.c_str());
-	gtk_combo_box_set_active(GTK_COMBO_BOX(combo), 0);
+	abi_gtk_combo_text_append(FormatCombo, s.c_str());
+	abi_gtk_combo_text_set_active(FormatCombo, 0);
 }
 
 
 void AP_UnixDialog_Styles::_connectModifySignals(void)
 {
-	g_signal_connect(G_OBJECT(m_wFormatMenu),
-					   "changed",
+	abi_gtk_dropdown_connect_changed(m_wFormatMenu,
 					   G_CALLBACK(s_modify_format_cb),
 					   reinterpret_cast<gpointer>(this));
 
@@ -1167,20 +1164,14 @@ void AP_UnixDialog_Styles::event_RemoveProperty(void)
 
 void AP_UnixDialog_Styles::rebuildDeleteProps(void)
 {
-	GtkComboBox* delCombo = GTK_COMBO_BOX(m_wDeletePropCombo);
-	GtkListStore *model = GTK_LIST_STORE(gtk_combo_box_get_model(delCombo));
-
-	gtk_list_store_clear(model);
+	abi_gtk_combo_text_remove_all(m_wDeletePropCombo);
 
 	UT_sint32 i= 0;
 	for(auto iter = m_vecAllProps.cbegin(); iter != m_vecAllProps.cend();
 		++iter, ++i) {
 
-		if ((i % 2) == 0) {
-			GtkTreeIter gtkiter;
-			gtk_list_store_append(model, &gtkiter);
-			gtk_list_store_set(model, &gtkiter, 0, iter->c_str(), -1);
-		}
+		if ((i % 2) == 0)
+			abi_gtk_combo_text_append(m_wDeletePropCombo, iter->c_str());
 	}
 }
 
@@ -1406,12 +1397,12 @@ void  AP_UnixDialog_Styles::setModifyDescription( const char * desc)
 
 
 static void
-setComboContent(GtkComboBoxText * combo, const std::list<std::string> & content)
+setComboContent(GtkWidget * combo, const std::list<std::string> & content)
 {
-	gtk_combo_box_text_remove_all(combo);
+	abi_gtk_combo_text_remove_all(combo);
 	std::list<std::string>::const_iterator iter(content.begin());
 	for(; iter != content.end(); iter++) {
-		gtk_combo_box_text_append_text(combo, iter->c_str());
+		abi_gtk_combo_text_append(combo, iter->c_str());
 	}
 }
 
@@ -1514,11 +1505,11 @@ bool  AP_UnixDialog_Styles::_populateModify(void)
 //
 // Set the popdown list
 //
-	setComboContent(GTK_COMBO_BOX_TEXT(m_wBasedOnCombo),m_gbasedOnStyles);
-	setComboContent(GTK_COMBO_BOX_TEXT(m_wFollowingCombo),m_gfollowedByStyles);
+	setComboContent(m_wBasedOnCombo,m_gbasedOnStyles);
+	setComboContent(m_wFollowingCombo,m_gfollowedByStyles);
 	if(isNew())
 	{
-		setComboContent(GTK_COMBO_BOX_TEXT(m_wStyleTypeCombo),m_gStyleType);
+		setComboContent(m_wStyleTypeCombo,m_gStyleType);
 	}
 //
 // OK here we set intial values for the basedOn and followedBy

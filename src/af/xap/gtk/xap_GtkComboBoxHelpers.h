@@ -55,6 +55,19 @@ std::string XAP_comboBoxGetActiveStringCol(GtkWidget * combo, int col);
 bool XAP_comboBoxSetActiveFromIntCol(GtkWidget * combo,
 									 int col, int value);
 
+/* Liste simple, ou liste avec saisie. Sur GTK 4 la liste est un
+ * GtkDropDown et la saisie un widget propre ; sur GTK 3, GtkComboBoxText. */
+GtkWidget * abi_gtk_combo_text_new(gboolean with_entry);
+void abi_gtk_combo_text_append(GtkWidget * combo, const char * text);
+void abi_gtk_combo_text_remove_all(GtkWidget * combo);
+void abi_gtk_combo_text_remove(GtkWidget * combo, int index);
+gint abi_gtk_combo_text_get_active(GtkWidget * combo);
+void abi_gtk_combo_text_set_active(GtkWidget * combo, gint index);
+gchar * abi_gtk_combo_text_get_active_text(GtkWidget * combo);
+gboolean abi_gtk_combo_text_set_active_text(GtkWidget * combo, const char * text);
+GtkWidget * abi_gtk_combo_text_get_entry(GtkWidget * combo);
+void abi_gtk_combo_text_register(void);
+
 inline void XAP_makeGtkComboBoxText(GtkComboBox * combo, GType secondaryType)
 { XAP_makeGtkComboBoxText(GTK_WIDGET(combo), secondaryType); }
 inline void XAP_makeGtkComboBoxText2(GtkComboBox * combo, GType secondaryType, GType tertiaryType)

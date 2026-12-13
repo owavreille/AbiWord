@@ -153,9 +153,18 @@ static inline GtkWidget * abi_gtk_button_get_child(GtkWidget * button)
 	return gtk_widget_get_first_child(button);
 }
 
+GtkWidget * abi_gtk_combo_text_get_entry(GtkWidget * combo);
+
 static inline GtkWidget * abi_gtk_combo_box_get_child(GtkWidget * combo)
 {
-	return combo ? gtk_combo_box_get_child(GTK_COMBO_BOX(combo)) : nullptr;
+	if (!combo)
+		return nullptr;
+	GtkWidget * entry = abi_gtk_combo_text_get_entry(combo);
+	if (entry)
+		return entry;
+	if (GTK_IS_COMBO_BOX(combo))
+		return gtk_combo_box_get_child(GTK_COMBO_BOX(combo));
+	return nullptr;
 }
 
 static inline GtkWidget * abi_gtk_image_new_from_icon_name(const char * icon_name)
@@ -827,9 +836,18 @@ static inline GtkWidget * abi_gtk_button_get_child(GtkWidget * button)
 	return button ? gtk_bin_get_child(GTK_BIN(button)) : nullptr;
 }
 
+GtkWidget * abi_gtk_combo_text_get_entry(GtkWidget * combo);
+
 static inline GtkWidget * abi_gtk_combo_box_get_child(GtkWidget * combo)
 {
-	return combo ? gtk_bin_get_child(GTK_BIN(combo)) : nullptr;
+	if (!combo)
+		return nullptr;
+	GtkWidget * entry = abi_gtk_combo_text_get_entry(combo);
+	if (entry)
+		return entry;
+	if (GTK_IS_COMBO_BOX(combo))
+		return gtk_bin_get_child(GTK_BIN(combo));
+	return nullptr;
 }
 
 static inline GtkWidget * abi_gtk_image_new_from_icon_name(const char * icon_name)

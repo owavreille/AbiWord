@@ -23,6 +23,10 @@
 
 G_BEGIN_DECLS
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+gboolean abi_font_combo_is (GtkWidget *widget);
+#define ABI_IS_FONT_COMBO(obj) (abi_font_combo_is (GTK_WIDGET (obj)))
+#else
 #define ABI_TYPE_FONT_COMBO                  (abi_font_combo_get_type ())
 #define ABI_FONT_COMBO(obj)                  (G_TYPE_CHECK_INSTANCE_CAST ((obj), ABI_TYPE_FONT_COMBO, AbiFontCombo))
 #define ABI_FONT_COMBO_CLASS(klass)          (G_TYPE_CHECK_CLASS_CAST ((klass), ABI_TYPE_FONT_COMBO, AbiFontComboClass))
@@ -48,10 +52,11 @@ struct AbiFontComboClass {
 };
 
 GType abi_font_combo_get_type (void);
+#endif
 
 GtkWidget * 	abi_font_combo_new (void);
-void		abi_font_combo_insert_font (AbiFontCombo *self, const gchar *font, gboolean select);
-void		abi_font_combo_set_fonts (AbiFontCombo *self, const gchar **fonts);
+void		abi_font_combo_insert_font (GtkWidget *self, const gchar *font, gboolean select);
+void		abi_font_combo_set_fonts (GtkWidget *self, const gchar **fonts);
 
 G_END_DECLS
 

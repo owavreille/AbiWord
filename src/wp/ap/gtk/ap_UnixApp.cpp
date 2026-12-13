@@ -124,6 +124,7 @@
 #include "gr_Painter.h"
 #include "ap_Preview_Abi.h"
 #include "xap_UnixDialogHelper.h"
+#include "xap_GtkComboBoxHelpers.h"
 #include "gr_UnixCairoGraphics.h"
 #include "ie_exp_DocRangeListener.h"
 
@@ -1272,6 +1273,7 @@ int AP_UnixApp::main(const char * szAppName, int argc, char ** argv)
 		setlocale(LC_ALL, "");
 #if GTK_CHECK_VERSION(4, 0, 0)
 		gboolean have_display = gtk_init_check();
+		abi_gtk_combo_text_register();
 		XAP_Args XArgs = XAP_Args(argc, argv);
 		std::unique_ptr<AP_Args> Args(new AP_Args(&XArgs, szAppName, pMyUnixApp));
 		Args->parseOptions();

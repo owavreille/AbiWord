@@ -28,6 +28,7 @@
 #include "ut_assert.h"
 #include "ut_debugmsg.h"
 #include "xap_UnixDialogHelper.h"
+#include "xap_GtkComboBoxHelpers.h"
 #include "xap_GtkSignalBlocker.h"
 #include "xap_GtkUtils.h"
 
@@ -57,6 +58,7 @@ AP_UnixDialog_Lists::AP_UnixDialog_Lists(XAP_DialogFactory * pDlgFactory,
 	, m_bManualListStyle(true)
     , m_bDontUpdate(false)
 	, m_bAutoUpdate_happening_now(false)
+	, m_iStyleBoxID(0)
 {
 	Current_Dialog = this;
 }
@@ -94,8 +96,7 @@ static void s_FoldCheck_changed(GtkWidget * widget, AP_UnixDialog_Lists * me)
 
 static void s_styleChanged(GtkWidget * w, AP_UnixDialog_Lists * me)
 {
-	GtkComboBox * combo = GTK_COMBO_BOX(w);
-	gint idx = gtk_combo_box_get_active(combo);
+	gint idx = abi_gtk_dropdown_get_active(w);
 	switch(idx) {
 	case 0:
 		me->setDirty();
@@ -410,55 +411,51 @@ void AP_UnixDialog_Lists::notifyActiveFrame(XAP_Frame * /*pFrame*/)
 }
 
 
+void AP_UnixDialog_Lists::_refillStyleBox(gint type)
+{
+	if (m_iStyleBoxID)
+		g_signal_handler_block(m_wListStyleBox, m_iStyleBoxID);
+	XAP_makeGtkComboBoxText(m_wListStyleBox, G_TYPE_INT);
+	if (type == 0)
+		_fillNoneStyleMenu(m_wListStyleBox);
+	else if (type == 1)
+		_fillBulletedStyleMenu(m_wListStyleBox);
+	else
+		_fillNumberedStyleMenu(m_wListStyleBox);
+	abi_gtk_dropdown_set_active(m_wListStyleBox, 0);
+	if (m_iStyleBoxID)
+		g_signal_handler_unblock(m_wListStyleBox, m_iStyleBoxID);
+}
+
 void  AP_UnixDialog_Lists::styleChanged(gint type)
 {
-	//
-	// code to change list list
-	//
+	_refillStyleBox(type);
 	if(type == 0)
 	{
-		m_wListStyle_menu = m_wListStyleNone_menu;
-
-		gtk_combo_box_set_model(m_wListStyleBox,
-								GTK_TREE_MODEL(m_wListStyleNone_menu.obj()));
-
-		gtk_combo_box_set_active(m_wListTypeBox, 0);
+		abi_gtk_dropdown_set_active(m_wListTypeBox, 0);
 		setNewListType(NOT_A_LIST);
-		gtk_widget_set_sensitive(GTK_WIDGET(m_wFontOptions), false);
+		gtk_widget_set_sensitive(m_wFontOptions, false);
 		gtk_widget_set_sensitive(m_wStartSpin, false);
 		gtk_widget_set_sensitive(m_wDelimEntry, false);
-		gtk_widget_set_sensitive(m_wDecimalEntry, false);		
+		gtk_widget_set_sensitive(m_wDecimalEntry, false);
 	}
 	else if(type == 1)
 	{
-		m_wListStyle_menu = m_wListStyleBulleted_menu;
-
-		gtk_combo_box_set_model(m_wListStyleBox,
-								GTK_TREE_MODEL(m_wListStyleBulleted_menu.obj()));
-		gtk_combo_box_set_active(m_wListTypeBox, 1);
+		abi_gtk_dropdown_set_active(m_wListTypeBox, 1);
 		setNewListType(BULLETED_LIST);
-		gtk_widget_set_sensitive(GTK_WIDGET(m_wFontOptions), true);
+		gtk_widget_set_sensitive(m_wFontOptions, true);
 		gtk_widget_set_sensitive(m_wStartSpin, false);
 		gtk_widget_set_sensitive(m_wDelimEntry, false);
-		gtk_widget_set_sensitive(m_wDecimalEntry, false);		
+		gtk_widget_set_sensitive(m_wDecimalEntry, false);
 	}
 	else if(type == 2)
 	{
-		//  gtk_widget _destroy(GTK_WIDGET(m_wListStyleNumbered_menu));
-//	  	m_wListStyleNumbered_menu = gtk_menu_new();
-		m_wListStyle_menu = m_wListStyleNumbered_menu;
-//		_fillNumberedStyleMenu(m_wListStyleNumbered_menu);
-
-		// Block events during this manual change
-
-		gtk_combo_box_set_model (m_wListStyleBox,
-								 GTK_TREE_MODEL(m_wListStyleNumbered_menu.obj()));
-		gtk_combo_box_set_active(m_wListTypeBox, 2);
+		abi_gtk_dropdown_set_active(m_wListTypeBox, 2);
 		setNewListType(NUMBERED_LIST);
-		gtk_widget_set_sensitive(GTK_WIDGET(m_wFontOptions), true);
+		gtk_widget_set_sensitive(m_wFontOptions, true);
 		gtk_widget_set_sensitive(m_wStartSpin, true);
 		gtk_widget_set_sensitive(m_wDelimEntry, true);
-		gtk_widget_set_sensitive(m_wDecimalEntry, true);		
+		gtk_widget_set_sensitive(m_wDecimalEntry, true);
 	}
 //
 // This methods needs to be called from loadXPDataIntoLocal to set the correct
@@ -480,13 +477,7 @@ void  AP_UnixDialog_Lists::styleChanged(gint type)
  */
 void  AP_UnixDialog_Lists::setListTypeFromWidget(void)
 {
-	GtkTreeIter iter;
-	GtkTreeModel *model;
-	gtk_combo_box_get_active_iter(m_wListStyleBox, &iter);
-	model = gtk_combo_box_get_model(m_wListStyleBox);
-	gint type;
-	gtk_tree_model_get(model, &iter, 1, &type, -1);
-	setNewListType((FL_ListType)type);
+	setNewListType(static_cast<FL_ListType>(XAP_comboBoxGetActiveInt(m_wListStyleBox)));
 }
 
 /*!
@@ -614,40 +605,27 @@ GtkWidget * AP_UnixDialog_Lists::_constructWindow(void)
 	return (m_windowMain);
 }
 
-static void addToStore(GtkListStore * store, const XAP_StringSet * pSS,
+static void addToCombo(GtkWidget * combo, const XAP_StringSet * pSS,
 					   int stringID, int itemID)
 {
-	GtkTreeIter iter;
 	std::string s;
 	pSS->getValueUTF8(stringID, s);
-	gtk_list_store_append(store, &iter);
-	gtk_list_store_set(store, &iter, 0, s.c_str(),
-					   1, itemID, -1);
-
+	XAP_appendComboBoxTextAndInt(combo, s.c_str(), itemID);
 }
 
-void AP_UnixDialog_Lists::_fillFontMenu(GtkListStore* store)
+void AP_UnixDialog_Lists::_fillFontMenu(GtkWidget * combo)
 {
-	gint i;
 	const XAP_StringSet * pSS = XAP_App::getApp()->getStringSet();
 
 	_getGlistFonts(m_glFonts);
 
-	addToStore(store, pSS, AP_STRING_ID_DLG_Lists_Current_Font,
-			   0);
+	XAP_makeGtkComboBoxText(combo, G_TYPE_INT);
+	addToCombo(combo, pSS, AP_STRING_ID_DLG_Lists_Current_Font, 0);
 
-    i = 1;
+	gint i = 1;
 	for(std::vector<std::string>::const_iterator iter = m_glFonts.begin();
-        iter != m_glFonts.end(); ++iter) 
-	{
-		GtkTreeIter treeiter;
-		gtk_list_store_append(store, &treeiter);
-        // Here, the lifespan of the string *should* be longer than
-        // the store. One more case were I wish we used Gtkmm.
-		gtk_list_store_set(store, &treeiter, 
-						   0, iter->c_str(), 1, i, -1);
-        i++;
-	}
+        iter != m_glFonts.end(); ++iter, ++i)
+		XAP_appendComboBoxTextAndInt(combo, iter->c_str(), i);
 }
 
 GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
@@ -662,8 +640,7 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 	GtkWidget *type_lb;
 	GtkWidget *style_lb;
 	GtkWidget *customized_cb;
-	GtkComboBox *font_om;
-	GtkListStore *font_om_menu;
+	GtkWidget *font_om;
 	GtkWidget *format_en;
 	GtkWidget *decimal_en;
 	GtkAdjustment *start_sb_adj;
@@ -821,41 +798,23 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 	gtk_widget_set_visible(grid1, TRUE);
 	gtk_grid_attach(GTK_GRID(list_grid), grid1, 0, 0, 1, 1);
 
-	style_om = gtk_combo_box_text_new();
+	style_om = abi_gtk_combo_text_new(FALSE);
 	gtk_widget_set_visible(style_om, TRUE);
 	gtk_grid_attach(GTK_GRID(grid1), style_om, 1, 1, 1, 1);
+	XAP_makeGtkComboBoxText(style_om, G_TYPE_INT);
+	_fillNumberedStyleMenu(style_om);
 
-	m_wListStyleNone_menu.take(std::move(
-								   gtk_list_store_new(2, G_TYPE_STRING,
-													  G_TYPE_INT)));
-	_fillNoneStyleMenu(m_wListStyleNone_menu.obj());
-	m_wListStyleNumbered_menu.take(std::move(
-									   gtk_list_store_new (2, G_TYPE_STRING,
-														   G_TYPE_INT)));
-	_fillNumberedStyleMenu(m_wListStyleNumbered_menu.obj());
-	m_wListStyleBulleted_menu.take(std::move(
-									   gtk_list_store_new(2, G_TYPE_STRING,
-														  G_TYPE_INT)));
-	_fillBulletedStyleMenu(m_wListStyleBulleted_menu.obj());
-
-	// This is the default list. Change if the list style changes
-	//
-	m_wListStyle_menu = m_wListStyleNumbered_menu;
-
-	gtk_combo_box_set_model(GTK_COMBO_BOX (style_om), 
-							GTK_TREE_MODEL(m_wListStyleNumbered_menu.obj()));
-
-	type_om = gtk_combo_box_text_new();
+	type_om = abi_gtk_combo_text_new(FALSE);
 	gtk_widget_set_visible(type_om, TRUE);
 	gtk_grid_attach(GTK_GRID(grid1), type_om, 1, 0, 1, 1);
-	
+
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_Type_none,s);
-	gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(type_om), s.c_str());
+	abi_gtk_combo_text_append(type_om, s.c_str());
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_Type_bullet,s);
-	gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(type_om), s.c_str());
+	abi_gtk_combo_text_append(type_om, s.c_str());
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_Type_numbered,s);
-	gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(type_om), s.c_str());
-	gtk_combo_box_set_active(GTK_COMBO_BOX(type_om), 0);
+	abi_gtk_combo_text_append(type_om, s.c_str());
+	abi_gtk_combo_text_set_active(type_om, 0);
 
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_Type,s);
 	type_lb = gtk_label_new(s.c_str());
@@ -892,13 +851,10 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 	gtk_grid_attach(GTK_GRID(list_grid), grid2, 0, 1, 1, 1);
 	gtk_widget_set_sensitive (grid2, TRUE);
 
-	font_om_menu = gtk_list_store_new (2, G_TYPE_STRING, G_TYPE_INT);
-	_fillFontMenu(font_om_menu);
-
-	font_om = GTK_COMBO_BOX(gtk_combo_box_text_new());
-	gtk_combo_box_set_model(font_om, GTK_TREE_MODEL(font_om_menu));
-	gtk_widget_set_visible(GTK_WIDGET(font_om), TRUE);
-	gtk_grid_attach (GTK_GRID (grid2), GTK_WIDGET(font_om), 1, 1, 1, 1);
+	font_om = abi_gtk_combo_text_new(FALSE);
+	_fillFontMenu(font_om);
+	gtk_widget_set_visible(font_om, TRUE);
+	gtk_grid_attach (GTK_GRID (grid2), font_om, 1, 1, 1, 1);
 
 	format_en = gtk_entry_new ();
 	gtk_entry_set_max_length(GTK_ENTRY(format_en), 20);
@@ -1042,13 +998,11 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 	m_wStartSpin = start_sb;
 
 	m_wFontOptions = font_om;
-	m_wFontOptions_menu = font_om_menu;
 	m_wCustomFrame = grid2;
 	m_wCustomLabel = customized_cb;
 	m_wCustomTable = grid2;
-	m_wListStyleBox = GTK_COMBO_BOX(style_om);
-	m_wListTypeBox = GTK_COMBO_BOX(type_om);
-	m_wListType_menu = m_wListStyleNumbered_menu;
+	m_wListStyleBox = style_om;
+	m_wListTypeBox = type_om;
 
 	// Start by hiding the Custom frame
 	//
@@ -1094,60 +1048,60 @@ void AP_UnixDialog_Lists::_getGlistFonts (std::vector<std::string> & glFonts)
 
 
 
-void AP_UnixDialog_Lists::_fillNoneStyleMenu( GtkListStore *listmenu)
+void AP_UnixDialog_Lists::_fillNoneStyleMenu(GtkWidget * listmenu)
 {
 	const XAP_StringSet * pSS = XAP_App::getApp()->getStringSet();
-	addToStore(listmenu, pSS, AP_STRING_ID_DLG_Lists_Style_none,
+	addToCombo(listmenu, pSS, AP_STRING_ID_DLG_Lists_Style_none,
 			   NOT_A_LIST);
 }
 
-void AP_UnixDialog_Lists::_fillNumberedStyleMenu( GtkListStore *listmenu)
+void AP_UnixDialog_Lists::_fillNumberedStyleMenu(GtkWidget * listmenu)
 {
 	const XAP_StringSet * pSS = XAP_App::getApp()->getStringSet();
-	addToStore(listmenu, pSS, AP_STRING_ID_DLG_Lists_Numbered_List,
+	addToCombo(listmenu, pSS, AP_STRING_ID_DLG_Lists_Numbered_List,
 			   NUMBERED_LIST);
-	addToStore(listmenu, pSS,AP_STRING_ID_DLG_Lists_Lower_Case_List,
+	addToCombo(listmenu, pSS,AP_STRING_ID_DLG_Lists_Lower_Case_List,
 			   LOWERCASE_LIST);
-	addToStore(listmenu, pSS,AP_STRING_ID_DLG_Lists_Upper_Case_List,
+	addToCombo(listmenu, pSS,AP_STRING_ID_DLG_Lists_Upper_Case_List,
 			   UPPERCASE_LIST);
-	addToStore(listmenu, pSS,AP_STRING_ID_DLG_Lists_Lower_Roman_List,
+	addToCombo(listmenu, pSS,AP_STRING_ID_DLG_Lists_Lower_Roman_List,
 			   LOWERROMAN_LIST);
-	addToStore(listmenu, pSS,AP_STRING_ID_DLG_Lists_Upper_Roman_List,
+	addToCombo(listmenu, pSS,AP_STRING_ID_DLG_Lists_Upper_Roman_List,
 			   UPPERROMAN_LIST);
-	addToStore(listmenu, pSS,AP_STRING_ID_DLG_Lists_Arabic_List,
+	addToCombo(listmenu, pSS,AP_STRING_ID_DLG_Lists_Arabic_List,
 			   ARABICNUMBERED_LIST);
-	addToStore(listmenu, pSS,AP_STRING_ID_DLG_Lists_Hebrew_List,
+	addToCombo(listmenu, pSS,AP_STRING_ID_DLG_Lists_Hebrew_List,
 			   HEBREW_LIST);
 }
 
 
-void AP_UnixDialog_Lists::_fillBulletedStyleMenu( GtkListStore *listmenu)
+void AP_UnixDialog_Lists::_fillBulletedStyleMenu(GtkWidget * listmenu)
 {
 	const XAP_StringSet * pSS = XAP_App::getApp()->getStringSet();
 
-	addToStore(listmenu, pSS,AP_STRING_ID_DLG_Lists_Bullet_List,
+	addToCombo(listmenu, pSS,AP_STRING_ID_DLG_Lists_Bullet_List,
 			   BULLETED_LIST);
-	addToStore(listmenu, pSS,AP_STRING_ID_DLG_Lists_Dashed_List,
+	addToCombo(listmenu, pSS,AP_STRING_ID_DLG_Lists_Dashed_List,
 			   DASHED_LIST);
-	addToStore(listmenu, pSS,AP_STRING_ID_DLG_Lists_Square_List,
+	addToCombo(listmenu, pSS,AP_STRING_ID_DLG_Lists_Square_List,
 			   SQUARE_LIST);
-	addToStore(listmenu, pSS,AP_STRING_ID_DLG_Lists_Triangle_List,
+	addToCombo(listmenu, pSS,AP_STRING_ID_DLG_Lists_Triangle_List,
 			   TRIANGLE_LIST);
-	addToStore(listmenu, pSS,AP_STRING_ID_DLG_Lists_Diamond_List,
+	addToCombo(listmenu, pSS,AP_STRING_ID_DLG_Lists_Diamond_List,
 			   DIAMOND_LIST);
-	addToStore(listmenu, pSS,AP_STRING_ID_DLG_Lists_Star_List,
+	addToCombo(listmenu, pSS,AP_STRING_ID_DLG_Lists_Star_List,
 			   STAR_LIST);
-	addToStore(listmenu, pSS,AP_STRING_ID_DLG_Lists_Implies_List,
+	addToCombo(listmenu, pSS,AP_STRING_ID_DLG_Lists_Implies_List,
 			   IMPLIES_LIST);
-	addToStore(listmenu, pSS,AP_STRING_ID_DLG_Lists_Tick_List,
+	addToCombo(listmenu, pSS,AP_STRING_ID_DLG_Lists_Tick_List,
 			   TICK_LIST);
-	addToStore(listmenu, pSS,AP_STRING_ID_DLG_Lists_Box_List,
+	addToCombo(listmenu, pSS,AP_STRING_ID_DLG_Lists_Box_List,
 			   BOX_LIST);
-	addToStore(listmenu, pSS,AP_STRING_ID_DLG_Lists_Hand_List,
+	addToCombo(listmenu, pSS,AP_STRING_ID_DLG_Lists_Hand_List,
 			   HAND_LIST);
-	addToStore(listmenu, pSS,AP_STRING_ID_DLG_Lists_Heart_List,
+	addToCombo(listmenu, pSS,AP_STRING_ID_DLG_Lists_Heart_List,
 			   HEART_LIST);
-	addToStore(listmenu, pSS,AP_STRING_ID_DLG_Lists_Arrowhead_List,
+	addToCombo(listmenu, pSS,AP_STRING_ID_DLG_Lists_Arrowhead_List,
 			   ARROWHEAD_LIST);
 }
 
@@ -1182,10 +1136,8 @@ void AP_UnixDialog_Lists::_connectSignals(void)
 	g_signal_connect (G_OBJECT (m_wCustomLabel), "clicked",
 						G_CALLBACK (s_customChanged), this);
 
-	g_signal_connect (G_OBJECT (m_wListTypeBox), "changed",
-					  G_CALLBACK (s_styleChanged), this);
-	g_signal_connect(G_OBJECT(m_wListStyleBox), "changed",
-					 G_CALLBACK(s_typeChanged), this);
+	abi_gtk_dropdown_connect_changed(m_wListTypeBox, G_CALLBACK(s_styleChanged), this);
+	m_iStyleBoxID = abi_gtk_dropdown_connect_changed(m_wListStyleBox, G_CALLBACK(s_typeChanged), this);
 /*
 	g_signal_connect (G_OBJECT (m_wMenu_None), "activate",
 						G_CALLBACK (s_styleChangedNone), this);
@@ -1194,8 +1146,7 @@ void AP_UnixDialog_Lists::_connectSignals(void)
 	g_signal_connect (G_OBJECT (m_wMenu_Num), "activate",
 						G_CALLBACK (s_styleChangedNumbered), this);
 */
-	g_signal_connect (G_OBJECT (m_wFontOptions), "changed",
-					  G_CALLBACK (s_valueChanged), this);
+	abi_gtk_dropdown_connect_changed(m_wFontOptions, G_CALLBACK(s_valueChanged), this);
 
         g_signal_connect (G_OBJECT (m_oStartSpin_adj), "value_changed",
 						G_CALLBACK (s_valueChanged), this);
@@ -1208,10 +1159,6 @@ void AP_UnixDialog_Lists::_connectSignals(void)
 	m_iDelimEntryID = g_signal_connect (G_OBJECT (GTK_ENTRY(m_wDelimEntry)), "changed",
 										  G_CALLBACK (s_valueChanged), this);
 
-	m_iStyleBoxID = g_signal_connect (G_OBJECT(m_wListStyleBox),
-					    "configure_event",
-					    G_CALLBACK (s_typeChanged),
-					    this);
 	// the expose event of the preview
 	g_signal_connect(G_OBJECT(m_wPreviewArea),
 					   "draw",
@@ -1258,7 +1205,7 @@ void AP_UnixDialog_Lists::loadXPDataIntoLocal(void)
 	//
 	if(getFont() == "nullptr")
 	{
-		gtk_combo_box_set_active(m_wFontOptions, 0 );
+		abi_gtk_dropdown_set_active(m_wFontOptions, 0 );
 	}
 	else
 	{
@@ -1271,11 +1218,11 @@ void AP_UnixDialog_Lists::loadXPDataIntoLocal(void)
 		}
         if(i < m_glFonts.size())
 		{
-			gtk_combo_box_set_active(m_wFontOptions, i + 1 );
+			abi_gtk_dropdown_set_active(m_wFontOptions, static_cast<gint>(i) + 1 );
 		}
 		else
 		{
-			gtk_combo_box_set_active(m_wFontOptions, 0 );
+			abi_gtk_dropdown_set_active(m_wFontOptions, 0 );
 		}
 	}
 	gtk_spin_button_set_value(GTK_SPIN_BUTTON(m_wStartSpin),static_cast<float>(getiStartValue()));
@@ -1290,29 +1237,29 @@ void AP_UnixDialog_Lists::loadXPDataIntoLocal(void)
 	{
 		styleChanged(0);
 		setNewListType(save);
-		gtk_combo_box_set_active(m_wListTypeBox, 0);
-		gtk_combo_box_set_active(m_wListStyleBox, 0);
+		abi_gtk_dropdown_set_active(m_wListTypeBox, 0);
+		abi_gtk_dropdown_set_active(m_wListStyleBox, 0);
 	}
 	else if(IS_BULLETED_LIST_TYPE(getNewListType()) )
 	{
 		styleChanged(1);
 		setNewListType(save);
-		gtk_combo_box_set_active(m_wListTypeBox, 1);
-		gtk_combo_box_set_active(m_wListStyleBox, (gint) (getNewListType() - BULLETED_LIST));
+		abi_gtk_dropdown_set_active(m_wListTypeBox, 1);
+		abi_gtk_dropdown_set_active(m_wListStyleBox, (gint) (getNewListType() - BULLETED_LIST));
 	}
 	else
 	{
 		styleChanged(2);
 	    setNewListType(save);
-		gtk_combo_box_set_active(m_wListTypeBox, 2);
+		abi_gtk_dropdown_set_active(m_wListTypeBox, 2);
 		if(getNewListType() < OTHER_NUMBERED_LISTS)
 		{
-			gtk_combo_box_set_active(m_wListStyleBox, getNewListType());
+			abi_gtk_dropdown_set_active(m_wListStyleBox, getNewListType());
 		}
 		else
 		{
 		    gint iMenu = static_cast<gint>(getNewListType()) - OTHER_NUMBERED_LISTS + BULLETED_LIST -1 ;
-			gtk_combo_box_set_active(m_wListStyleBox,iMenu);
+			abi_gtk_dropdown_set_active(m_wListStyleBox,iMenu);
 		}
 	}
 
@@ -1367,7 +1314,7 @@ void AP_UnixDialog_Lists::_gatherData(void)
 		gtk_spin_button_set_value(GTK_SPIN_BUTTON( m_wIndentAlignSpin), 0.0);
 
 	}
-	gint ifont = gtk_combo_box_get_active(m_wFontOptions);
+	gint ifont = abi_gtk_dropdown_get_active(m_wFontOptions);
 	if(ifont == 0)
 	{
 		copyCharToFont("nullptr");

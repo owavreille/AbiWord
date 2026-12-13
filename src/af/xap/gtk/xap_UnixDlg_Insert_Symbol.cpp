@@ -39,6 +39,7 @@
 // This header defines some functions for Unix dialogs,
 // like centering them, measuring them, etc.
 #include "xap_UnixDialogHelper.h"
+#include "xap_GtkComboBoxHelpers.h"
 #include "xap_GtkUtils.h"
 
 #include "xap_App.h"
@@ -760,7 +761,7 @@ void XAP_UnixDialog_Insert_Symbol::_getGlistFonts (std::list<std::string> & glFo
 
 GtkWidget *XAP_UnixDialog_Insert_Symbol::_createComboboxWithFonts (void)
 {
-	GtkWidget *fontcombo = gtk_combo_box_text_new_with_entry();
+	GtkWidget *fontcombo = abi_gtk_combo_text_new(TRUE);
 	gtk_widget_set_visible(fontcombo, TRUE);
 
 	// ensure we don't override this without freeing...
@@ -769,7 +770,7 @@ GtkWidget *XAP_UnixDialog_Insert_Symbol::_createComboboxWithFonts (void)
 	for(std::list<std::string>::const_iterator iter = m_InsertS_Font_list.begin();
         iter != m_InsertS_Font_list.end(); ++iter)
 	{
-		gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(fontcombo), iter->c_str());
+		abi_gtk_combo_text_append(fontcombo, iter->c_str());
 	}
 
 	// Turn off keyboard entry in the font selection box

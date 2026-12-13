@@ -24,6 +24,59 @@
 #include "ut_assert.h"
 #include "ev_UnixFontCombo.h"
 #include "ap_FontMenu.h"
+#include "xap_GtkComboBoxHelpers.h"
+
+#if GTK_CHECK_VERSION(4, 0, 0)
+
+static GQuark
+abi_font_combo_quark (void)
+{
+	static GQuark quark = 0;
+	if (!quark)
+		quark = g_quark_from_static_string ("abi-is-font-combo");
+	return quark;
+}
+
+gboolean
+abi_font_combo_is (GtkWidget *widget)
+{
+	return widget && g_object_get_qdata (G_OBJECT (widget), abi_font_combo_quark ()) != nullptr;
+}
+
+GtkWidget *
+abi_font_combo_new (void)
+{
+	GtkWidget *combo = abi_gtk_dropdown_new ();
+	g_object_set_qdata (G_OBJECT (combo), abi_font_combo_quark (), GINT_TO_POINTER (1));
+	return combo;
+}
+
+void
+abi_font_combo_insert_font (GtkWidget *self, const gchar *font, gboolean select)
+{
+	if (!self)
+		return;
+	abi_gtk_combo_text_append (self, font);
+	if (select)
+		abi_gtk_combo_text_set_active_text (self, font);
+}
+
+void
+abi_font_combo_set_fonts (GtkWidget *self, const gchar **fonts)
+{
+	if (!self)
+		return;
+	abi_gtk_combo_text_remove_all (self);
+	if (!fonts)
+		return;
+	for (const gchar **font = fonts; *font; ++font) {
+		if (AP_fontMenuIsSeparator (*font))
+			continue;
+		abi_gtk_combo_text_append (self, *font);
+	}
+}
+
+#else
 
 #define PREVIEW_TEXT "AaBb"
 
@@ -486,10 +539,11 @@ abi_font_combo_new (void)
 }
 
 void
-abi_font_combo_insert_font (AbiFontCombo 	*self, 
+abi_font_combo_insert_font (GtkWidget		*widget, 
 			    const gchar		*font, 
 			    gboolean 		 select)
 {
+	AbiFontCombo	*self = ABI_FONT_COMBO (widget);
 	GtkTreeIter	 iter;
 
 	gtk_list_store_append (GTK_LIST_STORE (self->model), &iter);
@@ -507,9 +561,10 @@ abi_font_combo_insert_font (AbiFontCombo 	*self,
  * \param fonts NUL-terminated array of fonts.
  */
 void
-abi_font_combo_set_fonts (AbiFontCombo 	 *self, 
+abi_font_combo_set_fonts (GtkWidget	 *widget, 
 			  const gchar 	**fonts)
 {
+	AbiFontCombo	 *self = ABI_FONT_COMBO (widget);
 	GtkTreeIter	  iter;
 	const gchar	**font_iter;
 
@@ -537,3 +592,5 @@ abi_font_combo_set_fonts (AbiFontCombo 	 *self,
 	gtk_combo_box_set_model (GTK_COMBO_BOX (self), self->model);
 	gtk_combo_box_set_row_separator_func (GTK_COMBO_BOX (self), abi_font_row_is_separator, nullptr, nullptr);
 }
+
+#endif

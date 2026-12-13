@@ -53,17 +53,58 @@ void XAP_UnixDialog_Language::s_lang_dblclicked(GtkTreeView * /*treeview*/,
 	abi_gtk_dialog_response(me->m_windowMain, GTK_RESPONSE_CLOSE);
 }
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+void XAP_UnixDialog_Language::s_lang_activated(GtkListView *, guint, XAP_UnixDialog_Language * me)
+{
+	abi_gtk_dialog_response(me->m_windowMain, GTK_RESPONSE_CLOSE);
+}
+
+static void s_lang_setup(GtkSignalListItemFactory *, GtkListItem * item, gpointer)
+{
+	GtkWidget * label = gtk_label_new(nullptr);
+	gtk_label_set_xalign(GTK_LABEL(label), 0.0f);
+	gtk_widget_set_margin_start(label, 6);
+	gtk_widget_set_margin_end(label, 6);
+	gtk_widget_set_margin_top(label, 2);
+	gtk_widget_set_margin_bottom(label, 2);
+	gtk_list_item_set_child(item, label);
+}
+
+static void s_lang_bind(GtkSignalListItemFactory *, GtkListItem * item, gpointer)
+{
+	GtkStringObject * text = GTK_STRING_OBJECT(gtk_list_item_get_item(item));
+	GtkWidget * label = gtk_list_item_get_child(item);
+	if (label && text)
+		gtk_label_set_text(GTK_LABEL(label), gtk_string_object_get_string(text));
+}
+#endif
+
 XAP_UnixDialog_Language::~XAP_UnixDialog_Language(void)
 {
 }
 
 void XAP_UnixDialog_Language::event_setLang()
 {
+	gint row = 0;
+
+#if GTK_CHECK_VERSION(4, 0, 0)
+	GtkSelectionModel * selection = gtk_list_view_get_model(GTK_LIST_VIEW(m_pLanguageList));
+	if (!selection || !GTK_IS_SINGLE_SELECTION(selection))
+	{
+		m_answer = XAP_Dialog_Language::a_CANCEL;
+		return;
+	}
+	guint pos = gtk_single_selection_get_selected(GTK_SINGLE_SELECTION(selection));
+	if (pos == GTK_INVALID_LIST_POSITION)
+	{
+		m_answer = XAP_Dialog_Language::a_CANCEL;
+		return;
+	}
+	row = static_cast<gint>(pos);
+#else
 	GtkTreeSelection * selection;
 	GtkTreeIter iter;
 	GtkTreeModel * model;
-
-	gint row = 0;
 
 	selection = gtk_tree_view_get_selection( GTK_TREE_VIEW(m_pLanguageList) );
 
@@ -79,6 +120,7 @@ void XAP_UnixDialog_Language::event_setLang()
 
 	// get the ID of the selected Type
 	gtk_tree_model_get (model, &iter, 1, &row, -1);
+#endif
   
 	if (row >= 0) {
 	  if (!m_pLanguage || g_ascii_strcasecmp(m_pLanguage, m_ppLanguages[row]))
@@ -124,6 +166,17 @@ GtkWidget * XAP_UnixDialog_Language::constructWindow(void)
 	abi_gtk_set_buttonish_label(m_cbDefaultLanguage, s.c_str());
 	abi_gtk_toggle_set_active(m_cbDefaultLanguage, isMakeDocumentDefault());
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	GtkWidget * list = gtk_list_view_new(nullptr, nullptr);
+	gtk_widget_set_hexpand(list, TRUE);
+	gtk_widget_set_vexpand(list, TRUE);
+	gtk_widget_set_visible(list, TRUE);
+	GtkWidget * scrolled = gtk_widget_get_parent(m_pLanguageList);
+	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrolled), list);
+	m_pLanguageList = list;
+	(void)renderer;
+	(void)column;
+#else
 	// add a column to our TreeViews
 
 	renderer = gtk_cell_renderer_text_new ();
@@ -133,6 +186,7 @@ GtkWidget * XAP_UnixDialog_Language::constructWindow(void)
 													   0,
 													   nullptr);
 	gtk_tree_view_append_column( GTK_TREE_VIEW(m_pLanguageList), column);
+#endif
 	  
 	g_object_unref(G_OBJECT(builder));
 
@@ -141,6 +195,37 @@ GtkWidget * XAP_UnixDialog_Language::constructWindow(void)
 
 void XAP_UnixDialog_Language::_populateWindowData()
 {
+#if GTK_CHECK_VERSION(4, 0, 0)
+	GtkStringList * strings = gtk_string_list_new(nullptr);
+	for (UT_uint32 i = 0; i < m_iLangCount; i++)
+		gtk_string_list_append(strings, m_ppLanguages[i]);
+
+	GtkSingleSelection * selection = gtk_single_selection_new(G_LIST_MODEL(strings));
+	gtk_single_selection_set_autoselect(selection, TRUE);
+	gtk_single_selection_set_can_unselect(selection, FALSE);
+
+	GtkListItemFactory * factory = gtk_signal_list_item_factory_new();
+	g_signal_connect(factory, "setup", G_CALLBACK(s_lang_setup), nullptr);
+	g_signal_connect(factory, "bind", G_CALLBACK(s_lang_bind), nullptr);
+	gtk_list_view_set_factory(GTK_LIST_VIEW(m_pLanguageList), factory);
+	gtk_list_view_set_model(GTK_LIST_VIEW(m_pLanguageList), GTK_SELECTION_MODEL(selection));
+	g_object_unref(factory);
+
+	gtk_widget_grab_focus(m_pLanguageList);
+	if (m_pLanguage) {
+		for (UT_uint32 i = 0; i < m_iLangCount; i++)
+		{
+			if (!g_ascii_strcasecmp(m_pLanguage, m_ppLanguages[i])) {
+				gtk_single_selection_set_selected(selection, i);
+				gtk_list_view_scroll_to(GTK_LIST_VIEW(m_pLanguageList), i,
+										GTK_LIST_SCROLL_FOCUS, nullptr);
+				break;
+			}
+		}
+	}
+	g_object_unref(selection);
+	return;
+#else
 	GtkListStore *model;
 	GtkTreeIter iter;
 	
@@ -191,6 +276,7 @@ void XAP_UnixDialog_Language::_populateWindowData()
 			gtk_tree_path_free (path);
 		}
 	}
+#endif
 }
 
 void XAP_UnixDialog_Language::runModal(XAP_Frame * pFrame)
@@ -201,11 +287,18 @@ void XAP_UnixDialog_Language::runModal(XAP_Frame * pFrame)
 	
   _populateWindowData();
   
+#if GTK_CHECK_VERSION(4, 0, 0)
+  g_signal_connect(G_OBJECT(m_pLanguageList),
+				   "activate",
+				   G_CALLBACK(s_lang_activated),
+				   static_cast<gpointer>(this));
+#else
   // connect a dbl-clicked signal to the column
   g_signal_connect_after(G_OBJECT(m_pLanguageList),
 						   "row-activated",
 						   G_CALLBACK(s_lang_dblclicked),
 						   static_cast<gpointer>(this));
+#endif
 
   abiRunModalDialog(cf, pFrame, this, GTK_RESPONSE_CLOSE, false );
   event_setLang();

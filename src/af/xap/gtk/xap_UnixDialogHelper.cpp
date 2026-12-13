@@ -53,6 +53,7 @@
 #include "xap_UnixFrameImpl.h"
 #include "xap_App.h"
 #include "xap_UnixDialogHelper.h"
+#include "xap_GtkComboBoxHelpers.h"
 #include "xap_Dialog.h"
 #include "xap_Strings.h"
 
@@ -357,6 +358,7 @@ static void abi_gtk_builder_wire_window_dialogs(GtkBuilder * builder)
 GtkBuilder * newDialogBuilder(const char * name)
 {
     UT_ASSERT(name);
+	abi_gtk_combo_text_register();
 	std::string ui_path = static_cast<XAP_UnixApp*>(XAP_App::getApp())->getAbiSuiteAppUIDir() + "/" + name;
 
 	// load the dialog from the UI file
@@ -370,6 +372,7 @@ GtkBuilder * newDialogBuilder(const char * name)
 GtkBuilder* newDialogBuilderFromResource(const char* name)
 {
     UT_ASSERT(name);
+	abi_gtk_combo_text_register();
 	std::string ui_path = std::string("/com/abisource/AbiWord/") + name;
 
 	// load the dialog from the UI file

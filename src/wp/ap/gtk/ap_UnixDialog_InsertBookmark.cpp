@@ -31,6 +31,7 @@
 // This header defines some functions for Unix dialogs,
 // like centering them, measuring them, etc.
 #include "xap_UnixDialogHelper.h"
+#include "xap_GtkComboBoxHelpers.h"
 #include "xap_GtkUtils.h"
 
 #include "xap_App.h"
@@ -136,14 +137,12 @@ void AP_UnixDialog_InsertBookmark::_setList(void)
 		bookmarks.push_back(getNthExistingBookmark(i));
 	}
 	
-	GtkComboBoxText * combo = GTK_COMBO_BOX_TEXT(m_comboBookmark);
-
 	if (bookmarks.size())
 	{
 		bookmarks.sort();
 		std::list<std::string>::iterator iter(bookmarks.begin());
 		for( ; iter != bookmarks.end(); ++iter) {
-			gtk_combo_box_text_append_text(combo, iter->c_str());
+			abi_gtk_combo_text_append(m_comboBookmark, iter->c_str());
 		}
 	}
 	
@@ -173,7 +172,7 @@ void  AP_UnixDialog_InsertBookmark::_constructWindowContents(GtkWidget * contain
   gtk_widget_set_visible(label1, TRUE);
   abi_gtk_box_append (GTK_BOX (container), label1, FALSE, FALSE);
 
-  m_comboBookmark = gtk_combo_box_text_new_with_entry();
+  m_comboBookmark = abi_gtk_combo_text_new(TRUE);
   gtk_widget_set_visible(m_comboBookmark, TRUE);
   abi_gtk_box_append (GTK_BOX (container), m_comboBookmark, FALSE, FALSE);
 }
