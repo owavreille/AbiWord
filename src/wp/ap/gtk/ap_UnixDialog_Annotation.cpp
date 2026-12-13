@@ -166,7 +166,7 @@ void AP_UnixDialog_Annotation::eventApply ()
 
 void AP_UnixDialog_Annotation::_grabReplyAndResolved()
 {
-	const gchar* parent = gtk_combo_box_get_active_id(GTK_COMBO_BOX(m_comboReply));
+	const gchar* parent = abi_gtk_dropdown_get_active_id(m_comboReply);
 	setParent(parent ? parent : "");
 	setResolved(abi_gtk_toggle_get_active(m_checkResolved) ? "1" : "0");
 }
@@ -240,12 +240,12 @@ GtkWidget * AP_UnixDialog_Annotation::_constructWindow ()
 	
 	#undef SET_ENTRY_TXT
 	
-	gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(m_comboReply), "", "");
+	abi_gtk_dropdown_append_id(m_comboReply, "", "");
 	const std::vector<AnnotationChoice>& choices = getAnnotationChoices();
 	for (size_t i = 0; i < choices.size(); ++i)
-		gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(m_comboReply), choices[i].id.c_str(), choices[i].label.c_str());
-	if (!gtk_combo_box_set_active_id(GTK_COMBO_BOX(m_comboReply), getParent().c_str()))
-		gtk_combo_box_set_active(GTK_COMBO_BOX(m_comboReply), 0);
+		abi_gtk_dropdown_append_id(m_comboReply, choices[i].id.c_str(), choices[i].label.c_str());
+	if (!abi_gtk_dropdown_set_active_id(m_comboReply, getParent().c_str()))
+		abi_gtk_dropdown_set_active(m_comboReply, 0);
 	abi_gtk_toggle_set_active(m_checkResolved, getResolved() == "1");
 
 	prop = getDescription ();

@@ -243,7 +243,7 @@ ApplySemanticStylesheets( const std::string& semItemClassRestriction,
 static gboolean
 OnSemanticStylesheetsSet_cb (GtkWidget *, GdkEvent *, combo_box_t *box)
 {
-    const char *t = getStylesheetName(box->ssList, gtk_combo_box_get_active_id(GTK_COMBO_BOX(box->combo_box)));
+    const char *t = getStylesheetName(box->ssList, abi_gtk_dropdown_get_active_id(box->combo_box));
     std::string ssName = t ? t : box->defaultStylesheet;
 
     UT_DEBUGMSG(("OnSemanticStylesheetsSet_cb() combo:%p\n", box->combo_box));
@@ -266,9 +266,9 @@ OnSemanticStylesheetsOk_cb (GtkWidget *widget, GdkEvent *event, combo_box_t *box
         const char *t;
         std::string ssName;
 
-        box[i].index = gtk_combo_box_get_active(GTK_COMBO_BOX(box[i].combo_box));
+        box[i].index = abi_gtk_dropdown_get_active(box[i].combo_box);
         
-        t = getStylesheetName(box[i].ssList, gtk_combo_box_get_active_id(GTK_COMBO_BOX(box[i].combo_box)));
+        t = getStylesheetName(box[i].ssList, abi_gtk_dropdown_get_active_id(box[i].combo_box));
         ssName = t ? t : box[i].defaultStylesheet;
 
         UT_DEBUGMSG(("OnSemanticStylesheetsOk_cb() combo:%p\n", box[i].combo_box));
@@ -406,21 +406,21 @@ public:
         for (int i = 0; ssListContact[i].stylesheet; i++)
         {
             pSS->getValueUTF8(ssListContact[i].translation_id, text);
-            XAP_appendComboBoxText(GTK_COMBO_BOX(combo_box_data[0].combo_box), text.c_str());
+            abi_gtk_dropdown_append_id(combo_box_data[0].combo_box, text.c_str(), text.c_str());
         }
         for (int i = 0; ssListEvent[i].stylesheet; i++)
         {
             pSS->getValueUTF8(ssListEvent[i].translation_id, text);
-            XAP_appendComboBoxText(GTK_COMBO_BOX(combo_box_data[1].combo_box), text.c_str());
+            abi_gtk_dropdown_append_id(combo_box_data[1].combo_box, text.c_str(), text.c_str());
         }
         for (int i = 0; ssListLocation[i].stylesheet; i++)
         {
             pSS->getValueUTF8(ssListLocation[i].translation_id, text);
-            XAP_appendComboBoxText(GTK_COMBO_BOX(combo_box_data[2].combo_box), text.c_str());
+            abi_gtk_dropdown_append_id(combo_box_data[2].combo_box, text.c_str(), text.c_str());
         }
-        gtk_combo_box_set_active(GTK_COMBO_BOX(combo_box_data[0].combo_box), combo_box_data[0].index); 
-        gtk_combo_box_set_active(GTK_COMBO_BOX(combo_box_data[1].combo_box), combo_box_data[1].index); 
-        gtk_combo_box_set_active(GTK_COMBO_BOX(combo_box_data[2].combo_box), combo_box_data[2].index); 
+        abi_gtk_dropdown_set_active(combo_box_data[0].combo_box, combo_box_data[0].index); 
+        abi_gtk_dropdown_set_active(combo_box_data[1].combo_box, combo_box_data[1].index); 
+        abi_gtk_dropdown_set_active(combo_box_data[2].combo_box, combo_box_data[2].index); 
 
         // set max. text width for explanation
         GtkRequisition requisition;

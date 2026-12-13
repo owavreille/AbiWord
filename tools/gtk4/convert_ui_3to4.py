@@ -134,6 +134,7 @@ CLASS_MAP = {
     "GtkAlignment": "GtkBox",
     "GtkEventBox": "GtkBox",
     "GtkColorButton": "GtkColorDialogButton",
+    "GtkComboBoxText": "GtkDropDown",
 }
 
 XALIGN_ALLOWED = {"GtkLabel", "GtkEntry", "GtkSpinButton", "GtkCellRendererText", "GtkCellRendererToggle"}
@@ -332,6 +333,15 @@ def convert_object(root: ET.Element, obj: ET.Element, stock_images: dict[str, st
         for sig in list(obj.findall("signal")):
             if norm_prop(sig.attrib.get("name", "")) == "color-set":
                 obj.remove(sig)
+
+    if cls == "GtkDropDown":
+        for p in list(obj.findall("property")):
+            if norm_prop(p.attrib.get("name", "")) in {"entry-text-column", "id-column", "has-entry", "active", "active-id"}:
+                obj.remove(p)
+        if get_prop(obj, "model") is None:
+            m_prop = ET.Element("property", {"name": "model"})
+            ET.SubElement(m_prop, "object", {"class": "GtkStringList"})
+            obj.insert(0, m_prop)
 
     # Handle GtkButton use-stock & image
     if cls in {"GtkButton", "GtkToggleButton"}:

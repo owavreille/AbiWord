@@ -567,6 +567,139 @@ static inline void abi_gtk_dialog_connect_response(GtkWidget * dialog, GCallback
 	g_signal_connect(G_OBJECT(dialog), "response", callback, user_data);
 }
 
+static inline GtkWidget * abi_gtk_dropdown_new(void)
+{
+	GtkStringList * list = gtk_string_list_new(nullptr);
+	return gtk_drop_down_new(G_LIST_MODEL(list), nullptr);
+}
+
+static inline GtkStringList * abi_gtk_dropdown_ensure_list(GtkWidget * w)
+{
+	if (!w || !GTK_IS_DROP_DOWN(w))
+		return nullptr;
+	GListModel * model = gtk_drop_down_get_model(GTK_DROP_DOWN(w));
+	if (model && GTK_IS_STRING_LIST(model))
+		return GTK_STRING_LIST(model);
+	GtkStringList * list = gtk_string_list_new(nullptr);
+	gtk_drop_down_set_model(GTK_DROP_DOWN(w), G_LIST_MODEL(list));
+	g_object_unref(list);
+	return GTK_STRING_LIST(gtk_drop_down_get_model(GTK_DROP_DOWN(w)));
+}
+
+static inline void abi_gtk_dropdown_append(GtkWidget * w, const char * text)
+{
+	GtkStringList * list = abi_gtk_dropdown_ensure_list(w);
+	if (list)
+		gtk_string_list_append(list, text ? text : "");
+}
+
+static inline void abi_gtk_dropdown_append_id(GtkWidget * w, const char * id, const char * text)
+{
+	abi_gtk_dropdown_append(w, text);
+	if (!w)
+		return;
+	GPtrArray * ids = static_cast<GPtrArray *>(g_object_get_data(G_OBJECT(w), "abi-dropdown-ids"));
+	if (!ids)
+	{
+		ids = g_ptr_array_new_with_free_func(g_free);
+		g_object_set_data_full(G_OBJECT(w), "abi-dropdown-ids", ids,
+		                       reinterpret_cast<GDestroyNotify>(g_ptr_array_unref));
+	}
+	g_ptr_array_add(ids, g_strdup(id ? id : ""));
+}
+
+static inline void abi_gtk_dropdown_remove_all(GtkWidget * w)
+{
+	if (!w || !GTK_IS_DROP_DOWN(w))
+		return;
+	GtkStringList * list = gtk_string_list_new(nullptr);
+	gtk_drop_down_set_model(GTK_DROP_DOWN(w), G_LIST_MODEL(list));
+	g_object_unref(list);
+	g_object_set_data(G_OBJECT(w), "abi-dropdown-ids", nullptr);
+}
+
+static inline gint abi_gtk_dropdown_get_active(GtkWidget * w)
+{
+	if (!w || !GTK_IS_DROP_DOWN(w))
+		return -1;
+	const guint sel = gtk_drop_down_get_selected(GTK_DROP_DOWN(w));
+	return (sel == GTK_INVALID_LIST_POSITION) ? -1 : static_cast<gint>(sel);
+}
+
+static inline void abi_gtk_dropdown_set_active(GtkWidget * w, gint index)
+{
+	if (!w || !GTK_IS_DROP_DOWN(w))
+		return;
+	gtk_drop_down_set_selected(GTK_DROP_DOWN(w),
+	                           index < 0 ? GTK_INVALID_LIST_POSITION : static_cast<guint>(index));
+}
+
+static inline gchar * abi_gtk_dropdown_get_active_text(GtkWidget * w)
+{
+	if (!w || !GTK_IS_DROP_DOWN(w))
+		return nullptr;
+	GObject * item = G_OBJECT(gtk_drop_down_get_selected_item(GTK_DROP_DOWN(w)));
+	if (item && GTK_IS_STRING_OBJECT(item))
+		return g_strdup(gtk_string_object_get_string(GTK_STRING_OBJECT(item)));
+	return nullptr;
+}
+
+static inline const char * abi_gtk_dropdown_get_active_id(GtkWidget * w)
+{
+	if (!w || !GTK_IS_DROP_DOWN(w))
+		return nullptr;
+	const gint idx = abi_gtk_dropdown_get_active(w);
+	if (idx < 0)
+		return nullptr;
+	GPtrArray * ids = static_cast<GPtrArray *>(g_object_get_data(G_OBJECT(w), "abi-dropdown-ids"));
+	if (ids && static_cast<guint>(idx) < ids->len)
+		return static_cast<const char *>(g_ptr_array_index(ids, static_cast<guint>(idx)));
+	GObject * item = G_OBJECT(gtk_drop_down_get_selected_item(GTK_DROP_DOWN(w)));
+	if (item && GTK_IS_STRING_OBJECT(item))
+		return gtk_string_object_get_string(GTK_STRING_OBJECT(item));
+	return nullptr;
+}
+
+static inline gboolean abi_gtk_dropdown_set_active_id(GtkWidget * w, const char * id)
+{
+	if (!w || !GTK_IS_DROP_DOWN(w) || !id)
+		return FALSE;
+	GPtrArray * ids = static_cast<GPtrArray *>(g_object_get_data(G_OBJECT(w), "abi-dropdown-ids"));
+	if (ids)
+	{
+		for (guint i = 0; i < ids->len; ++i)
+		{
+			if (g_strcmp0(static_cast<const char *>(g_ptr_array_index(ids, i)), id) == 0)
+			{
+				gtk_drop_down_set_selected(GTK_DROP_DOWN(w), i);
+				return TRUE;
+			}
+		}
+	}
+	return FALSE;
+}
+
+static inline gulong abi_gtk_dropdown_connect_changed(GtkWidget * w,
+                                                      void (*callback)(GtkWidget *, gpointer),
+                                                      gpointer user_data)
+{
+	if (!w || !callback)
+		return 0;
+	struct DropDownCbData {
+		void (*cb)(GtkWidget *, gpointer);
+		gpointer ud;
+	};
+	auto * d = new DropDownCbData{ callback, user_data };
+	auto on_notify = +[](GObject * obj, GParamSpec *, gpointer data) {
+		auto * dd = static_cast<DropDownCbData *>(data);
+		dd->cb(GTK_WIDGET(obj), dd->ud);
+	};
+	auto destroy_data = +[](gpointer data, GClosure *) {
+		delete static_cast<DropDownCbData *>(data);
+	};
+	return g_signal_connect_data(w, "notify::selected", G_CALLBACK(on_notify), d, destroy_data, GConnectFlags(0));
+}
+
 #else /* GTK 3 */
 
 static inline void abi_gtk_box_append(GtkBox * box, GtkWidget * child, gboolean expand, gboolean fill)
@@ -801,6 +934,62 @@ static inline void abi_gtk_dialog_connect_response(GtkWidget * dialog, GCallback
 {
 	if (dialog && callback)
 		g_signal_connect(G_OBJECT(dialog), "response", callback, user_data);
+}
+
+static inline GtkWidget * abi_gtk_dropdown_new(void)
+{
+	return gtk_combo_box_text_new();
+}
+
+static inline void abi_gtk_dropdown_append(GtkWidget * w, const char * text)
+{
+	if (w)
+		gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(w), text ? text : "");
+}
+
+static inline void abi_gtk_dropdown_append_id(GtkWidget * w, const char * id, const char * text)
+{
+	if (w)
+		gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(w), id, text ? text : "");
+}
+
+static inline void abi_gtk_dropdown_remove_all(GtkWidget * w)
+{
+	if (w)
+		gtk_combo_box_text_remove_all(GTK_COMBO_BOX_TEXT(w));
+}
+
+static inline gint abi_gtk_dropdown_get_active(GtkWidget * w)
+{
+	return w ? gtk_combo_box_get_active(GTK_COMBO_BOX(w)) : -1;
+}
+
+static inline void abi_gtk_dropdown_set_active(GtkWidget * w, gint index)
+{
+	if (w)
+		gtk_combo_box_set_active(GTK_COMBO_BOX(w), index);
+}
+
+static inline gchar * abi_gtk_dropdown_get_active_text(GtkWidget * w)
+{
+	return w ? gtk_combo_box_text_get_active_text(GTK_COMBO_BOX_TEXT(w)) : nullptr;
+}
+
+static inline const char * abi_gtk_dropdown_get_active_id(GtkWidget * w)
+{
+	return w ? gtk_combo_box_get_active_id(GTK_COMBO_BOX(w)) : nullptr;
+}
+
+static inline gboolean abi_gtk_dropdown_set_active_id(GtkWidget * w, const char * id)
+{
+	return (w && id) ? gtk_combo_box_set_active_id(GTK_COMBO_BOX(w), id) : FALSE;
+}
+
+static inline gulong abi_gtk_dropdown_connect_changed(GtkWidget * w,
+                                                      void (*callback)(GtkWidget *, gpointer),
+                                                      gpointer user_data)
+{
+	return (w && callback) ? g_signal_connect(G_OBJECT(w), "changed", G_CALLBACK(callback), user_data) : 0;
 }
 
 #endif /* GTK_CHECK_VERSION(4, 0, 0) */

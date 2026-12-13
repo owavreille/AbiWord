@@ -133,7 +133,7 @@ AP_UnixDialog_Tab__onPositionFocusOut (GtkWidget 	 * /*widget*/,
 
 //! Event dispatcher for alignment popup-menu.
 static void
-AP_UnixDialog_Tab__onAlignmentChanged (GtkComboBox * /*widget*/,
+AP_UnixDialog_Tab__onAlignmentChanged (GtkWidget * /*widget*/,
 									   gpointer 	data) 
 {
 	AP_UnixDialog_Tab *dlg = static_cast<AP_UnixDialog_Tab*>(data);
@@ -142,7 +142,7 @@ AP_UnixDialog_Tab__onAlignmentChanged (GtkComboBox * /*widget*/,
 
 //! Event dispatcher for leader popup-menu.
 static void
-AP_UnixDialog_Tab__onLeaderChanged (GtkComboBox * /*widget*/,
+AP_UnixDialog_Tab__onLeaderChanged (GtkWidget * /*widget*/,
 									   gpointer  data) 
 {
 	AP_UnixDialog_Tab *dlg = static_cast<AP_UnixDialog_Tab*>(data);
@@ -296,7 +296,7 @@ AP_UnixDialog_Tab::_constructWindow ()
 
 	GtkWidget *grNew = GTK_WIDGET(gtk_builder_get_object(m_pBuilder, "grNew"));
 
-	m_cobAlignment = gtk_combo_box_text_new ();
+	m_cobAlignment = abi_gtk_dropdown_new ();
 	gtk_widget_set_visible(m_cobAlignment, TRUE);
 	gtk_grid_attach(GTK_GRID(grNew), m_cobAlignment, 1, 1, 1, 1);
 
@@ -311,52 +311,52 @@ AP_UnixDialog_Tab::_constructWindow ()
 
 	pSS->getValueUTF8 (AP_STRING_ID_DLG_Tab_Radio_Left, s);
 	UT_XML_cloneNoAmpersands(trans, s.c_str());
-	gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (m_cobAlignment), trans);
+	abi_gtk_dropdown_append (m_cobAlignment, trans);
 	m_AlignmentMapping[FL_TAB_LEFT] = trans;
 
 	pSS->getValueUTF8 (AP_STRING_ID_DLG_Tab_Radio_Center, s);
 	UT_XML_cloneNoAmpersands(trans, s.c_str());
-	gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (m_cobAlignment), trans);
+	abi_gtk_dropdown_append (m_cobAlignment, trans);
 	m_AlignmentMapping[FL_TAB_CENTER] = trans;
 
 	pSS->getValueUTF8 (AP_STRING_ID_DLG_Tab_Radio_Right, s);
 	UT_XML_cloneNoAmpersands(trans, s.c_str());
-	gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (m_cobAlignment), trans);
+	abi_gtk_dropdown_append (m_cobAlignment, trans);
 	m_AlignmentMapping[FL_TAB_RIGHT] = trans;
 
 	pSS->getValueUTF8 (AP_STRING_ID_DLG_Tab_Radio_Decimal, s);
 	UT_XML_cloneNoAmpersands(trans, s.c_str());
-	gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (m_cobAlignment), trans);
+	abi_gtk_dropdown_append (m_cobAlignment, trans);
 	m_AlignmentMapping[FL_TAB_DECIMAL] = trans;
 
 	pSS->getValueUTF8 (AP_STRING_ID_DLG_Tab_Radio_Bar, s);
 	UT_XML_cloneNoAmpersands(trans, s.c_str());
-	gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (m_cobAlignment), trans);
+	abi_gtk_dropdown_append (m_cobAlignment, trans);
 	m_AlignmentMapping[FL_TAB_BAR] = trans;
 
 
-	m_cobLeader = gtk_combo_box_text_new ();
+	m_cobLeader = abi_gtk_dropdown_new ();
 	gtk_widget_set_visible(m_cobLeader, TRUE);
 	gtk_grid_attach(GTK_GRID(grNew), m_cobLeader, 1, 2, 1, 1);
 
 	pSS->getValueUTF8 (AP_STRING_ID_DLG_Tab_Radio_None, s);
 	UT_XML_cloneNoAmpersands(trans, s.c_str());
-	gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (m_cobLeader), trans);
+	abi_gtk_dropdown_append (m_cobLeader, trans);
 	m_LeaderMapping[FL_LEADER_NONE] = trans;
 
 	pSS->getValueUTF8 (AP_STRING_ID_DLG_Tab_Radio_Dot, s);
 	UT_XML_cloneNoAmpersands(trans, s.c_str());
-	gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (m_cobLeader), trans);
+	abi_gtk_dropdown_append (m_cobLeader, trans);
 	m_LeaderMapping[FL_LEADER_DOT] = trans;
 
 	pSS->getValueUTF8 (AP_STRING_ID_DLG_Tab_Radio_Dash, s);
 	UT_XML_cloneNoAmpersands(trans, s.c_str());
-	gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (m_cobLeader), trans);
+	abi_gtk_dropdown_append (m_cobLeader, trans);
 	m_LeaderMapping[FL_LEADER_HYPHEN] = trans;
 
 	pSS->getValueUTF8 (AP_STRING_ID_DLG_Tab_Radio_Underline, s);
 	UT_XML_cloneNoAmpersands(trans, s.c_str());
-	gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (m_cobLeader), trans);
+	abi_gtk_dropdown_append (m_cobLeader, trans);
 	m_LeaderMapping[FL_LEADER_UNDERLINE] = trans;
 	
 
@@ -430,14 +430,12 @@ AP_UnixDialog_Tab::_connectSignals (GtkBuilder *builder)
 #endif
 
 
-    m_hSigAlignmentChanged = g_signal_connect (m_cobAlignment, 
-					  "changed", 
-					  G_CALLBACK (AP_UnixDialog_Tab__onAlignmentChanged), 
+    m_hSigAlignmentChanged = abi_gtk_dropdown_connect_changed (m_cobAlignment,
+					  AP_UnixDialog_Tab__onAlignmentChanged,
 					  (gpointer)this);
 	
-    m_hSigLeaderChanged = g_signal_connect (m_cobLeader, 
-					  "changed", 
-					  G_CALLBACK (AP_UnixDialog_Tab__onLeaderChanged), 
+    m_hSigLeaderChanged = abi_gtk_dropdown_connect_changed (m_cobLeader,
+					  AP_UnixDialog_Tab__onLeaderChanged,
 					  (gpointer)this);	
 
     g_signal_connect (GTK_WIDGET(gtk_builder_get_object(builder, "btAdd")), 
@@ -553,11 +551,11 @@ AP_UnixDialog_Tab::onAddTab ()
 	g_signal_handler_unblock (G_OBJECT (m_sbPosition), m_hSigPositionChanged);
 	
 	g_signal_handler_block (G_OBJECT (m_cobAlignment), m_hSigAlignmentChanged);
-	gtk_combo_box_set_active (GTK_COMBO_BOX (m_cobAlignment), 0);
+	abi_gtk_dropdown_set_active (m_cobAlignment, 0);
 	g_signal_handler_unblock (G_OBJECT (m_cobAlignment), m_hSigAlignmentChanged);
 
 	g_signal_handler_block (G_OBJECT (m_cobLeader), m_hSigLeaderChanged);
-	gtk_combo_box_set_active (GTK_COMBO_BOX (m_cobLeader), 0);
+	abi_gtk_dropdown_set_active (m_cobLeader, 0);
 	g_signal_handler_unblock (G_OBJECT (m_cobLeader), m_hSigLeaderChanged);
 
 	_event_Set ();	
@@ -682,7 +680,7 @@ AP_UnixDialog_Tab::_getSelectedIndex ()
 eTabType
 AP_UnixDialog_Tab::_gatherAlignment ()
 {
-	gchar *text =  gtk_combo_box_text_get_active_text (GTK_COMBO_BOX_TEXT (m_cobAlignment));
+	gchar *text =  abi_gtk_dropdown_get_active_text (m_cobAlignment);
 	for (guint i = 0; i < __FL_TAB_MAX; i++) {
 		if (strcmp (text, m_AlignmentMapping[i]) == 0) {
 			g_free(text);
@@ -705,7 +703,7 @@ AP_UnixDialog_Tab::_setAlignment (eTabType a)
 		a = (eTabType)((int)a - 1);
 
 	g_signal_handler_block (G_OBJECT (m_cobAlignment), m_hSigAlignmentChanged);
-	gtk_combo_box_set_active (GTK_COMBO_BOX (m_cobAlignment), a);
+	abi_gtk_dropdown_set_active (m_cobAlignment, a);
 	g_signal_handler_unblock (G_OBJECT (m_cobAlignment), m_hSigAlignmentChanged);
 }
 
@@ -713,7 +711,7 @@ AP_UnixDialog_Tab::_setAlignment (eTabType a)
 eTabLeader
 AP_UnixDialog_Tab::_gatherLeader ()
 {
-	gchar *text =  gtk_combo_box_text_get_active_text (GTK_COMBO_BOX_TEXT (m_cobLeader));
+	gchar *text =  abi_gtk_dropdown_get_active_text (m_cobLeader);
 	for (guint i = 0; i < __FL_LEADER_MAX; i++) {
 
 		if (m_LeaderMapping[i] == nullptr)
@@ -737,7 +735,7 @@ AP_UnixDialog_Tab::_setLeader (eTabLeader l)
 	UT_return_if_fail (l < __FL_LEADER_MAX);
 
 	g_signal_handler_block (G_OBJECT (m_cobLeader), m_hSigLeaderChanged);
-	gtk_combo_box_set_active (GTK_COMBO_BOX (m_cobLeader), l);
+	abi_gtk_dropdown_set_active (m_cobLeader, l);
 	g_signal_handler_unblock (G_OBJECT (m_cobLeader), m_hSigLeaderChanged);
 }
 
