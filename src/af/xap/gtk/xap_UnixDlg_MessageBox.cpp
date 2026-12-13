@@ -117,8 +117,8 @@ void XAP_UnixDialog_MessageBox::runModal(XAP_Frame * pFrame)
         cancelBtn = 0;
         break;
     case b_YN:
-        pSS->getValueUTF8(XAP_STRING_ID_DLG_No, b0);
-        pSS->getValueUTF8(XAP_STRING_ID_DLG_Yes, b1);
+        pSS->getValueUTF8(XAP_STRING_ID_DLG_MB_No, b0);
+        pSS->getValueUTF8(XAP_STRING_ID_DLG_MB_Yes, b1);
         stripMnemonic(b0);
         stripMnemonic(b1);
         labels[0] = b0.empty() ? "No" : b0.c_str();
