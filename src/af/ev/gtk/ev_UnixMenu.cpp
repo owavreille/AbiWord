@@ -398,8 +398,32 @@ void EV_UnixMenuBar::destroy(void)
 	}
 }
 
+static void s_ensure_menu_css()
+{
+	static bool installed = false;
+	if (installed)
+		return;
+	GdkDisplay * display = gdk_display_get_default();
+	if (!display)
+		return;
+	installed = true;
+	GtkCssProvider * provider = gtk_css_provider_new();
+	const char * css =
+		"menubar > item { padding: 4px 10px; }\n"
+		"popover.menu contents { padding: 6px 8px; }\n"
+		"popover.menu modelbutton { padding: 4px 14px; min-height: 26px; }\n"
+		"popover.menu modelbutton accelerator { margin-left: 24px; }\n";
+	gtk_css_provider_load_from_data(provider, css, -1);
+	gtk_style_context_add_provider_for_display(
+		display,
+		GTK_STYLE_PROVIDER(provider),
+		GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+	g_object_unref(provider);
+}
+
 bool EV_UnixMenuBar::synthesizeMenuBar()
 {
+	s_ensure_menu_css();
 	if (!synthesizeMenu(nullptr, false))
 		return false;
 	m_wMenuBar = gtk_popover_menu_bar_new_from_model(G_MENU_MODEL(m_gMenu));
