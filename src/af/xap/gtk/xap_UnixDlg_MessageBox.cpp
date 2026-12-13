@@ -27,6 +27,7 @@
 #include "config.h"
 #endif
 
+#include <algorithm>
 #include <gtk/gtk.h>
 #include <gdk/gdkkeysyms.h>
 #include <glib.h>
@@ -63,6 +64,22 @@ XAP_UnixDialog_MessageBox::~XAP_UnixDialog_MessageBox(void)
 
 /*****************************************************************/
 
+#if GTK_CHECK_VERSION(4, 10, 0)
+struct AbiAlertState
+{
+	GMainLoop * loop;
+	int chosen;
+};
+
+static void s_abi_alert_done(GObject * source, GAsyncResult * res, gpointer user_data)
+{
+	auto * state = static_cast<AbiAlertState *>(user_data);
+	state->chosen = gtk_alert_dialog_choose_finish(GTK_ALERT_DIALOG(source), res, nullptr);
+	if (state->loop && g_main_loop_is_running(state->loop))
+		g_main_loop_quit(state->loop);
+}
+#endif
+
 void XAP_UnixDialog_MessageBox::runModal(XAP_Frame * pFrame)
 {
     XAP_UnixFrameImpl * pUnixFrameImpl = static_cast<XAP_UnixFrameImpl *>(pFrame->getFrameImpl());
@@ -71,11 +88,84 @@ void XAP_UnixDialog_MessageBox::runModal(XAP_Frame * pFrame)
     XAP_UnixApp * pApp = static_cast<XAP_UnixApp *>(XAP_App::getApp());
     UT_return_if_fail(pApp);
 
+    GtkWindow * toplevel = GTK_WINDOW(pUnixFrameImpl->getTopLevelWindow());
+
+#if GTK_CHECK_VERSION(4, 10, 0)
+    const XAP_StringSet * pSS = pApp->getStringSet();
+    GtkAlertDialog * alert = gtk_alert_dialog_new("%s", m_message.c_str());
+    gtk_alert_dialog_set_modal(alert, TRUE);
+    if (!m_secondaryMessage.empty())
+        gtk_alert_dialog_set_detail(alert, m_secondaryMessage.c_str());
+
+    auto stripMnemonic = [](std::string & s) {
+        s.erase(std::remove(s.begin(), s.end(), '&'), s.end());
+    };
+    std::string b0, b1, b2;
+    const char * labels[4] = { nullptr, nullptr, nullptr, nullptr };
+    XAP_Dialog_MessageBox::tAnswer answers[3] = { a_OK, a_OK, a_OK };
+    int defaultBtn = 0;
+    int cancelBtn = 0;
+
+    switch (m_buttons)
+    {
+    case b_O:
+        pSS->getValueUTF8(XAP_STRING_ID_DLG_OK, b0);
+        stripMnemonic(b0);
+        labels[0] = b0.empty() ? "OK" : b0.c_str();
+        answers[0] = a_OK;
+        defaultBtn = 0;
+        cancelBtn = 0;
+        break;
+    case b_YN:
+        pSS->getValueUTF8(XAP_STRING_ID_DLG_No, b0);
+        pSS->getValueUTF8(XAP_STRING_ID_DLG_Yes, b1);
+        stripMnemonic(b0);
+        stripMnemonic(b1);
+        labels[0] = b0.empty() ? "No" : b0.c_str();
+        labels[1] = b1.empty() ? "Yes" : b1.c_str();
+        answers[0] = a_NO;
+        answers[1] = a_YES;
+        defaultBtn = (m_defaultAnswer == a_YES) ? 1 : 0;
+        cancelBtn = 0;
+        break;
+    case b_YNC:
+        pSS->getValueUTF8(XAP_STRING_ID_DLG_Exit_CloseWithoutSaving, b0);
+        pSS->getValueUTF8(XAP_STRING_ID_DLG_Cancel, b1);
+        pSS->getValueUTF8(XAP_STRING_ID_DLG_Save, b2);
+        stripMnemonic(b0);
+        stripMnemonic(b1);
+        stripMnemonic(b2);
+        labels[0] = b0.empty() ? "Close without saving" : b0.c_str();
+        labels[1] = b1.empty() ? "Cancel" : b1.c_str();
+        labels[2] = b2.empty() ? "Save" : b2.c_str();
+        answers[0] = a_NO;
+        answers[1] = a_CANCEL;
+        answers[2] = a_YES;
+        defaultBtn = 2;
+        cancelBtn = 1;
+        break;
+    default:
+        UT_ASSERT_NOT_REACHED();
+        break;
+    }
+
+    gtk_alert_dialog_set_buttons(alert, labels);
+    gtk_alert_dialog_set_default_button(alert, defaultBtn);
+    gtk_alert_dialog_set_cancel_button(alert, cancelBtn);
+
+    AbiAlertState state = { g_main_loop_new(nullptr, FALSE), -1 };
+    gtk_alert_dialog_choose(alert, toplevel, nullptr, s_abi_alert_done, &state);
+    g_main_loop_run(state.loop);
+    g_main_loop_unref(state.loop);
+    g_object_unref(alert);
+
+    if (state.chosen >= 0 && state.chosen < 3 && labels[state.chosen] != nullptr)
+        m_answer = answers[state.chosen];
+    else
+        m_answer = (m_buttons == b_O) ? a_OK : (m_buttons == b_YN ? a_NO : a_CANCEL);
+    return;
+#else
     GtkWidget * message = nullptr;
-    GtkWindow * toplevel;
-
-    toplevel = GTK_WINDOW(pUnixFrameImpl->getTopLevelWindow());
-
     GtkDialogFlags dflFlags = GtkDialogFlags(GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT);
     int dflResponse = GTK_RESPONSE_OK;
 
@@ -164,4 +254,5 @@ void XAP_UnixDialog_MessageBox::runModal(XAP_Frame * pFrame)
     default:
 	m_answer = XAP_Dialog_MessageBox::a_CANCEL; break;
     }
+#endif
 }

@@ -984,14 +984,13 @@ std::string gtk_entry_text(GtkWidget * entry)
 
 bool ask_settings(XAP_Frame * frame, ABI_LLM_Settings & settings)
 {
-	GtkWidget * dialog = gtk_dialog_new_with_buttons(
+	GtkWidget * dialog = abi_gtk_window_dialog_new(
 		tr_utf8("LLM Assistant", "Assistant LLM"),
 		gtk_parent_window(frame),
-		static_cast<GtkDialogFlags>(GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT),
-		tr_utf8("Cancel", "Annuler"), GTK_RESPONSE_CANCEL,
-		tr_utf8("Save", "Enregistrer"), GTK_RESPONSE_ACCEPT,
-		nullptr);
-	GtkWidget * content = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
+		true);
+	abi_gtk_window_dialog_add_button(dialog, tr_utf8("Cancel", "Annuler"), GTK_RESPONSE_CANCEL);
+	abi_gtk_window_dialog_add_button(dialog, tr_utf8("Save", "Enregistrer"), GTK_RESPONSE_ACCEPT);
+	GtkWidget * content = abi_gtk_window_dialog_get_content_area(dialog);
 	GtkWidget * grid = gtk_grid_new();
 	gtk_grid_set_column_spacing(GTK_GRID(grid), 8);
 	gtk_grid_set_row_spacing(GTK_GRID(grid), 6);
@@ -1037,7 +1036,7 @@ bool ask_settings(XAP_Frame * frame, ABI_LLM_Settings & settings)
 	gtk_grid_attach(GTK_GRID(grid), promptScroll, 0, 5, 2, 1);
 	abi_gtk_widget_show_all(dialog);
 
-	const gint response = abi_gtk_dialog_run(GTK_DIALOG(dialog));
+	const gint response = abi_gtk_window_dialog_run(dialog);
 	const bool accepted = response == GTK_RESPONSE_ACCEPT;
 	if (accepted)
 	{
@@ -1058,14 +1057,13 @@ bool ask_settings(XAP_Frame * frame, ABI_LLM_Settings & settings)
 
 bool ask_request(XAP_Frame * frame, std::string & question)
 {
-	GtkWidget * dialog = gtk_dialog_new_with_buttons(
+	GtkWidget * dialog = abi_gtk_window_dialog_new(
 		tr_utf8("Ask the assistant", "Demande \xc3\xa0 l'assistant"),
 		gtk_parent_window(frame),
-		static_cast<GtkDialogFlags>(GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT),
-		tr_utf8("Cancel", "Annuler"), GTK_RESPONSE_CANCEL,
-		tr_utf8("Send", "Envoyer"), GTK_RESPONSE_ACCEPT,
-		nullptr);
-	GtkWidget * content = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
+		true);
+	abi_gtk_window_dialog_add_button(dialog, tr_utf8("Cancel", "Annuler"), GTK_RESPONSE_CANCEL);
+	abi_gtk_window_dialog_add_button(dialog, tr_utf8("Send", "Envoyer"), GTK_RESPONSE_ACCEPT);
+	GtkWidget * content = abi_gtk_window_dialog_get_content_area(dialog);
 	GtkWidget * box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
 	gtk_widget_set_margin_start(box, 8);
 	gtk_widget_set_margin_end(box, 8);
@@ -1089,7 +1087,7 @@ bool ask_request(XAP_Frame * frame, std::string & question)
 	abi_gtk_box_append(GTK_BOX(box), promptScroll, TRUE, TRUE);
 	abi_gtk_widget_show_all(dialog);
 
-	const gint response = abi_gtk_dialog_run(GTK_DIALOG(dialog));
+	const gint response = abi_gtk_window_dialog_run(dialog);
 	const bool accepted = response == GTK_RESPONSE_ACCEPT;
 	if (accepted)
 	{
@@ -1106,15 +1104,14 @@ bool ask_request(XAP_Frame * frame, std::string & question)
 
 bool review_proposal(XAP_Frame * frame, const std::string & proposal)
 {
-	GtkWidget * dialog = gtk_dialog_new_with_buttons(
+	GtkWidget * dialog = abi_gtk_window_dialog_new(
 		tr_utf8("Assistant proposal", "Proposition de l'assistant"),
 		gtk_parent_window(frame),
-		static_cast<GtkDialogFlags>(GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT),
-		tr_utf8("Decline", "Refuser"), GTK_RESPONSE_CANCEL,
-		tr_utf8("Accept", "Accepter"), GTK_RESPONSE_ACCEPT,
-		nullptr);
+		true);
+	abi_gtk_window_dialog_add_button(dialog, tr_utf8("Decline", "Refuser"), GTK_RESPONSE_CANCEL);
+	abi_gtk_window_dialog_add_button(dialog, tr_utf8("Accept", "Accepter"), GTK_RESPONSE_ACCEPT);
 	gtk_window_set_default_size(GTK_WINDOW(dialog), 680, 860);
-	GtkWidget * content = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
+	GtkWidget * content = abi_gtk_window_dialog_get_content_area(dialog);
 	GtkWidget * scroll = abi_gtk_scrolled_window_new();
 	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_AUTOMATIC, GTK_POLICY_AUTOMATIC);
 	gtk_widget_set_margin_start(scroll, 12);
@@ -1135,7 +1132,7 @@ bool review_proposal(XAP_Frame * frame, const std::string & proposal)
 	abi_gtk_scrolled_window_set_child(scroll, page);
 	abi_gtk_widget_show_all(dialog);
 
-	const gint response = abi_gtk_dialog_run(GTK_DIALOG(dialog));
+	const gint response = abi_gtk_window_dialog_run(dialog);
 	const bool accepted = response == GTK_RESPONSE_ACCEPT;
 	abi_gtk_widget_destroy(dialog);
 	return accepted;
