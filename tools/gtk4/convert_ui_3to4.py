@@ -264,6 +264,9 @@ def convert_object(root: ET.Element, obj: ET.Element, stock_images: dict[str, st
             dlg_prop = ET.Element("property", {"name": "dialog"})
             ET.SubElement(dlg_prop, "object", {"class": "GtkColorDialog"})
             obj.insert(0, dlg_prop)
+        for sig in list(obj.findall("signal")):
+            if norm_prop(sig.attrib.get("name", "")) == "color-set":
+                obj.remove(sig)
 
     # Handle GtkButton use-stock & image
     if cls in {"GtkButton", "GtkToggleButton"}:
