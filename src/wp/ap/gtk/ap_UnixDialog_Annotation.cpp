@@ -201,7 +201,7 @@ GtkWidget * AP_UnixDialog_Annotation::_constructWindow ()
 	localizeLabel(GTK_WIDGET(gtk_builder_get_object(builder, "lbDescription")), pSS, AP_STRING_ID_DLG_Annotation_Description_LBL);
 	localizeLabel(GTK_WIDGET(gtk_builder_get_object(builder, "lbReply")), pSS, AP_STRING_ID_DLG_Annotation_Reply_LBL);
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Annotation_Resolved_LBL, s);
-	gtk_button_set_label(GTK_BUTTON(m_checkResolved), s.c_str());
+	abi_gtk_set_buttonish_label(m_checkResolved, s.c_str());
 	
 	// signals
 #if GTK_CHECK_VERSION(4, 0, 0)

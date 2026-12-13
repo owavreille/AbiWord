@@ -308,13 +308,13 @@ GtkWidget * AP_UnixDialog_Replace::_constructWindow(void)
 
 	UT_UTF8String s;
 	CONVERT_TO_ACC_STRING(dummy,AP_STRING_ID_DLG_FR_MatchCase,unixstr);
-	gtk_button_set_label(GTK_BUTTON(m_checkbuttonMatchCase), unixstr); 
+	abi_gtk_set_buttonish_label(m_checkbuttonMatchCase, unixstr);
 
 	CONVERT_TO_ACC_STRING(dummy,AP_STRING_ID_DLG_FR_WholeWord,unixstr);
-	gtk_button_set_label(GTK_BUTTON(m_checkbuttonWholeWord), unixstr);
+	abi_gtk_set_buttonish_label(m_checkbuttonWholeWord, unixstr);
 
 	CONVERT_TO_ACC_STRING(dummy,AP_STRING_ID_DLG_FR_ReverseFind,unixstr);
-	gtk_button_set_label(GTK_BUTTON(m_checkbuttonReverseFind), unixstr);
+	abi_gtk_set_buttonish_label(m_checkbuttonReverseFind, unixstr);
 
 	CONVERT_TO_UNIX_STRING(dummy,AP_STRING_ID_DLG_FR_ReplaceWithLabel,unixstr);
 	gtk_label_set_text(GTK_LABEL(labelReplace), unixstr);

@@ -332,7 +332,7 @@ void AP_UnixDialog_FormatFootnotes::event_Delete(void)
 }
 
 
-static void _populateCombo(GtkComboBox * combo, const FootnoteTypeDesc * desc_list)
+static void _populateCombo(GtkWidget * combo, const FootnoteTypeDesc * desc_list)
 {
 	const FootnoteTypeDesc * current = desc_list;
 	for( ; current->n !=  _FOOTNOTE_TYPE_INVALID; current++) {

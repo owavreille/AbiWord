@@ -200,6 +200,16 @@ void GR_Caret::s_enable(UT_Worker * _w)
 	c->m_bCursorIsOn = false;
 	c->setPendingBlink();
 	c->m_pG->flush();
+#elif defined(TOOLKIT_GTK4)
+	/* Un trait hors du snapshot est perdu, et marquerait le curseur
+	 * comme déjà affiché. On demande un dessin tant qu'il est éteint.
+	 * Une fois allumé, on ne redemande pas : sinon chaque image relance
+	 * ce délai. */
+	if (!c->m_bCursorIsOn)
+	{
+		c->setPendingBlink();
+		c->m_pG->flush();
+	}
 #else
 	c->_blink(true);
 	if (!c->m_bCursorIsOn)

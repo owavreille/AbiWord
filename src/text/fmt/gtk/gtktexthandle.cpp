@@ -122,6 +122,7 @@ _fv_text_handle4_ensure_popover (FvTextHandle         *handle,
     return;
 
   GtkWidget *popover = gtk_popover_new ();
+  gtk_widget_add_css_class (popover, "abi-handle");
   gtk_popover_set_autohide (GTK_POPOVER (popover), FALSE);
   gtk_popover_set_has_arrow (GTK_POPOVER (popover), TRUE);
   gtk_popover_set_position (GTK_POPOVER (popover), GTK_POS_BOTTOM);

@@ -16,6 +16,66 @@
 
 #include <gtk/gtk.h>
 
+/* GtkCheckButton n'hérite plus de GtkButton en GTK 4 : les libellés
+ * passent par gtk_check_button_set_label. En GTK 3, le bouton suffit. */
+static inline void abi_gtk_set_buttonish_use_underline(GtkWidget * widget, gboolean use)
+{
+	if (!widget)
+		return;
+#if GTK_CHECK_VERSION(4, 0, 0)
+	if (GTK_IS_CHECK_BUTTON(widget))
+	{
+		gtk_check_button_set_use_underline(GTK_CHECK_BUTTON(widget), use);
+		return;
+	}
+#endif
+	if (GTK_IS_BUTTON(widget))
+		gtk_button_set_use_underline(GTK_BUTTON(widget), use);
+}
+
+static inline void abi_gtk_set_buttonish_label(GtkWidget * widget, const char * label)
+{
+	if (!widget)
+		return;
+#if GTK_CHECK_VERSION(4, 0, 0)
+	if (GTK_IS_CHECK_BUTTON(widget))
+	{
+		gtk_check_button_set_label(GTK_CHECK_BUTTON(widget), label ? label : "");
+		return;
+	}
+#endif
+	if (GTK_IS_BUTTON(widget))
+		gtk_button_set_label(GTK_BUTTON(widget), label ? label : "");
+}
+
+static inline const char * abi_gtk_get_buttonish_label(GtkWidget * widget)
+{
+	if (!widget)
+		return nullptr;
+#if GTK_CHECK_VERSION(4, 0, 0)
+	if (GTK_IS_CHECK_BUTTON(widget))
+		return gtk_check_button_get_label(GTK_CHECK_BUTTON(widget));
+#endif
+	if (GTK_IS_BUTTON(widget))
+		return gtk_button_get_label(GTK_BUTTON(widget));
+	return nullptr;
+}
+
+/* border-width a disparu en GTK 4 : la marge intérieure devient une marge du widget. */
+static inline void abi_gtk_set_border_margin(GtkWidget * widget, int px)
+{
+	if (!widget || px < 0)
+		return;
+#if GTK_CHECK_VERSION(4, 0, 0)
+	gtk_widget_set_margin_top(widget, px);
+	gtk_widget_set_margin_bottom(widget, px);
+	gtk_widget_set_margin_start(widget, px);
+	gtk_widget_set_margin_end(widget, px);
+#else
+	g_object_set(G_OBJECT(widget), "border-width", px, nullptr);
+#endif
+}
+
 #if GTK_CHECK_VERSION(4, 0, 0)
 
 using AtkRole = GtkAccessibleRole;
@@ -391,6 +451,10 @@ static inline GtkWidget * abi_gtk_window_dialog_new(const char * title, GtkWindo
 		gtk_window_set_modal(GTK_WINDOW(win), TRUE);
 
 	GtkWidget * root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+	gtk_widget_set_margin_top(root, 12);
+	gtk_widget_set_margin_bottom(root, 12);
+	gtk_widget_set_margin_start(root, 12);
+	gtk_widget_set_margin_end(root, 12);
 	gtk_window_set_child(GTK_WINDOW(win), root);
 
 	GtkWidget * content = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
@@ -400,9 +464,6 @@ static inline GtkWidget * abi_gtk_window_dialog_new(const char * title, GtkWindo
 
 	GtkWidget * actions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
 	gtk_widget_set_halign(actions, GTK_ALIGN_END);
-	gtk_widget_set_margin_start(actions, 8);
-	gtk_widget_set_margin_end(actions, 8);
-	gtk_widget_set_margin_bottom(actions, 8);
 	gtk_box_append(GTK_BOX(root), actions);
 
 	g_object_set_data(G_OBJECT(win), "abi-content-area", content);

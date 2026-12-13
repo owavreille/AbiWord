@@ -693,8 +693,8 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 	g_object_set(G_OBJECT(list_grid),
 		         "row-spacing", 6,
 	             "column-spacing", 12,
-	             "border-width", 12,
 	             nullptr);
+	abi_gtk_set_border_margin(list_grid, 12);
 	gtk_widget_set_visible(list_grid, TRUE);
 	if(!isModal())
 	{
@@ -719,8 +719,8 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 		g_object_set(G_OBJECT(wFoldingGrid),
 			         "row-spacing", 6,
 		             "column-spacing", 12,
-		             "border-width", 12,
 		             nullptr);
+		abi_gtk_set_border_margin(wFoldingGrid, 12);
 		gtk_widget_set_visible(lbPageFolding, TRUE);
 		gtk_widget_set_visible(wFoldingGrid, TRUE);
 		gtk_notebook_append_page(GTK_NOTEBOOK(wNoteBook),wFoldingGrid,lbPageFolding);

@@ -421,6 +421,41 @@ def convert_object(root: ET.Element, obj: ET.Element, stock_images: dict[str, st
             obj.remove(prop)
             continue
 
+        if name == "border-width":
+            # GTK 3 : marge intérieure. GTK 4 : marges du widget.
+            # Sur une fenêtre, la marge va au contenu, un peu plus large
+            # que les 5 px d'origine qui collaient le texte au bord.
+            raw = (prop.text or "0").strip()
+            try:
+                bw = int(raw)
+            except ValueError:
+                bw = 0
+            obj.remove(prop)
+            if bw > 0:
+                target = obj
+                amount = bw
+                if cls == "GtkWindow":
+                    amount = max(bw, 12)
+                    for ch in obj.findall("child"):
+                        child_obj = ch.find("object")
+                        if child_obj is None:
+                            continue
+                        nm = get_prop(child_obj, "name")
+                        if nm is not None and (nm.text or "").strip() == "abi-content-area":
+                            target = child_obj
+                            break
+                for side in ("margin-top", "margin-bottom", "margin-start", "margin-end"):
+                    existing = get_prop(target, side)
+                    current = 0
+                    if existing is not None:
+                        try:
+                            current = int((existing.text or "0").strip())
+                        except ValueError:
+                            current = 0
+                    if current < amount:
+                        set_prop(target, side, str(amount))
+            continue
+
         if name in REMOVED_PROPS:
             obj.remove(prop)
             continue

@@ -158,7 +158,7 @@ void XAP_UnixWidget::setLabel(const std::string &val)
 void XAP_UnixWidget::setLabelCStr(const char* val)
 {
 	if (GTK_IS_BUTTON(m_widget)) {
-		gtk_button_set_label(GTK_BUTTON(m_widget), val);
+		abi_gtk_set_buttonish_label(m_widget, val);
 	}
 	else if (GTK_IS_LABEL(m_widget)) {
 		if(!gtk_label_get_use_markup(GTK_LABEL(m_widget))) {

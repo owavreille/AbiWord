@@ -909,6 +909,7 @@ if toolkit == 'gtk'
         '--out-dir', meson.current_build_dir() / 'gtk4-ui',
         '--out-xml', '@OUTPUT@',
       ],
+      depend_files: [meson.project_source_root() / 'tools/gtk4/convert_ui_3to4.py'],
     )
     abi_resources = gnome.compile_resources(
       'abi-resources',

@@ -963,7 +963,7 @@ void localizeButton(GtkWidget * widget, const XAP_StringSet * pSS, XAP_String_Id
 	std::string s;
 	pSS->getValueUTF8(id,s);
 	UT_XML_cloneNoAmpersands(unixstr, s.c_str());
-	gtk_button_set_label (GTK_BUTTON(widget), unixstr);
+	abi_gtk_set_buttonish_label(widget, unixstr);
 	FREEP(unixstr);	
 }
 
@@ -978,8 +978,8 @@ void localizeButtonUnderline(GtkWidget * widget, const XAP_StringSet * pSS, XAP_
 	gchar * newlbl = g_strdup(s.c_str());
 	UT_ASSERT(newlbl);
 	convertMnemonics(newlbl);
-	gtk_button_set_use_underline (GTK_BUTTON(widget), TRUE);
-	gtk_button_set_label (GTK_BUTTON(widget), newlbl);
+	abi_gtk_set_buttonish_use_underline(widget, TRUE);
+	abi_gtk_set_buttonish_label(widget, newlbl);
 	FREEP(newlbl);	
 }
 
@@ -998,14 +998,28 @@ void localizeButtonMarkup(GtkWidget * widget, const XAP_StringSet * pSS, XAP_Str
 	gchar * newlbl = g_strdup(s.c_str());
 	UT_ASSERT(newlbl);
 	convertMnemonics(newlbl);
-	std::string markupStr = UT_std_string_sprintf(gtk_button_get_label (GTK_BUTTON(widget)), newlbl);
-	gtk_button_set_use_underline (GTK_BUTTON(widget), TRUE);
-	gtk_button_set_label (GTK_BUTTON(widget), markupStr.c_str());
+	const char * current = abi_gtk_get_buttonish_label(widget);
+	std::string markupStr = UT_std_string_sprintf(current ? current : "%s", newlbl);
+	abi_gtk_set_buttonish_use_underline(widget, TRUE);
+	abi_gtk_set_buttonish_label(widget, markupStr.c_str());
 
 	// by default, they don't like markup, so we teach them
-	GtkWidget * button_child = abi_gtk_button_get_child (widget);
-	if (GTK_IS_LABEL (button_child))
-		gtk_label_set_use_markup (GTK_LABEL(button_child), TRUE);
+#if GTK_CHECK_VERSION(4, 0, 0)
+	if (GTK_IS_CHECK_BUTTON(widget))
+	{
+		for (GtkWidget * child = gtk_widget_get_first_child(widget); child; child = gtk_widget_get_next_sibling(child))
+		{
+			if (GTK_IS_LABEL(child))
+				gtk_label_set_use_markup(GTK_LABEL(child), TRUE);
+		}
+	}
+	else
+#endif
+	{
+		GtkWidget * button_child = abi_gtk_button_get_child (widget);
+		if (GTK_IS_LABEL (button_child))
+			gtk_label_set_use_markup (GTK_LABEL(button_child), TRUE);
+	}
 
 	FREEP(newlbl);	
 }

@@ -343,6 +343,7 @@ if 'collab' in enabled_plugins
             '@INPUT@',
             '@OUTPUT@',
           ],
+          depend_files: [meson.project_source_root() / 'tools/gtk4/convert_ui_3to4.py'],
           build_by_default: true,
           install: true,
           install_dir: abiword_uidir,

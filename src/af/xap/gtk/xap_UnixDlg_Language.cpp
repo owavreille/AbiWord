@@ -121,7 +121,7 @@ GtkWidget * XAP_UnixDialog_Language::constructWindow(void)
 	getDocDefaultLangDescription(s);
 	gtk_label_set_text (GTK_LABEL(m_lbDefaultLanguage), s.c_str());
 	getDocDefaultLangCheckboxLabel(s);
-	gtk_button_set_label (GTK_BUTTON(m_cbDefaultLanguage), s.c_str());
+	abi_gtk_set_buttonish_label(m_cbDefaultLanguage, s.c_str());
 	abi_gtk_toggle_set_active(m_cbDefaultLanguage, isMakeDocumentDefault());
 
 	// add a column to our TreeViews

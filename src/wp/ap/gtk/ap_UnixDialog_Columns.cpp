@@ -546,8 +546,8 @@ void AP_UnixDialog_Columns::_constructWindowContents(GtkWidget * windowColumns)
 	g_object_set(G_OBJECT(grid),
 	             "row-spacing", 6,
 	             "column-spacing", 12,
-	             "border-width", 5,
 	             nullptr);
+	abi_gtk_set_border_margin(grid, 5);
 	gtk_widget_set_visible(grid, TRUE);
 	abi_gtk_box_append(GTK_BOX (windowColumns), grid, FALSE, FALSE);
 

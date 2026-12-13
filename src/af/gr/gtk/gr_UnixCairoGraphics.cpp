@@ -673,9 +673,12 @@ void GR_UnixCairoGraphics::queueDraw(const UT_Rect* clip)
 void GR_UnixCairoGraphics::flush(void)
 {
 #if GTK_CHECK_VERSION(4, 0, 0)
-	if (m_Widget && m_CairoCreated) {
+	/* Queue a snapshot when idle. During a paint the caret is stroked
+	 * into the current cairo context; queueing again would repaint forever.
+	 * A throwaway context created outside the snapshot is presented by
+	 * _endPaint, so it does not need a second request here. */
+	if (m_Widget && !m_Painting && !m_CairoCreated)
 		gtk_widget_queue_draw(m_Widget);
-	}
 #else
 	if (m_Widget) {
 		gtk_widget_queue_draw(m_Widget);

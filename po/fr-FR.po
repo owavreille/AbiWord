@@ -7745,7 +7745,7 @@ msgstr "Texte en retrait"
 #. LANG_NB_NO
 #: po/tmp/xap_String_Id.h
 msgid "Bokmal"
-msgstr "Bokmal"
+msgstr "Norvégien bokmål"
 
 #. DLG_UFS_StyleBoldItalic
 #: po/tmp/xap_String_Id.h
@@ -8408,12 +8408,12 @@ msgstr "Options d'exportation HTML"
 #. LANG_HA_NE
 #: po/tmp/xap_String_Id.h
 msgid "Hausa (Niger)"
-msgstr "Hausa (Niger)"
+msgstr "Haoussa (Niger)"
 
 #. LANG_HA_NG
 #: po/tmp/xap_String_Id.h
 msgid "Hausa (Nigeria)"
-msgstr "Hausa (Nigeria)"
+msgstr "Haoussa (Nigeria)"
 
 #. LANG_HAW_US
 #: po/tmp/xap_String_Id.h
@@ -8768,7 +8768,7 @@ msgstr "Malais"
 #. LANG_MNK_SN
 #: po/tmp/xap_String_Id.h
 msgid "Mandinka"
-msgstr "Mandinka"
+msgstr "Mandingue"
 
 #. LANG_MI_NZ
 #: po/tmp/xap_String_Id.h
@@ -8853,7 +8853,7 @@ msgstr "Titre numéroté 3"
 #. LANG_NN_NO
 #: po/tmp/xap_String_Id.h
 msgid "Nynorsk"
-msgstr "Nynorsk"
+msgstr "Norvégien nynorsk"
 
 #. DLG_OK
 #: po/tmp/xap_String_Id.h
@@ -9193,7 +9193,7 @@ msgstr "Lettres majuscules petites"
 #. LANG_SON
 #: po/tmp/xap_String_Id.h
 msgid "Songhay"
-msgstr "Songhay"
+msgstr "Songhaï"
 
 #. LANG_ES_MX
 #: po/tmp/xap_String_Id.h
@@ -9253,7 +9253,7 @@ msgstr "Tamoul"
 #. LANG_TE_IN
 #: po/tmp/xap_String_Id.h
 msgid "Telugu"
-msgstr "Telugu"
+msgstr "Télougou"
 
 #. DLG_UFS_ColorTab
 #: po/tmp/xap_String_Id.h
@@ -9506,7 +9506,7 @@ msgstr "Ourdou"
 #. LANG_UR_PK
 #: po/tmp/xap_String_Id.h
 msgid "Urdu (Pakistan)"
-msgstr "Urdu (Pakistan)"
+msgstr "Ourdou (Pakistan)"
 
 #. LANG_UZ_UZ
 #: po/tmp/xap_String_Id.h

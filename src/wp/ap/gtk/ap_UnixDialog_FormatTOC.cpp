@@ -514,7 +514,7 @@ void AP_UnixDialog_FormatTOC::_createLevelItems(void)
 	const XAP_StringSet * pSS = XAP_App::getApp()->getStringSet ();
 	std::string s;
 
-	GtkComboBox *combo;
+	GtkWidget *combo;
 
 	combo = _getWidget("wLevelOption");
 	XAP_makeGtkComboBoxText(combo, G_TYPE_INT);

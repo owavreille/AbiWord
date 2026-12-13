@@ -54,6 +54,7 @@
 #include "ut_std_string.h"
 #include "ut_misc.h"
 #include "ut_locale.h"
+#include "ut_Language.h"
 #include "ut_sleep.h"
 #include "ut_files.h"
 
@@ -359,6 +360,10 @@ bool AP_UnixApp::initialize(bool has_display)
 		if (m_pStringSet == nullptr) {
 			m_pStringSet = pBuiltinStringSet;
 		}
+		/* Le premier UT_Language est souvent construit pendant le
+		 * chargement des chaînes, avant que ce jeu soit installé.
+		 * Sans ce rappel, les noms de langues restent en anglais. */
+		UT_Language_updateLanguageNames();
     }
 
     // now that preferences are established, let the xap init

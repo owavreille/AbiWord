@@ -585,7 +585,7 @@ GtkWidget * XAP_UnixDialog_Image::_constructWindow ()
 	m_wrbTightWrap = GTK_WIDGET(gtk_builder_get_object(builder, "rbTightWrap"));
 
 	pSS->getValueUTF8 (XAP_STRING_ID_DLG_Image_Aspect,s);
-	gtk_button_set_label(GTK_BUTTON(m_wAspectCheck), s.c_str());
+	abi_gtk_set_buttonish_label(m_wAspectCheck, s.c_str());
 
 	m_iWidth = gtk_spin_button_get_value_as_int( GTK_SPIN_BUTTON(m_wWidthSpin));
 	m_iHeight = gtk_spin_button_get_value_as_int( GTK_SPIN_BUTTON(m_wHeightSpin));
