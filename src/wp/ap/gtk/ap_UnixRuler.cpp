@@ -199,11 +199,24 @@ static EV_EditMouseButton s_ruler_gtk4_button(guint ev_button)
     return 0;
 }
 
-void AP_UnixRuler::_fe::draw_func(GtkDrawingArea * /*area*/, cairo_t * cr, int /*width*/, int /*height*/, gpointer user_data)
+void AP_UnixRuler::_fe::draw_func(GtkDrawingArea * area, cairo_t * cr, int width, int height, gpointer user_data)
 {
+    AP_UnixRuler * pRuler = static_cast<AP_UnixRuler *>(g_object_get_data(G_OBJECT(area), "user_data"));
     auto * self = static_cast<XAP_UnixCustomWidget *>(user_data);
-    if (self)
-        XAP_UnixCustomWidget::_fe::draw(self, cr);
+    if (!self)
+        return;
+    GR_CairoGraphics * pGr = (pRuler && pRuler->_getGraphics())
+        ? static_cast<GR_CairoGraphics *>(pRuler->_getGraphics())
+        : nullptr;
+    if (pGr) {
+        pGr->setCairo(cr);
+        pGr->setClipRect(nullptr);
+    }
+    UT_Rect r(0, 0, width, height);
+    self->drawImmediate(&r);
+    if (pGr) {
+        pGr->setCairo(nullptr);
+    }
 }
 
 void AP_UnixRuler::_fe::resize_cb(GtkDrawingArea * area, int width, int height, gpointer /*user_data*/)
