@@ -1217,7 +1217,6 @@ void EV_Win32Menu::onDrawItem(HWND /*hwnd*/, WPARAM /*wParam*/, LPARAM lParam)
 		return;
     COLORREF crText;    
     COLORREF crBkgnd = 0;
-	DWORD dwColor;
 	RECT rect;
 	HBITMAP hBitmap;	
 	int colorID;
@@ -1255,17 +1254,10 @@ void EV_Win32Menu::onDrawItem(HWND /*hwnd*/, WPARAM /*wParam*/, LPARAM lParam)
 	else
 		colorID = COLOR_MENU;		
 	
-	dwColor = GetSysColor(colorID);
-	
-	UT_RGBColor Color(GetRValue(dwColor),GetGValue(dwColor),GetBValue(dwColor));
+	UT_RGBColor Color;
+	Color.m_bIsTransparent = true;
 	const int iconPx = m_iconPx > 0 ? m_iconPx : BITMAP_WITDH;
 	hBitmap =  EV_Win32Menu::_loadBitmap(item->id, iconPx, iconPx, Color);
-
-	if (hBitmap)	
-	{
-		BITMAP bitmap;		
-		GetObjectW(hBitmap, sizeof(BITMAP), &bitmap);	
-	}	
 
 	/*Draw the background of the item*/
 	FillRect(lpdis->hDC, &lpdis->rcItem, GetSysColorBrush(colorID));
@@ -1338,25 +1330,15 @@ void EV_Win32Menu::onDrawItem(HWND /*hwnd*/, WPARAM /*wParam*/, LPARAM lParam)
 	if ((lpdis->itemState & ODS_SELECTED) && crBkgnd != CLR_INVALID)
 		SetBkColor(lpdis->hDC, crBkgnd); 
 	
-	/* Draw bitmap*/
+	/* Draw bitmap. BitBlt copies the transparent pixels as black. */
 	if (hBitmap)
-	{	
-					  		
-		HDC hdcMem = CreateCompatibleDC(lpdis->hDC);
-		if (hdcMem)
-		{
-			HGDIOBJ previous = SelectObject(hdcMem,(void *)hBitmap);
-
-			const int edge = UT_ui_px_at_dpi(1, menuDpi);
-			if(m_iDIR)
-				BitBlt(lpdis->hDC, lpdis->rcItem.right - textInset, lpdis->rcItem.top + edge, iconPx, iconPx, hdcMem, 0, 0, SRCCOPY );
-			else
-				BitBlt(lpdis->hDC, lpdis->rcItem.left + edge, lpdis->rcItem.top + edge, iconPx, iconPx, hdcMem, 0, 0, SRCCOPY );
-
-			if (previous)
-				SelectObject(hdcMem, previous);
-			DeleteDC(hdcMem);
-		}
+	{
+		const int edge = UT_ui_px_at_dpi(1, menuDpi);
+		const int iconX = m_iDIR ? lpdis->rcItem.right - textInset : lpdis->rcItem.left + edge;
+		const int iconY = lpdis->rcItem.top + edge;
+		const unsigned char opacity = (lpdis->itemState & ODS_GRAYED) ? 128 : 255;
+		XAP_Win32Toolbar_Icons::drawPremultipliedIcon(lpdis->hDC, hBitmap,
+			iconX, iconY, iconPx, iconPx, opacity);
 		DeleteObject(hBitmap);
 	}
 	else 

@@ -192,6 +192,7 @@ EV_Win32Toolbar::~EV_Win32Toolbar(void)
 
 	if (m_imageList)
 		ImageList_Destroy(static_cast<HIMAGELIST>(m_imageList));
+	toolbarReleaseIconBitmaps(m_iconBitmaps);
 	for (UT_sint32 i = 0; i < m_iconNames.getItemCount(); ++i)
 		free(m_iconNames.getNthItem(i));
 
@@ -333,6 +334,21 @@ static int toolbarIconPx(HWND hwnd)
 	if (iconPx > 48)
 		iconPx = 48;
 	return iconPx;
+}
+
+#ifndef ILD_PRESERVEALPHA
+#define ILD_PRESERVEALPHA 0x00001000
+#endif
+
+static void toolbarReleaseIconBitmaps(UT_GenericVector<HBITMAP> & bitmaps)
+{
+	for (UT_sint32 i = bitmaps.getItemCount() - 1; i >= 0; --i)
+	{
+		HBITMAP bmp = bitmaps.getNthItem(i);
+		if (bmp)
+			DeleteObject(bmp);
+		bitmaps.deleteNthItem(i);
+	}
 }
 
 static HFONT toolbarUIFont(int dpiOverride = 0)
@@ -992,6 +1008,7 @@ bool EV_Win32Toolbar::synthesize(void)
 		free(m_iconNames.getNthItem(i));
 		m_iconNames.deleteNthItem(i);
 	}
+	toolbarReleaseIconBitmaps(m_iconBitmaps);
 	if (m_imageList)
 	{
 		ImageList_Destroy(static_cast<HIMAGELIST>(m_imageList));
@@ -1246,7 +1263,8 @@ bool EV_Win32Toolbar::synthesize(void)
 						int index = -1;
 						if (foundIcon && hBitmap)
 							index = ImageList_Add(static_cast<HIMAGELIST>(m_imageList), hBitmap, nullptr);
-						if (hBitmap)
+						m_iconBitmaps.addItem(foundIcon && hBitmap ? hBitmap : nullptr);
+						if (!(foundIcon && hBitmap) && hBitmap)
 							DeleteObject(hBitmap);
 						if (index < 0 && m_imageList)
 						{
@@ -1267,7 +1285,9 @@ bool EV_Win32Toolbar::synthesize(void)
 								DeleteObject(blank);
 							}
 						}
-						tbb.iBitmap = (index >= 0) ? index : 0;
+						tbb.iBitmap = m_iconBitmaps.getItemCount() - 1;
+						if (tbb.iBitmap < 0)
+							tbb.iBitmap = 0;
 					}
 					
 					if (bText)
@@ -1481,6 +1501,7 @@ void EV_Win32Toolbar::rebuildIcons(void)
 		m_iconNames.getItemCount(), 4);
 	if (!neu)
 		return;
+	UT_GenericVector<HBITMAP> nextIcons;
 	for (UT_sint32 n = 0; n < m_iconNames.getItemCount(); ++n)
 	{
 		const char * name = m_iconNames.getNthItem(n);
@@ -1494,7 +1515,8 @@ void EV_Win32Toolbar::rebuildIcons(void)
 		int index = -1;
 		if (ok && bmp)
 			index = ImageList_Add(neu, bmp, nullptr);
-		if (bmp)
+		nextIcons.addItem(ok && bmp ? bmp : nullptr);
+		if (!(ok && bmp) && bmp)
 			DeleteObject(bmp);
 		if (index < 0)
 		{
@@ -1516,6 +1538,9 @@ void EV_Win32Toolbar::rebuildIcons(void)
 			}
 		}
 	}
+	toolbarReleaseIconBitmaps(m_iconBitmaps);
+	for (UT_sint32 n = 0; n < nextIcons.getItemCount(); ++n)
+		m_iconBitmaps.addItem(nextIcons.getNthItem(n));
 
 	const int count = static_cast<int>(SendMessageW(m_hwnd, TB_BUTTONCOUNT, 0, 0));
 	std::vector<TBBUTTON> saved;
@@ -1735,20 +1760,32 @@ LRESULT EV_Win32Toolbar::onCustomDraw(LPNMTBCUSTOMDRAW lpcd)
 
 		const XAP_Toolbar_Id id = ItemIdFromWmCommand(cmd);
 
-		if (m_imageList && m_iconPx > 0 && tbb.iBitmap >= 0)
+		if (m_iconPx > 0 && tbb.iBitmap >= 0)
 		{
 			const int iconX = contentRc.left + ((contentRc.right - contentRc.left) - m_iconPx) / 2;
 			const int iconY = contentRc.top + ((contentRc.bottom - contentRc.top) - m_iconPx) / 2;
 
-			HIMAGELIST himl = static_cast<HIMAGELIST>(m_imageList);
-			if (disabled)
+			HBITMAP iconBmp = nullptr;
+			if (tbb.iBitmap < m_iconBitmaps.getItemCount())
+				iconBmp = m_iconBitmaps.getNthItem(tbb.iBitmap);
+			if (iconBmp)
 			{
-				ImageList_DrawEx(himl, tbb.iBitmap, hdc, iconX, iconY, m_iconPx, m_iconPx,
-					CLR_NONE, tc.chromeBg, ILD_TRANSPARENT | ILD_BLEND50);
+				XAP_Win32Toolbar_Icons::drawPremultipliedIcon(hdc, iconBmp,
+					iconX, iconY, m_iconPx, m_iconPx, disabled ? 128 : 255);
 			}
-			else
+			else if (m_imageList)
 			{
-				ImageList_Draw(himl, tbb.iBitmap, hdc, iconX, iconY, ILD_TRANSPARENT);
+				HIMAGELIST himl = static_cast<HIMAGELIST>(m_imageList);
+				const UINT style = ILD_NORMAL | ILD_PRESERVEALPHA;
+				if (disabled)
+				{
+					ImageList_DrawEx(himl, tbb.iBitmap, hdc, iconX, iconY, m_iconPx, m_iconPx,
+						CLR_NONE, CLR_NONE, style | ILD_BLEND50);
+				}
+				else
+				{
+					ImageList_Draw(himl, tbb.iBitmap, hdc, iconX, iconY, style);
+				}
 			}
 		}
 		else if (m_pToolbarLabelSet)

@@ -1114,6 +1114,53 @@ bool XAP_Win32Toolbar_Icons::getAlphaBitmapForIcon(HWND /*hwnd*/,
 	return *pBitmap != nullptr;
 }
 
+typedef BOOL (WINAPI *XAP_Win32AlphaBlendFn)(
+	HDC, int, int, int, int,
+	HDC, int, int, int, int,
+	BLENDFUNCTION);
+
+static XAP_Win32AlphaBlendFn xap_Win32AlphaBlend(void)
+{
+	static XAP_Win32AlphaBlendFn fn = nullptr;
+	static bool tried = false;
+	if (!tried)
+	{
+		tried = true;
+		HMODULE dll = LoadLibraryW(L"msimg32.dll");
+		if (dll)
+		{
+			fn = reinterpret_cast<XAP_Win32AlphaBlendFn>(
+				reinterpret_cast<void *>(GetProcAddress(dll, "AlphaBlend")));
+			if (!fn)
+				FreeLibrary(dll);
+		}
+	}
+	return fn;
+}
+
+void XAP_Win32Toolbar_Icons::drawPremultipliedIcon(HDC hdc, HBITMAP bitmap,
+	int x, int y, int width, int height, unsigned char opacity)
+{
+	if (!hdc || !bitmap || width <= 0 || height <= 0 || opacity == 0)
+		return;
+	XAP_Win32AlphaBlendFn blend = xap_Win32AlphaBlend();
+	if (!blend)
+		return;
+	HDC mem = CreateCompatibleDC(hdc);
+	if (!mem)
+		return;
+	HGDIOBJ old = SelectObject(mem, bitmap);
+	BLENDFUNCTION fn;
+	fn.BlendOp = AC_SRC_OVER;
+	fn.BlendFlags = 0;
+	fn.SourceConstantAlpha = opacity;
+	fn.AlphaFormat = AC_SRC_ALPHA;
+	blend(hdc, x, y, width, height, mem, 0, 0, width, height, fn);
+	if (old)
+		SelectObject(mem, old);
+	DeleteDC(mem);
+}
+
 #if defined(EXPORT_XPM_TO_BMP)
 
 bool XAP_Win32Toolbar_Icons::getBitmapForIconFromXPM(HWND hwnd,

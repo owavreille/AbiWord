@@ -119,6 +119,10 @@ private:
 	int								m_iconPx;
 	bool							m_iconsDark;
 	UT_GenericVector<char *>		m_iconNames;
+	/* PARGB bitmaps kept beside the image list. ImageList_Draw with
+	 * ILD_TRANSPARENT drops the alpha of these 32-bit icons, so the
+	 * custom draw blends this copy instead. */
+	UT_GenericVector<HBITMAP>		m_iconBitmaps;
 	UT_Vector						m_vecToolbarWidgets;
 	AP_Win32Toolbar_FontCombo*		m_pFontCtrl;
 	bool							m_fontRefilling;

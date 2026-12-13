@@ -58,6 +58,11 @@ public:
 									UT_uint32 maxHeight,
 									const char * szIconName,
 									HBITMAP * pBitmap);
+
+	/* Blends a premultiplied 32-bit DIB. Image lists and BitBlt drop this alpha. */
+	static void drawPremultipliedIcon(HDC hdc, HBITMAP bitmap,
+									int x, int y, int width, int height,
+									unsigned char opacity);
 };
 
 #endif /* XAP_WIN32TOOLBARICONS_H */
