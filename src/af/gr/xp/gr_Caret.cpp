@@ -464,7 +464,7 @@ void GR_Caret::_blink(bool bExplicit)
 		if (m_bCursorIsOn)
 		{
 			xxx_UT_DEBUGMSG(("Clear Caret reTry %d \n",m_iRetry));
-#ifndef TOOLKIT_COCOA
+#if !defined(TOOLKIT_COCOA) && !defined(TOOLKIT_GTK4)
 			m_pG->restoreRectangle(m_iCaretNumber*3+0);
 
 			if(m_bSplitCaret)
@@ -521,7 +521,7 @@ void GR_Caret::_blink(bool bExplicit)
 			m_bRecursiveDraw = false;
 			m_pG->allCarets()->JustErase(m_xPoint,m_yPoint);
 			m_bRecursiveDraw = true;
-#ifndef TOOLKIT_COCOA
+#if !defined(TOOLKIT_COCOA) && !defined(TOOLKIT_GTK4)
 			m_pG->saveRectangle(r0,m_iCaretNumber*3+0);
 #else
 			UT_UNUSED(r0);

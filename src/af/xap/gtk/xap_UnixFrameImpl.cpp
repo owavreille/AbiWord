@@ -1187,10 +1187,13 @@ void XAP_UnixFrameImpl::_fe::draw_func(GtkDrawingArea * area, cairo_t * cr, int 
 	FV_View * pView = static_cast<FV_View *>(pUnixFrameImpl->getFrame()->getCurrentView());
 	if (pView) {
 		GR_CairoGraphics * pGr = static_cast<GR_CairoGraphics*>(pView->getGraphics());
-		if (pGr->getPaintCount() > 0)
+		if (pGr->getPaintCount() > 0) {
+			gtk_widget_queue_draw(w);
 			return;
+		}
 		UT_Rect rClip(0, 0, pGr->tlu(width), pGr->tlu(height));
 		pGr->setCairo(cr);
+		pGr->setClipRect(nullptr);
 		pView->drawImmediate(&rClip);
 		pGr->setCairo(nullptr);
 	}

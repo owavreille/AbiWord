@@ -616,27 +616,39 @@ void GR_UnixCairoGraphics::_beginPaint()
 
 void GR_UnixCairoGraphics::_endPaint()
 {
+#if GTK_CHECK_VERSION(4, 0, 0)
+	const bool createdOutsideDraw = m_CairoCreated;
 	if (m_CairoCreated)
 	{
-#if GTK_CHECK_VERSION(4, 0, 0)
 		cairo_destroy(m_cr);
+		m_cr = nullptr;
 		if (m_TempSurface) {
 			cairo_surface_destroy(m_TempSurface);
 			m_TempSurface = nullptr;
 		}
-#else
-		gdk_window_end_draw_frame(m_pWin, m_context);
-#endif
 	}
-#if !GTK_CHECK_VERSION(4, 0, 0)
+	m_Painting = false;
+	m_CairoCreated = false;
+
+	GR_CairoGraphics::_endPaint();
+
+	if (createdOutsideDraw && m_Widget)
+	{
+		gtk_widget_queue_draw(m_Widget);
+	}
+#else
+	if (m_CairoCreated)
+	{
+		gdk_window_end_draw_frame(m_pWin, m_context);
+	}
 	m_context = nullptr;
-#endif
 	m_cr = nullptr;
 
 	m_Painting = false;
 	m_CairoCreated = false;
 
 	GR_CairoGraphics::_endPaint();
+#endif
 }
 
 void GR_UnixCairoGraphics::queueDraw(const UT_Rect* clip)
@@ -663,10 +675,15 @@ void GR_UnixCairoGraphics::queueDraw(const UT_Rect* clip)
 
 void GR_UnixCairoGraphics::flush(void)
 {
-
+#if GTK_CHECK_VERSION(4, 0, 0)
+	if (m_Widget && m_CairoCreated) {
+		gtk_widget_queue_draw(m_Widget);
+	}
+#else
 	if (m_Widget) {
 		gtk_widget_queue_draw(m_Widget);
 	}
+#endif
 	
 /*
 	if(m_cr)
