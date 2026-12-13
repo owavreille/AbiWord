@@ -28,7 +28,6 @@
 #include "ut_assert.h"
 #include "ut_debugmsg.h"
 #include "xap_UnixDialogHelper.h"
-#include "xap_GtkComboBoxHelpers.h"
 #include "xap_GtkUtils.h"
 
 #include "xap_App.h"
@@ -295,13 +294,11 @@ GtkWidget * AP_UnixDialog_Replace::_constructWindow(void)
 	m_checkbuttonWholeWord = GTK_WIDGET(gtk_builder_get_object(builder, "chkWholeWord"));
 	m_checkbuttonReverseFind = GTK_WIDGET(gtk_builder_get_object(builder, "chkReverseFind"));
 
-#if !GTK_CHECK_VERSION(4, 0, 0)
 	GtkListStore* comboFind_model = gtk_list_store_new (2, G_TYPE_STRING, G_TYPE_POINTER);
 	gtk_combo_box_set_model(GTK_COMBO_BOX(m_comboFind), GTK_TREE_MODEL(comboFind_model));
 
 	GtkListStore* comboReplace_model = gtk_list_store_new (2, G_TYPE_STRING, G_TYPE_POINTER);
 	gtk_combo_box_set_model(GTK_COMBO_BOX(m_comboReplace), GTK_TREE_MODEL(comboReplace_model));
-#endif
 
 	GtkWidget * labelFind = GTK_WIDGET(gtk_builder_get_object(builder, "lblFind"));
 	GtkWidget * labelReplace = GTK_WIDGET(gtk_builder_get_object(builder, "lblReplace"));
@@ -373,7 +370,8 @@ GtkWidget * AP_UnixDialog_Replace::_constructWindow(void)
 			 "activate",
 			 G_CALLBACK(s_find_entry_activate),
 			 (gpointer) this);
-	abi_gtk_dropdown_connect_changed(m_comboFind,
+	g_signal_connect(G_OBJECT(m_comboFind),
+			 "changed",
 			 G_CALLBACK(s_find_entry_change),
 			 (gpointer) this);
 	g_signal_connect(G_OBJECT(abi_gtk_combo_box_get_child(m_comboReplace)),
@@ -401,19 +399,15 @@ GtkWidget * AP_UnixDialog_Replace::_constructWindow(void)
 
 static void append_string_to_model(const UT_UCS4Char* str, GtkWidget* combo, AP_UnixDialog_Replace* pThis)
 {
-	UT_UCS4String ucs4s(str, 0);
-#if GTK_CHECK_VERSION(4, 0, 0)
-	(void)pThis;
-	abi_gtk_combo_text_append(combo, ucs4s.utf8_str());
-#else
 	GtkTreeIter iter;
 	GtkListStore* model = GTK_LIST_STORE(gtk_combo_box_get_model(GTK_COMBO_BOX(combo)));
+
+	UT_UCS4String ucs4s(str, 0);
 	gtk_list_store_append(model, &iter);
 	gtk_list_store_set(model, &iter,
 			   0, ucs4s.utf8_str(),
 			   1, pThis,
 			   -1);
-#endif
 }
 
 void AP_UnixDialog_Replace::_populateWindowData(void)
@@ -465,12 +459,8 @@ void AP_UnixDialog_Replace::_updateList(GtkWidget* combo, UT_GenericVector<UT_UC
 	if (!combo) return; // no combo? do nothing
 	if (!list) return; // no list? do nothing
 	
-#if GTK_CHECK_VERSION(4, 0, 0)
-	abi_gtk_combo_text_remove_all(combo);
-#else
 	GtkListStore* model = GTK_LIST_STORE(gtk_combo_box_get_model(GTK_COMBO_BOX(combo)));
 	gtk_list_store_clear(model);
-#endif
 
 	for (UT_sint32 i = 0; i<list->getItemCount(); i++)
 	{

@@ -323,16 +323,7 @@ def convert_object(root: ET.Element, obj: ET.Element, stock_images: dict[str, st
 
     if cls == "GtkComboBox":
         has_entry_p = get_prop(obj, "has-entry")
-        if has_entry_p is not None and is_truthy(has_entry_p.text):
-            cls = "AbiEntryCombo"
-            obj.attrib["class"] = "AbiEntryCombo"
-            for p in list(obj.findall("property")):
-                if norm_prop(p.attrib.get("name", "")) in {"has-entry", "entry-text-column", "id-column", "active", "active-id"}:
-                    obj.remove(p)
-            for ch in list(obj.findall("child")):
-                if ch.attrib.get("internal-child") == "entry":
-                    obj.remove(ch)
-        else:
+        if has_entry_p is None or not is_truthy(has_entry_p.text):
             cls = "GtkDropDown"
             obj.attrib["class"] = "GtkDropDown"
             for ch in list(obj.findall("child")):
