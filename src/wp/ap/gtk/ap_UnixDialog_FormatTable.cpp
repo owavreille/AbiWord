@@ -139,12 +139,12 @@ static gboolean s_remove_image(GtkWidget *widget, gpointer data)
 */
 #if GTK_CHECK_VERSION(4, 0, 0)
 static void
-AP_UnixDialog_FormatTable__onBorderColorSet(GtkColorButton * button, gpointer data)
+AP_UnixDialog_FormatTable__onBorderColorSet(GtkWidget * button, GParamSpec *, gpointer data)
 {
 	AP_UnixDialog_FormatTable * dlg = static_cast<AP_UnixDialog_FormatTable *>(data);
 	UT_return_if_fail(button && dlg);
-	GdkRGBA rgba;
-	gtk_color_chooser_get_rgba(GTK_COLOR_CHOOSER(button), &rgba);
+	GdkRGBA rgba = { 0.0f, 0.0f, 0.0f, 1.0f };
+	abi_gtk_color_button_get_rgba(button, &rgba);
 	std::unique_ptr<UT_RGBColor> color(UT_UnixGdkRGBAToRGBColor(rgba));
 	if (color) {
 		dlg->setBorderColor(*color);
@@ -153,12 +153,12 @@ AP_UnixDialog_FormatTable__onBorderColorSet(GtkColorButton * button, gpointer da
 }
 
 static void
-AP_UnixDialog_FormatTable__onBackgroundColorSet(GtkColorButton * button, gpointer data)
+AP_UnixDialog_FormatTable__onBackgroundColorSet(GtkWidget * button, GParamSpec *, gpointer data)
 {
 	AP_UnixDialog_FormatTable * dlg = static_cast<AP_UnixDialog_FormatTable *>(data);
 	UT_return_if_fail(button && dlg);
-	GdkRGBA rgba;
-	gtk_color_chooser_get_rgba(GTK_COLOR_CHOOSER(button), &rgba);
+	GdkRGBA rgba = { 0.0f, 0.0f, 0.0f, 1.0f };
+	abi_gtk_color_button_get_rgba(button, &rgba);
 	std::unique_ptr<UT_RGBColor> color(UT_UnixGdkRGBAToRGBColor(rgba));
 	if (color) {
 		dlg->setBackgroundColor(*color);
@@ -345,7 +345,7 @@ void AP_UnixDialog_FormatTable::setBorderThicknessInGUI(const std::string & sThi
 void AP_UnixDialog_FormatTable::setBackgroundColorInGUI(const UT_RGBColor& clr)
 {
 	GdkRGBA* color = UT_UnixRGBColorToGdkRGBA(clr);
-	gtk_color_chooser_set_rgba (GTK_COLOR_CHOOSER (m_wBackgroundColorButton), color);
+	abi_gtk_color_button_set_rgba (m_wBackgroundColorButton, color);
 	gdk_rgba_free(color);
 }
 
@@ -582,12 +582,12 @@ void AP_UnixDialog_FormatTable::_connectSignals(void)
 						   
 #if GTK_CHECK_VERSION(4, 0, 0)
 	g_signal_connect(G_OBJECT(m_wBorderColorButton),
-							"color-set",
+							"notify::rgba",
 							G_CALLBACK(AP_UnixDialog_FormatTable__onBorderColorSet),
 							reinterpret_cast<gpointer>(this));
 
 	g_signal_connect(G_OBJECT(m_wBackgroundColorButton),
-							"color-set",
+							"notify::rgba",
 							G_CALLBACK(AP_UnixDialog_FormatTable__onBackgroundColorSet),
 							reinterpret_cast<gpointer>(this));
 						   

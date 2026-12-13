@@ -212,14 +212,16 @@ void GR_UnixCairoGraphics::init3dColors(GtkWidget* w)
 	m_3dColors[CLR3D_Background] = _convertGdkRGBA(rgba2);
 	GtkWidget * refWidget = w ? w : m_Widget;
 	if (refWidget) {
-		G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+#if GTK_CHECK_VERSION(4, 10, 0)
+		gtk_widget_get_color(refWidget, &rgba1);
+#else
 		GtkStyleContext * ctx = gtk_widget_get_style_context(refWidget);
 		if (ctx) {
 			m_styleBg = GTK_STYLE_CONTEXT(g_object_ref(ctx));
 			m_styleHighlight = GTK_STYLE_CONTEXT(g_object_ref(ctx));
 			gtk_style_context_get_color(ctx, &rgba1);
 		}
-		G_GNUC_END_IGNORE_DEPRECATIONS
+#endif
 	}
 	m_3dColors[CLR3D_Highlight] = _convertGdkRGBA(rgba1);
 	m_3dColors[CLR3D_Foreground] = _convertGdkRGBA(rgba1);

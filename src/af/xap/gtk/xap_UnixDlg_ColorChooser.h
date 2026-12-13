@@ -28,5 +28,10 @@
 // TODO I'm sure we can make this XP. currently only Gtk
 // The use of unique_ptr<> is only meant to ensure the deletion
 // out of scope when returning.
+#if GTK_CHECK_VERSION(4, 10, 0)
+std::unique_ptr<UT_RGBColor> XAP_UnixDlg_RunColorChooser(GtkWindow* parent,
+						       GtkWidget* colorBtn);
+#else
 std::unique_ptr<UT_RGBColor> XAP_UnixDlg_RunColorChooser(GtkWindow* parent,
 						       GtkColorButton* colorBtn);
+#endif

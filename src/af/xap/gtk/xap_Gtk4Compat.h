@@ -254,6 +254,34 @@ static inline gint abi_gtk_dialog_run(GtkDialog * dialog)
 	return data.response;
 }
 
+static inline void abi_gtk_color_button_get_rgba(GtkWidget * btn, GdkRGBA * rgba)
+{
+	if (!btn || !rgba)
+		return;
+#if GTK_CHECK_VERSION(4, 10, 0)
+	if (GTK_IS_COLOR_DIALOG_BUTTON(btn))
+	{
+		const GdkRGBA * c = gtk_color_dialog_button_get_rgba(GTK_COLOR_DIALOG_BUTTON(btn));
+		if (c)
+			*rgba = *c;
+	}
+#else
+	gtk_color_chooser_get_rgba(GTK_COLOR_CHOOSER(btn), rgba);
+#endif
+}
+
+static inline void abi_gtk_color_button_set_rgba(GtkWidget * btn, const GdkRGBA * rgba)
+{
+	if (!btn || !rgba)
+		return;
+#if GTK_CHECK_VERSION(4, 10, 0)
+	if (GTK_IS_COLOR_DIALOG_BUTTON(btn))
+		gtk_color_dialog_button_set_rgba(GTK_COLOR_DIALOG_BUTTON(btn), rgba);
+#else
+	gtk_color_chooser_set_rgba(GTK_COLOR_CHOOSER(btn), rgba);
+#endif
+}
+
 static inline void abi_gtk4_begin_file_drag(GtkWidget * widget,
                                             const char * filePath,
                                             const void * extraData,
@@ -433,6 +461,18 @@ static inline void abi_gtk_widget_unparent(GtkWidget * child)
 static inline gint abi_gtk_dialog_run(GtkDialog * dialog)
 {
 	return gtk_dialog_run(dialog);
+}
+
+static inline void abi_gtk_color_button_get_rgba(GtkWidget * btn, GdkRGBA * rgba)
+{
+	if (btn && rgba)
+		gtk_color_chooser_get_rgba(GTK_COLOR_CHOOSER(btn), rgba);
+}
+
+static inline void abi_gtk_color_button_set_rgba(GtkWidget * btn, const GdkRGBA * rgba)
+{
+	if (btn && rgba)
+		gtk_color_chooser_set_rgba(GTK_COLOR_CHOOSER(btn), rgba);
 }
 
 #endif /* GTK_CHECK_VERSION(4, 0, 0) */

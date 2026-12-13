@@ -121,12 +121,12 @@ static gboolean s_on_shading_enable_clicked(GtkWidget 		*button,
 * with palette enabled.
 */
 #if GTK_CHECK_VERSION(4, 0, 0)
-static void s_on_border_color_set(GtkColorButton * button, gpointer data)
+static void s_on_border_color_set(GtkWidget * button, GParamSpec *, gpointer data)
 {
 	AP_UnixDialog_Border_Shading * dlg = static_cast<AP_UnixDialog_Border_Shading *>(data);
 	UT_return_if_fail(button && dlg);
-	GdkRGBA rgba;
-	gtk_color_chooser_get_rgba(GTK_COLOR_CHOOSER(button), &rgba);
+	GdkRGBA rgba = { 0.0f, 0.0f, 0.0f, 1.0f };
+	abi_gtk_color_button_get_rgba(button, &rgba);
 	std::unique_ptr<UT_RGBColor> color(UT_UnixGdkRGBAToRGBColor(rgba));
 	if (color) {
 		dlg->setBorderColor(*color);
@@ -180,12 +180,12 @@ static void s_on_border_style_clicked(GtkWidget *widget, gpointer data )
 * with palette enabled.
 */
 #if GTK_CHECK_VERSION(4, 0, 0)
-static void s_on_shading_color_set(GtkColorButton * button, gpointer data)
+static void s_on_shading_color_set(GtkWidget * button, GParamSpec *, gpointer data)
 {
 	AP_UnixDialog_Border_Shading * dlg = static_cast<AP_UnixDialog_Border_Shading *>(data);
 	UT_return_if_fail(button && dlg);
-	GdkRGBA rgba;
-	gtk_color_chooser_get_rgba(GTK_COLOR_CHOOSER(button), &rgba);
+	GdkRGBA rgba = { 0.0f, 0.0f, 0.0f, 1.0f };
+	abi_gtk_color_button_get_rgba(button, &rgba);
 	std::unique_ptr<UT_RGBColor> color(UT_UnixGdkRGBAToRGBColor(rgba));
 	if (color) {
 		dlg->setShadingColor(*color);
@@ -388,7 +388,7 @@ void AP_UnixDialog_Border_Shading::setBorderColorInGUI(const UT_RGBColor & clr)
 	xxx_UT_DEBUGMSG(("Maleesh =============== Setup the border color in the GUI: %d|%d|%d \n", clr.m_red, clr.m_grn, clr.m_blu));
 
 	GdkRGBA* color = UT_UnixRGBColorToGdkRGBA(clr);
-	gtk_color_chooser_set_rgba (GTK_COLOR_CHOOSER(m_wBorderColorButton), color);
+	abi_gtk_color_button_set_rgba (m_wBorderColorButton, color);
 	gdk_rgba_free(color);
 }
 
@@ -397,7 +397,7 @@ void AP_UnixDialog_Border_Shading::setShadingColorInGUI(const UT_RGBColor & clr)
 	xxx_UT_DEBUGMSG(("Maleesh =============== Setup the shading color in the GUI: %d|%d|%d \n", clr.m_red, clr.m_grn, clr.m_blu));
 
 	GdkRGBA* color = UT_UnixRGBColorToGdkRGBA(clr);
-	gtk_color_chooser_set_rgba (GTK_COLOR_CHOOSER(m_wShadingColorButton), color);
+	abi_gtk_color_button_set_rgba (m_wShadingColorButton, color);
 	gdk_rgba_free(color);
 }
 
@@ -669,11 +669,11 @@ void AP_UnixDialog_Border_Shading::_connectSignals(void)
 										reinterpret_cast<gpointer>(this));
 #if GTK_CHECK_VERSION(4, 0, 0)
 	g_signal_connect(G_OBJECT(m_wBorderColorButton),
-							"color-set",
+							"notify::rgba",
 							G_CALLBACK(s_on_border_color_set),
 							reinterpret_cast<gpointer>(this));
 	g_signal_connect(G_OBJECT(m_wShadingColorButton),
-							"color-set",
+							"notify::rgba",
 							G_CALLBACK(s_on_shading_color_set),
 							reinterpret_cast<gpointer>(this));
 	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(m_wPreviewArea),

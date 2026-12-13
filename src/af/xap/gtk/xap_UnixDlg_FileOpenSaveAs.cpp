@@ -561,6 +561,26 @@ void XAP_UnixDialog_FileOpenSaveAs::onDeleteCancel()
 
 /*****************************************************************/
 
+#if GTK_CHECK_VERSION(4, 10, 0)
+struct AbiFileDialogState
+{
+	GMainLoop * loop;
+	GFile * file;
+	bool save;
+};
+
+static void s_abi_file_dialog_done(GObject * source, GAsyncResult * res, gpointer user_data)
+{
+	AbiFileDialogState * state = static_cast<AbiFileDialogState *>(user_data);
+	GtkFileDialog * dlg = GTK_FILE_DIALOG(source);
+	state->file = state->save
+		? gtk_file_dialog_save_finish(dlg, res, nullptr)
+		: gtk_file_dialog_open_finish(dlg, res, nullptr);
+	if (state->loop && g_main_loop_is_running(state->loop))
+		g_main_loop_quit(state->loop);
+}
+#endif
+
 void XAP_UnixDialog_FileOpenSaveAs::runModal(XAP_Frame * pFrame)
 {
 	const XAP_StringSet * pSS = m_pApp->getStringSet();
@@ -666,6 +686,119 @@ void XAP_UnixDialog_FileOpenSaveAs::runModal(XAP_Frame * pFrame)
 	{
         parent = abi_gtk_widget_get_toplevel(parent);
 	}
+
+#if GTK_CHECK_VERSION(4, 10, 0)
+	GtkFileDialog * fd = gtk_file_dialog_new();
+	gtk_file_dialog_set_title(fd, szTitle.c_str());
+	gtk_file_dialog_set_modal(fd, TRUE);
+
+	GListStore * filters = g_list_store_new(GTK_TYPE_FILE_FILTER);
+	GtkFileFilter * autoFilter = gtk_file_filter_new();
+	std::string autoLabel;
+	pSS->getValueUTF8(XAP_STRING_ID_DLG_FOSA_FileTypeAutoDetect, autoLabel);
+	gtk_file_filter_set_name(autoFilter, autoLabel.empty() ? "All files" : autoLabel.c_str());
+	gtk_file_filter_add_pattern(autoFilter, "*");
+	g_list_store_append(filters, autoFilter);
+	GtkFileFilter * defaultFilter = autoFilter;
+
+	if (m_szSuffixes && m_szDescriptions)
+	{
+		UT_uint32 end = g_strv_length((gchar **)m_szDescriptions);
+		for (UT_uint32 i = 0; i < end; i++)
+		{
+			GtkFileFilter * f = gtk_file_filter_new();
+			gtk_file_filter_set_name(f, m_szDescriptions[i]);
+			if (m_szSuffixes[i] && m_szSuffixes[i][0])
+			{
+				gchar ** parts = g_strsplit(m_szSuffixes[i], ";", -1);
+				for (gsize j = 0; parts && parts[j]; ++j)
+				{
+					gchar * pat = g_strstrip(parts[j]);
+					if (pat && *pat)
+						gtk_file_filter_add_pattern(f, pat);
+				}
+				g_strfreev(parts);
+			}
+			else
+			{
+				gtk_file_filter_add_pattern(f, "*");
+			}
+			g_object_set_data(G_OBJECT(f), "abi-filetype", GINT_TO_POINTER(m_nTypeList[i]));
+			g_list_store_append(filters, f);
+			if (m_bSave && m_nTypeList[i] == m_nDefaultFileType)
+				defaultFilter = f;
+			g_object_unref(f);
+		}
+	}
+	gtk_file_dialog_set_filters(fd, G_LIST_MODEL(filters));
+	gtk_file_dialog_set_default_filter(fd, defaultFilter);
+	g_object_unref(autoFilter);
+	g_object_unref(filters);
+
+	const std::string & initPath = !m_initialPathname.empty() ? m_initialPathname : m_persistPathname;
+	if (!initPath.empty())
+	{
+		gchar * dirUri = UT_go_dirname_from_uri(initPath.c_str(), FALSE);
+		if (dirUri)
+		{
+			GFile * dirFile = g_file_new_for_uri(dirUri);
+			if (dirFile)
+			{
+				gtk_file_dialog_set_initial_folder(fd, dirFile);
+				g_object_unref(dirFile);
+			}
+			g_free(dirUri);
+		}
+		if (m_bSuggestName && !m_initialPathname.empty())
+		{
+			const char * base = UT_basename(m_initialPathname.c_str());
+			if (base && *base)
+				gtk_file_dialog_set_initial_name(fd, base);
+		}
+	}
+
+	AbiFileDialogState state = { g_main_loop_new(nullptr, FALSE), nullptr, m_bSave };
+	if (m_bSave)
+		gtk_file_dialog_save(fd, parent ? GTK_WINDOW(parent) : nullptr, nullptr, s_abi_file_dialog_done, &state);
+	else
+		gtk_file_dialog_open(fd, parent ? GTK_WINDOW(parent) : nullptr, nullptr, s_abi_file_dialog_done, &state);
+	g_main_loop_run(state.loop);
+	g_main_loop_unref(state.loop);
+
+	if (state.file)
+	{
+		gchar * uri = g_file_get_uri(state.file);
+		if (uri)
+		{
+			m_finalPathname = uri;
+			g_free(uri);
+			m_answer = a_OK;
+			m_nFileType = XAP_DIALOG_FILEOPENSAVEAS_FILE_TYPE_AUTO;
+			if (m_bSave)
+			{
+				m_nFileType = m_nDefaultFileType;
+				std::string ext = UT_pathSuffix(m_finalPathname);
+				if (!ext.empty())
+				{
+					IEFileType detected = IE_Exp::fileTypeForSuffix(ext.c_str());
+					if (detected != IEFT_Unknown)
+						m_nFileType = detected;
+				}
+			}
+		}
+		else
+		{
+			m_answer = a_CANCEL;
+		}
+		g_object_unref(state.file);
+	}
+	else
+	{
+		m_answer = a_CANCEL;
+	}
+	g_object_unref(fd);
+	return;
+#endif
 
 	std::string cancel, validate;
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_Cancel, cancel);

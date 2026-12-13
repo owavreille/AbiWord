@@ -117,8 +117,12 @@ void XAP_UnixDialog_MessageBox::runModal(XAP_Frame * pFrame)
         GtkWidget* close_button = gtk_dialog_add_button(GTK_DIALOG(message),
                                                         convertMnemonics(no).c_str(),
                                                         GTK_RESPONSE_NO);
+#if GTK_CHECK_VERSION(4, 0, 0)
+        gtk_widget_add_css_class(close_button, "destructive-action");
+#else
         gtk_style_context_add_class(gtk_widget_get_style_context(close_button),
                                      "destructive-action");
+#endif
 
         gtk_dialog_add_button(GTK_DIALOG(message), convertMnemonics(cancel).c_str(),
                               GTK_RESPONSE_CANCEL);

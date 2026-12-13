@@ -133,6 +133,7 @@ CLASS_MAP = {
     "GtkRadioButton": "GtkCheckButton",
     "GtkAlignment": "GtkBox",
     "GtkEventBox": "GtkBox",
+    "GtkColorButton": "GtkColorDialogButton",
 }
 
 XALIGN_ALLOWED = {"GtkLabel", "GtkEntry", "GtkSpinButton", "GtkCellRendererText", "GtkCellRendererToggle"}
@@ -257,6 +258,12 @@ def convert_object(root: ET.Element, obj: ET.Element, stock_images: dict[str, st
     if cls in CLASS_MAP:
         cls = CLASS_MAP[cls]
         obj.attrib["class"] = cls
+
+    if cls == "GtkColorDialogButton":
+        if get_prop(obj, "dialog") is None:
+            dlg_prop = ET.Element("property", {"name": "dialog"})
+            ET.SubElement(dlg_prop, "object", {"class": "GtkColorDialog"})
+            obj.insert(0, dlg_prop)
 
     # Handle GtkButton use-stock & image
     if cls in {"GtkButton", "GtkToggleButton"}:
