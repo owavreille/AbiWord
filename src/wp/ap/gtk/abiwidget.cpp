@@ -2124,6 +2124,7 @@ abi_widget_init (AbiWidget * abi, gpointer)
 	gtk_widget_set_can_focus(GTK_WIDGET(abi), true);
 	gtk_widget_set_receives_default(GTK_WIDGET(abi), true);
 #if GTK_CHECK_VERSION(4, 0, 0)
+	gtk_widget_set_focusable(GTK_WIDGET(abi), TRUE);
 	g_signal_connect_after(G_OBJECT(abi), "map",
 	                       G_CALLBACK (s_abi_widget_map_cb),
 	                       (gpointer) abi);

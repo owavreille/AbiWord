@@ -427,6 +427,7 @@ public:
 	void	getAllBlocksInList(UT_GenericVector<fl_BlockLayout *> * vBlock) const;
 	bool	isPointBeforeListLabel(void) const;
 	bool	isCurrentListBlockEmpty(void) const;
+	void	moveInsPtAfterListLabel(void);
 	bool	cmdStartList(const gchar * style);
 	bool	cmdStopList(void);
 	void	changeListStyle(const fl_AutoNumPtr & pAuto,

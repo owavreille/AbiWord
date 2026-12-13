@@ -3531,7 +3531,9 @@ bool FV_View::isPointBeforeListLabel(void) const
 	bool   bDirection;
 
 	fp_Run* pRun = pBlock->findPointCoords(pos, m_bPointEOL, xPoint, yPoint, xPoint2, yPoint2, iPointHeight, bDirection);
-	pRun = pRun->getPrevRun();
+	// Include the run under the caret. Skipping it treated a caret
+	// sitting on the bullet as "before" the label and the next Enter
+	// deleted the list instead of opening a new item.
 	while(pRun != nullptr && bBefore == true)
 	{
 		if(pRun->getType()== FPRUN_FIELD)
@@ -3545,6 +3547,33 @@ bool FV_View::isPointBeforeListLabel(void) const
 		pRun = pRun->getPrevRun();
 	}
 	return bBefore;
+}
+
+void FV_View::moveInsPtAfterListLabel(void)
+{
+	fl_BlockLayout * pBlock = getCurrentBlock();
+	if (!pBlock || !pBlock->isListItem())
+		return;
+
+	fp_Run * pRun = pBlock->getFirstRun();
+	while (pRun && (pRun->getType() == FPRUN_FMTMARK || pRun->getLength() == 0))
+		pRun = pRun->getNextRun();
+	if (!pRun || pRun->getType() != FPRUN_FIELD)
+		return;
+
+	const fp_FieldRun * pFRun = static_cast<const fp_FieldRun *>(pRun);
+	if (pFRun->getFieldType() != FPFIELD_list_label)
+		return;
+
+	fp_Run * pAfter = pRun->getNextRun();
+	while (pAfter && (pAfter->getType() == FPRUN_FMTMARK || pAfter->getLength() == 0))
+		pAfter = pAfter->getNextRun();
+	if (pAfter && pAfter->getType() == FPRUN_TAB)
+		pRun = pAfter;
+
+	PT_DocPosition pos = pBlock->getPosition(false) + pRun->getBlockOffset() + pRun->getLength();
+	if (getPoint() < pos)
+		_setPoint(pos);
 }
 
 /*!
@@ -3758,6 +3787,7 @@ void FV_View::processSelectedBlocks(FL_ListType listType)
 	_fixInsertionPointCoords();
 	if (isSelectionEmpty())
 	{
+		moveInsPtAfterListLabel();
 		_ensureInsertionPointOnScreen();
 	}
 	notifyListeners(AV_CHG_MOTION | AV_CHG_HDRFTR);
@@ -3955,7 +3985,6 @@ void FV_View::insertParagraphBreak(void)
 {
 	STD_DOUBLE_BUFFERING_FOR_THIS_FUNCTION
 
-	bool bBefore = false;
 	bool bStopList = false;
 
 	m_pDoc->beginUserAtomicGlob();
@@ -4024,33 +4053,22 @@ void FV_View::insertParagraphBreak(void)
 		m_pDoc->StopList(sdh);
 		bStopList = true;
 	}
-	else if(isPointBeforeListLabel() == true)
+	else if(isPointBeforeListLabel() == true || isTabListAheadPoint() == true)
 	{
-		//
-		// Now deal with the case of entering a line before a list label
-		// We flag were entering a new line and delete the current list label. After the we
-		// insert the line break (which automatically write a new list label) we stop the list
-		// in preceding block.
-		//
-		bBefore = true;
-		pBlock->deleteListLabel();
+		// The caret is still on the bullet (typical just after turning
+		// the list on). A new item must start after the label, otherwise
+		// Enter deletes the bullet and the caret stays on the same line.
+		moveInsPtAfterListLabel();
 	}
 	if(bStopList == false)
 		m_pDoc->insertStrux(getPoint(), PTX_Block);
-	if(bBefore == true)
-	{
-		fl_BlockLayout * pPrev = static_cast<fl_BlockLayout *>(getCurrentBlock()->getPrev());
-		sdh = pPrev->getStruxDocHandle();
-		m_pDoc->StopList(sdh);
-		_setPoint(getCurrentBlock()->getPosition());
-	}
 
 	const gchar* style = nullptr;
 	PD_Style* pStyle = nullptr;
 	if(getStyle(&style) && bAtEnd)
 	{
 		m_pDoc->getStyle(static_cast<const char*>(style), &pStyle);
-		if(pStyle != nullptr  && !bBefore)
+		if(pStyle != nullptr)
 		{
 			const gchar* szFollow = nullptr;
 			pStyle->getAttribute("followedby",szFollow);

@@ -198,6 +198,12 @@ GtkWidget * AP_UnixFrameImpl::_createDocumentWindow()
 	// we don't want either scrollbar grabbing events from us
 	gtk_widget_set_can_focus(m_hScroll, false);
 	gtk_widget_set_can_focus(m_vScroll, false);
+#if GTK_CHECK_VERSION(4, 0, 0)
+	// GTK 4 keeps can-focus and focusable apart. A scrollbar stays in the
+	// key focus chain until focusable is cleared.
+	gtk_widget_set_focusable(m_hScroll, FALSE);
+	gtk_widget_set_focusable(m_vScroll, FALSE);
+#endif
 
 	// create a drawing area in the for our document window.
 	m_dArea = ap_DocView_new();
@@ -206,6 +212,12 @@ GtkWidget * AP_UnixFrameImpl::_createDocumentWindow()
 	g_object_set_data(G_OBJECT(m_dArea), "user_data", this);
 	UT_DEBUGMSG(("!!! drawing area m_dArea created! %p for %p \n",m_dArea,this));
 	gtk_widget_set_can_focus(m_dArea, true);	// allow it to be focussed
+#if GTK_CHECK_VERSION(4, 0, 0)
+	// set_can_focus() does not set the focusable property. Without it,
+	// grab_focus() fails and Enter stays on the toolbar button.
+	gtk_widget_set_focusable(m_dArea, TRUE);
+	gtk_widget_set_focus_on_click(m_dArea, TRUE);
+#endif
 
 #if GTK_CHECK_VERSION(4, 0, 0)
 	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(m_dArea),

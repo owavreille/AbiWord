@@ -777,6 +777,7 @@ void XAP_UnixFrameImpl::_fe::gesture_pressed(GtkGestureClick * gesture, gint n_p
 	AV_View * pView = pFrame->getCurrentView();
 	EV_UnixMouse * pUnixMouse = static_cast<EV_UnixMouse *>(pFrame->getMouse());
 	pUnixFrameImpl->resetIMContext();
+	gtk_widget_grab_focus(w);
 
 	if (pView && pUnixMouse) {
 		GdkModifierType state = gtk_event_controller_get_current_event_state(GTK_EVENT_CONTROLLER(gesture));
@@ -1152,6 +1153,12 @@ gboolean XAP_UnixFrameImpl::_fe::key_pressed(GtkEventControllerKey * ctrl, guint
 	case GDK_KEY_Up:
 	case GDK_KEY_Right:
 	case GDK_KEY_Down:
+	case GDK_KEY_Return:
+	case GDK_KEY_KP_Enter:
+	case GDK_KEY_ISO_Enter:
+	case GDK_KEY_BackSpace:
+	case GDK_KEY_Delete:
+	case GDK_KEY_KP_Delete:
 		return TRUE;
 	default:
 		break;

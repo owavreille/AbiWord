@@ -101,6 +101,29 @@ typedef void GOColorGroup;
 
 class _wd;
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+static void
+toolbar_help_enter(GtkEventControllerMotion * ctrl, double /*x*/, double /*y*/, gpointer /*unused*/)
+{
+	GtkWidget * widget = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(ctrl));
+	const char * text = static_cast<const char *>(g_object_get_data(G_OBJECT(widget), "abi-help"));
+	GtkWidget * top = widget ? GTK_WIDGET(gtk_widget_get_root(widget)) : nullptr;
+	XAP_UnixFrameImpl * impl = top ? static_cast<XAP_UnixFrameImpl *>(g_object_get_data(G_OBJECT(top), "user_data")) : nullptr;
+	if (impl && impl->getFrame() && text)
+		impl->getFrame()->setStatusMessage(text);
+}
+
+static void
+toolbar_help_leave(GtkEventControllerMotion * ctrl, gpointer /*unused*/)
+{
+	GtkWidget * widget = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(ctrl));
+	GtkWidget * top = widget ? GTK_WIDGET(gtk_widget_get_root(widget)) : nullptr;
+	XAP_UnixFrameImpl * impl = top ? static_cast<XAP_UnixFrameImpl *>(g_object_get_data(G_OBJECT(top), "user_data")) : nullptr;
+	if (impl && impl->getFrame())
+		impl->getFrame()->setStatusMessage("");
+}
+#endif
+
 /*!
  * Append a widget to the toolbar,
  */
@@ -113,7 +136,16 @@ toolbar_append_item (GtkBox *toolbar,
 	UT_ASSERT(GTK_IS_BOX (toolbar));
 	UT_ASSERT(widget != nullptr);
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	// A GTK popup tooltip stays mapped on Broadway and swallows the next click.
+	g_object_set_data_full(G_OBJECT(widget), "abi-help", g_strdup(text ? text : ""), g_free);
+	GtkEventController * help = gtk_event_controller_motion_new();
+	g_signal_connect(help, "enter", G_CALLBACK(toolbar_help_enter), nullptr);
+	g_signal_connect(help, "leave", G_CALLBACK(toolbar_help_leave), nullptr);
+	gtk_widget_add_controller(widget, help);
+#else
 	gtk_widget_set_tooltip_text(widget, text);
+#endif
 
 	abi_gtk_box_append(GTK_BOX(toolbar), widget, FALSE, FALSE);
 	if (show) {
@@ -142,6 +174,10 @@ toolbar_append_button (GtkBox 	*toolbar,
 	g_free(stock_id);
 	stock_id = nullptr;
 	*handler_id = g_signal_connect(G_OBJECT(item), "clicked", handler, data);
+	gtk_widget_set_can_focus(item, FALSE);
+#if GTK_CHECK_VERSION(4, 0, 0)
+	gtk_widget_set_focusable(item, FALSE);
+#endif
 
 	return toolbar_append_item(toolbar, GTK_WIDGET(item), tooltip, TRUE);
 }
@@ -166,6 +202,10 @@ toolbar_append_toggle (GtkBox 	*toolbar,
 	g_free (stock_id);
 	stock_id = nullptr;
 	*handler_id = g_signal_connect (G_OBJECT (item), "toggled", handler, data);
+	gtk_widget_set_can_focus(item, FALSE);
+#if GTK_CHECK_VERSION(4, 0, 0)
+	gtk_widget_set_focusable(item, FALSE);
+#endif
 
 	return toolbar_append_item (toolbar, item, tooltip, show);
 }
@@ -305,6 +345,14 @@ public:									// we create...
 		if (!wd->m_blockSignal)
 		{
 			wd->m_pUnixToolbar->toolbarEvent(wd, nullptr, 0);
+#if GTK_CHECK_VERSION(4, 0, 0)
+			// The button itself is not focusable. Put the caret back in
+			// the document so the next Enter inserts a paragraph.
+			XAP_Frame * pFrame = wd->m_pUnixToolbar->getFrame();
+			XAP_UnixFrameImpl * pImpl = pFrame ? static_cast<XAP_UnixFrameImpl *>(pFrame->getFrameImpl()) : nullptr;
+			if (pImpl && pImpl->getViewWidget())
+				gtk_widget_grab_focus(pImpl->getViewWidget());
+#endif
 		}
 	};
 
@@ -696,6 +744,14 @@ static void s_palette_clicked(GtkButton *button, gpointer data)
 	abi_color_combo_apply(cc, rgb, FALSE);
 }
 
+static void s_swatch_pressed(GtkGestureClick *, gint, gdouble, gdouble, gpointer data)
+{
+	GtkWidget *swatch = GTK_WIDGET(data);
+	AbiColorCombo *cc = static_cast<AbiColorCombo *>(g_object_get_data(G_OBJECT(swatch), "abi-combo"));
+	guint rgb = GPOINTER_TO_UINT(g_object_get_data(G_OBJECT(swatch), "abi-rgb"));
+	abi_color_combo_apply(cc, rgb, FALSE);
+}
+
 static void s_clear_clicked(GtkButton *, gpointer data)
 {
 	abi_color_combo_apply(static_cast<AbiColorCombo *>(data), 0, TRUE);
@@ -745,14 +801,49 @@ static void s_custom_clicked(GtkButton *, gpointer data)
 	gtk_color_dialog_choose_rgba(dialog, parent, &rgba, nullptr, s_custom_done, pick);
 }
 
+static void s_ensure_swatch_css(void)
+{
+	static bool installed = false;
+	if (installed)
+		return;
+	GdkDisplay *display = gdk_display_get_default();
+	if (!display)
+		return;
+	installed = true;
+	GtkCssProvider *provider = gtk_css_provider_new();
+	const char *css =
+		"button.abi-swatch {\n"
+		"  min-width: 16px;\n"
+		"  min-height: 16px;\n"
+		"  padding: 0;\n"
+		"  margin: 0;\n"
+		"}\n";
+	gtk_css_provider_load_from_data(provider, css, -1);
+	gtk_style_context_add_provider_for_display(
+		display,
+		GTK_STYLE_PROVIDER(provider),
+		GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+	g_object_unref(provider);
+}
+
 static GtkWidget *s_swatch_button(guint rgb, AbiColorCombo *cc)
 {
+	s_ensure_swatch_css();
 	GtkWidget *swatch = gtk_drawing_area_new();
 	g_object_set_data(G_OBJECT(swatch), "abi-rgb", GUINT_TO_POINTER(rgb));
 	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(swatch), s_paint_swatch, nullptr, nullptr);
 	gtk_widget_set_size_request(swatch, 16, 16);
+	g_object_set_data(G_OBJECT(swatch), "abi-combo", cc);
+	GtkGesture *press = gtk_gesture_click_new();
+	// Broadway may deliver the click as button 0. 0 listens for any button.
+	gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(press), 0);
+	gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(press), GTK_PHASE_CAPTURE);
+	g_signal_connect(press, "pressed", G_CALLBACK(s_swatch_pressed), swatch);
+	gtk_widget_add_controller(swatch, GTK_EVENT_CONTROLLER(press));
 	GtkWidget *button = gtk_button_new();
 	gtk_widget_add_css_class(button, "flat");
+	gtk_widget_add_css_class(button, "abi-swatch");
+	gtk_widget_set_size_request(button, 16, 16);
 	gtk_button_set_child(GTK_BUTTON(button), swatch);
 	g_object_set_data(G_OBJECT(button), "abi-rgb", GUINT_TO_POINTER(rgb));
 	g_signal_connect(button, "clicked", G_CALLBACK(s_palette_clicked), cc);
@@ -773,6 +864,7 @@ static GtkWidget *abi_color_combo_new(const char *stock_id, const char *clear_la
 	g_object_set_data(G_OBJECT(cc->indicator), "abi-rgb", GUINT_TO_POINTER(0));
 	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(cc->indicator), s_paint_swatch, nullptr, nullptr);
 	gtk_widget_set_size_request(cc->indicator, 16, 4);
+	gtk_widget_set_can_target(cc->indicator, FALSE);
 
 	GtkWidget *face = gtk_box_new(GTK_ORIENTATION_VERTICAL, 1);
 	gtk_widget_set_halign(face, GTK_ALIGN_CENTER);
