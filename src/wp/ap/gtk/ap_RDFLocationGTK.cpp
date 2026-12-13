@@ -109,9 +109,9 @@ AP_RDFLocationGTK::createEditor()
     g_signal_connect (champ, "notify::latitude",     G_CALLBACK (AP_RDFLocationGTK_LatLon_cb), this );
     g_signal_connect (champ, "notify::longitude",    G_CALLBACK (AP_RDFLocationGTK_LatLon_cb), this );
 
-    gtk_box_pack_start (
+    abi_gtk_box_append (
                 GTK_BOX(gtk_builder_get_object(builder, "mapbox")),
-                GTK_WIDGET(map), TRUE, TRUE, 0);
+                GTK_WIDGET(map), TRUE, TRUE);
     
 #endif
     

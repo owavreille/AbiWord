@@ -132,7 +132,7 @@ void AP_UnixDialog_HdrFtr::runModal(XAP_Frame * pFrame)
 void AP_UnixDialog_HdrFtr::CheckChanged(HdrFtr_Control which)
 {
 	bool value = false;
-	if(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON (m_wHdrFtrCheck[which])))
+	if(abi_gtk_toggle_get_active(m_wHdrFtrCheck[which]))
 	{
 		value = true;
 	}
@@ -155,7 +155,7 @@ void AP_UnixDialog_HdrFtr::RestartSpinChanged(void)
 void AP_UnixDialog_HdrFtr::RestartChanged(void)
 {
 	UT_sint32 RestartValue = gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(m_wSpin));
-	if(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON (m_wRestartButton)))
+	if(abi_gtk_toggle_get_active(m_wRestartButton))
 	{
 		gtk_widget_set_sensitive(m_wRestartLabel,TRUE);
 		gtk_widget_set_sensitive(m_wSpin,TRUE);
@@ -221,7 +221,7 @@ GtkWidget * AP_UnixDialog_HdrFtr::_constructWindow (void)
 	{
 		gtk_widget_set_sensitive(m_wSpin,TRUE);
 		gtk_widget_set_sensitive(m_wRestartLabel,TRUE);
-		gtk_toggle_button_set_active( GTK_TOGGLE_BUTTON(m_wRestartButton),TRUE);
+		abi_gtk_toggle_set_active(m_wRestartButton,TRUE);
 	}
 	else
 	{
@@ -234,11 +234,11 @@ GtkWidget * AP_UnixDialog_HdrFtr::_constructWindow (void)
 		bool value = getValue( static_cast<HdrFtr_Control>(j));
 		if(value)
 		{
-			gtk_toggle_button_set_active( GTK_TOGGLE_BUTTON(m_wHdrFtrCheck[j]),TRUE);
+			abi_gtk_toggle_set_active(m_wHdrFtrCheck[j],TRUE);
 		}
 		else
 		{
-			gtk_toggle_button_set_active( GTK_TOGGLE_BUTTON(m_wHdrFtrCheck[j]),FALSE);
+			abi_gtk_toggle_set_active(m_wHdrFtrCheck[j],FALSE);
 		}
 	}
 

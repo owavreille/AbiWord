@@ -92,7 +92,11 @@ G_BEGIN_DECLS
 
   struct AbiWidget
   {
+#if GTK_CHECK_VERSION(4, 0, 0)
+    GtkWidget parent_instance;
+#else
     GtkBin bin;
+#endif
     GtkWidget * child;
     /* private instance data */
     AbiPrivData * priv;
@@ -114,7 +118,11 @@ G_BEGIN_DECLS
   typedef gboolean (*AbiSignal) (AbiWidget *, gpointer closure);
 
   struct  AbiWidgetClass {
+#if GTK_CHECK_VERSION(4, 0, 0)
+    GtkWidgetClass parent_class;
+#else
     GtkBinClass parent_class;
+#endif
 
     /* invoke any edit method based on its name */
     gboolean (*invoke) (AbiWidget *, const char * mthdName);

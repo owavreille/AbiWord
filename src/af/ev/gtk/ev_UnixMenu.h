@@ -23,6 +23,7 @@
 #define EV_UNIXMENU_H
 
 #include <vector>
+#include <gtk/gtk.h>
 
 #include "ut_types.h"
 #include "xap_Types.h"
@@ -60,6 +61,11 @@ protected: // FIXME! These variables should be private.
 	XAP_UnixApp *		m_pUnixApp;
 	XAP_Frame *  	m_pFrame;
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	GMenu *				m_gMenu;
+	GSimpleActionGroup * m_actionGroup;
+	GMenu * _buildGMenu(bool isPopup);
+#else
 	// Menu accelerator group, dynamically filled on synth()
 	GtkAccelGroup * 	m_accelGroup;
 
@@ -90,6 +96,7 @@ private:
 										bool isPopup,
 										const char *szLabelName,
 										const char *szMnemonicName);
+#endif
 };
 
 #endif /* EV_UNIXMENU_H */

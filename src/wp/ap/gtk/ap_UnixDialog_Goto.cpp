@@ -63,6 +63,34 @@ static void AP_UnixDialog_Goto__onSwitchPage (GtkNotebook *notebook,
 /*!
 * Event dispatcher for spinbutton "page".
 */
+#if GTK_CHECK_VERSION(4, 0, 0)
+static void AP_UnixDialog_Goto__onFocusPageEnter(GtkEventControllerFocus *, gpointer data)
+{
+	static_cast<AP_UnixDialog_Goto *>(data)->updateCache(AP_JUMPTARGET_PAGE);
+}
+static void AP_UnixDialog_Goto__onFocusLineEnter(GtkEventControllerFocus *, gpointer data)
+{
+	static_cast<AP_UnixDialog_Goto *>(data)->updateCache(AP_JUMPTARGET_LINE);
+}
+static void AP_UnixDialog_Goto__onFocusBookmarksEnter(GtkEventControllerFocus *, gpointer data)
+{
+	static_cast<AP_UnixDialog_Goto *>(data)->updateCache(AP_JUMPTARGET_BOOKMARK);
+}
+static void AP_UnixDialog_Goto__onFocusXMLIDsEnter(GtkEventControllerFocus *, gpointer data)
+{
+	static_cast<AP_UnixDialog_Goto *>(data)->updateCache(AP_JUMPTARGET_XMLID);
+}
+static void AP_UnixDialog_Goto__onFocusAnnoEnter(GtkEventControllerFocus *, gpointer data)
+{
+	static_cast<AP_UnixDialog_Goto *>(data)->updateCache(AP_JUMPTARGET_ANNOTATION);
+}
+static void s_goto_connect_focus_enter(GtkWidget * widget, GCallback cb, gpointer data)
+{
+	GtkEventController * ctrl = gtk_event_controller_focus_new();
+	g_signal_connect(ctrl, "enter", cb, data);
+	gtk_widget_add_controller(widget, ctrl);
+}
+#else
 gboolean 
 AP_UnixDialog_Goto__onFocusPage (GtkWidget 		  * /*widget*/,
 								 GdkEventFocus    *event,
@@ -148,6 +176,7 @@ AP_UnixDialog_Goto__onFocusAnno (GtkWidget 	   * /*widget*/,
 	/* propagate further */
 	return FALSE;
 }
+#endif
 
 /*!
 * Event dispatcher for spinbutton "page".
@@ -252,6 +281,17 @@ AP_UnixDialog_Goto__onDialogResponse (GtkDialog * /*dialog*/,
 /*!
 * Event dispatcher for window.
 */
+#if GTK_CHECK_VERSION(4, 0, 0)
+static gboolean
+AP_UnixDialog_Goto__onCloseRequest (GtkWindow * /*window*/, gpointer data)
+{
+	AP_UnixDialog_Goto *dlg = static_cast <AP_UnixDialog_Goto *>(data);
+	if (dlg->getWindow ()) {
+		dlg->destroy ();
+	}
+	return TRUE;
+}
+#else
 gboolean
 AP_UnixDialog_Goto__onDeleteWindow (GtkWidget * /*widget*/,
 									GdkEvent  * /*event*/,
@@ -263,6 +303,7 @@ AP_UnixDialog_Goto__onDeleteWindow (GtkWidget * /*widget*/,
 	}
 	return TRUE;
 }
+#endif
 
 
 
@@ -543,8 +584,12 @@ AP_UnixDialog_Goto::setupXMLIDList( GtkWidget* w )
 	GtkTreeViewColumn *column = gtk_tree_view_get_column (GTK_TREE_VIEW (w), 0);
 	gtk_tree_view_column_set_sort_column_id (column, COLUMN_NAME);
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	s_goto_connect_focus_enter(GTK_WIDGET(w), G_CALLBACK(AP_UnixDialog_Goto__onFocusXMLIDsEnter), static_cast<gpointer>(this));
+#else
 	g_signal_connect (GTK_TREE_VIEW (w), "focus-in-event", 
 					  G_CALLBACK (AP_UnixDialog_Goto__onFocusXMLIDs), static_cast <gpointer>(this)); 
+#endif
 	g_signal_connect (GTK_TREE_VIEW (w), "row-activated", 
 					  G_CALLBACK (AP_UnixDialog_Goto__onXMLIDDblClicked), static_cast <gpointer>(this));
 }
@@ -596,8 +641,12 @@ AP_UnixDialog_Goto::setupAnnotationList( GtkWidget* w )
     
 
     
+#if GTK_CHECK_VERSION(4, 0, 0)
+	s_goto_connect_focus_enter(GTK_WIDGET(w), G_CALLBACK(AP_UnixDialog_Goto__onFocusAnnoEnter), static_cast<gpointer>(this));
+#else
 	g_signal_connect (GTK_TREE_VIEW (w), "focus-in-event", 
 					  G_CALLBACK (AP_UnixDialog_Goto__onFocusAnno), static_cast <gpointer>(this)); 
+#endif
 	g_signal_connect (GTK_TREE_VIEW (w), "row-activated", 
 					  G_CALLBACK (AP_UnixDialog_Goto__onAnnoDblClicked), static_cast <gpointer>(this));
 }
@@ -671,18 +720,30 @@ AP_UnixDialog_Goto::_constructWindow (XAP_Frame * /*pFrame*/)
 	// Signals
 	g_signal_connect (GTK_NOTEBOOK (m_nbNotebook), "switch-page", 
 					  G_CALLBACK (AP_UnixDialog_Goto__onSwitchPage), static_cast <gpointer>(this)); 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	s_goto_connect_focus_enter(m_sbPage, G_CALLBACK(AP_UnixDialog_Goto__onFocusPageEnter), static_cast<gpointer>(this));
+#else
 	g_signal_connect (GTK_SPIN_BUTTON (m_sbPage), "focus-in-event", 
 					  G_CALLBACK (AP_UnixDialog_Goto__onFocusPage), static_cast <gpointer>(this)); 
+#endif
 	m_iPageConnect = g_signal_connect (GTK_SPIN_BUTTON (m_sbPage), "value-changed",
 					  G_CALLBACK (AP_UnixDialog_Goto__onPageChanged), static_cast <gpointer>(this)); 
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	s_goto_connect_focus_enter(m_sbLine, G_CALLBACK(AP_UnixDialog_Goto__onFocusLineEnter), static_cast<gpointer>(this));
+#else
 	g_signal_connect (GTK_SPIN_BUTTON (m_sbLine), "focus-in-event", 
 					  G_CALLBACK (AP_UnixDialog_Goto__onFocusLine), static_cast <gpointer>(this)); 
+#endif
 	m_iLineConnect = g_signal_connect (GTK_SPIN_BUTTON (m_sbLine), "value-changed",
 					  G_CALLBACK (AP_UnixDialog_Goto__onLineChanged), static_cast <gpointer>(this)); 
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	s_goto_connect_focus_enter(m_lvBookmarks, G_CALLBACK(AP_UnixDialog_Goto__onFocusBookmarksEnter), static_cast<gpointer>(this));
+#else
 	g_signal_connect (GTK_TREE_VIEW (m_lvBookmarks), "focus-in-event", 
 					  G_CALLBACK (AP_UnixDialog_Goto__onFocusBookmarks), static_cast <gpointer>(this)); 
+#endif
 	g_signal_connect (GTK_TREE_VIEW (m_lvBookmarks), "row-activated", 
 					  G_CALLBACK (AP_UnixDialog_Goto__onBookmarkDblClicked), static_cast <gpointer>(this));
 
@@ -695,8 +756,13 @@ AP_UnixDialog_Goto::_constructWindow (XAP_Frame * /*pFrame*/)
 
 	g_signal_connect (GTK_DIALOG (m_wDialog), "response",
 					  G_CALLBACK (AP_UnixDialog_Goto__onDialogResponse), static_cast <gpointer>(this));
+#if GTK_CHECK_VERSION(4, 0, 0)
+	g_signal_connect (m_wDialog, "close-request",
+					  G_CALLBACK (AP_UnixDialog_Goto__onCloseRequest), static_cast <gpointer>(this));
+#else
 	g_signal_connect (m_wDialog, "delete-event",
 					  G_CALLBACK (AP_UnixDialog_Goto__onDeleteWindow), static_cast <gpointer>(this));
+#endif
 
 	g_object_unref(G_OBJECT(builder));
 }
@@ -818,7 +884,7 @@ AP_UnixDialog_Goto::runModeless (XAP_Frame * pFrame)
 	UT_ASSERT (m_wDialog);
 	_updateWindow ();
 	abiSetupModelessDialog (GTK_DIALOG (m_wDialog), pFrame, this, GTK_RESPONSE_CLOSE);
-	gtk_widget_show_all (m_wDialog);
+	abi_gtk_widget_show_all (m_wDialog);
 	gtk_window_present (GTK_WINDOW (m_wDialog));
 }
 
@@ -848,7 +914,7 @@ AP_UnixDialog_Goto::destroy ()
 	UT_DEBUGMSG (("ROB: AP_UnixDialog_Goto::destroy ()\n"));
 	modeless_cleanup ();
 	if (m_wDialog) {
-		gtk_widget_destroy(m_wDialog); // TOPLEVEL
+		abi_gtk_widget_destroy(m_wDialog); // TOPLEVEL
 		m_wDialog = nullptr;
 	}
 }

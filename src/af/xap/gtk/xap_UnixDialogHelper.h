@@ -27,6 +27,7 @@
 #include "ut_types.h"
 #include "xap_Strings.h"
 #include "xap_GtkUtils.h"
+#include "xap_Gtk4Compat.h"
 
 class XAP_Frame;
 class XAP_FrameHelper;

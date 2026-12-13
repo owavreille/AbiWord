@@ -51,6 +51,7 @@ bool abi_llm_cocoa_store_key(const std::string & account, const std::string & pl
 
 #ifdef TOOLKIT_GTK_ALL
 #include <gtk/gtk.h>
+#include "xap_Gtk4Compat.h"
 #include "xap_UnixFrameImpl.h"
 #endif
 
@@ -82,14 +83,20 @@ ABI_PLUGIN_DECLARE("LLM")
 
 namespace {
 
-const char * MENU_LABEL_FR = "Assistant &LLM (configurer)";
-const char * MENU_LABEL_EN = "&LLM Assistant (Configure)";
+const char * MENU_SUBMENU_FR = "&LLM";
+const char * MENU_SUBMENU_EN = "&LLM";
+const char * MENU_SUBMENU_TOOLTIP_FR = "Assistant de r\xc3\xa9""daction LLM";
+const char * MENU_SUBMENU_TOOLTIP_EN = "LLM writing assistant";
+const char * MENU_END_SUBMENU_LABEL = "EndLLMPopup";
+const char * MENU_LABEL_FR = "&Configurer...";
+const char * MENU_LABEL_EN = "&Configure...";
 const char * MENU_TOOLTIP_FR = "Configurer le fournisseur, le mod\xc3\xa8le et la cl\xc3\xa9";
 const char * MENU_TOOLTIP_EN = "Configure the provider, model, and API key";
-const char * MENU_ASK_LABEL_FR = "Demander \xc3\xa0 l'assistant LL&M\tCtrl+Alt+L";
-const char * MENU_ASK_LABEL_EN = "Ask LL&M Assistant\tCtrl+Alt+L";
+const char * MENU_ASK_LABEL_FR = "&Demander \xc3\xa0 l'assistant...\tCtrl+Alt+L";
+const char * MENU_ASK_LABEL_EN = "&Ask the assistant...\tCtrl+Alt+L";
 const char * MENU_ASK_TOOLTIP_FR = "Envoyer une demande \xc3\xa0 l'assistant LLM";
 const char * MENU_ASK_TOOLTIP_EN = "Send a request to the LLM assistant";
+const char * g_registered_submenu_label = nullptr;
 const char * g_registered_menu_label = nullptr;
 const char * g_registered_ask_menu_label = nullptr;
 const char * g_registered_proofread_label = nullptr;
@@ -971,7 +978,7 @@ GtkWindow * gtk_parent_window(XAP_Frame * frame)
 
 std::string gtk_entry_text(GtkWidget * entry)
 {
-	const char * text = gtk_entry_get_text(GTK_ENTRY(entry));
+	const char * text = abi_gtk_entry_get_text(entry);
 	return text ? std::string(text) : std::string();
 }
 
@@ -992,7 +999,7 @@ bool ask_settings(XAP_Frame * frame, ABI_LLM_Settings & settings)
 	gtk_widget_set_margin_end(grid, 8);
 	gtk_widget_set_margin_top(grid, 8);
 	gtk_widget_set_margin_bottom(grid, 8);
-	gtk_container_add(GTK_CONTAINER(content), grid);
+	abi_gtk_box_append(GTK_BOX(content), grid, TRUE, TRUE);
 
 	const char * labels[] = {
 		tr_utf8("Provider", "Fournisseur"),
@@ -1007,26 +1014,30 @@ bool ask_settings(XAP_Frame * frame, ABI_LLM_Settings & settings)
 	{
 		gtk_grid_attach(GTK_GRID(grid), gtk_label_new(labels[i]), 0, i, 1, 1);
 		entries[i] = gtk_entry_new();
-		gtk_entry_set_text(GTK_ENTRY(entries[i]), values[i].c_str());
+		abi_gtk_entry_set_text(entries[i], values[i].c_str());
 		if (i == 3)
 			gtk_entry_set_visibility(GTK_ENTRY(entries[i]), FALSE);
 		gtk_widget_set_hexpand(entries[i], TRUE);
 		gtk_grid_attach(GTK_GRID(grid), entries[i], 1, i, 1, 1);
 	}
 	gtk_grid_attach(GTK_GRID(grid), gtk_label_new(labels[4]), 0, 4, 2, 1);
-	GtkWidget * promptScroll = gtk_scrolled_window_new(nullptr, nullptr);
+	GtkWidget * promptScroll = abi_gtk_scrolled_window_new();
 	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(promptScroll), GTK_POLICY_AUTOMATIC, GTK_POLICY_AUTOMATIC);
+#if GTK_CHECK_VERSION(4, 0, 0)
+	gtk_scrolled_window_set_has_frame(GTK_SCROLLED_WINDOW(promptScroll), TRUE);
+#else
 	gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(promptScroll), GTK_SHADOW_IN);
+#endif
 	gtk_widget_set_size_request(promptScroll, 420, 90);
 	GtkWidget * promptView = gtk_text_view_new();
 	gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(promptView), GTK_WRAP_WORD_CHAR);
 	GtkTextBuffer * buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(promptView));
 	gtk_text_buffer_set_text(buffer, settings.prompt.c_str(), -1);
-	gtk_container_add(GTK_CONTAINER(promptScroll), promptView);
+	abi_gtk_scrolled_window_set_child(promptScroll, promptView);
 	gtk_grid_attach(GTK_GRID(grid), promptScroll, 0, 5, 2, 1);
-	gtk_widget_show_all(dialog);
+	abi_gtk_widget_show_all(dialog);
 
-	const gint response = gtk_dialog_run(GTK_DIALOG(dialog));
+	const gint response = abi_gtk_dialog_run(GTK_DIALOG(dialog));
 	const bool accepted = response == GTK_RESPONSE_ACCEPT;
 	if (accepted)
 	{
@@ -1041,7 +1052,7 @@ bool ask_settings(XAP_Frame * frame, ABI_LLM_Settings & settings)
 		settings.prompt = prompt ? prompt : "";
 		g_free(prompt);
 	}
-	gtk_widget_destroy(dialog);
+	abi_gtk_widget_destroy(dialog);
 	return accepted;
 }
 
@@ -1060,21 +1071,25 @@ bool ask_request(XAP_Frame * frame, std::string & question)
 	gtk_widget_set_margin_end(box, 8);
 	gtk_widget_set_margin_top(box, 8);
 	gtk_widget_set_margin_bottom(box, 8);
-	gtk_container_add(GTK_CONTAINER(content), box);
-	gtk_box_pack_start(GTK_BOX(box), gtk_label_new(tr_utf8("Request", "Demande")), FALSE, FALSE, 0);
-	GtkWidget * promptScroll = gtk_scrolled_window_new(nullptr, nullptr);
+	abi_gtk_box_append(GTK_BOX(content), box, TRUE, TRUE);
+	abi_gtk_box_append(GTK_BOX(box), gtk_label_new(tr_utf8("Request", "Demande")), FALSE, FALSE);
+	GtkWidget * promptScroll = abi_gtk_scrolled_window_new();
 	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(promptScroll), GTK_POLICY_AUTOMATIC, GTK_POLICY_AUTOMATIC);
+#if GTK_CHECK_VERSION(4, 0, 0)
+	gtk_scrolled_window_set_has_frame(GTK_SCROLLED_WINDOW(promptScroll), TRUE);
+#else
 	gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(promptScroll), GTK_SHADOW_IN);
+#endif
 	gtk_widget_set_size_request(promptScroll, 420, 120);
 	GtkWidget * promptView = gtk_text_view_new();
 	gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(promptView), GTK_WRAP_WORD_CHAR);
 	GtkTextBuffer * buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(promptView));
 	gtk_text_buffer_set_text(buffer, question.c_str(), -1);
-	gtk_container_add(GTK_CONTAINER(promptScroll), promptView);
-	gtk_box_pack_start(GTK_BOX(box), promptScroll, TRUE, TRUE, 0);
-	gtk_widget_show_all(dialog);
+	abi_gtk_scrolled_window_set_child(promptScroll, promptView);
+	abi_gtk_box_append(GTK_BOX(box), promptScroll, TRUE, TRUE);
+	abi_gtk_widget_show_all(dialog);
 
-	const gint response = gtk_dialog_run(GTK_DIALOG(dialog));
+	const gint response = abi_gtk_dialog_run(GTK_DIALOG(dialog));
 	const bool accepted = response == GTK_RESPONSE_ACCEPT;
 	if (accepted)
 	{
@@ -1085,7 +1100,7 @@ bool ask_request(XAP_Frame * frame, std::string & question)
 		question = prompt ? prompt : "";
 		g_free(prompt);
 	}
-	gtk_widget_destroy(dialog);
+	abi_gtk_widget_destroy(dialog);
 	return accepted;
 }
 
@@ -1100,14 +1115,14 @@ bool review_proposal(XAP_Frame * frame, const std::string & proposal)
 		nullptr);
 	gtk_window_set_default_size(GTK_WINDOW(dialog), 680, 860);
 	GtkWidget * content = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
-	GtkWidget * scroll = gtk_scrolled_window_new(nullptr, nullptr);
+	GtkWidget * scroll = abi_gtk_scrolled_window_new();
 	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_AUTOMATIC, GTK_POLICY_AUTOMATIC);
 	gtk_widget_set_margin_start(scroll, 12);
 	gtk_widget_set_margin_end(scroll, 12);
 	gtk_widget_set_margin_top(scroll, 12);
 	gtk_widget_set_margin_bottom(scroll, 12);
 	gtk_widget_set_vexpand(scroll, TRUE);
-	gtk_container_add(GTK_CONTAINER(content), scroll);
+	abi_gtk_box_append(GTK_BOX(content), scroll, TRUE, TRUE);
 	GtkWidget * page = gtk_text_view_new();
 	gtk_text_view_set_editable(GTK_TEXT_VIEW(page), FALSE);
 	gtk_text_view_set_cursor_visible(GTK_TEXT_VIEW(page), FALSE);
@@ -1117,12 +1132,12 @@ bool review_proposal(XAP_Frame * frame, const std::string & proposal)
 	gtk_text_view_set_pixels_above_lines(GTK_TEXT_VIEW(page), 4);
 	GtkTextBuffer * buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(page));
 	gtk_text_buffer_set_text(buffer, proposal.c_str(), -1);
-	gtk_container_add(GTK_CONTAINER(scroll), page);
-	gtk_widget_show_all(dialog);
+	abi_gtk_scrolled_window_set_child(scroll, page);
+	abi_gtk_widget_show_all(dialog);
 
-	const gint response = gtk_dialog_run(GTK_DIALOG(dialog));
+	const gint response = abi_gtk_dialog_run(GTK_DIALOG(dialog));
 	const bool accepted = response == GTK_RESPONSE_ACCEPT;
-	gtk_widget_destroy(dialog);
+	abi_gtk_widget_destroy(dialog);
 	return accepted;
 }
 
@@ -1891,48 +1906,51 @@ void add_to_menus()
 	methods->addEditMethod(new EV_EditMethod(RESET_HISTORY_METHOD, llm_reset_history, 0, ""));
 
 	XAP_Menu_Factory * factory = app->getMenuFactory();
+	g_registered_submenu_label = tr_utf8(MENU_SUBMENU_EN, MENU_SUBMENU_FR);
 	g_registered_menu_label = tr_utf8(MENU_LABEL_EN, MENU_LABEL_FR);
 	g_registered_ask_menu_label = tr_utf8(MENU_ASK_LABEL_EN, MENU_ASK_LABEL_FR);
-	g_registered_proofread_label = tr_utf8("LLM: Proofread Selection\tCtrl+Alt+P", "LLM : Corriger l'orthographe et le style\tCtrl+Alt+P");
-	g_registered_summarize_label = tr_utf8("LLM: Summarize Selection\tCtrl+Alt+S", "LLM : R\xc3\xa9sumer\tCtrl+Alt+S");
-	g_registered_translate_label = tr_utf8("LLM: Translate (FR <-> EN)\tCtrl+Alt+T", "LLM : Traduire (FR <-> EN)\tCtrl+Alt+T");
-	g_registered_rephrase_label = tr_utf8("LLM: Rephrase Selection\tCtrl+Alt+R", "LLM : Reformuler\tCtrl+Alt+R");
-	g_registered_detect_label = tr_utf8("LLM: Detect Local Models (Ollama / llama.cpp)", "LLM : D\xc3\xa9tecter les mod\xc3\xa8les locaux (Ollama / llama.cpp)");
-	g_registered_reset_history_label = tr_utf8("LLM: Reset Document History\tCtrl+Alt+K", "LLM : R\xc3\xa9initialiser l'historique du document\tCtrl+Alt+K");
+	g_registered_proofread_label = tr_utf8("&Proofread Selection\tCtrl+Alt+P", "&Corriger l'orthographe et le style\tCtrl+Alt+P");
+	g_registered_summarize_label = tr_utf8("&Summarize Selection\tCtrl+Alt+S", "&R\xc3\xa9sumer\tCtrl+Alt+S");
+	g_registered_translate_label = tr_utf8("&Translate (FR <-> EN)\tCtrl+Alt+T", "&Traduire (FR <-> EN)\tCtrl+Alt+T");
+	g_registered_rephrase_label = tr_utf8("&Rephrase Selection\tCtrl+Alt+R", "Re&formuler\tCtrl+Alt+R");
+	g_registered_detect_label = tr_utf8("Detect Local &Models (Ollama / llama.cpp)", "D\xc3\xa9tecter les &mod\xc3\xa8les locaux (Ollama / llama.cpp)");
+	g_registered_reset_history_label = tr_utf8("Reset Document &History\tCtrl+Alt+K", "R\xc3\xa9initialiser l'&historique du document\tCtrl+Alt+K");
 
-	XAP_Menu_Id identifier = factory->addNewMenuAfter("Main", nullptr, "&Word Count", EV_MLF_Normal);
-	factory->addNewLabel(nullptr, identifier, g_registered_menu_label, tr_utf8(MENU_TOOLTIP_EN, MENU_TOOLTIP_FR));
-	EV_Menu_Action * configure = new EV_Menu_Action(
-		identifier, 0, 1, 0, 0, CONFIG_METHOD, nullptr, nullptr);
-	configure->setIconName("Menu_AbiWord_Help");
-	app->getMenuActionSet()->addAction(configure);
+	XAP_Menu_Id submenuId = factory->addNewMenuAfter("Main", nullptr, "&Word Count", EV_MLF_BeginSubMenu);
+	factory->addNewLabel(nullptr, submenuId, g_registered_submenu_label, tr_utf8(MENU_SUBMENU_TOOLTIP_EN, MENU_SUBMENU_TOOLTIP_FR));
+	EV_Menu_Action * submenuAction = new EV_Menu_Action(
+		submenuId, 1, 0, 0, 0, nullptr, nullptr, nullptr);
+	submenuAction->setIconName("Menu_AbiWord_Help");
+	app->getMenuActionSet()->addAction(submenuAction);
 
-	XAP_Menu_Id askId = factory->addNewMenuAfter("Main", nullptr, g_registered_menu_label, EV_MLF_Normal);
-	factory->addNewLabel(nullptr, askId, g_registered_ask_menu_label, tr_utf8(MENU_ASK_TOOLTIP_EN, MENU_ASK_TOOLTIP_FR));
-	EV_Menu_Action * askAction = new EV_Menu_Action(
-		askId, 0, 1, 0, 0, ASK_METHOD, nullptr, nullptr);
-	askAction->setIconName("Menu_AbiWord_Help");
-	app->getMenuActionSet()->addAction(askAction);
-
-	auto addQuickItem = [&](const char * afterLabel, const char * label, const char * tip, const char * method) {
-		XAP_Menu_Id qid = factory->addNewMenuAfter("Main", nullptr, afterLabel, EV_MLF_Normal);
+	auto addSubItem = [&](XAP_Menu_Id afterId, const char * label, const char * tip, const char * method) -> XAP_Menu_Id {
+		XAP_Menu_Id qid = factory->addNewMenuAfter("Main", nullptr, afterId, EV_MLF_Normal);
 		factory->addNewLabel(nullptr, qid, label, tip);
 		EV_Menu_Action * act = new EV_Menu_Action(qid, 0, 1, 0, 0, method, nullptr, nullptr);
 		act->setIconName("Menu_AbiWord_Help");
 		app->getMenuActionSet()->addAction(act);
+		return qid;
 	};
-	addQuickItem(g_registered_ask_menu_label, g_registered_proofread_label,
-				 tr_utf8("Proofread spelling and style", "Corriger l'orthographe et le style"), PROOFREAD_METHOD);
-	addQuickItem(g_registered_proofread_label, g_registered_summarize_label,
-				 tr_utf8("Summarize selection or document", "R\xc3\xa9sumer la s\xc3\xa9lection ou le document"), SUMMARIZE_METHOD);
-	addQuickItem(g_registered_summarize_label, g_registered_translate_label,
-				 tr_utf8("Translate between French and English", "Traduire entre fran\xc3\xa7""ais et anglais"), TRANSLATE_METHOD);
-	addQuickItem(g_registered_translate_label, g_registered_rephrase_label,
-				 tr_utf8("Rephrase clearly", "Reformuler plus clairement"), REPHRASE_METHOD);
-	addQuickItem(g_registered_rephrase_label, g_registered_detect_label,
-				 tr_utf8("Detect local Ollama and llama.cpp models", "D\xc3\xa9tecter les mod\xc3\xa8les locaux Ollama et llama.cpp"), DETECT_LOCAL_METHOD);
-	addQuickItem(g_registered_detect_label, g_registered_reset_history_label,
-				 tr_utf8("Clear multi-turn conversation history for this document", "Effacer l'historique conversationnel de ce document"), RESET_HISTORY_METHOD);
+
+	XAP_Menu_Id lastId = submenuId;
+	lastId = addSubItem(lastId, g_registered_menu_label, tr_utf8(MENU_TOOLTIP_EN, MENU_TOOLTIP_FR), CONFIG_METHOD);
+	lastId = addSubItem(lastId, g_registered_ask_menu_label, tr_utf8(MENU_ASK_TOOLTIP_EN, MENU_ASK_TOOLTIP_FR), ASK_METHOD);
+	lastId = addSubItem(lastId, g_registered_proofread_label,
+						tr_utf8("Proofread spelling and style", "Corriger l'orthographe et le style"), PROOFREAD_METHOD);
+	lastId = addSubItem(lastId, g_registered_summarize_label,
+						tr_utf8("Summarize selection or document", "R\xc3\xa9sumer la s\xc3\xa9lection ou le document"), SUMMARIZE_METHOD);
+	lastId = addSubItem(lastId, g_registered_translate_label,
+						tr_utf8("Translate between French and English", "Traduire entre fran\xc3\xa7""ais et anglais"), TRANSLATE_METHOD);
+	lastId = addSubItem(lastId, g_registered_rephrase_label,
+						tr_utf8("Rephrase clearly", "Reformuler plus clairement"), REPHRASE_METHOD);
+	lastId = addSubItem(lastId, g_registered_detect_label,
+						tr_utf8("Detect local Ollama and llama.cpp models", "D\xc3\xa9tecter les mod\xc3\xa8les locaux Ollama et llama.cpp"), DETECT_LOCAL_METHOD);
+	lastId = addSubItem(lastId, g_registered_reset_history_label,
+						tr_utf8("Clear multi-turn conversation history for this document", "Effacer l'historique conversationnel de ce document"), RESET_HISTORY_METHOD);
+
+	XAP_Menu_Id endSubmenuId = factory->addNewMenuAfter("Main", nullptr, lastId, EV_MLF_EndSubMenu);
+	factory->addNewLabel(nullptr, endSubmenuId, MENU_END_SUBMENU_LABEL, nullptr);
+	app->getMenuActionSet()->addAction(new EV_Menu_Action(endSubmenuId, 0, 0, 0, 0, nullptr, nullptr, nullptr));
 
 	app->getToolbarFactory()->addIconAfter(STANDARD_TOOLBAR, AP_TOOLBAR_ID_LLM, AP_TOOLBAR_ID_ZOOM);
 	app->getToolbarFactory()->addSpacerAfter(STANDARD_TOOLBAR, AP_TOOLBAR_ID_ZOOM);
@@ -1966,6 +1984,9 @@ void remove_from_menus()
 	abi_llm_cocoa_remove_menus();
 #endif
 	XAP_Menu_Factory * factory = app->getMenuFactory();
+	if (g_registered_submenu_label)
+		factory->removeMenuItem("Main", nullptr, g_registered_submenu_label);
+	g_registered_submenu_label = nullptr;
 	if (g_registered_reset_history_label)
 		factory->removeMenuItem("Main", nullptr, g_registered_reset_history_label);
 	g_registered_reset_history_label = nullptr;
@@ -1989,6 +2010,7 @@ void remove_from_menus()
 	g_registered_ask_menu_label = nullptr;
 	factory->removeMenuItem("Main", nullptr, g_registered_menu_label ? g_registered_menu_label : MENU_LABEL_FR);
 	g_registered_menu_label = nullptr;
+	factory->removeMenuItem("Main", nullptr, MENU_END_SUBMENU_LABEL);
 	app->getToolbarFactory()->removeSpacerBefore(STANDARD_TOOLBAR, AP_TOOLBAR_ID_LLM);
 	app->getToolbarFactory()->removeIcon(STANDARD_TOOLBAR, AP_TOOLBAR_ID_LLM);
 	const int frames = app->getFrameCount();

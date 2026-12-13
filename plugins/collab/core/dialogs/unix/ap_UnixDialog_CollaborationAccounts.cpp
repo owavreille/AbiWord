@@ -207,7 +207,7 @@ void AP_UnixDialog_CollaborationAccounts::_populateWindowData()
 												m_wRenderer, "text", 2, (void*)NULL);
 	
 	gtk_tree_view_expand_all (GTK_TREE_VIEW (m_wAccountsTree));
-	gtk_widget_show_all(m_wAccountsTree);
+	abi_gtk_widget_show_all(m_wAccountsTree);
 }
 
 GtkListStore* AP_UnixDialog_CollaborationAccounts::_constructModel()
@@ -247,7 +247,7 @@ void AP_UnixDialog_CollaborationAccounts::_setModel(GtkListStore* model)
 	}
 	m_wModel = model;
 	gtk_tree_view_set_model(GTK_TREE_VIEW (m_wAccountsTree), GTK_TREE_MODEL(m_wModel));
-	gtk_widget_show_all(m_wAccountsTree);
+	abi_gtk_widget_show_all(m_wAccountsTree);
 	eventSelectAccount();
 }
 

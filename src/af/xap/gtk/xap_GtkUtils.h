@@ -20,8 +20,13 @@
 #pragma once
 #include <gtk/gtk.h>
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+#define XAP_HAS_NATIVE_WINDOW(w) \
+  (gtk_widget_get_native(w) != nullptr)
+#else
 #define XAP_HAS_NATIVE_WINDOW(w) \
   (gtk_widget_get_window(w) != nullptr)
+#endif
 
 /// Convenience to raise the widget window.
 void XAP_gtk_window_raise(GtkWidget*);

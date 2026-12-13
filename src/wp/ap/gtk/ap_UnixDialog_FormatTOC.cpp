@@ -138,7 +138,7 @@ static void s_check_changedDetails(GtkWidget * wid, AP_UnixDialog_FormatTOC * me
 {
 	std::string sProp = static_cast<char *> (g_object_get_data(G_OBJECT(wid),"toc-prop"));
 	std::string sVal = "1";
-	if(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(wid)) == FALSE)
+	if(abi_gtk_toggle_get_active(wid) == FALSE)
 	{
 		sVal = "0";
 	}
@@ -157,6 +157,17 @@ static void s_response_triggered(GtkWidget * widget, gint resp, AP_UnixDialog_Fo
 	  abiDestroyWidget(widget);
 }
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+static void s_Text_changed_leave(GtkEventControllerFocus * ctrl, AP_UnixDialog_FormatTOC * me)
+{
+	GtkWidget * widget = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(ctrl));
+	std::string sVal(abi_gtk_entry_get_text(widget));
+	std::string sProp(static_cast<const char *>(g_object_get_data(G_OBJECT(widget), "toc-prop")));
+	UT_String sNum = UT_String_sprintf("%d", me->getDetailsLevel());
+	sProp += sNum.c_str();
+	me->setTOCProperty(sProp, sVal);
+}
+#else
 static gboolean s_Text_changed (GtkWidget *widget, GdkEvent */*event*/, AP_UnixDialog_FormatTOC *me)
 {
 	std::string sVal(XAP_gtk_entry_get_text(GTK_ENTRY(widget)));
@@ -167,6 +178,7 @@ static gboolean s_Text_changed (GtkWidget *widget, GdkEvent */*event*/, AP_UnixD
 	me->setTOCProperty(sProp, sVal);
 	return FALSE;
 }
+#endif
 
 XAP_Dialog * AP_UnixDialog_FormatTOC::static_constructor(XAP_DialogFactory * pFactory,
 														  XAP_Dialog_Id id)
@@ -225,7 +237,7 @@ void AP_UnixDialog_FormatTOC::setSensitivity(bool bSensitive)
 void AP_UnixDialog_FormatTOC::destroy(void)
 {
 	finalize();
-	gtk_widget_destroy(m_windowMain); // TOPLEVEL
+	abi_gtk_widget_destroy(m_windowMain); // TOPLEVEL
 	m_windowMain = nullptr;
 }
 
@@ -260,7 +272,7 @@ void AP_UnixDialog_FormatTOC::event_HasHeadingChanged(GtkWidget * wid)
 {
 	std::string sProp = static_cast<char *> (g_object_get_data(G_OBJECT(wid),"toc-prop"));
 	std::string sVal = "1";
-	if(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(wid)) == FALSE)
+	if(abi_gtk_toggle_get_active(wid) == FALSE)
 	{
 		sVal = "0";
 		_setHasHeadingSensitivity(FALSE);
@@ -293,7 +305,7 @@ void AP_UnixDialog_FormatTOC::event_HasLabelChanged(GtkWidget * wid)
 	UT_String sNum =  UT_String_sprintf("%d",getMainLevel());
 	sProp += sNum.c_str();
 	std::string sVal = "1";
-	if(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(wid)) == FALSE)
+	if(abi_gtk_toggle_get_active(wid) == FALSE)
 	{
 		sVal = "0";
 	}
@@ -427,11 +439,11 @@ void AP_UnixDialog_FormatTOC::setMainLevel(UT_sint32 iLevel)
 	pW = _getWidget("wHasLabel");
 	if(g_ascii_strcasecmp(sVal.c_str(),"1") == 0)
 	{
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(pW),TRUE);
+		abi_gtk_toggle_set_active(pW,TRUE);
 	}
 	else
 	{
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(pW),FALSE);
+		abi_gtk_toggle_set_active(pW,FALSE);
 	}
 
 	sVal = getTOCPropVal("toc-source-style",getMainLevel());
@@ -468,11 +480,11 @@ void AP_UnixDialog_FormatTOC::setDetailsLevel(UT_sint32 iLevel)
 	pW = _getWidget("cbInherit");
 	if(g_ascii_strcasecmp(sVal.c_str(),"1") == 0)
 	{
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(pW),TRUE);
+		abi_gtk_toggle_set_active(pW,TRUE);
 	}
 	else
 	{
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(pW),FALSE);
+		abi_gtk_toggle_set_active(pW,FALSE);
 	}
 
 
@@ -645,12 +657,12 @@ void  AP_UnixDialog_FormatTOC::_fillGUI(void)
 	pW = _getWidget("cbHasHeading");
 	if(g_ascii_strcasecmp(sVal.c_str(),"1") == 0)
 	{
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(pW),TRUE);
+		abi_gtk_toggle_set_active(pW,TRUE);
 		_setHasHeadingSensitivity(TRUE);
 	}
 	else
 	{
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(pW),FALSE);
+		abi_gtk_toggle_set_active(pW,FALSE);
 		_setHasHeadingSensitivity(FALSE);
 	}
 	g_object_set_data(G_OBJECT(pW),"toc-prop",(gpointer) "toc-has-heading");
@@ -687,11 +699,11 @@ void  AP_UnixDialog_FormatTOC::_fillGUI(void)
 	pW = _getWidget("wHasLabel");
 	if(g_ascii_strcasecmp(sVal.c_str(),"1") == 0)
 	{
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(pW),TRUE);
+		abi_gtk_toggle_set_active(pW,TRUE);
 	}
 	else
 	{
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(pW),FALSE);
+		abi_gtk_toggle_set_active(pW,FALSE);
 	}
 	g_object_set_data(G_OBJECT(pW),"toc-prop",(gpointer) "toc-has-label");
 	g_signal_connect(G_OBJECT(pW),
@@ -713,11 +725,11 @@ void  AP_UnixDialog_FormatTOC::_fillGUI(void)
 	pW = _getWidget("cbInherit");
 	if(g_ascii_strcasecmp(sVal.c_str(),"1") == 0)
 	{
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(pW),TRUE);
+		abi_gtk_toggle_set_active(pW,TRUE);
 	}
 	else
 	{
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(pW),FALSE);
+		abi_gtk_toggle_set_active(pW,FALSE);
 	}
 	g_object_set_data(G_OBJECT(pW),"toc-prop",(gpointer) "toc-label-inherits");
 	g_signal_connect(G_OBJECT(pW),
@@ -841,6 +853,14 @@ void  AP_UnixDialog_FormatTOC::_connectSignals(void)
 					 "changed",
 					 G_CALLBACK(s_TabLeader_changed),
 					 (gpointer) this);
+#if GTK_CHECK_VERSION(4, 0, 0)
+	GtkEventController * beforeFocus = gtk_event_controller_focus_new();
+	g_signal_connect(beforeFocus, "leave", G_CALLBACK(s_Text_changed_leave), (gpointer) this);
+	gtk_widget_add_controller(_getWidget("edTextBefore"), beforeFocus);
+	GtkEventController * afterFocus = gtk_event_controller_focus_new();
+	g_signal_connect(afterFocus, "leave", G_CALLBACK(s_Text_changed_leave), (gpointer) this);
+	gtk_widget_add_controller(_getWidget("edTextAfter"), afterFocus);
+#else
 	g_signal_connect(G_OBJECT(_getWidget("edTextBefore")),
 					 "focus-out-event",
 					 G_CALLBACK(s_Text_changed),
@@ -849,4 +869,5 @@ void  AP_UnixDialog_FormatTOC::_connectSignals(void)
 					 "focus-out-event",
 					 G_CALLBACK(s_Text_changed),
 					 (gpointer) this);
+#endif
 }

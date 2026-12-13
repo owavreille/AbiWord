@@ -65,12 +65,20 @@ protected:
     public:
         static void realize(AP_UnixRuler *self);
         static void unrealize(AP_UnixRuler *self);
+#if GTK_CHECK_VERSION(4, 0, 0)
+        static void draw_func(GtkDrawingArea * area, cairo_t * cr, int width, int height, gpointer user_data);
+        static void resize_cb(GtkDrawingArea * area, int width, int height, gpointer user_data);
+        static void gesture_pressed(GtkGestureClick * gesture, gint n_press, gdouble x, gdouble y, gpointer user_data);
+        static void gesture_released(GtkGestureClick * gesture, gint n_press, gdouble x, gdouble y, gpointer user_data);
+        static void motion_cb(GtkEventControllerMotion * ctrl, gdouble x, gdouble y, gpointer user_data);
+#else
         static gint button_press_event(GtkWidget * w, GdkEventButton * e);
         static gint button_release_event(GtkWidget * w, GdkEventButton * e);
         static gint configure_event(GtkWidget* w, GdkEventConfigure *e);
         static gint motion_notify_event(GtkWidget* w, GdkEventMotion* e);
         static gint key_press_event(GtkWidget* w, GdkEventKey* e);
         static gint delete_event(GtkWidget * w, GdkEvent * /*event*/, gpointer /*data*/);
+#endif
         static void destroy (GtkWidget * /*widget*/, gpointer /*data*/);
     };
 

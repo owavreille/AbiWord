@@ -22,7 +22,11 @@
 
 // Nothing else in the shared library references these types, so the
 // linker drops ut_stack.o. Compile it into the test instead.
+#ifdef _WIN32
+#include "ut_stack.h"
+#else
 #include "ut_stack.cpp"
+#endif
 
 #if defined(__GNUC__)
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"

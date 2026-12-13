@@ -36,10 +36,15 @@
 #include <string>
 #include <vector>
 
-#include <gdk/gdkkeysyms.h>
 #include <gtk/gtk.h>
+#ifdef HAVE_GOFFICE
 #include <goffice/gtk/go-combo-box.h>
 #include <goffice/gtk/go-combo-color.h>
+#else
+typedef guint32 GOColor;
+typedef struct _GOComboColor GOComboColor;
+typedef void GOColorGroup;
+#endif
 
 #include "ap_Features.h"
 #include "ut_assert.h"
@@ -81,9 +86,15 @@
 #define PROP_HANDLER_ID "handler-id"
 
 #ifndef UINT_RGBA_R
+#ifdef HAVE_GOFFICE
 #	define UINT_RGBA_R GO_COLOR_UINT_R
 #	define UINT_RGBA_G GO_COLOR_UINT_G
 #	define UINT_RGBA_B GO_COLOR_UINT_B
+#else
+#	define UINT_RGBA_R(x) (((guint)(x) >> 24) & 0xff)
+#	define UINT_RGBA_G(x) (((guint)(x) >> 16) & 0xff)
+#	define UINT_RGBA_B(x) (((guint)(x) >> 8) & 0xff)
+#endif
 #endif
 
 class _wd;
@@ -102,9 +113,9 @@ toolbar_append_item (GtkBox *toolbar,
 
 	gtk_widget_set_tooltip_text(widget, text);
 
-	gtk_box_pack_start(GTK_BOX(toolbar), widget, false, false, 0);
+	abi_gtk_box_append(GTK_BOX(toolbar), widget, FALSE, FALSE);
 	if (show) {
-		gtk_widget_show_all(widget);
+		abi_gtk_widget_show_all(widget);
 	}
 
 	return widget;
@@ -122,11 +133,10 @@ toolbar_append_button (GtkBox 	*toolbar,
 					   gulong		*handler_id)
 {
 	gchar* stock_id = abi_stock_from_toolbar_id(icon_name);
-	GtkWidget* icon = gtk_image_new_from_icon_name(stock_id, GTK_ICON_SIZE_LARGE_TOOLBAR);
+	GtkWidget* icon = abi_gtk_image_new_from_icon_name(stock_id);
 	gtk_image_set_pixel_size(GTK_IMAGE(icon), 24);
 	GtkWidget* item = gtk_button_new();
-	gtk_button_set_relief(GTK_BUTTON(item), GTK_RELIEF_NONE);
-	gtk_button_set_image(GTK_BUTTON(item), icon);
+	abi_gtk_button_set_icon_widget(item, icon);
 	g_free(stock_id);
 	stock_id = nullptr;
 	*handler_id = g_signal_connect(G_OBJECT(item), "clicked", handler, data);
@@ -147,11 +157,10 @@ toolbar_append_toggle (GtkBox 	*toolbar,
 					   gulong		*handler_id)
 {
 	gchar* stock_id = abi_stock_from_toolbar_id(icon_name);
-	GtkWidget* icon = gtk_image_new_from_icon_name(stock_id, GTK_ICON_SIZE_LARGE_TOOLBAR);
+	GtkWidget* icon = abi_gtk_image_new_from_icon_name(stock_id);
 	gtk_image_set_pixel_size(GTK_IMAGE(icon), 24);
 	GtkWidget* item = gtk_toggle_button_new();
-	gtk_button_set_relief(GTK_BUTTON(item), GTK_RELIEF_NONE);
-	gtk_button_set_image(GTK_BUTTON(item), icon);
+	abi_gtk_button_set_icon_widget(item, icon);
 	g_free (stock_id);
 	stock_id = nullptr;
 	*handler_id = g_signal_connect (G_OBJECT (item), "toggled", handler, data);
@@ -219,7 +228,9 @@ static void
 toolbar_append_separator (GtkBox *toolbar)
 {
 	GtkWidget* item = gtk_separator_new(GTK_ORIENTATION_VERTICAL);
-	gtk_box_pack_start(toolbar, item, FALSE, FALSE, TOOLBAR_HSPACING);
+	gtk_widget_set_margin_start(item, TOOLBAR_HSPACING);
+	gtk_widget_set_margin_end(item, TOOLBAR_HSPACING);
+	abi_gtk_box_append(toolbar, item, FALSE, FALSE);
 	gtk_widget_show(item);
 }
 
@@ -309,8 +320,10 @@ public:									// we create...
 	
 		_wd * wd = static_cast<_wd *>(user_data);
 		UT_return_if_fail(wd);
+#if !GTK_CHECK_VERSION(4, 0, 0)
 		GdkEvent * event = gtk_get_current_event();
 		wd->m_pUnixToolbar->setCurrentEvent(event);
+#endif
 		if (!wd->m_blockSignal)
 		{
 			wd->m_pUnixToolbar->toolbarEvent(wd, nullptr, 0);
@@ -325,8 +338,10 @@ public:									// we create...
 
 		_wd * wd = reinterpret_cast<_wd *>(user_data);
 		UT_return_if_fail(wd);
+#if !GTK_CHECK_VERSION(4, 0, 0)
 		GdkEvent * event = gtk_get_current_event();
 		wd->m_pUnixToolbar->setCurrentEvent(event);
+#endif
 		if (!wd->m_blockSignal && (rows > 0) && (cols > 0))
 		{
 			FV_View * pView = static_cast<FV_View *>(wd->m_pUnixToolbar->getFrame()->getCurrentView());
@@ -357,6 +372,28 @@ public:									// we create...
 		}
 	}
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	static gboolean s_key_pressed_cb(GtkEventControllerKey * ctrl,
+	                                 guint keyval,
+	                                 guint /*keycode*/,
+	                                 GdkModifierType /*state*/,
+	                                 _wd * wd)
+	{
+		if (keyval == GDK_KEY_Return) {
+			GtkWidget * widget = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(ctrl));
+			GtkComboBox * combo = GTK_COMBO_BOX(gtk_widget_get_parent(widget));
+			s_combo_apply_changes(combo, wd);
+		}
+		return FALSE;
+	}
+
+	static void s_focus_leave_cb(GtkEventControllerFocus * ctrl, _wd * wd)
+	{
+		GtkWidget * widget = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(ctrl));
+		GtkComboBox * combo = GTK_COMBO_BOX(gtk_widget_get_parent(widget));
+		s_combo_apply_changes(combo, wd);
+	}
+#else
 	/*!
 	 * Apply font size upon <return>
 	 */
@@ -390,6 +427,7 @@ public:									// we create...
 
 		return FALSE;
 	}
+#endif
 
 	static void s_font_prelight(GtkComboBox * combo, const gchar *text, _wd * wd)
 	{
@@ -405,8 +443,14 @@ public:									// we create...
 			!wd->m_pUnixToolbar->m_pFontPreview) {
 
 			widget = GTK_WIDGET(combo);
+#if GTK_CHECK_VERSION(4, 0, 0)
+			x = (wd->m_pUnixToolbar->m_pFontPreviewPositionX > -1)
+				? wd->m_pUnixToolbar->m_pFontPreviewPositionX
+				: gtk_widget_get_width(widget);
+			y = gtk_widget_get_height(widget);
+#else
 			GtkAllocation alloc;
-			gtk_widget_get_allocation(widget, &alloc);
+			abi_gtk_widget_get_allocation(widget, &alloc);
 			gdk_window_get_origin(gtk_widget_get_window(widget), &x,&y);
 			if (wd->m_pUnixToolbar->m_pFontPreviewPositionX > -1) {
 				x = wd->m_pUnixToolbar->m_pFontPreviewPositionX;
@@ -415,6 +459,7 @@ public:									// we create...
 				x += alloc.x + alloc.width;
 			}
 			y += alloc.y + alloc.height;
+#endif
 			XAP_Frame * pFrame = static_cast<XAP_Frame *>(wd->m_pUnixToolbar->getFrame());
 			wd->m_pUnixToolbar->m_pFontPreview = new XAP_UnixFontPreview(pFrame, x, y);
 			UT_DEBUGMSG(("ev_UnixToolbar - building new FontPreview %p \n",wd->m_pUnixToolbar));
@@ -486,7 +531,7 @@ public:									// we create...
 		if (wd->m_id == (XAP_Toolbar_Id)AP_TOOLBAR_ID_FMT_SIZE) {
 			// no updates of the font size while the entry is being edited
 			GtkWidget *entry;
-			entry = gtk_bin_get_child (GTK_BIN(combo));
+			entry = abi_gtk_combo_box_get_child (GTK_WIDGET(combo));
 			if (gtk_widget_has_focus(entry)) {
 				return;
 			}
@@ -672,7 +717,7 @@ bool EV_UnixToolbar::toolbarEvent(_wd 				* wd,
 			// Block the signal, throw the button back up/down
 			bool wasBlocked = wd->m_blockSignal;
 			wd->m_blockSignal = true;
-			gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(wd->m_widget),
+			abi_gtk_toggle_set_active(wd->m_widget,
 						     !gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(wd->m_widget)));
 			wd->m_blockSignal = wasBlocked;
 
@@ -702,14 +747,23 @@ bool EV_UnixToolbar::toolbarEvent(_wd 				* wd,
  */
 UT_sint32 EV_UnixToolbar::destroy(void)
 {
-	GtkContainer * wBox = GTK_CONTAINER(_getContainer());
+	GtkBox * wBox = _getContainer();
 	UT_sint32  pos = 0;
-//
-// Code gratutiously stolen from gtkbox.c
-//
-	GList *list = nullptr;
 	bool bFound = false;
-	for( list = gtk_container_get_children(wBox); !bFound && list; list = list->next)
+#if GTK_CHECK_VERSION(4, 0, 0)
+	for (GtkWidget * child = gtk_widget_get_first_child(GTK_WIDGET(wBox));
+	     !bFound && child;
+	     child = gtk_widget_get_next_sibling(child))
+	{
+		if (child == m_wToolbar) {
+			bFound = true;
+			break;
+		}
+		pos++;
+	}
+#else
+	GList *list = nullptr;
+	for( list = gtk_container_get_children(GTK_CONTAINER(wBox)); !bFound && list; list = list->next)
 	{
 		if(GTK_WIDGET (list->data) == m_wToolbar)
 		{
@@ -718,6 +772,7 @@ UT_sint32 EV_UnixToolbar::destroy(void)
 		}
 		pos++;
 	}
+#endif
 	UT_ASSERT(bFound);
 	if(!bFound)
 	{
@@ -732,7 +787,11 @@ UT_sint32 EV_UnixToolbar::destroy(void)
 //
 // Finally destroy the old toolbar widget
 //
+#if GTK_CHECK_VERSION(4, 0, 0)
+	gtk_box_remove(wBox, m_wToolbar);
+#else
 	gtk_container_remove(GTK_CONTAINER(gtk_widget_get_parent(m_wToolbar)), m_wToolbar);
+#endif
 	return pos;
 }
 
@@ -748,7 +807,18 @@ void EV_UnixToolbar::rebuildToolbar(UT_sint32 oldpos)
   //
     synthesize();
 	GtkBox * wBox = _getContainer();
-	gtk_box_reorder_child(wBox, m_wToolbar, oldpos);
+#if GTK_CHECK_VERSION(4, 0, 0)
+	GtkWidget * sibling = nullptr;
+	if (oldpos > 0) {
+		GtkWidget * child = gtk_widget_get_first_child(GTK_WIDGET(wBox));
+		for (UT_sint32 i = 0; child && i < oldpos - 1; ++i)
+			child = gtk_widget_get_next_sibling(child);
+		sibling = child;
+	}
+	gtk_box_reorder_child_after(wBox, m_wToolbar, sibling);
+#else
+	abi_gtk_box_reorder_child(wBox, m_wToolbar, oldpos);
+#endif
 //
 // bind  view listener
 //
@@ -840,7 +910,7 @@ bool EV_UnixToolbar::synthesize(void)
 					pSS->getValueUTF8(XAP_STRING_ID_TB_InsertNewTable, s);
 					toolbar_append_item(GTK_BOX(m_wToolbar), abi_table,
 										 s.c_str(), TRUE);
-					gtk_widget_show_all(abi_table);
+					abi_gtk_widget_show_all(abi_table);
 					wd->m_widget = abi_table;
 				}
 			}
@@ -873,14 +943,25 @@ bool EV_UnixToolbar::synthesize(void)
 				GtkWidget *combo;
 				if (wd->m_id == (XAP_Toolbar_Id)AP_TOOLBAR_ID_FMT_SIZE) {
 					combo = gtk_combo_box_text_new_with_entry();
-					GtkEntry *entry = GTK_ENTRY(gtk_bin_get_child(GTK_BIN(combo)));
-					g_object_set (G_OBJECT(entry), "can-focus", TRUE, nullptr);
-					gtk_entry_set_width_chars (entry, 4);
-					g_signal_connect (G_OBJECT (entry), "insert-text", G_CALLBACK (_wd::s_insert_text_cb), nullptr);
-					g_signal_connect (G_OBJECT (entry), "focus-out-event", G_CALLBACK (_wd::s_focus_out_event_cb), (gpointer) wd);
-					g_signal_connect (G_OBJECT (entry), "key-press-event", G_CALLBACK (_wd::s_key_press_event_cb), (gpointer) wd);
-					// same size for font and font-size combos
-					// gtk_size_group_add_widget (m_wHSizeGroup, combo);
+					GtkWidget * entryWidget = abi_gtk_combo_box_get_child(combo);
+					g_object_set (G_OBJECT(entryWidget), "can-focus", TRUE, nullptr);
+#if GTK_CHECK_VERSION(4, 0, 0)
+					gtk_editable_set_width_chars(GTK_EDITABLE(entryWidget), 4);
+#else
+					gtk_entry_set_width_chars(GTK_ENTRY(entryWidget), 4);
+#endif
+					g_signal_connect (G_OBJECT (entryWidget), "insert-text", G_CALLBACK (_wd::s_insert_text_cb), nullptr);
+#if GTK_CHECK_VERSION(4, 0, 0)
+					GtkEventController * focusCtrl = gtk_event_controller_focus_new();
+					g_signal_connect(focusCtrl, "leave", G_CALLBACK(_wd::s_focus_leave_cb), (gpointer) wd);
+					gtk_widget_add_controller(entryWidget, focusCtrl);
+					GtkEventController * keyCtrl = gtk_event_controller_key_new();
+					g_signal_connect(keyCtrl, "key-pressed", G_CALLBACK(_wd::s_key_pressed_cb), (gpointer) wd);
+					gtk_widget_add_controller(entryWidget, keyCtrl);
+#else
+					g_signal_connect (G_OBJECT (entryWidget), "focus-out-event", G_CALLBACK (_wd::s_focus_out_event_cb), (gpointer) wd);
+					g_signal_connect (G_OBJECT (entryWidget), "key-press-event", G_CALLBACK (_wd::s_key_press_event_cb), (gpointer) wd);
+#endif
 				}
 				else if (wd->m_id == (XAP_Toolbar_Id)AP_TOOLBAR_ID_FMT_FONT) {
 					gulong handler_id;
@@ -988,6 +1069,7 @@ bool EV_UnixToolbar::synthesize(void)
 				std::string sClear;
 				pSS->getValueUTF8(label_id, sClear);
 
+#ifdef HAVE_GOFFICE
 				GError* err = nullptr;
 				pixbuf
 					= gtk_icon_theme_load_icon(gtk_icon_theme_get_default(),
@@ -1013,6 +1095,16 @@ bool EV_UnixToolbar::synthesize(void)
 				}
 
 				toolbar_append_item(GTK_BOX(m_wToolbar), combo, szToolTip, TRUE);
+#else
+				(void)abi_stock_id;
+				(void)color_group;
+				(void)callback;
+				(void)pixbuf;
+				(void)cg;
+				combo = gtk_button_new_with_label(sClear.c_str());
+				wd->m_widget = combo;
+				toolbar_append_item(GTK_BOX(m_wToolbar), combo, szToolTip, TRUE);
+#endif
 			}
 			break;
 				
@@ -1083,7 +1175,7 @@ bool EV_UnixToolbar::synthesize(void)
 	gtk_widget_show(m_wToolbar);
 
 	// put it in the vbox
-	gtk_box_pack_start(wBox, m_wToolbar, FALSE, FALSE, 0);
+	abi_gtk_box_append(wBox, m_wToolbar, FALSE, FALSE);
 
 	setDetachable(getDetachable());
 
@@ -1174,7 +1266,7 @@ bool EV_UnixToolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 					// Block the signal, throw the toggle event
 					bool wasBlocked = wd->m_blockSignal;
 					wd->m_blockSignal = true;
-					gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(wd->m_widget), bToggled);
+					abi_gtk_toggle_set_active(wd->m_widget, bToggled);
 					wd->m_blockSignal = wasBlocked;
 						
 					// Disable/enable toolbar item
@@ -1212,7 +1304,7 @@ bool EV_UnixToolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 							ret = combo_box_set_active_text(combo, fsz, wd->m_handlerId);
 						}
 						if (!ret) {
-							XAP_gtk_entry_set_text(GTK_ENTRY(gtk_bin_get_child(GTK_BIN(combo))), 
+							abi_gtk_entry_set_text(abi_gtk_combo_box_get_child(GTK_WIDGET(combo)), 
 											   szState);
 						}
 					}

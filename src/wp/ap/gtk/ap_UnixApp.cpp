@@ -1266,6 +1266,12 @@ int AP_UnixApp::main(const char * szAppName, int argc, char ** argv)
 		// Step 1: Initialize GTK and create the APP.
 		// hack needed to intialize gtk before ::initialize
 		setlocale(LC_ALL, "");
+#if GTK_CHECK_VERSION(4, 0, 0)
+		gboolean have_display = gtk_init_check();
+		XAP_Args XArgs = XAP_Args(argc, argv);
+		std::unique_ptr<AP_Args> Args(new AP_Args(&XArgs, szAppName, pMyUnixApp));
+		Args->parseOptions();
+#else
 		gboolean have_display = gtk_init_check(&argc, &argv);
 #ifdef LOGFILE
 		fprintf(logfile,"Got display %d \n",have_display);
@@ -1283,6 +1289,7 @@ int AP_UnixApp::main(const char * szAppName, int argc, char ** argv)
 			Args->addOptions(gtk_get_option_group(FALSE));
 			Args->parseOptions();
 		}
+#endif
 
 		// if the initialize fails, we don't have icons, fonts, etc.
 		if (!pMyUnixApp->initialize(have_display))

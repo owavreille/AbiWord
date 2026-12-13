@@ -143,10 +143,10 @@ void AP_UnixDialog_InsertHyperlink::_constructWindowContents ( GtkWidget * vbox2
   pSS->getValueUTF8(AP_STRING_ID_DLG_InsertHyperlink_Msg,s);
   label1 = gtk_label_new (s.c_str());
   gtk_widget_show (label1);
-  gtk_box_pack_start (GTK_BOX (vbox2), label1, FALSE, FALSE, 3);
+  abi_gtk_box_append (GTK_BOX (vbox2), label1, FALSE, FALSE);
 
   m_entry = gtk_entry_new();
-  gtk_box_pack_start (GTK_BOX (vbox2), m_entry, FALSE, FALSE, 0);
+  abi_gtk_box_append (GTK_BOX (vbox2), m_entry, FALSE, FALSE);
   gtk_widget_show(m_entry);
   
   const gchar * hyperlink = getHyperlink();
@@ -164,10 +164,10 @@ void AP_UnixDialog_InsertHyperlink::_constructWindowContents ( GtkWidget * vbox2
   }
 
   // the bookmark list
-  m_swindow  = gtk_scrolled_window_new(nullptr, nullptr);
+  m_swindow  = abi_gtk_scrolled_window_new();
   gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (m_swindow),GTK_POLICY_AUTOMATIC, GTK_POLICY_AUTOMATIC);
   gtk_widget_show(m_swindow);
-  gtk_box_pack_start (GTK_BOX (vbox2), m_swindow, TRUE, TRUE, 0);
+  abi_gtk_box_append (GTK_BOX (vbox2), m_swindow, TRUE, TRUE);
    
   GtkListStore * store = gtk_list_store_new(1, G_TYPE_STRING);
 
@@ -199,15 +199,15 @@ void AP_UnixDialog_InsertHyperlink::_constructWindowContents ( GtkWidget * vbox2
 		  gtk_list_store_set(store, &iter, 0, m_pBookmarks[i].c_str(), -1);
   }
 
-  gtk_container_add(GTK_CONTAINER(m_swindow), m_clist);
+  abi_gtk_scrolled_window_set_child(m_swindow, m_clist);
 
   pSS->getValueUTF8(AP_STRING_ID_DLG_InsertHyperlink_TitleLabel, s);
   label2 = gtk_label_new(s.c_str());
   gtk_widget_show(label2);
-  gtk_box_pack_start(GTK_BOX(vbox2), label2, TRUE, TRUE, 3);
+  abi_gtk_box_append(GTK_BOX(vbox2), label2, TRUE, TRUE);
 
   m_titleEntry = gtk_entry_new();
-  gtk_box_pack_start(GTK_BOX(vbox2), m_titleEntry, FALSE, FALSE, 0);
+  abi_gtk_box_append(GTK_BOX(vbox2), m_titleEntry, FALSE, FALSE);
   gtk_widget_show(m_titleEntry);
 
   const gchar * hyperlinkTitle = getHyperlinkTitle();
@@ -231,14 +231,16 @@ GtkWidget*  AP_UnixDialog_InsertHyperlink::_constructWindow(void)
 
   frame1 = gtk_frame_new (nullptr);
   gtk_widget_show (frame1);
-  gtk_box_pack_start(GTK_BOX (gtk_dialog_get_content_area(GTK_DIALOG(m_windowMain))), frame1,true,true,0);
+  abi_gtk_box_append(GTK_BOX (gtk_dialog_get_content_area(GTK_DIALOG(m_windowMain))), frame1, TRUE, TRUE);
   XAP_gtk_widget_set_margin(frame1, 4);
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
   gtk_frame_set_shadow_type(GTK_FRAME(frame1), GTK_SHADOW_NONE);
+#endif
 
   vbox2 = gtk_box_new (GTK_ORIENTATION_VERTICAL, 6);
   gtk_widget_show (vbox2);
-  gtk_container_add (GTK_CONTAINER (frame1), vbox2);
+  abi_gtk_frame_set_child (frame1, vbox2);
   XAP_gtk_widget_set_margin(vbox2, 5);
 
   _constructWindowContents ( vbox2 );
@@ -252,7 +254,7 @@ GtkWidget*  AP_UnixDialog_InsertHyperlink::_constructWindow(void)
 
   // connect all the signals
   _connectSignals ();
-  gtk_widget_show_all ( m_windowMain ) ;
+  abi_gtk_widget_show_all ( m_windowMain ) ;
 
   return m_windowMain;
 }

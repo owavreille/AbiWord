@@ -1,0 +1,400 @@
+/* AbiWord
+ * Copyright (C) 2026
+ *
+ * This program is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation; either version 2
+ * of the License, or (at your option) any later version.
+ *
+ * Couche de compatibilité incrémentale GTK 3.24 <-> GTK 4.10+.
+ * Permet de migrer progressivement les 373 fichiers GTK sans casser
+ * la compilation GTK 3 de référence.
+ */
+
+#ifndef XAP_GTK4_COMPAT_H
+#define XAP_GTK4_COMPAT_H
+
+#include <gtk/gtk.h>
+
+#if GTK_CHECK_VERSION(4, 0, 0)
+
+using AtkRole = GtkAccessibleRole;
+#ifndef ATK_ROLE_DIALOG
+#define ATK_ROLE_DIALOG GTK_ACCESSIBLE_ROLE_DIALOG
+#endif
+#ifndef ATK_ROLE_ALERT
+#define ATK_ROLE_ALERT GTK_ACCESSIBLE_ROLE_ALERT
+#endif
+
+static inline void abi_gtk_box_append(GtkBox * box, GtkWidget * child, gboolean expand, gboolean fill)
+{
+	if (expand || fill)
+	{
+		if (gtk_orientable_get_orientation(GTK_ORIENTABLE(box)) == GTK_ORIENTATION_HORIZONTAL)
+			gtk_widget_set_hexpand(child, TRUE);
+		else
+			gtk_widget_set_vexpand(child, TRUE);
+	}
+	gtk_box_append(box, child);
+}
+
+static inline void abi_gtk_box_prepend(GtkBox * box, GtkWidget * child)
+{
+	gtk_box_prepend(box, child);
+}
+
+static inline void abi_gtk_widget_show_all(GtkWidget * widget)
+{
+	if (widget)
+		gtk_widget_set_visible(widget, TRUE);
+}
+
+static inline void abi_gtk_widget_destroy(GtkWidget * widget)
+{
+	if (!widget)
+		return;
+	if (GTK_IS_WINDOW(widget))
+		gtk_window_destroy(GTK_WINDOW(widget));
+	else
+		gtk_widget_unparent(widget);
+}
+
+static inline const char * abi_gtk_entry_get_text(GtkWidget * entry)
+{
+	return gtk_editable_get_text(GTK_EDITABLE(entry));
+}
+
+static inline void abi_gtk_entry_set_text(GtkWidget * entry, const char * text)
+{
+	gtk_editable_set_text(GTK_EDITABLE(entry), text ? text : "");
+}
+
+static inline int abi_gtk_widget_get_width(GtkWidget * widget)
+{
+	return gtk_widget_get_width(widget);
+}
+
+static inline int abi_gtk_widget_get_height(GtkWidget * widget)
+{
+	return gtk_widget_get_height(widget);
+}
+
+static inline GtkWidget * abi_gtk_widget_get_toplevel(GtkWidget * widget)
+{
+	return widget ? GTK_WIDGET(gtk_widget_get_root(widget)) : nullptr;
+}
+
+static inline GtkWidget * abi_gtk_button_get_child(GtkWidget * button)
+{
+	if (!button)
+		return nullptr;
+	if (GTK_IS_BUTTON(button))
+		return gtk_button_get_child(GTK_BUTTON(button));
+	return gtk_widget_get_first_child(button);
+}
+
+static inline GtkWidget * abi_gtk_combo_box_get_child(GtkWidget * combo)
+{
+	return combo ? gtk_combo_box_get_child(GTK_COMBO_BOX(combo)) : nullptr;
+}
+
+static inline GtkWidget * abi_gtk_image_new_from_icon_name(const char * icon_name)
+{
+	return gtk_image_new_from_icon_name(icon_name);
+}
+
+static inline void abi_gtk_button_set_icon_widget(GtkWidget * btn, GtkWidget * icon)
+{
+	gtk_button_set_has_frame(GTK_BUTTON(btn), FALSE);
+	gtk_button_set_child(GTK_BUTTON(btn), icon);
+}
+
+static inline GtkWidget * abi_gtk_scrolled_window_new(void)
+{
+	return gtk_scrolled_window_new();
+}
+
+static inline void abi_gtk_scrolled_window_set_child(GtkWidget * sw, GtkWidget * child)
+{
+	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(sw), child);
+}
+
+static inline void abi_gtk_frame_set_child(GtkWidget * frame, GtkWidget * child)
+{
+	gtk_frame_set_child(GTK_FRAME(frame), child);
+}
+
+static inline void abi_gtk_widget_get_allocation(GtkWidget * widget, GtkAllocation * alloc)
+{
+	alloc->x = 0;
+	alloc->y = 0;
+	alloc->width = 0;
+	alloc->height = 0;
+	if (!widget)
+		return;
+	alloc->width = gtk_widget_get_width(widget);
+	alloc->height = gtk_widget_get_height(widget);
+	GtkWidget * parent = gtk_widget_get_parent(widget);
+	graphene_point_t in = { 0, 0 };
+	graphene_point_t out = { 0, 0 };
+	if (parent && gtk_widget_compute_point(widget, parent, &in, &out))
+	{
+		alloc->x = static_cast<int>(out.x);
+		alloc->y = static_cast<int>(out.y);
+	}
+}
+
+static inline void abi_gtk_box_reorder_child(GtkBox * box, GtkWidget * child, int position)
+{
+	GtkWidget * prev = nullptr;
+	GtkWidget * iter = gtk_widget_get_first_child(GTK_WIDGET(box));
+	int index = 0;
+	while (iter && index < position)
+	{
+		if (iter != child)
+		{
+			prev = iter;
+			index++;
+		}
+		iter = gtk_widget_get_next_sibling(iter);
+	}
+	gtk_box_reorder_child_after(box, child, prev);
+}
+
+static inline GtkWidget * abi_gtk_image_new_from_icon_name_button(const char * icon_name)
+{
+	return gtk_image_new_from_icon_name(icon_name);
+}
+
+static inline void abi_gtk_button_set_image(GtkWidget * button, GtkWidget * image)
+{
+	GtkWidget * label = gtk_button_get_child(GTK_BUTTON(button));
+	if (label)
+		g_object_ref(label);
+	if (label)
+		gtk_widget_unparent(label);
+	GtkWidget * box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
+	gtk_box_append(GTK_BOX(box), image);
+	if (label)
+	{
+		gtk_box_append(GTK_BOX(box), label);
+		g_object_unref(label);
+	}
+	gtk_button_set_child(GTK_BUTTON(button), box);
+}
+
+static inline GtkWidget * abi_gtk_radio_button_new(GtkWidget * group_member, const char * label)
+{
+	GtkWidget * button = gtk_check_button_new_with_label(label ? label : "");
+	if (group_member)
+		gtk_check_button_set_group(GTK_CHECK_BUTTON(button), GTK_CHECK_BUTTON(group_member));
+	return button;
+}
+
+static inline gboolean abi_gtk_is_toggle(GtkWidget * widget)
+{
+	return widget && (GTK_IS_CHECK_BUTTON(widget) || GTK_IS_TOGGLE_BUTTON(widget));
+}
+
+static inline void abi_gtk_toggle_set_active(GtkWidget * widget, gboolean active)
+{
+	if (!widget)
+		return;
+	if (GTK_IS_CHECK_BUTTON(widget))
+		gtk_check_button_set_active(GTK_CHECK_BUTTON(widget), active);
+	else if (GTK_IS_TOGGLE_BUTTON(widget))
+		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(widget), active);
+}
+
+static inline gboolean abi_gtk_toggle_get_active(GtkWidget * widget)
+{
+	if (!widget)
+		return FALSE;
+	if (GTK_IS_CHECK_BUTTON(widget))
+		return gtk_check_button_get_active(GTK_CHECK_BUTTON(widget));
+	if (GTK_IS_TOGGLE_BUTTON(widget))
+		return gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(widget));
+	return FALSE;
+}
+
+static inline void abi_gtk_widget_unparent(GtkWidget * child)
+{
+	if (child)
+		gtk_widget_unparent(child);
+}
+
+static inline gint abi_gtk_dialog_run(GtkDialog * dialog)
+{
+	struct DialogRunData {
+		GMainLoop * loop;
+		gint response;
+	} data = { g_main_loop_new(nullptr, FALSE), GTK_RESPONSE_NONE };
+
+	auto on_response = +[](GtkDialog *, gint response_id, gpointer user_data) {
+		auto * d = static_cast<DialogRunData *>(user_data);
+		d->response = response_id;
+		if (g_main_loop_is_running(d->loop))
+			g_main_loop_quit(d->loop);
+	};
+	auto on_close = +[](GtkWindow *, gpointer user_data) -> gboolean {
+		auto * d = static_cast<DialogRunData *>(user_data);
+		d->response = GTK_RESPONSE_DELETE_EVENT;
+		if (g_main_loop_is_running(d->loop))
+			g_main_loop_quit(d->loop);
+		return TRUE;
+	};
+
+	gulong sig_resp = g_signal_connect(dialog, "response", G_CALLBACK(on_response), &data);
+	gulong sig_close = g_signal_connect(dialog, "close-request", G_CALLBACK(on_close), &data);
+	gtk_window_present(GTK_WINDOW(dialog));
+	g_main_loop_run(data.loop);
+	g_signal_handler_disconnect(dialog, sig_resp);
+	g_signal_handler_disconnect(dialog, sig_close);
+	g_main_loop_unref(data.loop);
+	return data.response;
+}
+
+#else /* GTK 3 */
+
+static inline void abi_gtk_box_append(GtkBox * box, GtkWidget * child, gboolean expand, gboolean fill)
+{
+	gtk_box_pack_start(box, child, expand, fill, 0);
+}
+
+static inline void abi_gtk_box_prepend(GtkBox * box, GtkWidget * child)
+{
+	gtk_box_pack_start(box, child, FALSE, FALSE, 0);
+	gtk_box_reorder_child(box, child, 0);
+}
+
+static inline void abi_gtk_widget_show_all(GtkWidget * widget)
+{
+	if (widget)
+		gtk_widget_show_all(widget);
+}
+
+static inline void abi_gtk_widget_destroy(GtkWidget * widget)
+{
+	if (widget)
+		gtk_widget_destroy(widget);
+}
+
+static inline const char * abi_gtk_entry_get_text(GtkWidget * entry)
+{
+	return gtk_entry_get_text(GTK_ENTRY(entry));
+}
+
+static inline void abi_gtk_entry_set_text(GtkWidget * entry, const char * text)
+{
+	gtk_entry_set_text(GTK_ENTRY(entry), text ? text : "");
+}
+
+static inline int abi_gtk_widget_get_width(GtkWidget * widget)
+{
+	return gtk_widget_get_allocated_width(widget);
+}
+
+static inline int abi_gtk_widget_get_height(GtkWidget * widget)
+{
+	return gtk_widget_get_allocated_height(widget);
+}
+
+static inline GtkWidget * abi_gtk_widget_get_toplevel(GtkWidget * widget)
+{
+	return widget ? gtk_widget_get_toplevel(widget) : nullptr;
+}
+
+static inline GtkWidget * abi_gtk_button_get_child(GtkWidget * button)
+{
+	return button ? gtk_bin_get_child(GTK_BIN(button)) : nullptr;
+}
+
+static inline GtkWidget * abi_gtk_combo_box_get_child(GtkWidget * combo)
+{
+	return combo ? gtk_bin_get_child(GTK_BIN(combo)) : nullptr;
+}
+
+static inline GtkWidget * abi_gtk_image_new_from_icon_name(const char * icon_name)
+{
+	return gtk_image_new_from_icon_name(icon_name, GTK_ICON_SIZE_LARGE_TOOLBAR);
+}
+
+static inline void abi_gtk_button_set_icon_widget(GtkWidget * btn, GtkWidget * icon)
+{
+	gtk_button_set_relief(GTK_BUTTON(btn), GTK_RELIEF_NONE);
+	gtk_button_set_image(GTK_BUTTON(btn), icon);
+}
+
+static inline GtkWidget * abi_gtk_scrolled_window_new(void)
+{
+	return gtk_scrolled_window_new(nullptr, nullptr);
+}
+
+static inline void abi_gtk_scrolled_window_set_child(GtkWidget * sw, GtkWidget * child)
+{
+	gtk_container_add(GTK_CONTAINER(sw), child);
+}
+
+static inline void abi_gtk_frame_set_child(GtkWidget * frame, GtkWidget * child)
+{
+	gtk_container_add(GTK_CONTAINER(frame), child);
+}
+
+static inline void abi_gtk_widget_get_allocation(GtkWidget * widget, GtkAllocation * alloc)
+{
+	gtk_widget_get_allocation(widget, alloc);
+}
+
+static inline void abi_gtk_box_reorder_child(GtkBox * box, GtkWidget * child, int position)
+{
+	gtk_box_reorder_child(box, child, position);
+}
+
+static inline GtkWidget * abi_gtk_image_new_from_icon_name_button(const char * icon_name)
+{
+	return gtk_image_new_from_icon_name(icon_name, GTK_ICON_SIZE_BUTTON);
+}
+
+static inline void abi_gtk_button_set_image(GtkWidget * button, GtkWidget * image)
+{
+	gtk_button_set_image(GTK_BUTTON(button), image);
+}
+
+static inline GtkWidget * abi_gtk_radio_button_new(GtkWidget * group_member, const char * label)
+{
+	GSList * group = nullptr;
+	if (group_member)
+		group = gtk_radio_button_get_group(GTK_RADIO_BUTTON(group_member));
+	return gtk_radio_button_new_with_label(group, label);
+}
+
+static inline gboolean abi_gtk_is_toggle(GtkWidget * widget)
+{
+	return widget && GTK_IS_TOGGLE_BUTTON(widget);
+}
+
+static inline void abi_gtk_toggle_set_active(GtkWidget * widget, gboolean active)
+{
+	if (widget)
+		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(widget), active);
+}
+
+static inline gboolean abi_gtk_toggle_get_active(GtkWidget * widget)
+{
+	return widget ? gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(widget)) : FALSE;
+}
+
+static inline void abi_gtk_widget_unparent(GtkWidget * child)
+{
+	if (child && gtk_widget_get_parent(child))
+		gtk_container_remove(GTK_CONTAINER(gtk_widget_get_parent(child)), child);
+}
+
+static inline gint abi_gtk_dialog_run(GtkDialog * dialog)
+{
+	return gtk_dialog_run(dialog);
+}
+
+#endif /* GTK_CHECK_VERSION(4, 0, 0) */
+
+#endif /* XAP_GTK4_COMPAT_H */

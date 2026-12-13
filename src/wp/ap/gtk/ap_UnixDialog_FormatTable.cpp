@@ -66,7 +66,7 @@ static void s_line_left(GtkWidget *widget, gpointer data )
 {
 	AP_UnixDialog_FormatTable * dlg = reinterpret_cast<AP_UnixDialog_FormatTable *>(data);
 	UT_return_if_fail(widget && dlg);
-	dlg->toggleLineType(AP_Dialog_FormatTable::toggle_left, gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(widget)));
+	dlg->toggleLineType(AP_Dialog_FormatTable::toggle_left, abi_gtk_toggle_get_active(widget));
 	dlg->event_previewInvalidate();
 }
 
@@ -74,7 +74,7 @@ static void s_line_right(GtkWidget *widget, gpointer data )
 {
 	AP_UnixDialog_FormatTable * dlg = static_cast<AP_UnixDialog_FormatTable *>(data);
 	UT_return_if_fail(widget && dlg);
-	dlg->toggleLineType(AP_Dialog_FormatTable::toggle_right, gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(widget)));
+	dlg->toggleLineType(AP_Dialog_FormatTable::toggle_right, abi_gtk_toggle_get_active(widget));
 	dlg->event_previewInvalidate();
 }
 
@@ -82,7 +82,7 @@ static void s_line_top(GtkWidget *widget, gpointer data )
 {
 	AP_UnixDialog_FormatTable * dlg = static_cast<AP_UnixDialog_FormatTable *>(data);
 	UT_return_if_fail(widget && dlg);
-	dlg->toggleLineType(AP_Dialog_FormatTable::toggle_top, gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(widget)));
+	dlg->toggleLineType(AP_Dialog_FormatTable::toggle_top, abi_gtk_toggle_get_active(widget));
 	dlg->event_previewInvalidate();
 }
 
@@ -90,7 +90,7 @@ static void s_line_bottom(GtkWidget *widget, gpointer data )
 {
 	AP_UnixDialog_FormatTable * dlg = static_cast<AP_UnixDialog_FormatTable *>(data);
 	UT_return_if_fail(widget && dlg);
-	dlg->toggleLineType(AP_Dialog_FormatTable::toggle_bottom, gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(widget)));
+	dlg->toggleLineType(AP_Dialog_FormatTable::toggle_bottom, abi_gtk_toggle_get_active(widget));
 	dlg->event_previewInvalidate();
 }
 
@@ -137,6 +137,35 @@ static gboolean s_remove_image(GtkWidget *widget, gpointer data)
 * Intercept clicks on the color button and show an own GtkColorSelectionDialog
 * with palette enabled.
 */
+#if GTK_CHECK_VERSION(4, 0, 0)
+static void
+AP_UnixDialog_FormatTable__onBorderColorSet(GtkColorButton * button, gpointer data)
+{
+	AP_UnixDialog_FormatTable * dlg = static_cast<AP_UnixDialog_FormatTable *>(data);
+	UT_return_if_fail(button && dlg);
+	GdkRGBA rgba;
+	gtk_color_chooser_get_rgba(GTK_COLOR_CHOOSER(button), &rgba);
+	std::unique_ptr<UT_RGBColor> color(UT_UnixGdkRGBAToRGBColor(rgba));
+	if (color) {
+		dlg->setBorderColor(*color);
+		dlg->event_previewInvalidate();
+	}
+}
+
+static void
+AP_UnixDialog_FormatTable__onBackgroundColorSet(GtkColorButton * button, gpointer data)
+{
+	AP_UnixDialog_FormatTable * dlg = static_cast<AP_UnixDialog_FormatTable *>(data);
+	UT_return_if_fail(button && dlg);
+	GdkRGBA rgba;
+	gtk_color_chooser_get_rgba(GTK_COLOR_CHOOSER(button), &rgba);
+	std::unique_ptr<UT_RGBColor> color(UT_UnixGdkRGBAToRGBColor(rgba));
+	if (color) {
+		dlg->setBackgroundColor(*color);
+		dlg->event_previewInvalidate();
+	}
+}
+#else
 static gboolean 
 AP_UnixDialog_FormatTable__onBorderColorClicked (GtkWidget 		*button,
 												 GdkEventButton *event,
@@ -193,6 +222,7 @@ AP_UnixDialog_FormatTable__onBackgroundColorClicked (GtkWidget 		*button,
 
 	return TRUE;
 }
+#endif
 
 /*****************************************************************/
 
@@ -260,7 +290,7 @@ void AP_UnixDialog_FormatTable::runModeless(XAP_Frame * pFrame)
 	// let the widget materialize
 
 	GtkAllocation allocation;
-	gtk_widget_get_allocation(m_wPreviewArea, &allocation);
+	abi_gtk_widget_get_allocation(m_wPreviewArea, &allocation);
 	_createPreviewFromGC(m_pPreviewWidget,
 						 static_cast<UT_uint32>(allocation.width),
 						 static_cast<UT_uint32>(allocation.height));
@@ -366,7 +396,7 @@ void AP_UnixDialog_FormatTable::event_ApplyToChanged(void)
 void AP_UnixDialog_FormatTable::destroy(void)
 {
 	finalize();
-	gtk_widget_destroy(m_windowMain); // TOPLEVEL
+	abi_gtk_widget_destroy(m_windowMain); // TOPLEVEL
 	m_windowMain = nullptr;
 }
 
@@ -413,10 +443,10 @@ GtkWidget * AP_UnixDialog_FormatTable::_constructWindow(void)
 	label_button_with_abi_pixmap(m_wLineBottom, "tb_LineBottom_xpm", 24);
 	
 	// set button states
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wLineTop), getTopToggled());  
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wLineLeft), getLeftToggled());  
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wLineRight), getRightToggled());  
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wLineBottom), getBottomToggled());  
+	abi_gtk_toggle_set_active(m_wLineTop, getTopToggled());  
+	abi_gtk_toggle_set_active(m_wLineLeft, getLeftToggled());  
+	abi_gtk_toggle_set_active(m_wLineRight, getRightToggled());  
+	abi_gtk_toggle_set_active(m_wLineBottom, getBottomToggled());  
 	
 	m_wPreviewArea = GTK_WIDGET(gtk_builder_get_object(builder, "daPreview"));
 	
@@ -550,6 +580,22 @@ void AP_UnixDialog_FormatTable::_connectSignals(void)
 							G_CALLBACK(s_line_bottom),
 							reinterpret_cast<gpointer>(this));		   
 						   
+#if GTK_CHECK_VERSION(4, 0, 0)
+	g_signal_connect(G_OBJECT(m_wBorderColorButton),
+							"color-set",
+							G_CALLBACK(AP_UnixDialog_FormatTable__onBorderColorSet),
+							reinterpret_cast<gpointer>(this));
+
+	g_signal_connect(G_OBJECT(m_wBackgroundColorButton),
+							"color-set",
+							G_CALLBACK(AP_UnixDialog_FormatTable__onBackgroundColorSet),
+							reinterpret_cast<gpointer>(this));
+						   
+	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(m_wPreviewArea),
+		+[](GtkDrawingArea * area, cairo_t * cr, int, int, gpointer data) {
+			s_preview_draw(GTK_WIDGET(area), cr, static_cast<AP_UnixDialog_FormatTable *>(data));
+		}, this, nullptr);
+#else
 	g_signal_connect(G_OBJECT(m_wBorderColorButton),
 							"button-release-event",
 							G_CALLBACK(AP_UnixDialog_FormatTable__onBorderColorClicked),
@@ -564,6 +610,7 @@ void AP_UnixDialog_FormatTable::_connectSignals(void)
 			 "draw",
 			 G_CALLBACK(s_preview_draw),
 			 reinterpret_cast<gpointer>(this));
+#endif
 
 	g_signal_connect(G_OBJECT(m_wApplyToMenu),
 							"changed",

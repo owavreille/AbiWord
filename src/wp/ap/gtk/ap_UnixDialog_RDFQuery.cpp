@@ -78,6 +78,17 @@ AP_UnixDialog_RDFQuery__onDialogResponse (GtkDialog * /*dialog*/,
 /*!
 * Event dispatcher for window.
 */
+#if GTK_CHECK_VERSION(4, 0, 0)
+static gboolean
+AP_UnixDialog_RDFQuery__onCloseRequest (GtkWindow * /*window*/, gpointer data)
+{
+	AP_UnixDialog_RDFQuery *dlg = static_cast <AP_UnixDialog_RDFQuery *>(data);
+	if (dlg->getWindow ()) {
+		dlg->destroy ();
+	}
+	return TRUE;
+}
+#else
 gboolean
 AP_UnixDialog_RDFQuery__onDeleteWindow (GtkWidget * /*widget*/,
 									GdkEvent  * /*event*/,
@@ -89,6 +100,7 @@ AP_UnixDialog_RDFQuery__onDeleteWindow (GtkWidget * /*widget*/,
 	}
 	return TRUE;
 }
+#endif
 
 
 
@@ -356,8 +368,13 @@ AP_UnixDialog_RDFQuery::_constructWindow (XAP_Frame * /*pFrame*/)
 					  G_CALLBACK (AP_UnixDialog_RDFQuery__onShowAllClicked), static_cast <gpointer>(this));
 	g_signal_connect (GTK_DIALOG (m_wDialog), "response",
 					  G_CALLBACK (AP_UnixDialog_RDFQuery__onDialogResponse), static_cast <gpointer>(this));
+#if GTK_CHECK_VERSION(4, 0, 0)
+	g_signal_connect (m_wDialog, "close-request",
+					  G_CALLBACK (AP_UnixDialog_RDFQuery__onCloseRequest), static_cast <gpointer>(this));
+#else
 	g_signal_connect (m_wDialog, "delete-event",
 					  G_CALLBACK (AP_UnixDialog_RDFQuery__onDeleteWindow), static_cast <gpointer>(this));
+#endif
 
 #ifndef WITH_REDLAND
 	gtk_widget_set_sensitive(m_btExecute, FALSE);  
@@ -386,7 +403,7 @@ AP_UnixDialog_RDFQuery::runModeless (XAP_Frame * pFrame)
 	UT_ASSERT (m_wDialog);
 	_updateWindow ();
 	abiSetupModelessDialog (GTK_DIALOG (m_wDialog), pFrame, this, GTK_RESPONSE_CLOSE);
-	gtk_widget_show_all (m_wDialog);
+	abi_gtk_widget_show_all (m_wDialog);
 	gtk_window_present (GTK_WINDOW (m_wDialog));
 }
 
@@ -413,7 +430,7 @@ AP_UnixDialog_RDFQuery::destroy ()
 	UT_DEBUGMSG (("MIQ: AP_UnixDialog_RDFQuery::destroy ()\n"));
 	modeless_cleanup ();
 	if (m_wDialog) {
-		gtk_widget_destroy(m_wDialog); // TOPLEVEL
+		abi_gtk_widget_destroy(m_wDialog); // TOPLEVEL
 		m_wDialog = nullptr;
 	}
 }

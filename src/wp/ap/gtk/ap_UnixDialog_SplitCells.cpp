@@ -184,7 +184,7 @@ void AP_UnixDialog_SplitCells::event_Close(void)
 void AP_UnixDialog_SplitCells::destroy(void)
 {
 	finalize();
-	gtk_widget_destroy(m_windowMain); // TOPLEVEL
+	abi_gtk_widget_destroy(m_windowMain); // TOPLEVEL
 	m_windowMain = nullptr;
 }
 void AP_UnixDialog_SplitCells::activate(void)
@@ -215,12 +215,14 @@ GtkWidget * AP_UnixDialog_SplitCells::_constructWindow(void)
 	const XAP_StringSet *pSS = XAP_App::getApp()->getStringSet();
 
 	windowSplitCells = abiDialogNew ( "split cell dialog", TRUE, static_cast<char *>(m_WindowName));
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	gtk_window_set_position(GTK_WINDOW(windowSplitCells), GTK_WIN_POS_MOUSE);
+#endif
 	gtk_window_set_resizable (GTK_WINDOW(windowSplitCells), false);
 	vboxMain = gtk_dialog_get_content_area(GTK_DIALOG(windowSplitCells));
 	XAP_gtk_widget_set_margin(vboxMain, 10);
 	_constructWindowContents();
-	gtk_box_pack_start (GTK_BOX (vboxMain), m_wContents, FALSE, FALSE, 0);
+	abi_gtk_box_append (GTK_BOX (vboxMain), m_wContents, FALSE, FALSE);
 	abiAddButton(GTK_DIALOG(windowSplitCells),
                      pSS->getValue(XAP_STRING_ID_DLG_Close), BUTTON_CLOSE);
 
@@ -257,13 +259,15 @@ GtkWidget * AP_UnixDialog_SplitCells::_constructWindowContents(void)
 	pSS->getValueUTF8(AP_STRING_ID_DLG_SplitCells_Frame,s);
 	frame1 = gtk_frame_new (nullptr);
 	gtk_widget_show (frame1);
-	gtk_container_add (GTK_CONTAINER (wContents), frame1);
+	abi_gtk_box_append (GTK_BOX (wContents), frame1, TRUE, TRUE);
 	XAP_gtk_widget_set_margin(frame1, 3);
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	gtk_frame_set_shadow_type(GTK_FRAME(frame1), GTK_SHADOW_NONE);
+#endif
 
 	grid1 = gtk_grid_new ();
 	gtk_widget_show (grid1);
-	gtk_container_add (GTK_CONTAINER (frame1), grid1);
+	abi_gtk_frame_set_child (frame1, grid1);
 	g_object_set (G_OBJECT (grid1),
 	              "row-spacing", 6,
 	              "column-spacing", 12,

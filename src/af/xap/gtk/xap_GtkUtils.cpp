@@ -24,7 +24,12 @@
 
 void XAP_gtk_window_raise(GtkWidget* w)
 {
+#if GTK_CHECK_VERSION(4, 0, 0)
+  if (GTK_IS_WINDOW(w))
+    gtk_window_present(GTK_WINDOW(w));
+#else
   gdk_window_raise(gtk_widget_get_window(w));
+#endif
 }
 
 void XAP_gtk_widget_set_margin(GtkWidget* w, gint margin)
@@ -37,6 +42,10 @@ void XAP_gtk_widget_set_margin(GtkWidget* w, gint margin)
 
 void XAP_gtk_keyboard_ungrab(GtkWidget* widget)
 {
+#if GTK_CHECK_VERSION(4, 0, 0)
+  (void)widget;
+#else
   GdkSeat *seat = gdk_display_get_default_seat(gtk_widget_get_display(widget));
   gdk_seat_ungrab(seat);
+#endif
 }

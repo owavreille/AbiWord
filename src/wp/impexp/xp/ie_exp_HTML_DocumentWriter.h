@@ -201,7 +201,7 @@ public:
 class ABI_EXPORT IE_Exp_HTML_DefaultWriterFactory : public IE_Exp_HTML_WriterFactory
 {
 public:
-    virtual ~IE_Exp_HTML_DefaultWriterFactory() {}
+    virtual ~IE_Exp_HTML_DefaultWriterFactory();
     IE_Exp_HTML_DefaultWriterFactory(const PD_Document *pDocument,
                                      const XAP_Exp_HTMLOptions &exp_opt);
     virtual IE_Exp_HTML_DocumentWriter *constructDocumentWriter(

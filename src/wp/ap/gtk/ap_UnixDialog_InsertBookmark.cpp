@@ -98,9 +98,9 @@ void AP_UnixDialog_InsertBookmark::event_OK(void)
 {
 	UT_ASSERT(m_windowMain);
 	// get the bookmark name, if any (return cancel if no name given)
-	GtkEntry *entry = GTK_ENTRY(gtk_bin_get_child(GTK_BIN(m_comboBookmark)));
+	GtkWidget *entry = abi_gtk_combo_box_get_child(m_comboBookmark);
 	UT_ASSERT(entry);
-	const gchar *mark = XAP_gtk_entry_get_text(entry);
+	const gchar *mark = abi_gtk_entry_get_text(entry);
 	if(mark && *mark)
 	{
 		xxx_UT_DEBUGMSG(("InsertBookmark: OK pressed, first char 0x%x\n", (UT_uint32)*mark));
@@ -120,9 +120,9 @@ void AP_UnixDialog_InsertBookmark::event_Cancel(void)
 
 void AP_UnixDialog_InsertBookmark::event_Delete(void)
 {
-	GtkEntry *entry = GTK_ENTRY(gtk_bin_get_child(GTK_BIN(m_comboBookmark)));
+	GtkWidget *entry = abi_gtk_combo_box_get_child(m_comboBookmark);
 	UT_ASSERT(entry);
-	const gchar *mark = XAP_gtk_entry_get_text(entry);
+	const gchar *mark = abi_gtk_entry_get_text(entry);
 	if (mark && *mark)
 		setBookmark(mark);
 	setAnswer(AP_Dialog_InsertBookmark::a_DELETE);
@@ -147,10 +147,10 @@ void AP_UnixDialog_InsertBookmark::_setList(void)
 		}
 	}
 	
-	GtkEntry *entry = GTK_ENTRY(gtk_bin_get_child(GTK_BIN(m_comboBookmark)));
+	GtkWidget *entry = abi_gtk_combo_box_get_child(m_comboBookmark);
 	if (getBookmark() && strlen(getBookmark()) > 0)
 	{
-	    XAP_gtk_entry_set_text(entry, getBookmark());
+	    abi_gtk_entry_set_text(entry, getBookmark());
 	}
 	else
 	{
@@ -158,7 +158,7 @@ void AP_UnixDialog_InsertBookmark::_setList(void)
 	    if (suggestion.size()>0)
 		{
 			UT_UTF8String utf8 (suggestion);
-			XAP_gtk_entry_set_text (entry, utf8.utf8_str());
+			abi_gtk_entry_set_text (entry, utf8.utf8_str());
 		}
 	}
 }
@@ -171,11 +171,11 @@ void  AP_UnixDialog_InsertBookmark::_constructWindowContents(GtkWidget * contain
   pSS->getValueUTF8(AP_STRING_ID_DLG_InsertBookmark_Msg,s);
   label1 = gtk_label_new (s.c_str());
   gtk_widget_show (label1);
-  gtk_box_pack_start (GTK_BOX (container), label1, FALSE, FALSE, 0);
+  abi_gtk_box_append (GTK_BOX (container), label1, FALSE, FALSE);
 
   m_comboBookmark = gtk_combo_box_text_new_with_entry();
   gtk_widget_show (m_comboBookmark);
-  gtk_box_pack_start (GTK_BOX (container), m_comboBookmark, FALSE, FALSE, 0);
+  abi_gtk_box_append (GTK_BOX (container), m_comboBookmark, FALSE, FALSE);
 }
 
 GtkWidget*  AP_UnixDialog_InsertBookmark::_constructWindow(void)
@@ -190,7 +190,7 @@ GtkWidget*  AP_UnixDialog_InsertBookmark::_constructWindow(void)
   
   vbox = gtk_box_new (GTK_ORIENTATION_VERTICAL, 6);
   gtk_widget_show (vbox);
-  gtk_container_add (GTK_CONTAINER (gtk_dialog_get_content_area(GTK_DIALOG (m_windowMain))), vbox);
+  abi_gtk_box_append (GTK_BOX (gtk_dialog_get_content_area(GTK_DIALOG (m_windowMain))), vbox, TRUE, TRUE);
   XAP_gtk_widget_set_margin(vbox, 5);
 
   _constructWindowContents ( vbox );

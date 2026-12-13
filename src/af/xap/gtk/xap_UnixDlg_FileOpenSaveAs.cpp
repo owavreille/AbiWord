@@ -124,6 +124,86 @@ static void dialog_response(GtkWidget *widget,
 	s_dialog_response(widget, answer, ptr);
 }
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+static gchar * s_fc_get_uri(GtkFileChooser * fc)
+{
+	GFile * file = gtk_file_chooser_get_file(fc);
+	gchar * uri = file ? g_file_get_uri(file) : nullptr;
+	g_clear_object(&file);
+	return uri;
+}
+
+static gchar * s_fc_get_filename(GtkFileChooser * fc)
+{
+	GFile * file = gtk_file_chooser_get_file(fc);
+	gchar * path = file ? g_file_get_path(file) : nullptr;
+	g_clear_object(&file);
+	return path;
+}
+
+static void s_fc_set_uri(GtkFileChooser * fc, const char * uri)
+{
+	if (!uri)
+		return;
+	GFile * file = g_file_new_for_uri(uri);
+	if (file) {
+		gtk_file_chooser_set_file(fc, file, nullptr);
+		g_object_unref(file);
+	}
+}
+
+static void s_fc_set_current_folder_uri(GtkFileChooser * fc, const char * uri)
+{
+	if (!uri)
+		return;
+	GFile * file = g_file_new_for_uri(uri);
+	if (file) {
+		gtk_file_chooser_set_current_folder(fc, file, nullptr);
+		g_object_unref(file);
+	}
+}
+
+static gboolean s_close_request_cb(GtkWindow * /*win*/, gpointer data)
+{
+	XAP_UnixDialog_FileOpenSaveAs *dlg = static_cast<XAP_UnixDialog_FileOpenSaveAs *>(data);
+	dlg->onDeleteCancel();
+	return FALSE;
+}
+
+static gboolean fsel_key_pressed_cb(GtkEventControllerKey * ctrl,
+                                    guint keyval,
+                                    guint /*keycode*/,
+                                    GdkModifierType /*state*/,
+                                    XAP_Dialog_FileOpenSaveAs::tAnswer * answer)
+{
+	if (keyval == GDK_KEY_Escape) {
+		GtkWidget * widget = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(ctrl));
+		s_dialog_response(widget, GTK_RESPONSE_CANCEL, answer);
+		return TRUE;
+	}
+	return FALSE;
+}
+#else
+static gchar * s_fc_get_uri(GtkFileChooser * fc)
+{
+	return gtk_file_chooser_get_uri(fc);
+}
+
+static gchar * s_fc_get_filename(GtkFileChooser * fc)
+{
+	return gtk_file_chooser_get_filename(fc);
+}
+
+static void s_fc_set_uri(GtkFileChooser * fc, const char * uri)
+{
+	gtk_file_chooser_set_uri(fc, uri);
+}
+
+static void s_fc_set_current_folder_uri(GtkFileChooser * fc, const char * uri)
+{
+	gtk_file_chooser_set_current_folder_uri(fc, uri);
+}
+
 static void s_delete_clicked(GtkWidget 	* /*widget*/, 
 							 GdkEvent 	* /*event*/, 
 							 gpointer 	 data)
@@ -143,6 +223,7 @@ static gint s_preview_draw(GtkWidget * /* widget */,
 	}
 	return FALSE;
 }
+#endif
 
 static void s_filetypechanged(GtkWidget * w, gpointer p)
 {
@@ -153,6 +234,7 @@ static void s_filetypechanged(GtkWidget * w, gpointer p)
 	}
 }
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
 static gint
 fsel_key_event (GtkWidget * widget, GdkEventKey * event, XAP_Dialog_FileOpenSaveAs::tAnswer * answer)
 {
@@ -185,6 +267,7 @@ static void file_selection_changed  (GtkTreeSelection  * /*selection*/,
   UT_ASSERT(dlg);
   dlg->previewPicture();
 }
+#endif
 
 bool XAP_UnixDialog_FileOpenSaveAs::_run_main_loop(XAP_Frame * pFrame,
 													 GtkWidget * filetypes_pulldown)
@@ -218,13 +301,13 @@ bool XAP_UnixDialog_FileOpenSaveAs::_run_main_loop(XAP_Frame * pFrame,
 	{
 		while (1)
 		{
-			auto answer = gtk_dialog_run(GTK_DIALOG(m_FC));
+			auto answer = abi_gtk_dialog_run(GTK_DIALOG(m_FC));
 			switch (answer) {
 			case GTK_RESPONSE_CANCEL: 	// The easy way out
 				return false;
 				break;
 			case GTK_RESPONSE_ACCEPT: {
-				char *uri = gtk_file_chooser_get_uri(m_FC);
+				char *uri = s_fc_get_uri(m_FC);
 				if (uri) {
 					m_finalPathnameCandidate = uri;
 					g_free(uri);
@@ -238,13 +321,13 @@ bool XAP_UnixDialog_FileOpenSaveAs::_run_main_loop(XAP_Frame * pFrame,
 	} else {
 		while(1)
 		{
-			auto answer = gtk_dialog_run(GTK_DIALOG(m_FC));
+			auto answer = abi_gtk_dialog_run(GTK_DIALOG(m_FC));
 			if (answer == GTK_RESPONSE_CANCEL)			// The easy way out
 				return false;
 	
 			// Give us a filename we can mangle
 
-			const char* uri = gtk_file_chooser_get_uri(m_FC);
+			const char* uri = s_fc_get_uri(m_FC);
 			if (!uri) {
 				dialogFilename.clear();
 				continue;
@@ -418,7 +501,7 @@ void XAP_UnixDialog_FileOpenSaveAs::fileTypeChanged(GtkWidget * w)
 		return;
 	}
 
-	gchar * filename = gtk_file_chooser_get_filename(m_FC);
+	gchar * filename = s_fc_get_filename(m_FC);
 	UT_String sFileName = filename;
 	FREEP(filename);
 
@@ -467,9 +550,11 @@ void XAP_UnixDialog_FileOpenSaveAs::fileTypeChanged(GtkWidget * w)
 
 void XAP_UnixDialog_FileOpenSaveAs::onDeleteCancel() 
 {
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	if (m_FC != nullptr && gtk_widget_has_grab(GTK_WIDGET (m_FC))) {
 		gtk_grab_remove (GTK_WIDGET (m_FC));
 	}
+#endif
 	m_FC = nullptr;
 	m_answer = a_CANCEL;
 }
@@ -577,9 +662,9 @@ void XAP_UnixDialog_FileOpenSaveAs::runModal(XAP_Frame * pFrame)
 	XAP_UnixFrameImpl * pUnixFrameImpl = static_cast<XAP_UnixFrameImpl *>(pFrame->getFrameImpl());
 	GtkWidget * parent = pUnixFrameImpl->getTopLevelWindow();
 
-	if(parent && (gtk_widget_is_toplevel(parent) != TRUE))
+	if (parent && !GTK_IS_WINDOW(parent))
 	{
-        parent = gtk_widget_get_toplevel (parent);
+        parent = abi_gtk_widget_get_toplevel(parent);
 	}
 
 	std::string cancel, validate;
@@ -598,7 +683,9 @@ void XAP_UnixDialog_FileOpenSaveAs::runModal(XAP_Frame * pFrame)
 									 (gchar*)nullptr)
 		);
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	gtk_file_chooser_set_local_only(m_FC, FALSE);
+#endif
 
 	abiSetupModalDialog(GTK_DIALOG(m_FC), pFrame, this, GTK_RESPONSE_ACCEPT);
 	GtkWidget * filetypes_pulldown = nullptr;
@@ -611,6 +698,7 @@ void XAP_UnixDialog_FileOpenSaveAs::runModal(XAP_Frame * pFrame)
 	  we can read the type we need to return.
 	*/
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	if (m_id == XAP_DIALOG_ID_INSERT_PICTURE)
 	{
 		GtkWidget * preview = gtk_drawing_area_new();
@@ -621,7 +709,7 @@ void XAP_UnixDialog_FileOpenSaveAs::runModal(XAP_Frame * pFrame)
 		// place the preview area inside a container to get a nice border
 		GtkWidget * preview_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
 		XAP_gtk_widget_set_margin(preview_hbox, 4);
-		gtk_box_pack_start(GTK_BOX(preview_hbox), preview, TRUE, TRUE, 0);
+		abi_gtk_box_append(GTK_BOX(preview_hbox), preview, TRUE, TRUE);
 		
 		// attach the preview area to the dialog
 		gtk_file_chooser_set_preview_widget (m_FC, preview_hbox);
@@ -633,6 +721,7 @@ void XAP_UnixDialog_FileOpenSaveAs::runModal(XAP_Frame * pFrame)
 		g_signal_connect (preview, "draw",
 								G_CALLBACK (s_preview_draw), static_cast<gpointer>(this));
 	}
+#endif
 
 	// hbox for our pulldown menu (GTK does its pulldown this way */
 	GtkWidget * pulldown_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 15);
@@ -644,12 +733,12 @@ void XAP_UnixDialog_FileOpenSaveAs::runModal(XAP_Frame * pFrame)
 						 "xalign", 1.0,	 "yalign", 0.5,
 						 "justify", GTK_JUSTIFY_RIGHT, nullptr);
 
-	gtk_box_pack_start(GTK_BOX(pulldown_hbox), filetypes_label, TRUE, TRUE, 0);
+	abi_gtk_box_append(GTK_BOX(pulldown_hbox), filetypes_label, TRUE, TRUE);
 
 	// pulldown menu
 	filetypes_pulldown = gtk_combo_box_new();
 	gtk_widget_show(filetypes_pulldown);
-	gtk_box_pack_end(GTK_BOX(pulldown_hbox), filetypes_pulldown, TRUE, TRUE, 0);
+	abi_gtk_box_append(GTK_BOX(pulldown_hbox), filetypes_pulldown, TRUE, TRUE);
     gtk_label_set_mnemonic_widget(GTK_LABEL(filetypes_label), filetypes_pulldown);
 	//
 	// add the filters to the dropdown list
@@ -704,6 +793,14 @@ void XAP_UnixDialog_FileOpenSaveAs::runModal(XAP_Frame * pFrame)
 		gtk_combo_box_set_active(combo, 0);
 	}
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	abi_gtk_box_append(GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(m_FC))), pulldown_hbox, FALSE, FALSE);
+
+	g_signal_connect(G_OBJECT(m_FC), "close-request", G_CALLBACK(s_close_request_cb), this);
+	GtkEventController * keyCtrl = gtk_event_controller_key_new();
+	g_signal_connect(keyCtrl, "key-pressed", G_CALLBACK(fsel_key_pressed_cb), &m_answer);
+	gtk_widget_add_controller(GTK_WIDGET(m_FC), keyCtrl);
+#else
 	gtk_file_chooser_set_extra_widget (GTK_FILE_CHOOSER(m_FC), pulldown_hbox);
 
 	// connect the signals for OK and CANCEL and the requisite clean-close signals
@@ -715,14 +812,16 @@ void XAP_UnixDialog_FileOpenSaveAs::runModal(XAP_Frame * pFrame)
 	g_signal_connect(G_OBJECT(m_FC),
 			    "key_press_event",
 			    G_CALLBACK(fsel_key_event), &m_answer);
+#endif
 
 	g_signal_connect (G_OBJECT (m_FC),
 				"response",
 				G_CALLBACK(dialog_response), &m_answer);
-	
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	g_signal_connect (G_OBJECT (m_FC),
 				"file-activated",
 				G_CALLBACK(s_file_activated), &m_answer);	
+#endif
 
 	g_signal_connect(G_OBJECT(filetypes_pulldown), "changed",
 					 G_CALLBACK(s_filetypechanged),	
@@ -744,7 +843,7 @@ void XAP_UnixDialog_FileOpenSaveAs::runModal(XAP_Frame * pFrame)
 			// the dialog there (but without a filename).
 
 			szPersistDirectory = UT_go_dirname_from_uri(m_persistPathname.c_str(), FALSE);
-			gtk_file_chooser_set_current_folder_uri(m_FC, szPersistDirectory);
+			s_fc_set_current_folder_uri(m_FC, szPersistDirectory);
 		}
 		else
 		{
@@ -795,14 +894,14 @@ void XAP_UnixDialog_FileOpenSaveAs::runModal(XAP_Frame * pFrame)
 				}
 			}
 			if (UT_go_path_is_uri(m_initialPathname.c_str()) || UT_go_path_is_path(m_initialPathname.c_str())) {
-				gtk_file_chooser_set_uri(m_FC, m_initialPathname.c_str());
+				s_fc_set_uri(m_FC, m_initialPathname.c_str());
 			}
 		}
 		else
 		{
 			if (UT_go_path_is_uri(m_initialPathname.c_str()) || UT_go_path_is_path(m_initialPathname.c_str())) {
 				szPersistDirectory = UT_go_dirname_from_uri(m_initialPathname.c_str(), FALSE);
-				gtk_file_chooser_set_current_folder_uri(m_FC, szPersistDirectory);
+				s_fc_set_current_folder_uri(m_FC, szPersistDirectory);
 			}
 			else
 			{
@@ -819,7 +918,9 @@ void XAP_UnixDialog_FileOpenSaveAs::runModal(XAP_Frame * pFrame)
 	xxx_UT_DEBUGMSG(("After center IS WIDGET WINDOW %d \n",(GTK_IS_WINDOW(parent))));
 
 	gtk_widget_show(GTK_WIDGET(m_FC));
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	gtk_grab_add(GTK_WIDGET(m_FC));
+#endif
 
 	bool bResult = _run_main_loop(pFrame, filetypes_pulldown);
 
@@ -836,8 +937,10 @@ void XAP_UnixDialog_FileOpenSaveAs::runModal(XAP_Frame * pFrame)
 	}
 
 	if (m_FC != nullptr) {
+#if !GTK_CHECK_VERSION(4, 0, 0)
 		gtk_grab_remove (GTK_WIDGET(m_FC));
-		gtk_widget_destroy(GTK_WIDGET(m_FC)); // TOPLEVEL
+#endif
+		abi_gtk_widget_destroy(GTK_WIDGET(m_FC)); // TOPLEVEL
 		m_FC = nullptr;
 		FREEP(szPersistDirectory);
 	}
@@ -857,9 +960,7 @@ gint XAP_UnixDialog_FileOpenSaveAs::previewPicture (void)
 	/* do not try to scale an image to a 1x1 pibuf, this might happen when
 	   the widget size has notbeen allocated or if there is no room for it,
 	   that might freeze gdk_pixbuf */
-	GtkAllocation allocation;
-	gtk_widget_get_allocation (m_preview, &allocation);
-	if (allocation.width <= 1)
+	if (abi_gtk_widget_get_width(m_preview) <= 1)
 		return 0;
 	
 	// attach and clear the area immediately
@@ -867,7 +968,7 @@ gint XAP_UnixDialog_FileOpenSaveAs::previewPicture (void)
 	GR_CairoGraphics* pGr =
 		(GR_CairoGraphics*) XAP_App::getApp()->newGraphics(ai);
 
-	const gchar * file_name = gtk_file_chooser_get_uri (m_FC);
+	const gchar * file_name = s_fc_get_uri (m_FC);
 	
 	GR_Font * fnt = pGr->findFont("Times New Roman",
 								  "normal", "", "normal",
@@ -891,7 +992,7 @@ gint XAP_UnixDialog_FileOpenSaveAs::previewPicture (void)
 	{
 	GR_Painter painter(pGr);
 	GtkAllocation alloc;
-	gtk_widget_get_allocation(m_preview, &alloc);
+	abi_gtk_widget_get_allocation(m_preview, &alloc);
 	painter.clearArea(0, 0, pGr->tlu(alloc.width), pGr->tlu(alloc.height));
 
 	if (!file_name)

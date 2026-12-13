@@ -135,6 +135,18 @@ AP_UnixDialog_RDFEditor__onDialogResponse ( GtkDialog * /*dialog*/,
 /*!
 * Event dispatcher for window.
 */
+#if GTK_CHECK_VERSION(4, 0, 0)
+static gboolean
+AP_UnixDialog_RDFEditor__onCloseRequest ( GtkWindow * /*window*/, gpointer data )
+{
+	AP_UnixDialog_RDFEditor *dlg = static_cast <AP_UnixDialog_RDFEditor *>(data);
+	if (dlg->getWindow ())
+    {
+		dlg->destroy ();
+	}
+	return TRUE;
+}
+#else
 gboolean
 AP_UnixDialog_RDFEditor__onDeleteWindow ( GtkWidget * /*widget*/,
                                           GdkEvent  * /*event*/,
@@ -147,6 +159,7 @@ AP_UnixDialog_RDFEditor__onDeleteWindow ( GtkWidget * /*widget*/,
 	}
 	return TRUE;
 }
+#endif
 
 gboolean
 AP_UnixDialog_RDFEditor__onCursorChanged ( GtkTreeView*,
@@ -586,7 +599,11 @@ AP_UnixDialog_RDFEditor::_constructWindow (XAP_Frame * /*pFrame*/)
         UT_DEBUGMSG(("AP_UnixDialog_RDFEditor, no restriction HIDING! w:%p\n", m_restrictxmlidhidew ));
         if( GtkWidget* w = GTK_WIDGET(gtk_builder_get_object(builder, "topvbox")))
         {
+#if GTK_CHECK_VERSION(4, 0, 0)
+            gtk_box_remove( GTK_BOX(w), m_restrictxmlidhidew );
+#else
             gtk_container_remove( GTK_CONTAINER(w),  m_restrictxmlidhidew );
+#endif
         }
 //        gtk_widget_hide( m_restrictxmlidhidew );
 //        gtk_widget_hide( GTK_WIDGET(m_selectedxmlid) );
@@ -641,7 +658,11 @@ AP_UnixDialog_RDFEditor::_constructWindow (XAP_Frame * /*pFrame*/)
                                  G_CALLBACK(s_OnXMLIDChanged),
                                  (gpointer) this);
             }
+#if GTK_CHECK_VERSION(4, 0, 0)
+            else gtk_box_remove(GTK_BOX(gtk_builder_get_object(builder, "topvbox")), m_restrictxmlidhidew);
+#else
             else gtk_container_remove(GTK_CONTAINER(gtk_builder_get_object(builder, "topvbox")),  m_restrictxmlidhidew);
+#endif
         }
     }
     
@@ -663,8 +684,13 @@ AP_UnixDialog_RDFEditor::_constructWindow (XAP_Frame * /*pFrame*/)
 					  G_CALLBACK (AP_UnixDialog_RDFEditor__onActionExportRDFXML), static_cast <gpointer>(this));
     g_signal_connect (GTK_DIALOG (m_wDialog), "response",
 					  G_CALLBACK (AP_UnixDialog_RDFEditor__onDialogResponse), static_cast <gpointer>(this));
+#if GTK_CHECK_VERSION(4, 0, 0)
+	g_signal_connect (m_wDialog, "close-request",
+					  G_CALLBACK (AP_UnixDialog_RDFEditor__onCloseRequest), static_cast <gpointer>(this));
+#else
 	g_signal_connect (m_wDialog, "delete-event",
 					  G_CALLBACK (AP_UnixDialog_RDFEditor__onDeleteWindow), static_cast <gpointer>(this));
+#endif
 	g_signal_connect (m_resultsView, "cursor-changed",
 					  G_CALLBACK (AP_UnixDialog_RDFEditor__onCursorChanged), static_cast <gpointer>(this));
 
@@ -697,7 +723,7 @@ AP_UnixDialog_RDFEditor::runModeless (XAP_Frame * pFrame)
 
 	abiSetupModelessDialog (GTK_DIALOG (m_wDialog), pFrame, this, GTK_RESPONSE_CLOSE);
 	showAllRDF();
-	gtk_widget_show_all (m_wDialog);
+	abi_gtk_widget_show_all (m_wDialog);
 	gtk_window_present (GTK_WINDOW (m_wDialog));
 }
 
@@ -724,7 +750,7 @@ AP_UnixDialog_RDFEditor::destroy ()
 	UT_DEBUGMSG (("MIQ: AP_UnixDialog_RDFEditor::destroy ()\n"));
 	modeless_cleanup ();
 	if (m_wDialog) {
-		gtk_widget_destroy(m_wDialog); // TOPLEVEL
+		abi_gtk_widget_destroy(m_wDialog); // TOPLEVEL
 		m_wDialog = nullptr;
 	}
 }

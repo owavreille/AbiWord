@@ -27,6 +27,7 @@
 #include "ut_string_class.h"
 #include "xap_UnixWidget.h"
 #include "xap_GtkUtils.h"
+#include "xap_Gtk4Compat.h"
 
 XAP_UnixWidget::XAP_UnixWidget(GtkWidget * w)
 	: XAP_Widget()
@@ -66,8 +67,8 @@ bool XAP_UnixWidget::getVisible(void)
 /** set the widget int value */
 void XAP_UnixWidget::setValueInt(int val)
 {
-	if (GTK_IS_TOGGLE_BUTTON(m_widget)) {
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_widget), (val?TRUE:FALSE));
+	if (abi_gtk_is_toggle(m_widget)) {
+		abi_gtk_toggle_set_active(m_widget, (val?TRUE:FALSE));
 	}
 	else if (GTK_IS_LABEL(m_widget)) {
 		std::string str = UT_std_string_sprintf("%d",val);
@@ -85,8 +86,8 @@ void XAP_UnixWidget::setValueInt(int val)
 /** get the widget int value */
 int XAP_UnixWidget::getValueInt(void)
 {
-	if (GTK_IS_TOGGLE_BUTTON(m_widget)) {
-		return gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(m_widget));
+	if (abi_gtk_is_toggle(m_widget)) {
+		return abi_gtk_toggle_get_active(m_widget);
 	}
 	else if (GTK_IS_ENTRY(m_widget)) {
 		return atoi(XAP_gtk_entry_get_text(GTK_ENTRY(m_widget)));

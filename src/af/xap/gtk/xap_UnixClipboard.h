@@ -67,8 +67,10 @@ public:
 
 	bool canPaste(T_AllowGet tFrom) const;
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	GtkTargetEntry * getTargets () const { return m_Targets ; }
 	UT_uint32 getNumTargets () const { return m_nTargets; }
+#endif
 
 protected:
 
@@ -77,7 +79,12 @@ protected:
 
  private:
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	GdkClipboard * gdkClipboardForTarget(XAP_UnixClipboard::T_AllowGet get) const;
+	void _publishToClipboard(GdkClipboard * clip, XAP_FakeClipboard & fakeClip);
+#else
 	GtkClipboard * gtkClipboardForTarget(XAP_UnixClipboard::T_AllowGet get) const;
+#endif
 
 	bool				_getDataFromServer(T_AllowGet tFrom, const char** formatList,
 							   void ** ppData, UT_uint32 * pLen,
@@ -86,6 +93,7 @@ protected:
 								  void ** ppData, UT_uint32 * pLen,
 								  const char **pszFormatFound);
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	static inline void s_primary_get_func(GtkClipboard *clipboard,
 				       GtkSelectionData *selection_data,
 				       guint info,
@@ -133,9 +141,12 @@ protected:
 	void common_get_func(GtkClipboard *clipboard,
 			     GtkSelectionData *selection_data,
 			     guint info, T_AllowGet which);
+#endif
 
 	std::vector<const char*>  m_vecFormat_AP_Name;
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	std::vector<GdkAtom>  m_vecFormat_GdkAtom;
+#endif
 
 	UT_ByteBuf m_databuf; // for gets only
 
@@ -143,9 +154,14 @@ protected:
 	XAP_FakeClipboard	m_fakeClipboard;		// internal clipboard to short-circut the XServer.
 
 	XAP_FakeClipboard       m_fakePrimaryClipboard;
+#if GTK_CHECK_VERSION(4, 0, 0)
+	GdkClipboard * m_clip;
+	GdkClipboard * m_primary;
+#else
 	GtkTargetEntry * m_Targets ;
 	UT_uint32 m_nTargets;
 
 	GtkClipboard * m_clip;
 	GtkClipboard * m_primary;
+#endif
 };

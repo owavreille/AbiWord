@@ -27,30 +27,40 @@
 #include "fv_View.h"
 #include "ap_Ruler.h"
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
 static void
 ruler_style_context_changed (GtkWidget* /*w*/,
                              AP_UnixRuler* ruler)
 {
     ruler->_ruler_style_context_changed();
 }
+#endif
 
 AP_UnixRuler::AP_UnixRuler(XAP_Frame* pFrame)
     : m_wRuler(nullptr)
     , m_iBackgroundRedrawID(0)
 {
+#if !GTK_CHECK_VERSION(4, 0, 0)
     // change ruler color on theme change
     GtkWidget* toplevel = static_cast<XAP_UnixFrameImpl*>(pFrame->getFrameImpl())->getTopLevelWindow();
     m_iBackgroundRedrawID = g_signal_connect_after(
         G_OBJECT(toplevel), "style-updated", G_CALLBACK(ruler_style_context_changed),
         static_cast<gpointer>(this));
+#else
+    (void)pFrame;
+#endif
 }
 
 void AP_UnixRuler::_aboutToDestroy(XAP_Frame* pFrame)
 {
+#if !GTK_CHECK_VERSION(4, 0, 0)
     GtkWidget* toplevel = static_cast<XAP_UnixFrameImpl*>(pFrame->getFrameImpl())->getTopLevelWindow();
     if (toplevel && g_signal_handler_is_connected(G_OBJECT(toplevel), m_iBackgroundRedrawID)) {
         g_signal_handler_disconnect(G_OBJECT(toplevel), m_iBackgroundRedrawID);
     }
+#else
+    (void)pFrame;
+#endif
 }
 
 void AP_UnixRuler::_ruler_style_context_changed()
@@ -72,18 +82,36 @@ GtkWidget* AP_UnixRuler::_createWidget(gint w, gint h)
     gtk_widget_show(m_wRuler);
     gtk_widget_set_size_request(m_wRuler, w, h);
 
+    g_signal_connect_swapped(G_OBJECT(m_wRuler), "realize",
+                             G_CALLBACK(_fe::realize), this);
+
+    g_signal_connect_swapped(G_OBJECT(m_wRuler), "unrealize",
+                             G_CALLBACK(_fe::unrealize), this);
+
+#if GTK_CHECK_VERSION(4, 0, 0)
+    gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(m_wRuler),
+                                   _fe::draw_func,
+                                   static_cast<XAP_UnixCustomWidget *>(this),
+                                   nullptr);
+    g_signal_connect(G_OBJECT(m_wRuler), "resize",
+                     G_CALLBACK(_fe::resize_cb), this);
+
+    GtkGesture * clickGesture = gtk_gesture_click_new();
+    gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(clickGesture), 0);
+    g_signal_connect(clickGesture, "pressed", G_CALLBACK(_fe::gesture_pressed), this);
+    g_signal_connect(clickGesture, "released", G_CALLBACK(_fe::gesture_released), this);
+    gtk_widget_add_controller(m_wRuler, GTK_EVENT_CONTROLLER(clickGesture));
+
+    GtkEventController * motionCtrl = gtk_event_controller_motion_new();
+    g_signal_connect(motionCtrl, "motion", G_CALLBACK(_fe::motion_cb), this);
+    gtk_widget_add_controller(m_wRuler, motionCtrl);
+#else
     gtk_widget_set_events(GTK_WIDGET(m_wRuler), (GDK_EXPOSURE_MASK |
                                                  GDK_BUTTON_PRESS_MASK |
                                                  GDK_POINTER_MOTION_MASK |
                                                  GDK_BUTTON_RELEASE_MASK |
                                                  GDK_KEY_PRESS_MASK |
                                                  GDK_KEY_RELEASE_MASK));
-
-    g_signal_connect_swapped(G_OBJECT(m_wRuler), "realize",
-                             G_CALLBACK(_fe::realize), this);
-
-    g_signal_connect_swapped(G_OBJECT(m_wRuler), "unrealize",
-                             G_CALLBACK(_fe::unrealize), this);
 
     g_signal_connect_swapped(G_OBJECT(m_wRuler), "draw",
                              G_CALLBACK(XAP_UnixCustomWidget::_fe::draw),
@@ -100,6 +128,7 @@ GtkWidget* AP_UnixRuler::_createWidget(gint w, gint h)
 
     g_signal_connect(G_OBJECT(m_wRuler), "configure_event",
                      G_CALLBACK(_fe::configure_event), nullptr);
+#endif
 
     return m_wRuler;
 }
@@ -118,7 +147,20 @@ void AP_UnixRuler::_setView(AV_View* pView, GR_UnixCairoGraphics* pG)
 
 void AP_UnixRuler::getWidgetPosition(gint& x, gint& y) const
 {
+#if GTK_CHECK_VERSION(4, 0, 0)
+    GtkWidget * parent = m_wRuler ? gtk_widget_get_parent(m_wRuler) : nullptr;
+    graphene_point_t pt = GRAPHENE_POINT_INIT_ZERO;
+    graphene_point_t origin = GRAPHENE_POINT_INIT(0.0f, 0.0f);
+    if (parent && gtk_widget_compute_point(m_wRuler, parent, &origin, &pt)) {
+        x = static_cast<gint>(pt.x);
+        y = static_cast<gint>(pt.y);
+    } else {
+        x = 0;
+        y = 0;
+    }
+#else
     gdk_window_get_position(gtk_widget_get_window(m_wRuler), &x, &y);
+#endif
 }
 
 void AP_UnixRuler::_fe::realize(AP_UnixRuler* self)
@@ -136,6 +178,103 @@ void AP_UnixRuler::_fe::unrealize(AP_UnixRuler* self)
     self->_deleteGraphics();
 }
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+static EV_EditModifierState s_ruler_gtk4_mods(GdkModifierType ev_state)
+{
+    EV_EditModifierState ems = 0;
+    if (ev_state & GDK_SHIFT_MASK)
+        ems |= EV_EMS_SHIFT;
+    if (ev_state & GDK_CONTROL_MASK)
+        ems |= EV_EMS_CONTROL;
+    if (ev_state & GDK_ALT_MASK)
+        ems |= EV_EMS_ALT;
+    return ems;
+}
+
+static EV_EditMouseButton s_ruler_gtk4_button(guint ev_button)
+{
+    if (ev_button == 1) return EV_EMB_BUTTON1;
+    if (ev_button == 2) return EV_EMB_BUTTON2;
+    if (ev_button == 3) return EV_EMB_BUTTON3;
+    return 0;
+}
+
+void AP_UnixRuler::_fe::draw_func(GtkDrawingArea * /*area*/, cairo_t * cr, int /*width*/, int /*height*/, gpointer user_data)
+{
+    auto * self = static_cast<XAP_UnixCustomWidget *>(user_data);
+    if (self)
+        XAP_UnixCustomWidget::_fe::draw(self, cr);
+}
+
+void AP_UnixRuler::_fe::resize_cb(GtkDrawingArea * area, int width, int height, gpointer /*user_data*/)
+{
+    AP_UnixRuler* pRuler = static_cast<AP_UnixRuler*>(g_object_get_data(G_OBJECT(area), "user_data"));
+    AP_Ruler* ruler = dynamic_cast<AP_Ruler*>(pRuler);
+    if (!ruler)
+        return;
+    ruler->setHeight(height);
+    ruler->setWidth(width);
+}
+
+void AP_UnixRuler::_fe::gesture_pressed(GtkGestureClick * gesture, gint /*n_press*/, gdouble ev_x, gdouble ev_y, gpointer /*user_data*/)
+{
+    GtkWidget * w = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(gesture));
+    AP_UnixRuler* pRuler = static_cast<AP_UnixRuler *>(g_object_get_data(G_OBJECT(w), "user_data"));
+    AP_Ruler* ruler = dynamic_cast<AP_Ruler*>(pRuler);
+    UT_ASSERT(ruler);
+
+    FV_View* pView = static_cast<FV_View *>(ruler->getFrame()->getCurrentView());
+    if (!pView || pView->getPoint() == 0 || !ruler->getGraphics())
+        return;
+
+    GdkModifierType ev_state = gtk_event_controller_get_current_event_state(GTK_EVENT_CONTROLLER(gesture));
+    guint ev_button = gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(gesture));
+    auto pG = ruler->getGraphics();
+    ruler->mousePress(s_ruler_gtk4_mods(ev_state), s_ruler_gtk4_button(ev_button),
+                      pG->tlu(static_cast<UT_uint32>(ev_x)),
+                      pG->tlu(static_cast<UT_uint32>(ev_y)));
+}
+
+void AP_UnixRuler::_fe::gesture_released(GtkGestureClick * gesture, gint /*n_press*/, gdouble ev_x, gdouble ev_y, gpointer /*user_data*/)
+{
+    GtkWidget * w = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(gesture));
+    AP_UnixRuler* pRuler = static_cast<AP_UnixRuler *>(g_object_get_data(G_OBJECT(w), "user_data"));
+    AP_Ruler* ruler = dynamic_cast<AP_Ruler*>(pRuler);
+    UT_ASSERT(ruler);
+
+    FV_View* pView = static_cast<FV_View *>(ruler->getFrame()->getCurrentView());
+    if (!pView || pView->getPoint() == 0 || !ruler->getGraphics())
+        return;
+
+    GdkModifierType ev_state = gtk_event_controller_get_current_event_state(GTK_EVENT_CONTROLLER(gesture));
+    guint ev_button = gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(gesture));
+    auto pG = ruler->getGraphics();
+    ruler->mouseRelease(s_ruler_gtk4_mods(ev_state), s_ruler_gtk4_button(ev_button),
+                        pG->tlu(static_cast<UT_uint32>(ev_x)),
+                        pG->tlu(static_cast<UT_uint32>(ev_y)));
+}
+
+void AP_UnixRuler::_fe::motion_cb(GtkEventControllerMotion * ctrl, gdouble ev_x, gdouble ev_y, gpointer /*user_data*/)
+{
+    GtkWidget * w = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(ctrl));
+    AP_UnixRuler* pRuler = static_cast<AP_UnixRuler *>(g_object_get_data(G_OBJECT(w), "user_data"));
+    AP_Ruler* ruler = dynamic_cast<AP_Ruler*>(pRuler);
+    UT_ASSERT(ruler);
+
+    XAP_Frame* pFrame = XAP_App::getApp()->getLastFocussedFrame();
+    if (!pFrame)
+        return;
+    AV_View * pView = pFrame->getCurrentView();
+    if (!pView || pView->getPoint() == 0 || !ruler->getGraphics())
+        return;
+
+    GdkModifierType ev_state = gtk_event_controller_get_current_event_state(GTK_EVENT_CONTROLLER(ctrl));
+    UT_uint32 x = ruler->getGraphics()->tlu(static_cast<UT_uint32>(ev_x));
+    UT_uint32 y = ruler->getGraphics()->tlu(static_cast<UT_uint32>(ev_y));
+    ruler->mouseMotion(s_ruler_gtk4_mods(ev_state), x, y);
+    pRuler->_finishMotionEvent(x, y);
+}
+#else
 gint AP_UnixRuler::_fe::button_press_event(GtkWidget* w, GdkEventButton* e)
 {
     // a static function
@@ -310,6 +449,7 @@ gint AP_UnixRuler::_fe::delete_event(GtkWidget * /* w */, GdkEvent * /*event*/, 
 {
     return 1;
 }
+#endif /* GTK_CHECK_VERSION(4, 0, 0) */
 
 void AP_UnixRuler::_fe::destroy(GtkWidget * /*widget*/, gpointer /*data*/)
 {

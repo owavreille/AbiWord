@@ -25,8 +25,10 @@
 #include "xap_UnixFrameImpl.h"
 #include "xap_UnixApp.h"
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
 static const GtkTargetEntry targets[] = {
   { (gchar*)"text/uri-list",0,0}};
+#endif
 
 
 FV_UnixFrameEdit::FV_UnixFrameEdit (FV_View * pView)
@@ -88,12 +90,16 @@ void FV_UnixFrameEdit::mouseDrag(UT_sint32 x, UT_sint32 y)
 	     // Now write the contents of the buffer to a temp file.
 	     //
 	     FILE * fd = fopen(sTmpF.utf8_str(),"w");
-	     fwrite(pBuf->getPointer(0),sizeof(UT_Byte),pBuf->getLength(),fd);
-	     fclose(fd);
+	     if (fd)
+	     {
+	         fwrite(pBuf->getPointer(0),sizeof(UT_Byte),pBuf->getLength(),fd);
+	         fclose(fd);
+	     }
 
        //
        // OK set up the gtk drag and drop code to andle this
        //
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	     XAP_Frame * pFrame = static_cast<XAP_Frame*>(getView()->getParentData());
 	     XAP_UnixFrameImpl * pFrameImpl =static_cast<XAP_UnixFrameImpl *>( pFrame->getFrameImpl());
 	     GtkWidget * pWindow = pFrameImpl->getTopLevelWindow();
@@ -104,6 +110,7 @@ void FV_UnixFrameEdit::mouseDrag(UT_sint32 x, UT_sint32 y)
 
 	     gdk_drag_status(context, GDK_ACTION_COPY, 0);
 	     gtk_target_list_unref(target_list);
+#endif
 	     *pszTmpName = g_strdup(sTmpF.utf8_str());  
 	     UT_DEBUGMSG(("Created Tmp File %s XApp %s \n",sTmpF.utf8_str(),*pXApp->getTmpFile()));
 

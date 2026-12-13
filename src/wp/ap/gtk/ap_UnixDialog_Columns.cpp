@@ -123,7 +123,11 @@ bool label_button_with_abi_pixmap( GtkWidget * button, const char * szIconName, 
 		return false;
 	gtk_widget_show(wpixmap);
 	xxx_UT_DEBUGMSG(("SEVIOR: Adding pixmap to button now \n"));
+#if GTK_CHECK_VERSION(4, 0, 0)
+	gtk_button_set_child (GTK_BUTTON (button), wpixmap);
+#else
 	gtk_container_add (GTK_CONTAINER (button), wpixmap);
+#endif
 	return true;
 }
 
@@ -259,7 +263,9 @@ void AP_UnixDialog_Columns::runModal(XAP_Frame * pFrame)
 	if (GTK_IS_WINDOW(parentWindow) != TRUE)
 		parentWindow = gtk_widget_get_parent(parentWindow);
 	gtk_window_set_transient_for(GTK_WINDOW(mainWindow), GTK_WINDOW(parentWindow));
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	gtk_window_set_position(GTK_WINDOW(mainWindow), GTK_WIN_POS_CENTER_ON_PARENT);    
+#endif
 
 	// ***show*** before creating gc's
 	gtk_widget_show ( mainWindow ) ;
@@ -295,7 +301,7 @@ void AP_UnixDialog_Columns::runModal(XAP_Frame * pFrame)
 	// let the widget materialize
 
 	GtkAllocation alloc;
-	gtk_widget_get_allocation(m_wpreviewArea, &alloc);
+	abi_gtk_widget_get_allocation(m_wpreviewArea, &alloc);
 	_createPreviewFromGC(m_pPreviewWidget,
 						 (UT_uint32) alloc.width,
 						 (UT_uint32) alloc.height);
@@ -303,7 +309,7 @@ void AP_UnixDialog_Columns::runModal(XAP_Frame * pFrame)
 	setLineBetween(getLineBetween());
 	if(getLineBetween()==true)
 	{
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wlineBetween),TRUE);
+		abi_gtk_toggle_set_active(m_wlineBetween,TRUE);
 	}
 	// Now draw the columns
 
@@ -319,8 +325,7 @@ void AP_UnixDialog_Columns::runModal(XAP_Frame * pFrame)
 			event_Cancel () ; break ;
 	}
 	
-	setColumnOrder (gtk_toggle_button_get_active(
-												 GTK_TOGGLE_BUTTON(m_checkOrder)));
+	setColumnOrder (abi_gtk_toggle_get_active(m_checkOrder));
 
 	_storeWindowData();
 	DELETEP (m_pPreviewWidget);
@@ -330,7 +335,7 @@ void AP_UnixDialog_Columns::runModal(XAP_Frame * pFrame)
 
 void AP_UnixDialog_Columns::checkLineBetween(void)
 {
-  if (gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON (m_wlineBetween)))
+  if (abi_gtk_toggle_get_active(m_wlineBetween))
       setLineBetween(true);
   else
       setLineBetween(false);
@@ -384,9 +389,9 @@ void AP_UnixDialog_Columns::readSpin(void)
 		XAP_GtkSignalBlocker b2(G_OBJECT(m_wtoggleTwo), m_twoHandlerID);
 		XAP_GtkSignalBlocker b3(G_OBJECT(m_wtoggleThree), m_threeHandlerID);
 
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wtoggleOne),FALSE);
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wtoggleTwo),FALSE);
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wtoggleThree),FALSE);
+		abi_gtk_toggle_set_active(m_wtoggleOne,FALSE);
+		abi_gtk_toggle_set_active(m_wtoggleTwo,FALSE);
+		abi_gtk_toggle_set_active(m_wtoggleThree,FALSE);
 	}
 	setColumns( val );
 	m_pColumnsPreview->queueDraw();
@@ -410,19 +415,19 @@ void AP_UnixDialog_Columns::event_Toggle( UT_uint32 icolumns)
 	switch (icolumns)
 	{
 	case 1:
-		 gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wtoggleOne),TRUE);
-		 gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wtoggleTwo),FALSE);
-		 gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wtoggleThree),FALSE);
+		 abi_gtk_toggle_set_active(m_wtoggleOne,TRUE);
+		 abi_gtk_toggle_set_active(m_wtoggleTwo,FALSE);
+		 abi_gtk_toggle_set_active(m_wtoggleThree,FALSE);
 		 break;
 	case 2:
-		 gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wtoggleOne),FALSE);
-		 gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wtoggleTwo),TRUE);
-		 gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wtoggleThree),FALSE);
+		 abi_gtk_toggle_set_active(m_wtoggleOne,FALSE);
+		 abi_gtk_toggle_set_active(m_wtoggleTwo,TRUE);
+		 abi_gtk_toggle_set_active(m_wtoggleThree,FALSE);
 		 break;
 	case 3:
-		 gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wtoggleOne),FALSE);
-		 gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wtoggleTwo),FALSE);
-		 gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_wtoggleThree),TRUE);
+		 abi_gtk_toggle_set_active(m_wtoggleOne,FALSE);
+		 abi_gtk_toggle_set_active(m_wtoggleTwo,FALSE);
+		 abi_gtk_toggle_set_active(m_wtoggleThree,TRUE);
 		 break;
 	default:
 		break;
@@ -544,7 +549,7 @@ void AP_UnixDialog_Columns::_constructWindowContents(GtkWidget * windowColumns)
 	             "border-width", 5,
 	             nullptr);
 	gtk_widget_show (grid);
-	gtk_box_pack_start(GTK_BOX (windowColumns), grid, FALSE, FALSE, 6);
+	abi_gtk_box_append(GTK_BOX (windowColumns), grid, FALSE, FALSE);
 
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Column_Number,s);
 	s = "<b>" + s + "</b>";
@@ -556,7 +561,9 @@ void AP_UnixDialog_Columns::_constructWindowContents(GtkWidget * windowColumns)
 	wToggleOne = gtk_toggle_button_new();
 	gtk_widget_show(wToggleOne );
 	label_button_with_abi_pixmap(wToggleOne, "tb_1column_xpm", 24);
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	gtk_widget_set_can_default(wToggleOne, true);
+#endif
 	gtk_widget_set_margin_start(wToggleOne, 18);
 	gtk_grid_attach(GTK_GRID(grid), wToggleOne, 0, 1, 1, 1);
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Column_One,s);
@@ -569,7 +576,9 @@ void AP_UnixDialog_Columns::_constructWindowContents(GtkWidget * windowColumns)
 	wToggleTwo = gtk_toggle_button_new ();
 	gtk_widget_show(wToggleTwo);
 	label_button_with_abi_pixmap(wToggleTwo, "tb_2column_xpm", 24);
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	gtk_widget_set_can_default(wToggleTwo, true);
+#endif
 	gtk_widget_set_margin_start(wToggleTwo, 18);
 	gtk_grid_attach(GTK_GRID(grid), wToggleTwo, 0, 2, 1, 1);
 
@@ -583,7 +592,9 @@ void AP_UnixDialog_Columns::_constructWindowContents(GtkWidget * windowColumns)
 	wToggleThree = gtk_toggle_button_new ();
 	gtk_widget_show(wToggleThree);
 	label_button_with_abi_pixmap(wToggleThree, "tb_3column_xpm", 24);
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	gtk_widget_set_can_default(wToggleThree, true);
+#endif
 	gtk_widget_set_margin_start(wToggleThree, 18);
 	gtk_grid_attach(GTK_GRID(grid), wToggleThree, 0, 3, 1, 1);
 
@@ -644,7 +655,7 @@ void AP_UnixDialog_Columns::_constructWindowContents(GtkWidget * windowColumns)
 	GtkWidget * checkOrder = gtk_check_button_new_with_label (s.c_str());
 	gtk_widget_show (checkOrder);
 	gtk_grid_attach(GTK_GRID(grid), checkOrder, 0, 6, 5, 1);
-	gtk_toggle_button_set_active ( GTK_TOGGLE_BUTTON(checkOrder), getColumnOrder() );
+	abi_gtk_toggle_set_active(checkOrder, getColumnOrder());
 	m_checkOrder = checkOrder;
 
 /////////////////////////////////////////////////////////

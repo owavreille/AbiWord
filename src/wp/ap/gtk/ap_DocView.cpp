@@ -29,7 +29,9 @@
 //#include "at_DocView.h"
 #include "ut_debugmsg.h"
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
 #include <atk/atk.h>
+#endif
 #include <gsf/gsf.h>
 
 // our parent class
@@ -51,10 +53,14 @@ ap_DocView_class_init(GtkWidgetClass *widget_class, gpointer)
 	// set our parent class
 //	parent_class = (GtkLayoutClass *) g_type_class_peek_parent (widget_class);
 	
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	// Disable focus handlers because they emit superfluous expose
 	// events, causing flicker.
 	widget_class->focus_in_event = nullptr;
 	widget_class->focus_out_event = nullptr;
+#else
+	(void)widget_class;
+#endif
 #if 0
 	GType factory_type = AT_DocView_factory_get_type();
 	if (factory_type)	// will return nullptr if unable to find gail

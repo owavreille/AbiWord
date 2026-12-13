@@ -171,7 +171,7 @@ void AP_UnixDialog_InsertTable::_storeWindowData(void)
 
 AP_Dialog_InsertTable::columnType AP_UnixDialog_InsertTable::_getActiveRadioItem(void)
 {
-	if (gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(m_fixedCol))) {
+	if (abi_gtk_toggle_get_active(m_fixedCol)) {
 		return AP_Dialog_InsertTable::b_FIXEDSIZE;
 	}
 

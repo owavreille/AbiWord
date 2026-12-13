@@ -86,6 +86,13 @@ AP_UnixDialog_Paragraph::~AP_UnixDialog_Paragraph(void)
 /* These are static callbacks for dialog widgets                 */
 /*****************************************************************/
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+static void s_spin_focus_leave(GtkEventControllerFocus * ctrl, AP_UnixDialog_Paragraph * dlg)
+{
+	GtkWidget * widget = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(ctrl));
+	dlg->event_SpinFocusOut(widget);
+}
+#else
 static gint s_spin_focus_out(GtkWidget * widget,
 							 GdkEventFocus * /* event */,
 							 AP_UnixDialog_Paragraph * dlg)
@@ -96,6 +103,7 @@ static gint s_spin_focus_out(GtkWidget * widget,
 	// put in the entry area
 	return FALSE;
 }
+#endif
 
 static void s_spin_changed(GtkWidget * widget,
 						   AP_UnixDialog_Paragraph * dlg)
@@ -158,7 +166,7 @@ void AP_UnixDialog_Paragraph::runModal(XAP_Frame * pFrame)
 
 		// let the widget materialize
 		GtkAllocation allocation;
-		gtk_widget_get_allocation(m_drawingareaPreview, &allocation);
+		abi_gtk_widget_get_allocation(m_drawingareaPreview, &allocation);
 		_createPreviewFromGC(m_unixGraphics,
 							 (UT_uint32) allocation.width,
 							 (UT_uint32) allocation.height);
@@ -280,8 +288,7 @@ void AP_UnixDialog_Paragraph::event_CheckToggled(GtkWidget * widget)
 	tControl id = (tControl) GPOINTER_TO_INT(g_object_get_data(G_OBJECT(widget),
 												 WIDGET_ID_TAG));
 
-	gboolean state = gtk_toggle_button_get_active(
-		GTK_TOGGLE_BUTTON(GTK_CHECK_BUTTON(widget)));
+	gboolean state = abi_gtk_toggle_get_active(widget);
 
 	tCheckState cs;
 
@@ -319,20 +326,22 @@ GtkWidget * AP_UnixDialog_Paragraph::_constructWindow(void)
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Para_ParaTitle,s);
 	std::string unixstr = UT_XML_cloneNoAmpersands(s);
 	windowParagraph = abiDialogNew("paragraph dialog", TRUE, unixstr.c_str());
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	gtk_window_set_position(GTK_WINDOW(windowParagraph), GTK_WIN_POS_CENTER_ON_PARENT);
+#endif
 	gtk_window_set_resizable(GTK_WINDOW(windowParagraph), false);
 
 	vboxMain = gtk_dialog_get_content_area(GTK_DIALOG(windowParagraph));
 	XAP_gtk_widget_set_margin(vboxMain, 10);
 
 	windowContents = _constructWindowContents(windowParagraph);
-	gtk_box_pack_start (GTK_BOX (vboxMain), windowContents, FALSE, TRUE, 5);
+	abi_gtk_box_append (GTK_BOX (vboxMain), windowContents, FALSE, TRUE);
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_Cancel, s);
 	buttonCancel = abiAddButton(GTK_DIALOG(windowParagraph), s, BUTTON_CANCEL);
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Para_ButtonTabs,s);
 	buttonTabs = abiAddButton (GTK_DIALOG(windowParagraph), s, BUTTON_TABS);
-	GtkWidget *img = gtk_image_new_from_icon_name("go-last", GTK_ICON_SIZE_BUTTON);
-	gtk_button_set_image(GTK_BUTTON(buttonTabs), img);
+	GtkWidget *img = abi_gtk_image_new_from_icon_name_button("go-last");
+	abi_gtk_button_set_image(buttonTabs, img);
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_OK, s);
 	buttonOK = abiAddButton(GTK_DIALOG(windowParagraph), s, BUTTON_OK);
 
@@ -398,7 +407,7 @@ GtkWidget * AP_UnixDialog_Paragraph::_constructWindowContents(GtkWidget *windowM
 
 	tabMain = gtk_notebook_new ();
 	gtk_widget_show (tabMain);
-	gtk_box_pack_start (GTK_BOX (vboxContents), tabMain, FALSE, TRUE, 0);
+	abi_gtk_box_append (GTK_BOX (vboxContents), tabMain, FALSE, TRUE);
 
 
 	// "Indents and Spacing" page
@@ -434,7 +443,7 @@ GtkWidget * AP_UnixDialog_Paragraph::_constructWindowContents(GtkWidget *windowM
 	XAP_makeGtkComboBoxText(listAlignment, G_TYPE_INT);
 	g_object_set_data(G_OBJECT(listAlignment), WIDGET_ID_TAG, abi_tag_pointer(id_MENU_ALIGNMENT));
 	gtk_widget_show (GTK_WIDGET(listAlignment));
-	gtk_box_pack_start (GTK_BOX (hboxAlignment), GTK_WIDGET(listAlignment), FALSE, FALSE, 0);
+	abi_gtk_box_append (GTK_BOX (hboxAlignment), GTK_WIDGET(listAlignment), FALSE, FALSE);
 	gtk_grid_attach(GTK_GRID(boxSpacing), hboxAlignment, 1, 0, 1, 1);
 
 	XAP_appendComboBoxTextAndInt(listAlignment, " ", 0); // add an empty menu option to fix bug 594
@@ -468,7 +477,7 @@ GtkWidget * AP_UnixDialog_Paragraph::_constructWindowContents(GtkWidget *windowM
                                            "xpad", 0, "ypad", 3,
                                            nullptr);
 	gtk_widget_show (labelIndentation);
-	gtk_box_pack_start (GTK_BOX (hboxIndentation), labelIndentation, FALSE, FALSE, 0);
+	abi_gtk_box_append (GTK_BOX (hboxIndentation), labelIndentation, FALSE, FALSE);
 
 	gtk_grid_attach(GTK_GRID(boxSpacing), hboxIndentation, 0, 1, 4, 1);
 
@@ -554,7 +563,7 @@ GtkWidget * AP_UnixDialog_Paragraph::_constructWindowContents(GtkWidget *windowM
                                        "xalign", 0.0, "yalign", 0.5,
                                        "xpad", 0, "ypad", 3,
                                        nullptr);
-	gtk_box_pack_start (GTK_BOX (hboxSpacing), labelSpacing, FALSE, FALSE, 0);
+	abi_gtk_box_append (GTK_BOX (hboxSpacing), labelSpacing, FALSE, FALSE);
 	gtk_label_set_justify (GTK_LABEL (labelSpacing), GTK_JUSTIFY_LEFT);
 
 	gtk_grid_attach(GTK_GRID(boxSpacing), hboxSpacing, 0, 4, 1, 1);
@@ -665,7 +674,7 @@ GtkWidget * AP_UnixDialog_Paragraph::_constructWindowContents(GtkWidget *windowM
                                           "xpad", 0, "ypad", 3,
                                           nullptr);
 	gtk_widget_show (labelPagination);
-	gtk_box_pack_start (GTK_BOX (hboxPagination), labelPagination, FALSE, FALSE, 0);
+	abi_gtk_box_append (GTK_BOX (hboxPagination), labelPagination, FALSE, FALSE);
 
 	gtk_grid_attach(GTK_GRID(boxBreaks), hboxPagination, 0, 0, 2, 1);
 
@@ -737,9 +746,9 @@ GtkWidget * AP_UnixDialog_Paragraph::_constructWindowContents(GtkWidget *windowM
                                        "xpad", 0, "ypad", 8,
                                        nullptr);
 	gtk_widget_show (labelPreview);
-	gtk_box_pack_start (GTK_BOX (hboxPreview), labelPreview, FALSE, TRUE, 0);
+	abi_gtk_box_append (GTK_BOX (hboxPreview), labelPreview, FALSE, TRUE);
 
-	gtk_box_pack_start (GTK_BOX (vboxContents), hboxPreview, TRUE, TRUE, 0);
+	abi_gtk_box_append (GTK_BOX (vboxContents), hboxPreview, TRUE, TRUE);
 
 
 	hboxPreviewFrame = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 5);
@@ -748,14 +757,16 @@ GtkWidget * AP_UnixDialog_Paragraph::_constructWindowContents(GtkWidget *windowM
 	framePreview = gtk_frame_new (nullptr);
 	gtk_widget_show (framePreview);
 
-	gtk_box_pack_start (GTK_BOX (hboxPreviewFrame), framePreview, TRUE, FALSE, 0);
-	gtk_box_pack_start (GTK_BOX (vboxContents), hboxPreviewFrame, FALSE, TRUE, 0);
+	abi_gtk_box_append (GTK_BOX (hboxPreviewFrame), framePreview, TRUE, FALSE);
+	abi_gtk_box_append (GTK_BOX (vboxContents), hboxPreviewFrame, FALSE, TRUE);
 	gtk_widget_set_size_request (framePreview, 400, 150);
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	gtk_frame_set_shadow_type (GTK_FRAME (framePreview), GTK_SHADOW_NONE);
+#endif
 
 	drawingareaPreview = gtk_drawing_area_new();
 	gtk_widget_show (drawingareaPreview);
-	gtk_container_add (GTK_CONTAINER (framePreview), drawingareaPreview);
+	abi_gtk_frame_set_child (framePreview, drawingareaPreview);
 
 	// Update member variables with the important widgets that
 	// might need to be queried or altered later.
@@ -794,12 +805,21 @@ GtkWidget * AP_UnixDialog_Paragraph::_constructWindowContents(GtkWidget *windowM
                 (gpointer) this);							\
         } while (0)
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+#define CONNECT_SPIN_SIGNAL_FOCUS_OUT(w)			\
+        do {												\
+	        GtkEventController * _fc = gtk_event_controller_focus_new(); \
+	        g_signal_connect(_fc, "leave", G_CALLBACK(s_spin_focus_leave), (gpointer) this); \
+	        gtk_widget_add_controller(w, _fc); \
+        } while (0)
+#else
 #define CONNECT_SPIN_SIGNAL_FOCUS_OUT(w)			\
         do {												\
 	        g_signal_connect(G_OBJECT(w), "focus_out_event",	\
                 G_CALLBACK(s_spin_focus_out),			\
                 (gpointer) this);							\
         } while (0)
+#endif
 
 
 void AP_UnixDialog_Paragraph::_connectCallbackSignals(void)
@@ -895,19 +915,19 @@ void AP_UnixDialog_Paragraph::_populateWindowData(void)
 	// set the check boxes
 	// TODO : handle tri-state boxes !!!
 
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(GTK_CHECK_BUTTON(m_checkbuttonWidowOrphan)),
+	abi_gtk_toggle_set_active(m_checkbuttonWidowOrphan,
 								 (_getCheckItemValue(id_CHECK_WIDOW_ORPHAN) == check_TRUE));
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(GTK_CHECK_BUTTON(m_checkbuttonKeepLines)),
+	abi_gtk_toggle_set_active(m_checkbuttonKeepLines,
 								 (_getCheckItemValue(id_CHECK_KEEP_LINES) == check_TRUE));
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(GTK_CHECK_BUTTON(m_checkbuttonPageBreak)),
+	abi_gtk_toggle_set_active(m_checkbuttonPageBreak,
 								 (_getCheckItemValue(id_CHECK_PAGE_BREAK) == check_TRUE));
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(GTK_CHECK_BUTTON(m_checkbuttonSuppress)),
+	abi_gtk_toggle_set_active(m_checkbuttonSuppress,
 								 (_getCheckItemValue(id_CHECK_SUPPRESS) == check_TRUE));
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(GTK_CHECK_BUTTON(m_checkbuttonHyphenate)),
+	abi_gtk_toggle_set_active(m_checkbuttonHyphenate,
 								 (_getCheckItemValue(id_CHECK_NO_HYPHENATE) == check_TRUE));
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(GTK_CHECK_BUTTON(m_checkbuttonKeepNext)),
+	abi_gtk_toggle_set_active(m_checkbuttonKeepNext,
 								 (_getCheckItemValue(id_CHECK_KEEP_NEXT) == check_TRUE));
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(GTK_CHECK_BUTTON(m_checkbuttonDomDirection)),
+	abi_gtk_toggle_set_active(m_checkbuttonDomDirection,
 								 (_getCheckItemValue(id_CHECK_DOMDIRECTION) == check_TRUE));
 }
 

@@ -636,6 +636,8 @@ void IE_Exp_HTML_HTML4Writer::openHead()
     insertMeta(std::string(), "text/html; charset=UTF-8", "Content-Type");
 }
 
+IE_Exp_HTML_DefaultWriterFactory::~IE_Exp_HTML_DefaultWriterFactory() = default;
+
 IE_Exp_HTML_DefaultWriterFactory::IE_Exp_HTML_DefaultWriterFactory(
     const PD_Document *pDocument, const XAP_Exp_HTMLOptions& exp_opt)
     : m_exp_opt(exp_opt),

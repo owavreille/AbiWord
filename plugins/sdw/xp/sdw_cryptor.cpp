@@ -44,11 +44,11 @@ SDWCryptor::~SDWCryptor() {
 bool SDWCryptor::SetPassword(const char* aPassword) {
 	// Set the new password
 	char pw[maxPWLen];
-	strncpy(pw, aPassword, maxPWLen);
 	size_t len = strlen(aPassword);
-	// fill with spaces. only executed if len < maxPWLen
-	for (int i = len; i < maxPWLen; i++)
-		pw[i] = ' ';
+	size_t copyLen = len < maxPWLen ? len : maxPWLen;
+	memcpy(pw, aPassword, copyLen);
+	if (copyLen < maxPWLen)
+		memset(pw + copyLen, ' ', maxPWLen - copyLen);
 
 	// the password needs to be encrypted
 	memcpy(mPassword, gEncode, maxPWLen);

@@ -1134,7 +1134,7 @@ void EV_Win32Menu::onMeasureItem(HWND hwnd, WPARAM /*wParam*/, LPARAM lParam)
 		return;
 
 	EV_Menu_Item*	item = (EV_Menu_Item *) lpmis->itemData;
-	if (!item || !item->szText)
+	if (!item)
 	{
 		ReleaseDC(hwnd, hdc);
 		return;
@@ -1179,7 +1179,7 @@ LPARAM EV_Win32Menu::onMenuChar(HWND /*hwnd*/, WPARAM wParam, LPARAM lParam)
 
 		EV_Menu_Item*	item = (EV_Menu_Item *) menuInfo.dwItemData;            			           	
 
-		if (item && item->szText)
+		if (item)
 		{
 			const wchar_t * pHotKeyPos = item->szText;
 			while ((pHotKeyPos = wcschr(pHotKeyPos, L'&')) != nullptr)
@@ -1213,7 +1213,7 @@ void EV_Win32Menu::onDrawItem(HWND /*hwnd*/, WPARAM /*wParam*/, LPARAM lParam)
 	if (!lpdis)
 		return;
 	EV_Menu_Item*	item = (EV_Menu_Item *) lpdis->itemData;
-	if (!item || !item->szText)
+	if (!item)
 		return;
     COLORREF crText;    
     COLORREF crBkgnd = 0;

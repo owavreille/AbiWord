@@ -1402,6 +1402,7 @@ UT_go_file_get_date_changed (char const *uri)
 
 /* ------------------------------------------------------------------------- */
 #ifdef TOOLKIT_GTK_ALL
+#if !GTK_CHECK_VERSION(4, 0, 0)
 // We need this for systems where gtk_show_uri() is broken
 // Don't get me started.
 // Note that if gtk_show_uri() fails but returns true, then
@@ -1490,6 +1491,7 @@ fallback_open_uri(const gchar* url, GError** err)
 	g_free (browser);
 	g_free (clean_url);
 }
+#endif
 #endif
 
 #ifdef G_OS_WIN32
@@ -1647,12 +1649,19 @@ UT_go_url_show (gchar const *url)
 	}
 	return nullptr;
 #else
+#if GTK_CHECK_VERSION(4, 0, 0)
+	GtkUriLauncher *launcher = gtk_uri_launcher_new(url);
+	gtk_uri_launcher_launch(launcher, nullptr, nullptr, nullptr, nullptr);
+	g_object_unref(launcher);
+	return nullptr;
+#else
 	GError *err = nullptr;
 	if (!gtk_show_uri_on_window(nullptr, url, GDK_CURRENT_TIME, &err)) {
 		g_clear_error (&err);
 		fallback_open_uri(url, &err);
 	}
 	return err;
+#endif
 #endif
 }
 

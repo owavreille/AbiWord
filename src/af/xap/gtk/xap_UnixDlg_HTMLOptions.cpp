@@ -98,42 +98,42 @@ void XAP_UnixDialog_HTMLOptions::runModal (XAP_Frame * pFrame)
 
 void XAP_UnixDialog_HTMLOptions::toggle_Is4 ()
 {
-	bool on = (gtk_toggle_button_get_active (GTK_TOGGLE_BUTTON (m_wIs4)) == TRUE);
+	bool on = (abi_gtk_toggle_get_active(m_wIs4) == TRUE);
 	set_HTML4 (on);
 	refreshStates ();
 }
 
 void XAP_UnixDialog_HTMLOptions::toggle_AbiWebDoc ()
 {
-	bool on = (gtk_toggle_button_get_active (GTK_TOGGLE_BUTTON (m_wAbiWebDoc)) == TRUE);
+	bool on = (abi_gtk_toggle_get_active(m_wAbiWebDoc) == TRUE);
 	set_PHTML (on);
 	refreshStates ();
 }
 
 void XAP_UnixDialog_HTMLOptions::toggle_DeclareXML ()
 {
-	bool on = (gtk_toggle_button_get_active (GTK_TOGGLE_BUTTON (m_wDeclareXML)) == TRUE);
+	bool on = (abi_gtk_toggle_get_active(m_wDeclareXML) == TRUE);
 	set_Declare_XML (on);
 	refreshStates ();
 }
 
 void XAP_UnixDialog_HTMLOptions::toggle_AllowAWML ()
 {
-	bool on = (gtk_toggle_button_get_active (GTK_TOGGLE_BUTTON (m_wAllowAWML)) == TRUE);
+	bool on = (abi_gtk_toggle_get_active(m_wAllowAWML) == TRUE);
 	set_Allow_AWML (on);
 	refreshStates ();
 }
 
 void XAP_UnixDialog_HTMLOptions::toggle_EmbedCSS ()
 {
-	bool on = (gtk_toggle_button_get_active (GTK_TOGGLE_BUTTON (m_wEmbedCSS)) == TRUE);
+	bool on = (abi_gtk_toggle_get_active(m_wEmbedCSS) == TRUE);
 	set_Embed_CSS (on);
 	refreshStates ();
 }
 
 void XAP_UnixDialog_HTMLOptions::toggle_EmbedImages ()
 {
-	bool on = (gtk_toggle_button_get_active (GTK_TOGGLE_BUTTON (m_wEmbedImages)) == TRUE);
+	bool on = (abi_gtk_toggle_get_active(m_wEmbedImages) == TRUE);
 	set_Embed_Images (on);
 	refreshStates ();
 }
@@ -141,14 +141,14 @@ void XAP_UnixDialog_HTMLOptions::toggle_EmbedImages ()
 
 void XAP_UnixDialog_HTMLOptions::toggle_MathMLRenderPNG ()
 {
-	bool on = (gtk_toggle_button_get_active (GTK_TOGGLE_BUTTON (m_wMathMLRenderPNG)) == TRUE);
+	bool on = (abi_gtk_toggle_get_active(m_wMathMLRenderPNG) == TRUE);
 	set_MathML_Render_PNG (on);
 	refreshStates ();
 }
 
 void XAP_UnixDialog_HTMLOptions::toggle_SplitDocument ()
 {
-	bool on = (gtk_toggle_button_get_active (GTK_TOGGLE_BUTTON (m_wSplitDocument)) == TRUE);
+	bool on = (abi_gtk_toggle_get_active(m_wSplitDocument) == TRUE);
 	set_Split_Document (on);
 	refreshStates ();
 }
@@ -157,43 +157,43 @@ void XAP_UnixDialog_HTMLOptions::refreshStates ()
 	gboolean on;
 
 	on = get_HTML4 () ? TRUE : FALSE;
-	gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (m_wIs4), on);
+	abi_gtk_toggle_set_active(m_wIs4, on);
 
 	on = get_PHTML () ? TRUE : FALSE;
-	gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (m_wAbiWebDoc), on);
+	abi_gtk_toggle_set_active(m_wAbiWebDoc, on);
 
 	on = get_Declare_XML () ? TRUE : FALSE;
-	gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (m_wDeclareXML), on);
+	abi_gtk_toggle_set_active(m_wDeclareXML, on);
 
 	on = can_set_Declare_XML () ? TRUE : FALSE;
 	gtk_widget_set_sensitive (m_wDeclareXML, on);
 
 	on = get_Allow_AWML () ? TRUE : FALSE;
-	gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (m_wAllowAWML), on);
+	abi_gtk_toggle_set_active(m_wAllowAWML, on);
 
 	on = can_set_Allow_AWML () ? TRUE : FALSE;
 	gtk_widget_set_sensitive (m_wAllowAWML, on);
 
 	on = get_Embed_CSS () ? TRUE : FALSE;
-	gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (m_wEmbedCSS), on);
+	abi_gtk_toggle_set_active(m_wEmbedCSS, on);
 
 	on = can_set_Embed_CSS () ? TRUE : FALSE;
 	gtk_widget_set_sensitive (m_wEmbedCSS, on);
 
 	on = get_Embed_Images () ? TRUE : FALSE;
-	gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (m_wEmbedImages), on);
+	abi_gtk_toggle_set_active(m_wEmbedImages, on);
 
 	on = can_set_Embed_Images () ? TRUE : FALSE;
 	gtk_widget_set_sensitive (m_wEmbedImages, on);
                 
         on = get_MathML_Render_PNG () ? TRUE : FALSE;
-	gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (m_wMathMLRenderPNG), on);
+	abi_gtk_toggle_set_active(m_wMathMLRenderPNG, on);
 
 	on = can_set_MathML_Render_PNG () ? TRUE : FALSE;
 	gtk_widget_set_sensitive (m_wMathMLRenderPNG, on);
         
         on = get_Split_Document () ? TRUE : FALSE;
-	gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (m_wSplitDocument), on);
+	abi_gtk_toggle_set_active(m_wSplitDocument, on);
 
 	on = can_set_Split_Document () ? TRUE : FALSE;
 	gtk_widget_set_sensitive (m_wSplitDocument, on);
@@ -303,7 +303,7 @@ GtkWidget * XAP_UnixDialog_HTMLOptions::_constructWindow ()
 	if (labelActivate)
 	{
 		gtk_widget_show (labelActivate);
-		gtk_box_pack_start (GTK_BOX (vboxMain), labelActivate, FALSE, TRUE, 0);
+		abi_gtk_box_append (GTK_BOX (vboxMain), labelActivate, FALSE, TRUE);
 	}
 
 	m_wIs4 = gtk_check_button_new_with_label (Is4);
@@ -311,7 +311,7 @@ GtkWidget * XAP_UnixDialog_HTMLOptions::_constructWindow ()
 		{
 			XAP_gtk_widget_set_margin(m_wIs4, 5);
 			gtk_widget_show (m_wIs4);
-			gtk_box_pack_start (GTK_BOX (vboxMain), m_wIs4, TRUE, TRUE, 0);
+			abi_gtk_box_append (GTK_BOX (vboxMain), m_wIs4, TRUE, TRUE);
 			g_signal_connect (G_OBJECT (m_wIs4), "toggled",
 							  G_CALLBACK (s_Is4), static_cast<gpointer>(this));
 		}
@@ -320,7 +320,7 @@ GtkWidget * XAP_UnixDialog_HTMLOptions::_constructWindow ()
 		{
 			XAP_gtk_widget_set_margin(m_wAbiWebDoc, 5);
 			gtk_widget_show (m_wAbiWebDoc);
-			gtk_box_pack_start (GTK_BOX (vboxMain), m_wAbiWebDoc, TRUE, TRUE, 0);
+			abi_gtk_box_append (GTK_BOX (vboxMain), m_wAbiWebDoc, TRUE, TRUE);
 			g_signal_connect (G_OBJECT (m_wAbiWebDoc), "toggled",
 							  G_CALLBACK (s_AbiWebDoc), static_cast<gpointer>(this));
 		}
@@ -329,7 +329,7 @@ GtkWidget * XAP_UnixDialog_HTMLOptions::_constructWindow ()
 		{
 			XAP_gtk_widget_set_margin(m_wDeclareXML, 5);
 			gtk_widget_show (m_wDeclareXML);
-			gtk_box_pack_start (GTK_BOX (vboxMain), m_wDeclareXML, TRUE, TRUE, 0);
+			abi_gtk_box_append (GTK_BOX (vboxMain), m_wDeclareXML, TRUE, TRUE);
 			g_signal_connect (G_OBJECT (m_wDeclareXML), "toggled",
 							  G_CALLBACK (s_DeclareXML), static_cast<gpointer>(this));
 		}
@@ -338,7 +338,7 @@ GtkWidget * XAP_UnixDialog_HTMLOptions::_constructWindow ()
 		{
 			XAP_gtk_widget_set_margin(m_wAllowAWML, 5);
 			gtk_widget_show (m_wAllowAWML);
-			gtk_box_pack_start (GTK_BOX (vboxMain), m_wAllowAWML, TRUE, TRUE, 0);
+			abi_gtk_box_append (GTK_BOX (vboxMain), m_wAllowAWML, TRUE, TRUE);
 			g_signal_connect (G_OBJECT (m_wAllowAWML), "toggled",
 							  G_CALLBACK (s_AllowAWML), static_cast<gpointer>(this));
 		}
@@ -347,7 +347,7 @@ GtkWidget * XAP_UnixDialog_HTMLOptions::_constructWindow ()
 		{
 			XAP_gtk_widget_set_margin(m_wEmbedCSS, 5);
 			gtk_widget_show (m_wEmbedCSS);
-			gtk_box_pack_start (GTK_BOX (vboxMain), m_wEmbedCSS, TRUE, TRUE, 0);
+			abi_gtk_box_append (GTK_BOX (vboxMain), m_wEmbedCSS, TRUE, TRUE);
 			g_signal_connect (G_OBJECT (m_wEmbedCSS), "toggled",
 							  G_CALLBACK (s_EmbedCSS), static_cast<gpointer>(this));
 		}
@@ -356,7 +356,7 @@ GtkWidget * XAP_UnixDialog_HTMLOptions::_constructWindow ()
 		{
 			XAP_gtk_widget_set_margin(m_wEmbedImages, 5);
 			gtk_widget_show (m_wEmbedImages);
-			gtk_box_pack_start (GTK_BOX (vboxMain), m_wEmbedImages, TRUE, TRUE, 0);
+			abi_gtk_box_append (GTK_BOX (vboxMain), m_wEmbedImages, TRUE, TRUE);
 			g_signal_connect (G_OBJECT (m_wEmbedImages), "toggled",
 							  G_CALLBACK (s_EmbedImages), static_cast<gpointer>(this));
 		}
@@ -366,7 +366,7 @@ GtkWidget * XAP_UnixDialog_HTMLOptions::_constructWindow ()
 		{
 			XAP_gtk_widget_set_margin(m_wMathMLRenderPNG, 5);
 			gtk_widget_show (m_wMathMLRenderPNG);
-			gtk_box_pack_start (GTK_BOX (vboxMain), m_wMathMLRenderPNG, TRUE, TRUE, 0);
+			abi_gtk_box_append (GTK_BOX (vboxMain), m_wMathMLRenderPNG, TRUE, TRUE);
 			g_signal_connect (G_OBJECT (m_wMathMLRenderPNG), "toggled",
 							  G_CALLBACK (s_MathMLRenderPNG), static_cast<gpointer>(this));
 		}
@@ -376,7 +376,7 @@ GtkWidget * XAP_UnixDialog_HTMLOptions::_constructWindow ()
 		{
 			XAP_gtk_widget_set_margin(m_wSplitDocument, 5);
 			gtk_widget_show (m_wSplitDocument);
-			gtk_box_pack_start (GTK_BOX (vboxMain), m_wSplitDocument, TRUE, TRUE, 0);
+			abi_gtk_box_append (GTK_BOX (vboxMain), m_wSplitDocument, TRUE, TRUE);
 			g_signal_connect (G_OBJECT (m_wSplitDocument), "toggled",
 							  G_CALLBACK (s_SplitDocument), static_cast<gpointer>(this));
 		}

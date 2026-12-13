@@ -75,7 +75,9 @@
 #include "ie_imp.h"
 #include "ie_impGraphic.h"
 #include "fg_Graphic.h"
+#include "xap_Gtk4Compat.h"
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
 enum: uint8_t {
 	TARGET_DOCUMENT, // 0, to sync with gtk_drag_dest_add_text_target's default info value
  	TARGET_IMAGE,
@@ -623,6 +625,7 @@ s_dndDragBegin (GtkWidget  *, GdkDragContext *, gpointer /*ppFrame*/)
 {
 	UT_DEBUGMSG(("DOM: dnd begin event\n"));
 }
+#endif /* !GTK_CHECK_VERSION(4, 0, 0) */
 
 void XAP_UnixFrameImpl::dragText()
 {
@@ -685,6 +688,7 @@ XAP_UnixFrameImpl::~XAP_UnixFrameImpl()
 }
 
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
 void XAP_UnixFrameImpl::_fe::realize(GtkWidget *, GdkEvent * /*e*/,gpointer /*data*/)
 {
 }
@@ -706,6 +710,7 @@ gint XAP_UnixFrameImpl::_fe::focusOut(GtkWidget * /* w*/, GdkEvent * /*e*/,gpoin
 {
   return FALSE;
 }
+#endif
 
 void XAP_UnixFrameImpl::focusIMIn ()
 {
@@ -729,6 +734,80 @@ void XAP_UnixFrameImpl::resetIMContext()
     }
 }
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+void XAP_UnixFrameImpl::_fe::focus_enter(GtkEventControllerFocus * ctrl, gpointer /*user_data*/)
+{
+	GtkWidget * w = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(ctrl));
+	XAP_UnixFrameImpl * pFrameImpl = static_cast<XAP_UnixFrameImpl *>(g_object_get_data(G_OBJECT(w), "user_data"));
+	UT_return_if_fail(pFrameImpl);
+
+	XAP_Frame* pFrame = pFrameImpl->getFrame();
+	g_object_set_data(G_OBJECT(w), "toplevelWindowFocus", GINT_TO_POINTER(TRUE));
+	if (pFrame->getCurrentView()) {
+		pFrame->getCurrentView()->focusChange(AV_FOCUS_HERE);
+	}
+	pFrameImpl->focusIMIn();
+}
+
+void XAP_UnixFrameImpl::_fe::focus_leave(GtkEventControllerFocus * ctrl, gpointer /*user_data*/)
+{
+	GtkWidget * w = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(ctrl));
+	XAP_UnixFrameImpl * pFrameImpl = static_cast<XAP_UnixFrameImpl *>(g_object_get_data(G_OBJECT(w), "user_data"));
+	UT_return_if_fail(pFrameImpl);
+
+	XAP_Frame* pFrame = pFrameImpl->getFrame();
+	g_object_set_data(G_OBJECT(w), "toplevelWindowFocus", GINT_TO_POINTER(FALSE));
+	if (pFrame->getCurrentView()) {
+		pFrame->getCurrentView()->focusChange(AV_FOCUS_NONE);
+	}
+	pFrameImpl->focusIMOut();
+}
+
+void XAP_UnixFrameImpl::_fe::gesture_pressed(GtkGestureClick * gesture, gint n_press, gdouble x, gdouble y, gpointer /*user_data*/)
+{
+	GtkWidget * w = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(gesture));
+	XAP_UnixFrameImpl * pUnixFrameImpl = static_cast<XAP_UnixFrameImpl *>(g_object_get_data(G_OBJECT(w), "user_data"));
+	UT_return_if_fail(pUnixFrameImpl);
+
+	GdkEvent * ev = gtk_event_controller_get_current_event(GTK_EVENT_CONTROLLER(gesture));
+	if (ev)
+		pUnixFrameImpl->setTimeOfLastEvent(gdk_event_get_time(ev));
+
+	XAP_Frame* pFrame = pUnixFrameImpl->getFrame();
+	AV_View * pView = pFrame->getCurrentView();
+	EV_UnixMouse * pUnixMouse = static_cast<EV_UnixMouse *>(pFrame->getMouse());
+	pUnixFrameImpl->resetIMContext();
+
+	if (pView && pUnixMouse) {
+		GdkModifierType state = gtk_event_controller_get_current_event_state(GTK_EVENT_CONTROLLER(gesture));
+		guint button = gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(gesture));
+		GdkDevice * dev = gtk_event_controller_get_current_event_device(GTK_EVENT_CONTROLLER(gesture));
+		bool isTouch = (dev && gdk_device_get_source(dev) == GDK_SOURCE_TOUCHSCREEN);
+		pUnixMouse->mouseClick(pView, button, n_press, x, y, state, isTouch);
+	}
+}
+
+void XAP_UnixFrameImpl::_fe::gesture_released(GtkGestureClick * gesture, gint /*n_press*/, gdouble x, gdouble y, gpointer /*user_data*/)
+{
+	GtkWidget * w = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(gesture));
+	XAP_UnixFrameImpl * pUnixFrameImpl = static_cast<XAP_UnixFrameImpl *>(g_object_get_data(G_OBJECT(w), "user_data"));
+	UT_return_if_fail(pUnixFrameImpl);
+
+	GdkEvent * ev = gtk_event_controller_get_current_event(GTK_EVENT_CONTROLLER(gesture));
+	if (ev)
+		pUnixFrameImpl->setTimeOfLastEvent(gdk_event_get_time(ev));
+
+	XAP_Frame* pFrame = pUnixFrameImpl->getFrame();
+	AV_View * pView = pFrame->getCurrentView();
+	EV_UnixMouse * pUnixMouse = static_cast<EV_UnixMouse *>(pFrame->getMouse());
+
+	if (pView && pUnixMouse) {
+		GdkModifierType state = gtk_event_controller_get_current_event_state(GTK_EVENT_CONTROLLER(gesture));
+		guint button = gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(gesture));
+		pUnixMouse->mouseUp(pView, button, x, y, state);
+	}
+}
+#else
 gboolean XAP_UnixFrameImpl::_fe::focus_in_event(GtkWidget *w,GdkEvent */*event*/,gpointer /*user_data*/)
 {
 	XAP_UnixFrameImpl * pFrameImpl = static_cast<XAP_UnixFrameImpl *>(g_object_get_data(G_OBJECT(w), "user_data"));
@@ -808,6 +887,7 @@ gint XAP_UnixFrameImpl::_fe::button_release_event(GtkWidget * w, GdkEventButton 
 
 	return 1;
 }
+#endif
 
 /*!
  * Background zoom updater. It updates the view zoom level after all configure
@@ -958,6 +1038,164 @@ gint XAP_UnixFrameImpl::_fe::do_ZoomUpdate(gpointer /* XAP_UnixFrameImpl * */ p)
 	return FALSE;
 }
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+void XAP_UnixFrameImpl::_fe::resize_cb(GtkDrawingArea * area, int width, int height, gpointer /*user_data*/)
+{
+	GtkWidget * w = GTK_WIDGET(area);
+	XAP_UnixFrameImpl * pUnixFrameImpl = static_cast<XAP_UnixFrameImpl *>(g_object_get_data(G_OBJECT(w), "user_data"));
+	UT_return_if_fail(pUnixFrameImpl);
+	XAP_Frame* pFrame = pUnixFrameImpl->getFrame();
+	AV_View * pView = pFrame->getCurrentView();
+	if (pView) {
+		if (pUnixFrameImpl->m_iNewWidth == width && pUnixFrameImpl->m_iNewHeight == height)
+			return;
+		pUnixFrameImpl->m_iNewWidth = width;
+		pUnixFrameImpl->m_iNewHeight = height;
+
+		XAP_App * pApp = XAP_App::getApp();
+		UT_sint32 x = 0, y = 0;
+		UT_uint32 old_w = 0, old_h = 0, flags = 0;
+		pApp->getGeometry(&x, &y, &old_w, &old_h, &flags);
+		if (pFrame->getFrameMode() == XAP_NormalFrame && pUnixFrameImpl->m_wTopLevelWindow) {
+			GtkWindow * pWin = GTK_WINDOW(pUnixFrameImpl->m_wTopLevelWindow);
+			if (!gtk_window_is_maximized(pWin) && !gtk_window_is_fullscreen(pWin)) {
+				int gwidth = gtk_widget_get_width(GTK_WIDGET(pWin));
+				int gheight = gtk_widget_get_height(GTK_WIDGET(pWin));
+				if (gwidth > 0 && gheight > 0)
+					pApp->setGeometry(x, y, gwidth, gheight, flags);
+			}
+		}
+		if (!pUnixFrameImpl->m_bDoZoomUpdate && (pUnixFrameImpl->m_iZoomUpdateID == 0)) {
+			pUnixFrameImpl->m_iZoomUpdateID = g_idle_add(reinterpret_cast<GSourceFunc>(do_ZoomUpdate), static_cast<gpointer>(pUnixFrameImpl));
+		}
+	}
+	gtk_widget_grab_focus(w);
+}
+
+void XAP_UnixFrameImpl::_fe::motion_cb(GtkEventControllerMotion * ctrl, gdouble x, gdouble y, gpointer /*user_data*/)
+{
+	GtkWidget * w = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(ctrl));
+	XAP_UnixFrameImpl * pUnixFrameImpl = static_cast<XAP_UnixFrameImpl *>(g_object_get_data(G_OBJECT(w), "user_data"));
+	UT_return_if_fail(pUnixFrameImpl);
+	GdkEvent * ev = gtk_event_controller_get_current_event(GTK_EVENT_CONTROLLER(ctrl));
+	if (ev)
+		pUnixFrameImpl->setTimeOfLastEvent(gdk_event_get_time(ev));
+
+	XAP_Frame* pFrame = pUnixFrameImpl->getFrame();
+	AV_View * pView = pFrame->getCurrentView();
+	EV_UnixMouse * pUnixMouse = static_cast<EV_UnixMouse *>(pFrame->getMouse());
+	if (pView && pUnixMouse) {
+		GdkModifierType state = gtk_event_controller_get_current_event_state(GTK_EVENT_CONTROLLER(ctrl));
+		pUnixMouse->mouseMotion(pView, x, y, state);
+	}
+}
+
+gboolean XAP_UnixFrameImpl::_fe::scroll_cb(GtkEventControllerScroll * ctrl, gdouble dx, gdouble dy, gpointer /*user_data*/)
+{
+	GtkWidget * w = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(ctrl));
+	XAP_UnixFrameImpl * pUnixFrameImpl = static_cast<XAP_UnixFrameImpl *>(g_object_get_data(G_OBJECT(w), "user_data"));
+	UT_return_val_if_fail(pUnixFrameImpl, FALSE);
+	GdkEvent * ev = gtk_event_controller_get_current_event(GTK_EVENT_CONTROLLER(ctrl));
+	if (ev)
+		pUnixFrameImpl->setTimeOfLastEvent(gdk_event_get_time(ev));
+
+	XAP_Frame* pFrame = pUnixFrameImpl->getFrame();
+	AV_View * pView = pFrame->getCurrentView();
+	EV_UnixMouse * pUnixMouse = static_cast<EV_UnixMouse *>(pFrame->getMouse());
+	if (pView && pUnixMouse) {
+		GdkModifierType state = gtk_event_controller_get_current_event_state(GTK_EVENT_CONTROLLER(ctrl));
+		pUnixMouse->mouseScroll(pView, dx, dy, 0.0, 0.0, state);
+		return TRUE;
+	}
+	return FALSE;
+}
+
+void XAP_UnixFrameImpl::_fe::key_released(GtkEventControllerKey * ctrl, guint /*keyval*/, guint /*keycode*/, GdkModifierType /*state*/, gpointer /*user_data*/)
+{
+	GtkWidget * w = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(ctrl));
+	XAP_UnixFrameImpl * pUnixFrameImpl = static_cast<XAP_UnixFrameImpl *>(g_object_get_data(G_OBJECT(w), "user_data"));
+	if (!pUnixFrameImpl)
+		return;
+	GdkEvent * ev = gtk_event_controller_get_current_event(GTK_EVENT_CONTROLLER(ctrl));
+	if (ev && gtk_im_context_filter_keypress(pUnixFrameImpl->getIMContext(), ev)) {
+		pUnixFrameImpl->queueIMReset();
+	}
+}
+
+gboolean XAP_UnixFrameImpl::_fe::key_pressed(GtkEventControllerKey * ctrl, guint keyval, guint keycode, GdkModifierType state, gpointer /*user_data*/)
+{
+	GtkWidget * w = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(ctrl));
+	XAP_UnixFrameImpl * pUnixFrameImpl = static_cast<XAP_UnixFrameImpl *>(g_object_get_data(G_OBJECT(w), "user_data"));
+	UT_return_val_if_fail(pUnixFrameImpl, FALSE);
+
+	GdkEvent * ev = gtk_event_controller_get_current_event(GTK_EVENT_CONTROLLER(ctrl));
+	if (ev && gtk_im_context_filter_keypress(pUnixFrameImpl->getIMContext(), ev)) {
+		pUnixFrameImpl->queueIMReset();
+		if ((state & GDK_ALT_MASK) || (state & GDK_SUPER_MASK) || (state & GDK_META_MASK))
+			return FALSE;
+		return TRUE;
+	}
+
+	if (ev)
+		pUnixFrameImpl->setTimeOfLastEvent(gdk_event_get_time(ev));
+
+	XAP_Frame* pFrame = pUnixFrameImpl->getFrame();
+	AV_View * pView = pFrame->getCurrentView();
+	ev_UnixKeyboard * pUnixKeyboard = static_cast<ev_UnixKeyboard *>(pFrame->getKeyboard());
+	if (pView && pUnixKeyboard)
+		pUnixKeyboard->keyPressEvent(pView, keyval, keycode, state);
+
+	switch (keyval) {
+	case GDK_KEY_Tab:
+	case GDK_KEY_ISO_Left_Tab:
+	case GDK_KEY_Left:
+	case GDK_KEY_Up:
+	case GDK_KEY_Right:
+	case GDK_KEY_Down:
+		return TRUE;
+	default:
+		break;
+	}
+	return FALSE;
+}
+
+gboolean XAP_UnixFrameImpl::_fe::close_request(GtkWindow * win, gpointer /*user_data*/)
+{
+	XAP_UnixFrameImpl * pUnixFrameImpl = static_cast<XAP_UnixFrameImpl *>(g_object_get_data(G_OBJECT(win), "user_data"));
+	UT_return_val_if_fail(pUnixFrameImpl, FALSE);
+	XAP_Frame* pFrame = pUnixFrameImpl->getFrame();
+	XAP_App * pApp = XAP_App::getApp();
+	UT_return_val_if_fail(pApp, FALSE);
+
+	const EV_EditMethodContainer * pEMC = pApp->getEditMethodContainer();
+	UT_return_val_if_fail(pEMC, FALSE);
+
+	const EV_EditMethod * pEM = pEMC->findEditMethodByName("closeWindowX");
+	UT_ASSERT_HARMLESS(pEM);
+	if (pEM && pEM->Fn(pFrame->getCurrentView(), nullptr)) {
+		return FALSE;
+	}
+	return TRUE;
+}
+
+void XAP_UnixFrameImpl::_fe::draw_func(GtkDrawingArea * area, cairo_t * cr, int width, int height, gpointer /*user_data*/)
+{
+	GtkWidget * w = GTK_WIDGET(area);
+	XAP_UnixFrameImpl * pUnixFrameImpl = static_cast<XAP_UnixFrameImpl *>(g_object_get_data(G_OBJECT(w), "user_data"));
+	if (!pUnixFrameImpl)
+		return;
+	FV_View * pView = static_cast<FV_View *>(pUnixFrameImpl->getFrame()->getCurrentView());
+	if (pView) {
+		GR_CairoGraphics * pGr = static_cast<GR_CairoGraphics*>(pView->getGraphics());
+		if (pGr->getPaintCount() > 0)
+			return;
+		UT_Rect rClip(0, 0, pGr->tlu(width), pGr->tlu(height));
+		pGr->setCairo(cr);
+		pView->drawImmediate(&rClip);
+		pGr->setCairo(nullptr);
+	}
+}
+#else
 gint XAP_UnixFrameImpl::_fe::configure_event(GtkWidget* w, GdkEventConfigure *e)
 {
 	// This is basically a resize event.
@@ -1200,6 +1438,7 @@ gboolean XAP_UnixFrameImpl::_fe::draw(GtkWidget *w, cairo_t *cr, gpointer)
 	}
 	return TRUE;
 }
+#endif /* GTK_CHECK_VERSION(4, 0, 0) */
 
 static bool bScrollWait = false;
 
@@ -1296,6 +1535,15 @@ void XAP_UnixFrameImpl::_setCursor(GR_Graphics::Cursor c)
 
 	const char* cursor_name = GR_UnixCairoGraphics::_getCursor(c);
 	xxx_UT_DEBUGMSG(("Set cursor number in Frame %d to %s\n", c, cursor_name));
+#if GTK_CHECK_VERSION(4, 0, 0)
+	gtk_widget_set_cursor_from_name(getTopLevelWindow(), cursor_name);
+	if (getVBoxWidget())
+		gtk_widget_set_cursor_from_name(getVBoxWidget(), cursor_name);
+	if (m_wSunkenBox)
+		gtk_widget_set_cursor_from_name(m_wSunkenBox, cursor_name);
+	if (m_wStatusBar)
+		gtk_widget_set_cursor_from_name(m_wStatusBar, cursor_name);
+#else
 	GdkCursor * cursor = gdk_cursor_new_from_name(
 		gtk_widget_get_display(getTopLevelWindow()), cursor_name);
 	gdk_window_set_cursor(gtk_widget_get_window(getTopLevelWindow()), cursor);
@@ -1307,6 +1555,7 @@ void XAP_UnixFrameImpl::_setCursor(GR_Graphics::Cursor c)
 		gdk_window_set_cursor(gtk_widget_get_window(m_wStatusBar), cursor);
 
 	g_object_unref(cursor);
+#endif
 }
 
 UT_sint32 XAP_UnixFrameImpl::_setInputMode(const char * szName)
@@ -1357,7 +1606,9 @@ void XAP_UnixFrameImpl::_createTopLevelWindow(void)
 		gtk_window_set_title(GTK_WINDOW(m_wTopLevelWindow),
 				     XAP_App::getApp()->getApplicationTitleForTitleBar());
 		gtk_window_set_resizable(GTK_WINDOW(m_wTopLevelWindow), TRUE);
+#if !GTK_CHECK_VERSION(4, 0, 0)
 		gtk_window_set_role(GTK_WINDOW(m_wTopLevelWindow), "topLevelWindow");
+#endif
 
 		g_object_set_data(G_OBJECT(m_wTopLevelWindow), "ic_attr", nullptr);
 		g_object_set_data(G_OBJECT(m_wTopLevelWindow), "ic", nullptr);
@@ -1371,6 +1622,18 @@ void XAP_UnixFrameImpl::_createTopLevelWindow(void)
 
 	_setGeometry ();
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	g_signal_connect(G_OBJECT(m_wTopLevelWindow), "close-request",
+					 G_CALLBACK(_fe::close_request), nullptr);
+	g_signal_connect(G_OBJECT(m_wTopLevelWindow), "destroy",
+					 G_CALLBACK(_fe::destroy), nullptr);
+
+	// create a VBox inside it.
+	m_wVBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+	g_object_set_data(G_OBJECT(m_wTopLevelWindow), "vbox", m_wVBox);
+	g_object_set_data(G_OBJECT(m_wVBox), "user_data", this);
+	gtk_window_set_child(GTK_WINDOW(m_wTopLevelWindow), m_wVBox);
+#else
 	g_signal_connect(G_OBJECT(m_wTopLevelWindow), "realize",
 					   G_CALLBACK(_fe::realize), nullptr);
 	g_signal_connect(G_OBJECT(m_wTopLevelWindow), "unrealize",
@@ -1428,6 +1691,7 @@ void XAP_UnixFrameImpl::_createTopLevelWindow(void)
 	g_object_set_data(G_OBJECT(m_wTopLevelWindow), "vbox", m_wVBox);
 	g_object_set_data(G_OBJECT(m_wVBox),"user_data", this);
 	gtk_container_add(GTK_CONTAINER(m_wTopLevelWindow), m_wVBox);
+#endif
 
 	if (m_iFrameMode != XAP_NoMenusWindowLess) {
 		// synthesize a menu from the info in our base class.
@@ -1446,7 +1710,11 @@ void XAP_UnixFrameImpl::_createTopLevelWindow(void)
 	if(m_iFrameMode == XAP_NormalFrame)
 		gtk_widget_realize(m_wTopLevelWindow);
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	_createIMContext(m_wTopLevelWindow);
+#else
 	_createIMContext(gtk_widget_get_window(m_wTopLevelWindow));
+#endif
 
 	/* If refactoring the toolbars code, please make sure that toolbars
 	 * are created AFTER the main menu bar has been synthesized, otherwise
@@ -1459,7 +1727,7 @@ void XAP_UnixFrameImpl::_createTopLevelWindow(void)
 	// the child area of the window (between the toolbars and
 	// the status bar).
 	m_wSunkenBox = _createDocumentWindow();
-	gtk_container_add(GTK_CONTAINER(m_wVBox), m_wSunkenBox);
+	abi_gtk_box_append(GTK_BOX(m_wVBox), m_wSunkenBox, TRUE, TRUE);
 	gtk_widget_show(m_wSunkenBox);
 
 	// Create statusLet the app-specific frame code create the status bar
@@ -1476,7 +1744,7 @@ void XAP_UnixFrameImpl::_createTopLevelWindow(void)
 	if (m_wStatusBar)
 	{
 		gtk_widget_show(m_wStatusBar);
-		gtk_box_pack_end(GTK_BOX(m_wVBox), m_wStatusBar, FALSE, FALSE, 0);
+		abi_gtk_box_append(GTK_BOX(m_wVBox), m_wStatusBar, FALSE, FALSE);
 	}
 
 	gtk_widget_show(m_wVBox);
@@ -1486,6 +1754,15 @@ void XAP_UnixFrameImpl::_createTopLevelWindow(void)
 		_setWindowIcon();
 }
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+void XAP_UnixFrameImpl::_createIMContext(GtkWidget *w)
+{
+	m_imContext = gtk_im_multicontext_new();
+
+	gtk_im_context_set_use_preedit (m_imContext, FALSE);
+
+	gtk_im_context_set_client_widget(m_imContext, w);
+#else
 void XAP_UnixFrameImpl::_createIMContext(GdkWindow *w)
 {
 	m_imContext = gtk_im_multicontext_new();
@@ -1493,6 +1770,7 @@ void XAP_UnixFrameImpl::_createIMContext(GdkWindow *w)
 	gtk_im_context_set_use_preedit (m_imContext, FALSE);
 
 	gtk_im_context_set_client_window(m_imContext, w);
+#endif
 
 	g_signal_connect(G_OBJECT(m_imContext), "commit",
 					 G_CALLBACK(_imCommit_cb), this);
@@ -1764,6 +2042,23 @@ void XAP_UnixFrameImpl::_setGeometry ()
 
 	if(getFrame()->getFrameMode() == XAP_NormalFrame)
 	{
+#if GTK_CHECK_VERSION(4, 0, 0)
+		gtk_widget_set_size_request(m_wTopLevelWindow, 100, 100);
+		if (GdkDisplay* display = gdk_display_get_default()) {
+			GListModel * monitors = gdk_display_get_monitors(display);
+			if (monitors && g_list_model_get_n_items(monitors) > 0) {
+				GdkMonitor * monitor = GDK_MONITOR(g_list_model_get_item(monitors, 0));
+				if (monitor) {
+					GdkRectangle geometry;
+					gdk_monitor_get_geometry(monitor, &geometry);
+					user_w = (user_w < geometry.width ? user_w : geometry.width);
+					user_h = (user_h < geometry.height ? user_h : geometry.height);
+					g_object_unref(monitor);
+				}
+			}
+		}
+		gtk_window_set_default_size (GTK_WINDOW(m_wTopLevelWindow), user_w, user_h);
+#else
 		GdkGeometry geom;
 		geom.min_width   = 100;
 		geom.min_height	 = 100;
@@ -1780,6 +2075,7 @@ void XAP_UnixFrameImpl::_setGeometry ()
 			user_h = (user_h < geometry.height ? user_h : geometry.height);
 		}
 		gtk_window_set_default_size (GTK_WINDOW(m_wTopLevelWindow), user_w, user_h);
+#endif
 	}
 
 	// Because we're clever, we only honor this flag when we
@@ -1788,11 +2084,13 @@ void XAP_UnixFrameImpl::_setGeometry ()
 	// places for new windows, instead of having our windows
 	// pile upon each other.
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	if (pApp->getFrameCount () <= 1)
 		if (user_f & XAP_UnixApp::GEOMETRY_FLAG_POS)
 			{
 				gtk_window_move (GTK_WINDOW(m_wTopLevelWindow), user_x, user_y);
 			}
+#endif
 
 	// Remember geometry settings for next time
 	pApp->getPrefs()->setGeometry (user_x, user_y, user_w, user_h, user_f);
@@ -1853,7 +2151,7 @@ void XAP_UnixFrameImpl::_rebuildToolbar(UT_uint32 ibar)
 
 bool XAP_UnixFrameImpl::_close()
 {
-	gtk_widget_destroy(m_wTopLevelWindow); // TOPLEVEL
+	abi_gtk_widget_destroy(m_wTopLevelWindow); // TOPLEVEL
 	m_wTopLevelWindow = nullptr;
 	return true;
 }
@@ -1907,6 +2205,7 @@ bool XAP_UnixFrameImpl::_runModalContextMenu(AV_View * /* pView */, const char *
 
 	if (m_pUnixPopup && m_pUnixPopup->synthesizeMenuPopup())
 	{
+#if !GTK_CHECK_VERSION(4, 0, 0)
 		// the popup will steal the mouse and so we won't get the
 		// button_release_event and we won't know to release our
 		// grab.  so let's do it here.  (when raised from a keyboard
@@ -1933,6 +2232,7 @@ bool XAP_UnixFrameImpl::_runModalContextMenu(AV_View * /* pView */, const char *
 		// gtk_main_quit() when they're done.
 		gdk_event_free(event);
 		gtk_main();
+#endif
 	}
 
 	if (pFrame && pFrame->getCurrentView())

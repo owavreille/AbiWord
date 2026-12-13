@@ -50,6 +50,24 @@ ev_UnixKeyboard::~ev_UnixKeyboard(void)
 {
 }
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+bool ev_UnixKeyboard::keyPressEvent(AV_View* pView, guint keyval, guint /*keycode*/, GdkModifierType ev_state)
+{
+	EV_EditBits state = 0;
+	EV_EditEventMapperResult result;
+	EV_EditMethod * pEM;
+
+	UT_uint32 charData = keyval;
+
+	pView->setVisualSelectionEnabled(false);
+
+	if (ev_state & GDK_SHIFT_MASK)
+		state |= EV_EMS_SHIFT;
+	if (ev_state & GDK_CONTROL_MASK)
+		state |= EV_EMS_CONTROL;
+	if (ev_state & GDK_ALT_MASK)
+		state |= EV_EMS_ALT;
+#else
 bool ev_UnixKeyboard::keyPressEvent(AV_View* pView, GdkEventKey* e)
 {
 	EV_EditBits state = 0;
@@ -89,6 +107,7 @@ bool ev_UnixKeyboard::keyPressEvent(AV_View* pView, GdkEventKey* e)
 	}
 	if (ev_state & (GDK_MOD1_MASK))
 		state |= EV_EMS_ALT;
+#endif
 
 	if (s_isVirtualKeyCode(charData))
 	{
