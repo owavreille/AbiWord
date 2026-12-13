@@ -171,8 +171,20 @@ XAP_Win32App::~XAP_Win32App(void)
 	delete m_controlFactory;
 }
 
+static void xap_Win32ResourceAnchor(void)
+{
+}
+
 HINSTANCE XAP_Win32App::getInstance() const
 {
+	/* Icônes, bitmaps et dialogues sont liés dans cette bibliothèque.
+	 * L'instance reçue par WinMain est l'exécutable, qui ne les contient pas. */
+	HMODULE mod = nullptr;
+	if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+						   GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+						   reinterpret_cast<LPCWSTR>(xap_Win32ResourceAnchor),
+						   &mod) && mod)
+		return mod;
 	return m_hInstance;
 }
 

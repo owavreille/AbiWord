@@ -338,9 +338,18 @@ static int toolbarIconPx(HWND hwnd)
 	return iconPx;
 }
 
-#ifndef ILD_PRESERVEALPHA
-#define ILD_PRESERVEALPHA 0x00001000
-#endif
+/* ImageList_Add réécrit le DIB source. La copie affichée doit rester intacte. */
+static int toolbarAddIconCopy(HIMAGELIST list, HBITMAP source)
+{
+	if (!list || !source)
+		return -1;
+	HBITMAP copy = static_cast<HBITMAP>(CopyImage(source, IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION));
+	if (!copy)
+		return -1;
+	const int index = ImageList_Add(list, copy, nullptr);
+	DeleteObject(copy);
+	return index;
+}
 
 static void toolbarReleaseIconBitmaps(UT_GenericVector<HBITMAP> & bitmaps)
 {
@@ -1264,7 +1273,7 @@ bool EV_Win32Toolbar::synthesize(void)
 								&hBitmap);
 						int index = -1;
 						if (foundIcon && hBitmap)
-							index = ImageList_Add(static_cast<HIMAGELIST>(m_imageList), hBitmap, nullptr);
+							index = toolbarAddIconCopy(static_cast<HIMAGELIST>(m_imageList), hBitmap);
 						m_iconBitmaps.addItem(foundIcon && hBitmap ? hBitmap : nullptr);
 						if (!(foundIcon && hBitmap) && hBitmap)
 							DeleteObject(hBitmap);
@@ -1516,7 +1525,7 @@ void EV_Win32Toolbar::rebuildIcons(void)
 				&bmp);
 		int index = -1;
 		if (ok && bmp)
-			index = ImageList_Add(neu, bmp, nullptr);
+			index = toolbarAddIconCopy(neu, bmp);
 		nextIcons.addItem(ok && bmp ? bmp : nullptr);
 		if (!(ok && bmp) && bmp)
 			DeleteObject(bmp);
@@ -1774,20 +1783,6 @@ LRESULT EV_Win32Toolbar::onCustomDraw(LPNMTBCUSTOMDRAW lpcd)
 			{
 				XAP_Win32Toolbar_Icons::drawPremultipliedIcon(hdc, iconBmp,
 					iconX, iconY, m_iconPx, m_iconPx, disabled ? 128 : 255);
-			}
-			else if (m_imageList)
-			{
-				HIMAGELIST himl = static_cast<HIMAGELIST>(m_imageList);
-				const UINT style = ILD_NORMAL | ILD_PRESERVEALPHA;
-				if (disabled)
-				{
-					ImageList_DrawEx(himl, tbb.iBitmap, hdc, iconX, iconY, m_iconPx, m_iconPx,
-						CLR_NONE, CLR_NONE, style | ILD_BLEND50);
-				}
-				else
-				{
-					ImageList_Draw(himl, tbb.iBitmap, hdc, iconX, iconY, style);
-				}
 			}
 		}
 		else if (m_pToolbarLabelSet)

@@ -1,0 +1,11 @@
+/* Icônes du fichier abiword.exe.
+ * L'explorateur et l'association de documents utilisent l'index dans ce fichier :
+ * 0 application, 2 document. Les bitmaps de barre restent dans la bibliothèque. */
+
+#define AP_RID_ICON_APPLICATION_32 10000
+#define AP_RID_ICON_APPLICATION_16 10001
+#define AP_RID_ICON_DOCUMENT       10002
+
+AP_RID_ICON_APPLICATION_32 ICON "../../ap/win/abiword_app_32.ico"
+AP_RID_ICON_APPLICATION_16 ICON "../../ap/win/abiword_app_16.ico"
+AP_RID_ICON_DOCUMENT       ICON "../../ap/win/abiword_doc.ico"

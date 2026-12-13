@@ -938,9 +938,13 @@ elif toolkit == 'win'
     'wp/main/win/Win32Manifest.rc',
     include_directories: win_rc_inc,
   )
+  win_exe_icon = win_mod.compile_resources(
+    'wp/main/win/Win32ExeIcon.rc',
+    include_directories: win_rc_inc,
+  )
   libabiword_sources += [win_res]
   main_src = files('wp/main/win/Win32Main.cpp')
-  abiword_exe_sources += [win_manifest]
+  abiword_exe_sources += [win_manifest, win_exe_icon]
   abiword_exe_link_args += ['-municode']
   abiword_exe_subsystem = 'windows'
 elif toolkit == 'cocoa'

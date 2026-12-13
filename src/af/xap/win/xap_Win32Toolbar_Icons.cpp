@@ -1146,18 +1146,65 @@ void XAP_Win32Toolbar_Icons::drawPremultipliedIcon(HDC hdc, HBITMAP bitmap,
 	XAP_Win32AlphaBlendFn blend = xap_Win32AlphaBlend();
 	if (!blend)
 		return;
+
+	BITMAP bm;
+	memset(&bm, 0, sizeof(bm));
+	if (GetObject(bitmap, sizeof(bm), &bm) != sizeof(bm) ||
+		!bm.bmBits || bm.bmBitsPixel != 32 || bm.bmWidth <= 0 || bm.bmHeight <= 0)
+		return;
+
 	HDC mem = CreateCompatibleDC(hdc);
 	if (!mem)
 		return;
-	HGDIOBJ old = SelectObject(mem, bitmap);
+
+	/* Un DIB créé sur l'écran, puis sélectionné dans le DC de la barre,
+	 * est peint en carré noir. On le recopie dans un DIB de ce DC. */
+	BITMAPINFO bi;
+	memset(&bi, 0, sizeof(bi));
+	bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+	bi.bmiHeader.biWidth = bm.bmWidth;
+	bi.bmiHeader.biHeight = bm.bmHeight;
+	bi.bmiHeader.biPlanes = 1;
+	bi.bmiHeader.biBitCount = 32;
+	bi.bmiHeader.biCompression = BI_RGB;
+
+	void * bits = nullptr;
+	HBITMAP dib = CreateDIBSection(mem, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+	if (!dib || !bits)
+	{
+		if (dib)
+			DeleteObject(dib);
+		DeleteDC(mem);
+		return;
+	}
+
+	const int srcStride = bm.bmWidthBytes > 0 ? bm.bmWidthBytes : bm.bmWidth * 4;
+	const int dstStride = bm.bmWidth * 4;
+	if (srcStride == dstStride)
+	{
+		memcpy(bits, bm.bmBits, static_cast<size_t>(dstStride) * static_cast<size_t>(bm.bmHeight));
+	}
+	else
+	{
+		const BYTE * src = static_cast<const BYTE *>(bm.bmBits);
+		BYTE * dst = static_cast<BYTE *>(bits);
+		const int copy = srcStride < dstStride ? srcStride : dstStride;
+		for (LONG row = 0; row < bm.bmHeight; ++row)
+			memcpy(dst + static_cast<size_t>(row) * static_cast<size_t>(dstStride),
+				   src + static_cast<size_t>(row) * static_cast<size_t>(srcStride),
+				   static_cast<size_t>(copy));
+	}
+
+	HGDIOBJ old = SelectObject(mem, dib);
 	BLENDFUNCTION fn;
 	fn.BlendOp = AC_SRC_OVER;
 	fn.BlendFlags = 0;
 	fn.SourceConstantAlpha = opacity;
 	fn.AlphaFormat = AC_SRC_ALPHA;
-	blend(hdc, x, y, width, height, mem, 0, 0, width, height, fn);
+	blend(hdc, x, y, width, height, mem, 0, 0, bm.bmWidth, bm.bmHeight, fn);
 	if (old)
 		SelectObject(mem, old);
+	DeleteObject(dib);
 	DeleteDC(mem);
 }
 
