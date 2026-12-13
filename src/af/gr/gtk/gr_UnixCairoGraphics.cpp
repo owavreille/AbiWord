@@ -207,36 +207,33 @@ void GR_UnixCairoGraphics::init3dColors(GtkWidget* w)
 		m_styleHighlight = nullptr;
 	}
 #if GTK_CHECK_VERSION(4, 0, 0)
-	GdkRGBA rgba2 = { 1.0f, 1.0f, 1.0f, 1.0f };
-	GdkRGBA rgba1 = { 0.0f, 0.0f, 0.0f, 1.0f };
-	m_3dColors[CLR3D_Background] = _convertGdkRGBA(rgba2);
+	GdkRGBA fg = { 0.0f, 0.0f, 0.0f, 1.0f };
 	GtkWidget * refWidget = w ? w : m_Widget;
 	if (refWidget) {
 #if GTK_CHECK_VERSION(4, 10, 0)
-		gtk_widget_get_color(refWidget, &rgba1);
+		gtk_widget_get_color(refWidget, &fg);
 #else
 		GtkStyleContext * ctx = gtk_widget_get_style_context(refWidget);
 		if (ctx) {
 			m_styleBg = GTK_STYLE_CONTEXT(g_object_ref(ctx));
 			m_styleHighlight = GTK_STYLE_CONTEXT(g_object_ref(ctx));
-			gtk_style_context_get_color(ctx, &rgba1);
+			gtk_style_context_get_color(ctx, &fg);
 		}
 #endif
 	}
-	m_3dColors[CLR3D_Highlight] = _convertGdkRGBA(rgba1);
-	m_3dColors[CLR3D_Foreground] = _convertGdkRGBA(rgba1);
+	const float lum = 0.2126f * fg.red + 0.7152f * fg.green + 0.0722f * fg.blue;
+	const bool darkTheme = (lum >= 0.5f);
 
-	GdkRGBA rgba_;
-	rgba_.alpha = 1.0f;
-	rgba_.red = 0.0f * COLOR_MIX + 1.0f * (1.0f - COLOR_MIX);
-	rgba_.green = 0.0f * COLOR_MIX + 1.0f * (1.0f - COLOR_MIX);
-	rgba_.blue = 0.0f * COLOR_MIX + 1.0f * (1.0f - COLOR_MIX);
-	m_3dColors[CLR3D_BevelUp] = _convertGdkRGBA(rgba_);
+	GdkRGBA bg = darkTheme ? GdkRGBA{ 0.12f, 0.12f, 0.12f, 1.0f } : GdkRGBA{ 0.93f, 0.93f, 0.93f, 1.0f };
+	GdkRGBA hl = darkTheme ? GdkRGBA{ 0.18f, 0.18f, 0.18f, 1.0f } : GdkRGBA{ 1.00f, 1.00f, 1.00f, 1.0f };
+	GdkRGBA bevelUp = darkTheme ? GdkRGBA{ 0.34f, 0.34f, 0.34f, 1.0f } : GdkRGBA{ 0.97f, 0.97f, 0.97f, 1.0f };
+	GdkRGBA bevelDown = darkTheme ? GdkRGBA{ 0.26f, 0.26f, 0.26f, 1.0f } : GdkRGBA{ 0.82f, 0.82f, 0.82f, 1.0f };
 
-	rgba_.red = 0.0f * (1.0f - COLOR_MIX) + 1.0f * COLOR_MIX;
-	rgba_.green = 0.0f * (1.0f - COLOR_MIX) + 1.0f * COLOR_MIX;
-	rgba_.blue = 0.0f * (1.0f - COLOR_MIX) + 1.0f * COLOR_MIX;
-	m_3dColors[CLR3D_BevelDown] = _convertGdkRGBA(rgba_);
+	m_3dColors[CLR3D_Background] = _convertGdkRGBA(bg);
+	m_3dColors[CLR3D_Highlight]  = _convertGdkRGBA(hl);
+	m_3dColors[CLR3D_Foreground] = _convertGdkRGBA(fg);
+	m_3dColors[CLR3D_BevelUp]    = _convertGdkRGBA(bevelUp);
+	m_3dColors[CLR3D_BevelDown]  = _convertGdkRGBA(bevelDown);
 
 	m_bHave3DColors = true;
 #else
