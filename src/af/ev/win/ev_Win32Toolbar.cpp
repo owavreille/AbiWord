@@ -162,6 +162,8 @@ static void pinFontListToTop(HWND combo)
 		SendMessageW(info.hwndList, LB_SETTOPINDEX, 0, 0);
 }
 
+static void toolbarReleaseIconBitmaps(UT_GenericVector<HBITMAP> & bitmaps);
+
 /*****************************************************************/
 
 EV_Win32Toolbar::EV_Win32Toolbar(XAP_Win32App * pWin32App, XAP_Frame * pFrame,
