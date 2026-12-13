@@ -89,7 +89,7 @@ void AP_UnixDialog_Background::runModal(XAP_Frame * pFrame)
 	UT_return_if_fail(mainWindow);
 	m_dlg = mainWindow;
 
-	switch (abiRunModalDialog(GTK_DIALOG(m_dlg), pFrame, this,
+	switch (abiRunModalDialog(m_dlg, pFrame, this,
 				  BUTTON_OK, false))
 	{
 		case BUTTON_OK:
@@ -128,11 +128,11 @@ GtkWidget * AP_UnixDialog_Background::_constructWindow (void)
 	gtk_window_set_resizable (GTK_WINDOW (dlg), false);
 
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_Cancel, s);
-	abiAddButton (GTK_DIALOG(dlg), s, BUTTON_CANCEL ) ;
+	abiAddButton(dlg, s, BUTTON_CANCEL ) ;
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_OK, s);
-	abiAddButton (GTK_DIALOG(dlg), s, BUTTON_OK ) ;
+	abiAddButton(dlg, s, BUTTON_OK ) ;
 
-	_constructWindowContents (gtk_dialog_get_content_area(GTK_DIALOG(dlg)));
+	_constructWindowContents (abi_gtk_dialog_get_content_area(dlg));
 
 	return dlg;
 }

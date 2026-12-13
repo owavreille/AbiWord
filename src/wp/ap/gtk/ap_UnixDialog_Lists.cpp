@@ -221,7 +221,7 @@ void AP_UnixDialog_Lists::runModal( XAP_Frame * pFrame)
 	
 	gint response;
 	do {
-		response = abiRunModalDialog (GTK_DIALOG(mainWindow), pFrame, this, BUTTON_CANCEL, false);		
+		response = abiRunModalDialog(mainWindow, pFrame, this, BUTTON_CANCEL, false);		
 	} while (response == BUTTON_RESET);
 	AP_Dialog_Lists::tAnswer res = getAnswer();
 	m_glFonts.clear();
@@ -238,7 +238,7 @@ void AP_UnixDialog_Lists::runModeless (XAP_Frame * pFrame)
 	UT_ASSERT (m_windowMain);
 	clearDirty();
 
-	abiSetupModelessDialog(GTK_DIALOG(m_windowMain), pFrame, this, BUTTON_APPLY);
+	abiSetupModelessDialog(m_windowMain, pFrame, this, BUTTON_APPLY);
 	connectFocusModelessOther (GTK_WIDGET (m_windowMain), m_pApp, &s_update_fun);
 
 	// Populate the dialog
@@ -580,7 +580,7 @@ GtkWidget * AP_UnixDialog_Lists::_constructWindow(void)
 
 	ConstructWindowName();
 	m_windowMain = abiDialogNew ( "list dialog", TRUE, getWindowName() );	
-	vbox1 = gtk_dialog_get_content_area(GTK_DIALOG(m_windowMain));
+	vbox1 = abi_gtk_dialog_get_content_area(m_windowMain);
 
 	contents = _constructWindowContents();
 	gtk_widget_set_visible(contents, TRUE);
@@ -591,16 +591,16 @@ GtkWidget * AP_UnixDialog_Lists::_constructWindow(void)
 	if(!isModal())
 	{
 		pSS->getValueUTF8(XAP_STRING_ID_DLG_Close, s);
-		m_wClose = abiAddButton ( GTK_DIALOG(m_windowMain), s, BUTTON_CLOSE ) ;
+		m_wClose = abiAddButton(m_windowMain, s, BUTTON_CLOSE ) ;
 		pSS->getValueUTF8(XAP_STRING_ID_DLG_Apply, s);
-		m_wApply = abiAddButton ( GTK_DIALOG(m_windowMain), s, BUTTON_APPLY ) ;
+		m_wApply = abiAddButton(m_windowMain, s, BUTTON_APPLY ) ;
 	}
 	else
 	{
 		pSS->getValueUTF8(XAP_STRING_ID_DLG_OK, s);
-		m_wApply = abiAddButton ( GTK_DIALOG(m_windowMain), s, BUTTON_OK ) ;
+		m_wApply = abiAddButton(m_windowMain, s, BUTTON_OK ) ;
 		pSS->getValueUTF8(XAP_STRING_ID_DLG_Cancel, s);
-		m_wClose = abiAddButton ( GTK_DIALOG(m_windowMain), s, BUTTON_CANCEL ) ;
+		m_wClose = abiAddButton(m_windowMain, s, BUTTON_CANCEL ) ;
 	}
 
 #if GTK_CHECK_VERSION(4, 0, 0)
@@ -873,7 +873,7 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 	gtk_grid_attach(GTK_GRID(grid1), style_lb, 0, 1, 1, 1);
 
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_SetDefault,s);
-	customized_cb = gtk_dialog_add_button (GTK_DIALOG(m_windowMain), s.c_str(), BUTTON_RESET);
+	customized_cb = abi_gtk_dialog_add_button(m_windowMain, s.c_str(), BUTTON_RESET);
 	GtkWidget *img = abi_gtk_image_new_from_icon_name_button("document-revert");
 	abi_gtk_button_set_image(customized_cb, img);
 	gtk_widget_set_visible(customized_cb, TRUE);

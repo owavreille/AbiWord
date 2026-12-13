@@ -317,7 +317,7 @@ void AP_UnixDialog_Columns::runModal(XAP_Frame * pFrame)
 
 	// Run into the GTK event loop for this window.
 
-	switch( abiRunModalDialog ( GTK_DIALOG(mainWindow), pFrame, this, BUTTON_CANCEL, false ) )
+	switch( abiRunModalDialog(mainWindow, pFrame, this, BUTTON_CANCEL, false ) )
 	{
 		case BUTTON_OK:
 			event_OK () ; break ;
@@ -512,12 +512,12 @@ GtkWidget * AP_UnixDialog_Columns::_constructWindow(void)
 	windowColumns = abiDialogNew ( "column dialog", TRUE, s.c_str() ) ;
 	gtk_window_set_resizable(GTK_WINDOW(windowColumns), FALSE);
 
-	_constructWindowContents(gtk_dialog_get_content_area(GTK_DIALOG(windowColumns)));
+	_constructWindowContents(abi_gtk_dialog_get_content_area(windowColumns));
 
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_Cancel, s);
-	abiAddButton(GTK_DIALOG(windowColumns), s, BUTTON_CANCEL);
+	abiAddButton(windowColumns, s, BUTTON_CANCEL);
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_OK, s);
-	abiAddButton(GTK_DIALOG(windowColumns), s, BUTTON_OK);
+	abiAddButton(windowColumns, s, BUTTON_OK);
 
 	_connectsignals();
 	return windowColumns;

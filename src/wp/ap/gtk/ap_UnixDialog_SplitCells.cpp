@@ -138,7 +138,7 @@ void AP_UnixDialog_SplitCells::runModeless(XAP_Frame * pFrame)
 	// Populate the window's data items
 	_populateWindowData();
 	_connectSignals();
-	abiSetupModelessDialog(GTK_DIALOG(mainWindow),pFrame,this,BUTTON_CLOSE);
+	abiSetupModelessDialog(mainWindow,pFrame,this,BUTTON_CLOSE);
 	startUpdater();
 }
 
@@ -219,11 +219,11 @@ GtkWidget * AP_UnixDialog_SplitCells::_constructWindow(void)
 	gtk_window_set_position(GTK_WINDOW(windowSplitCells), GTK_WIN_POS_MOUSE);
 #endif
 	gtk_window_set_resizable (GTK_WINDOW(windowSplitCells), false);
-	vboxMain = gtk_dialog_get_content_area(GTK_DIALOG(windowSplitCells));
+	vboxMain = abi_gtk_dialog_get_content_area(windowSplitCells);
 	XAP_gtk_widget_set_margin(vboxMain, 10);
 	_constructWindowContents();
 	abi_gtk_box_append (GTK_BOX (vboxMain), m_wContents, FALSE, FALSE);
-	abiAddButton(GTK_DIALOG(windowSplitCells),
+	abiAddButton(windowSplitCells,
                      pSS->getValue(XAP_STRING_ID_DLG_Close), BUTTON_CLOSE);
 
 	// Update member variables with the important widgets that
@@ -382,7 +382,7 @@ static void s_destroy_clicked(GtkWidget * /* widget */,
 void AP_UnixDialog_SplitCells::_connectSignals(void)
 {
   connectBasicSignals();
-  g_signal_connect(G_OBJECT(m_windowMain), "response", 
+  abi_gtk_dialog_connect_response(m_windowMain, 
 		   G_CALLBACK(s_response), this);
 
 	// the catch-alls

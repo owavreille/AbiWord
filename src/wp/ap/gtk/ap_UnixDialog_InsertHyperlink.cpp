@@ -98,7 +98,7 @@ void AP_UnixDialog_InsertHyperlink::runModal(XAP_Frame * pFrame)
  	// call to _connectSignals)
 // 	gtk_clist_unselect_row(GTK_CLIST(m_clist),0,0);
 
-	switch(abiRunModalDialog(GTK_DIALOG(mainWindow), pFrame, this, BUTTON_CANCEL, false))
+	switch(abiRunModalDialog(mainWindow, pFrame, this, BUTTON_CANCEL, false))
 	  {
 	  case BUTTON_OK:
 	    event_OK (); break;
@@ -231,7 +231,7 @@ GtkWidget*  AP_UnixDialog_InsertHyperlink::_constructWindow(void)
 
   frame1 = gtk_frame_new (nullptr);
   gtk_widget_set_visible(frame1, TRUE);
-  abi_gtk_box_append(GTK_BOX (gtk_dialog_get_content_area(GTK_DIALOG(m_windowMain))), frame1, TRUE, TRUE);
+  abi_gtk_box_append(GTK_BOX (abi_gtk_dialog_get_content_area(m_windowMain)), frame1, TRUE, TRUE);
   XAP_gtk_widget_set_margin(frame1, 4);
 
 #if !GTK_CHECK_VERSION(4, 0, 0)
@@ -246,9 +246,9 @@ GtkWidget*  AP_UnixDialog_InsertHyperlink::_constructWindow(void)
   _constructWindowContents ( vbox2 );
 
   pSS->getValueUTF8(XAP_STRING_ID_DLG_Cancel, s);
-  abiAddButton(GTK_DIALOG(m_windowMain), s, BUTTON_CANCEL);
+  abiAddButton(m_windowMain, s, BUTTON_CANCEL);
   pSS->getValueUTF8(XAP_STRING_ID_DLG_OK, s);
-  abiAddButton(GTK_DIALOG(m_windowMain), s, BUTTON_OK);
+  abiAddButton(m_windowMain, s, BUTTON_OK);
 
   gtk_widget_grab_focus (m_entry);
 

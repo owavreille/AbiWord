@@ -69,7 +69,7 @@ void AP_UnixDialog_ToggleCase::runModal(XAP_Frame * pFrame)
     GtkWidget * mainWindow = _constructWindow();
     UT_return_if_fail(mainWindow);
 
-	switch(abiRunModalDialog(GTK_DIALOG(mainWindow), pFrame, this,
+	switch(abiRunModalDialog(mainWindow, pFrame, this,
 							 BUTTON_CANCEL, true))
 	{
 		case BUTTON_OK:
@@ -90,13 +90,13 @@ GtkWidget * AP_UnixDialog_ToggleCase::_constructWindow (void)
   GtkWidget *vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
   gtk_widget_set_visible(vbox, TRUE);
   XAP_gtk_widget_set_margin(vbox, 12);
-  abi_gtk_box_append(GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(windowMain))), vbox, TRUE, TRUE);
+  abi_gtk_box_append(GTK_BOX(abi_gtk_dialog_get_content_area(windowMain)), vbox, TRUE, TRUE);
   _constructWindowContents(vbox);
 
   pSS->getValueUTF8(XAP_STRING_ID_DLG_Cancel, s);
-  abiAddButton(GTK_DIALOG(windowMain), s, BUTTON_CANCEL);
+  abiAddButton(windowMain, s, BUTTON_CANCEL);
   pSS->getValueUTF8(XAP_STRING_ID_DLG_OK, s);
-  abiAddButton(GTK_DIALOG(windowMain), s, BUTTON_OK);
+  abiAddButton(windowMain, s, BUTTON_OK);
 
   return windowMain;
 }

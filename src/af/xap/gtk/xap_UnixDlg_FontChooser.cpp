@@ -501,15 +501,15 @@ GtkWidget * XAP_UnixDialog_FontChooser::constructWindow(void)
 	gtk_window_set_position(GTK_WINDOW(windowFontSelection), GTK_WIN_POS_CENTER_ON_PARENT);
 #endif
 
-	vboxOuter = gtk_dialog_get_content_area(GTK_DIALOG(windowFontSelection));
+	vboxOuter = abi_gtk_dialog_get_content_area(windowFontSelection);
 
 	vboxMain = constructWindowContents(vboxOuter);
 	abi_gtk_box_append (GTK_BOX (vboxOuter), vboxMain, TRUE, TRUE);
 
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_Cancel, s);
-	abiAddButton ( GTK_DIALOG(windowFontSelection), s, BUTTON_CANCEL ) ;
+	abiAddButton(windowFontSelection, s, BUTTON_CANCEL ) ;
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_OK, s);
-	abiAddButton ( GTK_DIALOG(windowFontSelection), s, BUTTON_OK ) ;
+	abiAddButton(windowFontSelection, s, BUTTON_OK ) ;
 
 	return windowFontSelection;
 }
@@ -1081,7 +1081,7 @@ void XAP_UnixDialog_FontChooser::runModal(XAP_Frame * pFrame)
 	updatePreview();
 
 
-	switch ( abiRunModalDialog ( GTK_DIALOG(cf), pFrame, this, BUTTON_CANCEL, true ) )
+	switch ( abiRunModalDialog(cf, pFrame, this, BUTTON_CANCEL, true ) )
 	  {
 	  case BUTTON_OK:
 	    {

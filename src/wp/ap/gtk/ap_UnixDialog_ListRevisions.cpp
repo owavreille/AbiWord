@@ -59,7 +59,7 @@ AP_UnixDialog_ListRevisions::row_activated_cb(GtkTreeView *,
 											  AP_UnixDialog_ListRevisions * me) 
 {
 	UT_DEBUGMSG(("row_activated\n"));
-	gtk_dialog_response(GTK_DIALOG(me->m_mainWindow), BUTTON_OK);
+	abi_gtk_dialog_response(me->m_mainWindow, BUTTON_OK);
 }
 
 
@@ -89,7 +89,7 @@ void AP_UnixDialog_ListRevisions::runModal(XAP_Frame * pFrame)
 	m_mainWindow = constructWindow();
 	UT_return_if_fail(m_mainWindow);
 
-	switch ( abiRunModalDialog ( GTK_DIALOG(m_mainWindow),
+	switch ( abiRunModalDialog(m_mainWindow,
 								 pFrame, this, BUTTON_OK, false ) )
 	{
 		case BUTTON_OK:
@@ -137,15 +137,15 @@ GtkWidget * AP_UnixDialog_ListRevisions::constructWindow ()
   gtk_window_set_modal (GTK_WINDOW (ap_UnixDialog_ListRevisions), TRUE);
   gtk_window_set_default_size ( GTK_WINDOW(ap_UnixDialog_ListRevisions), 800, 450 ) ;
 
-  vbDialog = gtk_dialog_get_content_area(GTK_DIALOG(ap_UnixDialog_ListRevisions));
+  vbDialog = abi_gtk_dialog_get_content_area(ap_UnixDialog_ListRevisions);
   gtk_widget_set_visible(vbDialog, TRUE);
   XAP_gtk_widget_set_margin(vbDialog, 5);
 
   constructWindowContents ( vbDialog ) ;
 
-  abiAddButton(GTK_DIALOG(ap_UnixDialog_ListRevisions),
+  abiAddButton(ap_UnixDialog_ListRevisions,
                pSS->getValue(XAP_STRING_ID_DLG_Cancel), BUTTON_CANCEL);
-  abiAddButton(GTK_DIALOG(ap_UnixDialog_ListRevisions),
+  abiAddButton(ap_UnixDialog_ListRevisions,
                pSS->getValue(XAP_STRING_ID_DLG_OK), BUTTON_OK);
 
   return ap_UnixDialog_ListRevisions;

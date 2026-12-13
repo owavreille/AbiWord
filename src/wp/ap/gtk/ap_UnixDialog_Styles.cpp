@@ -276,7 +276,7 @@ void AP_UnixDialog_Styles::runModal(XAP_Frame * pFrame)
 	m_windowMain = _constructWindow();
 	UT_ASSERT(m_windowMain);
 
-	abiSetupModalDialog(GTK_DIALOG(m_windowMain), pFrame, this, GTK_RESPONSE_CLOSE);
+	abiSetupModalDialog(m_windowMain, pFrame, this, GTK_RESPONSE_CLOSE);
 
 	// *** this is how we add the gc for the para and char Preview's ***
 	// attach a new graphics context to the drawing area
@@ -339,7 +339,7 @@ void AP_UnixDialog_Styles::runModal(XAP_Frame * pFrame)
 	gint response;
 	while(true)
 	{
-		response = abiRunModalDialog(GTK_DIALOG(m_windowMain), false);
+		response = abiRunModalDialog(m_windowMain, false);
 		if (response == GTK_RESPONSE_APPLY)
 			event_Apply();
 		else
@@ -740,7 +740,7 @@ GtkWidget *  AP_UnixDialog_Styles::_constructModifyDialog(void)
 	XAP_gtk_widget_set_margin(modifyDialog, 5);
 	gtk_window_set_resizable(GTK_WINDOW(modifyDialog), FALSE);
 
-	_constructModifyDialogContents(gtk_dialog_get_content_area(GTK_DIALOG (modifyDialog)));
+	_constructModifyDialogContents(abi_gtk_dialog_get_content_area(modifyDialog));
 
 	m_wModifyDialog = modifyDialog;
 
@@ -1008,10 +1008,10 @@ void   AP_UnixDialog_Styles::_constructGnomeModifyButtons()
 	GtkWidget *shortCutButton = nullptr;
 	const XAP_StringSet * pSS = m_pApp->getStringSet();
 
-	cancelButton = abiAddButton(GTK_DIALOG(m_wModifyDialog),
+	cancelButton = abiAddButton(m_wModifyDialog,
                                     pSS->getValue(XAP_STRING_ID_DLG_Cancel),
                                     BUTTON_MODIFY_CANCEL);
-	buttonOK = abiAddButton(GTK_DIALOG(m_wModifyDialog),
+	buttonOK = abiAddButton(m_wModifyDialog,
                                 pSS->getValue(XAP_STRING_ID_DLG_OK),
                                 BUTTON_MODIFY_OK);
 
@@ -1265,7 +1265,7 @@ void  AP_UnixDialog_Styles::modifyRunModal(void)
 		return;
 	}
 
-        abiSetupModalDialog(GTK_DIALOG(m_wModifyDialog), getFrame(), this, BUTTON_MODIFY_CANCEL);
+        abiSetupModalDialog(m_wModifyDialog, getFrame(), this, BUTTON_MODIFY_CANCEL);
 
 	// make a new Unix GC
 
@@ -1286,7 +1286,7 @@ void  AP_UnixDialog_Styles::modifyRunModal(void)
 	bool inputValid;
 	do
 	{
-		switch(abiRunModalDialog(GTK_DIALOG(m_wModifyDialog), false))
+		switch(abiRunModalDialog(m_wModifyDialog, false))
 		{
 			case BUTTON_MODIFY_OK:
 				inputValid = event_Modify_OK();

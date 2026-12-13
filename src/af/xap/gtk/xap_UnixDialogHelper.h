@@ -84,13 +84,24 @@ void messageBoxOK(const char * message);
 // Centers a GTK window inside a parent window
 void centerDialog(GtkWidget * parent, GtkWidget * child, bool set_transient_for = true);
 
-void abiSetupModalDialog(GtkDialog * me, XAP_Frame *pFrame, XAP_Dialog * pDlg, gint dfl_id);
-gint abiRunModalDialog(GtkDialog * me, bool destroyDialog, AtkRole role = ATK_ROLE_DIALOG);
-gint abiRunModalDialog(GtkDialog * me, XAP_Frame *pFrame, XAP_Dialog * pDlg, gint dfl_id, bool destroyDialog, AtkRole role = ATK_ROLE_DIALOG);
-void abiSetupModelessDialog(GtkDialog * me, XAP_Frame * pFrame, XAP_Dialog * pDlg, gint dfl_id, bool abi_modeless = true, AtkRole role = ATK_ROLE_DIALOG);
+void abiSetupModalDialog(GtkWidget * me, XAP_Frame *pFrame, XAP_Dialog * pDlg, gint dfl_id);
+gint abiRunModalDialog(GtkWidget * me, bool destroyDialog, AtkRole role = ATK_ROLE_DIALOG);
+gint abiRunModalDialog(GtkWidget * me, XAP_Frame *pFrame, XAP_Dialog * pDlg, gint dfl_id, bool destroyDialog, AtkRole role = ATK_ROLE_DIALOG);
+void abiSetupModelessDialog(GtkWidget * me, XAP_Frame * pFrame, XAP_Dialog * pDlg, gint dfl_id, bool abi_modeless = true, AtkRole role = ATK_ROLE_DIALOG);
 void abiDestroyWidget(GtkWidget * me);
 
-GtkWidget* abiAddButton(GtkDialog * me, std::string label, gint response_id);
+GtkWidget* abiAddButton(GtkWidget * me, std::string label, gint response_id);
+
+inline void abiSetupModalDialog(GtkDialog * me, XAP_Frame *pFrame, XAP_Dialog * pDlg, gint dfl_id)
+{ abiSetupModalDialog(GTK_WIDGET(me), pFrame, pDlg, dfl_id); }
+inline gint abiRunModalDialog(GtkDialog * me, bool destroyDialog, AtkRole role = ATK_ROLE_DIALOG)
+{ return abiRunModalDialog(GTK_WIDGET(me), destroyDialog, role); }
+inline gint abiRunModalDialog(GtkDialog * me, XAP_Frame *pFrame, XAP_Dialog * pDlg, gint dfl_id, bool destroyDialog, AtkRole role = ATK_ROLE_DIALOG)
+{ return abiRunModalDialog(GTK_WIDGET(me), pFrame, pDlg, dfl_id, destroyDialog, role); }
+inline void abiSetupModelessDialog(GtkDialog * me, XAP_Frame * pFrame, XAP_Dialog * pDlg, gint dfl_id, bool abi_modeless = true, AtkRole role = ATK_ROLE_DIALOG)
+{ abiSetupModelessDialog(GTK_WIDGET(me), pFrame, pDlg, dfl_id, abi_modeless, role); }
+inline GtkWidget* abiAddButton(GtkDialog * me, std::string label, gint response_id)
+{ return abiAddButton(GTK_WIDGET(me), std::move(label), response_id); }
 
 GtkWidget * abiDialogNew(const char * role, gboolean resizable = FALSE);
 GtkWidget * abiDialogNew(const char * role, gboolean resizable, const char * title, ...);

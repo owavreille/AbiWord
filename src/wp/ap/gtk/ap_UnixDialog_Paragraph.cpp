@@ -178,7 +178,7 @@ void AP_UnixDialog_Paragraph::runModal(XAP_Frame * pFrame)
 
 	bool tabs;
 	do {
-		switch(abiRunModalDialog(GTK_DIALOG(mainWindow), pFrame, this, BUTTON_CANCEL, false))
+		switch(abiRunModalDialog(mainWindow, pFrame, this, BUTTON_CANCEL, false))
 		{
 		case BUTTON_OK:
 		  event_OK();
@@ -331,19 +331,19 @@ GtkWidget * AP_UnixDialog_Paragraph::_constructWindow(void)
 #endif
 	gtk_window_set_resizable(GTK_WINDOW(windowParagraph), false);
 
-	vboxMain = gtk_dialog_get_content_area(GTK_DIALOG(windowParagraph));
+	vboxMain = abi_gtk_dialog_get_content_area(windowParagraph);
 	XAP_gtk_widget_set_margin(vboxMain, 10);
 
 	windowContents = _constructWindowContents(windowParagraph);
 	abi_gtk_box_append (GTK_BOX (vboxMain), windowContents, FALSE, TRUE);
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_Cancel, s);
-	buttonCancel = abiAddButton(GTK_DIALOG(windowParagraph), s, BUTTON_CANCEL);
+	buttonCancel = abiAddButton(windowParagraph, s, BUTTON_CANCEL);
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Para_ButtonTabs,s);
-	buttonTabs = abiAddButton (GTK_DIALOG(windowParagraph), s, BUTTON_TABS);
+	buttonTabs = abiAddButton(windowParagraph, s, BUTTON_TABS);
 	GtkWidget *img = abi_gtk_image_new_from_icon_name_button("go-last");
 	abi_gtk_button_set_image(buttonTabs, img);
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_OK, s);
-	buttonOK = abiAddButton(GTK_DIALOG(windowParagraph), s, BUTTON_OK);
+	buttonOK = abiAddButton(windowParagraph, s, BUTTON_OK);
 
 	m_windowMain = windowParagraph;
 

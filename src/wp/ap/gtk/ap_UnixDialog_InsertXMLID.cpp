@@ -125,7 +125,7 @@ void AP_UnixDialog_InsertXMLID::runModal(XAP_Frame * pFrame)
 	// Populate the window's data items
 	_setList();
 
-	switch(abiRunModalDialog( GTK_DIALOG(mainWindow), pFrame, this,
+	switch(abiRunModalDialog(mainWindow, pFrame, this,
                               BUTTON_INSERT, false))
     {
         case BUTTON_INSERT: event_OK ();     break ;
@@ -247,17 +247,17 @@ AP_UnixDialog_InsertXMLID::_constructWindow(void)
   
     vbox = gtk_box_new (GTK_ORIENTATION_VERTICAL, 6);
     gtk_widget_set_visible(vbox, TRUE);
-    abi_gtk_box_append (GTK_BOX (gtk_dialog_get_content_area(GTK_DIALOG (m_window))), vbox, TRUE, TRUE);
+    abi_gtk_box_append (GTK_BOX (abi_gtk_dialog_get_content_area(m_window)), vbox, TRUE, TRUE);
     XAP_gtk_widget_set_margin(vbox, 5);
 
     _constructWindowContents ( vbox );
 
     pSS->getValueUTF8(XAP_STRING_ID_DLG_Cancel, s);
-    abiAddButton(GTK_DIALOG(m_window), s, BUTTON_CANCEL);
+    abiAddButton(m_window, s, BUTTON_CANCEL);
     pSS->getValueUTF8(XAP_STRING_ID_DLG_Delete, s);
-    abiAddButton(GTK_DIALOG(m_window), s, BUTTON_DELETE);
+    abiAddButton(m_window, s, BUTTON_DELETE);
     pSS->getValueUTF8(AP_STRING_ID_DLG_InsertButton, s);
-    m_btInsert = abiAddButton(GTK_DIALOG(m_window), s, BUTTON_INSERT);
+    m_btInsert = abiAddButton(m_window, s, BUTTON_INSERT);
 
     gtk_widget_grab_focus (m_combo);
 

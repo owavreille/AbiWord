@@ -114,7 +114,7 @@ void XAP_UnixDialog_Insert_Symbol::runModeless(XAP_Frame * pFrame)
 	GtkWidget * mainWindow = _constructWindow();
 	UT_return_if_fail(mainWindow);
 
-	abiSetupModelessDialog(GTK_DIALOG(mainWindow), pFrame, this, BUTTON_INSERT);
+	abiSetupModelessDialog(mainWindow, pFrame, this, BUTTON_INSERT);
 
 	// *** this is how we add the gc for symbol table ***
 	// attach a new graphics context to the drawing area
@@ -668,7 +668,7 @@ GtkWidget * XAP_UnixDialog_Insert_Symbol::_constructWindow(void)
 
 	// Now put in a Vbox to hold our 3 widgets (Font Selector, Symbol Table
 	// and OK -Selected Symbol- Cancel
-	tmp = gtk_dialog_get_content_area(GTK_DIALOG(m_windowMain));
+	tmp = abi_gtk_dialog_get_content_area(m_windowMain);
 
 	GtkWidget * vbox1 = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
 	GtkWidget * vbox2 = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
@@ -708,9 +708,9 @@ GtkWidget * XAP_UnixDialog_Insert_Symbol::_constructWindow(void)
 
 	std::string s;
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_Close, s);
-	abiAddButton (GTK_DIALOG(m_windowMain), s, BUTTON_CLOSE);
+	abiAddButton(m_windowMain, s, BUTTON_CLOSE);
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_Insert, s);
-	tmp = abiAddButton (GTK_DIALOG(m_windowMain), s, BUTTON_INSERT);
+	tmp = abiAddButton(m_windowMain, s, BUTTON_INSERT);
 
 	_connectSignals ();
 
@@ -782,8 +782,7 @@ void XAP_UnixDialog_Insert_Symbol::_connectSignals (void)
 {
 	connectBasicSignals();
 
-	g_signal_connect(G_OBJECT(m_windowMain),
-					 "response",
+	abi_gtk_dialog_connect_response(m_windowMain,
 					 G_CALLBACK(s_dlg_response),
 					 static_cast<gpointer>(this));
 

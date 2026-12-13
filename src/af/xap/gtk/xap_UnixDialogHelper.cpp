@@ -379,7 +379,7 @@ static void sDoHelp ( XAP_Dialog * pDlg )
 }
 
 #if GTK_CHECK_VERSION(4, 0, 0)
-static gboolean dialog_keypress_cb(GtkEventControllerKey * /*ctrl*/,
+static gboolean dialog_keypress_cb(GtkEventControllerKey * ctrl,
                                    guint keyval,
                                    guint /*keycode*/,
                                    GdkModifierType /*state*/,
@@ -389,6 +389,15 @@ static gboolean dialog_keypress_cb(GtkEventControllerKey * /*ctrl*/,
 	{
 		sDoHelp(pDlg);
 		return TRUE;
+	}
+	if (keyval == GDK_KEY_Escape)
+	{
+		GtkWidget * w = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(ctrl));
+		if (abi_gtk_is_window_dialog(w))
+		{
+			abi_gtk_window_dialog_response(w, GTK_RESPONSE_DELETE_EVENT);
+			return TRUE;
+		}
 	}
 	return FALSE;
 }
@@ -439,7 +448,7 @@ static void help_button_cb (GObject * /*button*/, XAP_Dialog * pDlg)
     }
 }
 
-static void sAddHelpButton (GtkDialog * me, XAP_Dialog * pDlg)
+static void sAddHelpButton (GtkWidget * me, XAP_Dialog * pDlg)
 {
   // prevent help button from being added twice
     gint has_button = GPOINTER_TO_INT (g_object_get_data (G_OBJECT (me), "has-help-button"));
@@ -453,9 +462,9 @@ static void sAddHelpButton (GtkDialog * me, XAP_Dialog * pDlg)
         const XAP_StringSet * pSS = XAP_App::getApp()->getStringSet();
         pSS->getValueUTF8(XAP_STRING_ID_DLG_HelpButton, s);
 
-        GtkWidget * button = gtk_dialog_add_button(me,
-                                                   convertMnemonics(s).c_str(),
-                                                   GTK_RESPONSE_HELP);
+        GtkWidget * button = abi_gtk_dialog_add_button(me,
+                                                       convertMnemonics(s).c_str(),
+                                                       GTK_RESPONSE_HELP);
         g_signal_connect (G_OBJECT (button), "clicked",
                           G_CALLBACK(help_button_cb), pDlg);
         g_object_set_data (G_OBJECT (me), "has-help-button", GINT_TO_POINTER (1));
@@ -495,10 +504,10 @@ void centerDialog(GtkWidget * parent, GtkWidget * child, bool set_transient_for)
 #endif
 }
 
-void abiSetupModalDialog(GtkDialog * dialog, XAP_Frame *pFrame, XAP_Dialog * pDlg, gint defaultResponse)
+void abiSetupModalDialog(GtkWidget * dialog, XAP_Frame *pFrame, XAP_Dialog * pDlg, gint defaultResponse)
 {
-	GtkWidget *popup = GTK_WIDGET (dialog);
-	gtk_dialog_set_default_response (GTK_DIALOG (popup), defaultResponse);
+	GtkWidget *popup = dialog;
+	abi_gtk_dialog_set_default_response (popup, defaultResponse);
 	gtk_window_set_modal (GTK_WINDOW(popup), TRUE);
 
 	// To center the dialog, we need the frame of its parent.
@@ -523,13 +532,13 @@ void abiSetupModalDialog(GtkDialog * dialog, XAP_Frame *pFrame, XAP_Dialog * pDl
 #endif
 
 	// set the default response
-	sAddHelpButton (GTK_DIALOG (popup), pDlg);
+	sAddHelpButton (popup, pDlg);
 
 	// show the window
 	gtk_widget_set_visible(GTK_WIDGET (popup), TRUE);
 }
 
-gint abiRunModalDialog(GtkDialog * me, bool destroyDialog, AtkRole role)
+gint abiRunModalDialog(GtkWidget * me, bool destroyDialog, AtkRole role)
 {
 #if !GTK_CHECK_VERSION(4, 0, 0)
 	atk_object_set_role (gtk_widget_get_accessible (GTK_WIDGET (me)), role);
@@ -539,7 +548,7 @@ gint abiRunModalDialog(GtkDialog * me, bool destroyDialog, AtkRole role)
 
     // now run the dialog
     gint result = GTK_RESPONSE_NONE;
-    while((result = abi_gtk_dialog_run ( me )) == GTK_RESPONSE_HELP) {
+    while((result = abi_gtk_dialog_run_widget ( me )) == GTK_RESPONSE_HELP) {
 
     }
 
@@ -561,7 +570,7 @@ gint abiRunModalDialog(GtkDialog * me, bool destroyDialog, AtkRole role)
  * 6) Returns value of gtk_dialog_run(me)
  * 7) If \destroyDialog is true, destroys the dialog, else you have to call abiDestroyWidget()
  */
-gint abiRunModalDialog(GtkDialog * me, XAP_Frame *pFrame, XAP_Dialog * pDlg,
+gint abiRunModalDialog(GtkWidget * me, XAP_Frame *pFrame, XAP_Dialog * pDlg,
 					   gint defaultResponse, bool destroyDialog, AtkRole role)
 {
   abiSetupModalDialog(me, pFrame, pDlg, defaultResponse);
@@ -583,7 +592,7 @@ gint abiRunModalDialog(GtkDialog * me, XAP_Frame *pFrame, XAP_Dialog * pDlg,
  * 
 6) Sets the default button to defaultResponse, sets ESC to close
  */
-void abiSetupModelessDialog(GtkDialog * me, XAP_Frame * pFrame, XAP_Dialog * pDlg,
+void abiSetupModelessDialog(GtkWidget * me, XAP_Frame * pFrame, XAP_Dialog * pDlg,
 							gint defaultResponse, bool abi_modeless, AtkRole /*role*/ )
 {
 	if (abi_modeless)
@@ -614,7 +623,7 @@ void abiSetupModelessDialog(GtkDialog * me, XAP_Frame * pFrame, XAP_Dialog * pDl
 #endif
 	
 	// set the default response
-	gtk_dialog_set_default_response ( me, defaultResponse ) ;
+	abi_gtk_dialog_set_default_response ( me, defaultResponse ) ;
 	sAddHelpButton (me, pDlg);
 
 	// and mark it as modeless
@@ -631,25 +640,26 @@ void abiSetupModelessDialog(GtkDialog * me, XAP_Frame * pFrame, XAP_Dialog * pDl
 }
 
 /*!
- * Create a new GtkDialog
+ * Create a new dialog window (GtkWindow on GTK 4, GtkDialog on GTK 3)
  */
 GtkWidget * abiDialogNew(const char * role, gboolean resizable)
 {
-#if GTK_CHECK_VERSION(3, 12, 0)
+#if GTK_CHECK_VERSION(4, 0, 0)
+  GtkWidget * dlg = abi_gtk_window_dialog_new(nullptr, nullptr, false);
+  (void)role;
+#elif GTK_CHECK_VERSION(3, 12, 0)
   GtkWidget * dlg = GTK_WIDGET(g_object_new(GTK_TYPE_DIALOG,
                                             "use-header-bar", TRUE,
                                             nullptr));
-#else
-  GtkWidget * dlg = gtk_dialog_new();
-#endif
-#if !GTK_CHECK_VERSION(4, 0, 0)
   if ( role )
     gtk_window_set_role ( GTK_WINDOW(dlg), role ) ;
 #else
-  (void)role;
+  GtkWidget * dlg = gtk_dialog_new();
+  if ( role )
+    gtk_window_set_role ( GTK_WINDOW(dlg), role ) ;
 #endif
   gtk_window_set_resizable ( GTK_WINDOW(dlg), resizable ) ;
-  GtkWidget * content = gtk_dialog_get_content_area(GTK_DIALOG(dlg));
+  GtkWidget * content = abi_gtk_dialog_get_content_area(dlg);
   XAP_gtk_widget_set_margin(content, 12);
   gtk_box_set_spacing ( GTK_BOX(content), 6 ) ;
   return dlg ;
@@ -719,15 +729,15 @@ void abiDialogSetTitle(GtkWidget * dlg, const char * title, ...)
  * Add this locale-sensitive button to the dialog and
  * make it sensitive
  */
-GtkWidget* abiAddButton(GtkDialog * me, std::string label,
+GtkWidget* abiAddButton(GtkWidget * me, std::string label,
 			gint response_id)
 {
 	UT_return_val_if_fail(me, nullptr);
 
 	// label is UTF-8.
-	GtkWidget * wid = gtk_dialog_add_button(me, convertMnemonics(label).c_str(),
-                                            response_id);
-	gtk_dialog_set_response_sensitive(me, response_id, TRUE);
+	GtkWidget * wid = abi_gtk_dialog_add_button(me, convertMnemonics(label).c_str(),
+                                                response_id);
+	abi_gtk_dialog_set_response_sensitive(me, response_id, TRUE);
 
 	return wid ;
 }

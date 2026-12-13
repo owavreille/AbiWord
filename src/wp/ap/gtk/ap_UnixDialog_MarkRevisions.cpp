@@ -69,7 +69,7 @@ void AP_UnixDialog_MarkRevisions::runModal(XAP_Frame * pFrame)
 	// toggle what should be grayed and what shouldn't be
 	event_FocusToggled () ;
    
-    gint rc = abiRunModalDialog ( GTK_DIALOG(mainWindow),
+    gint rc = abiRunModalDialog(mainWindow,
                                   pFrame, this, BUTTON_CANCEL, false );
     UT_DEBUGMSG(("AP_UnixDialog_MarkRevisions::runModal() rc:%d\n", rc ));
     
@@ -95,14 +95,14 @@ GtkWidget * AP_UnixDialog_MarkRevisions::constructWindow ()
   pSS->getValueUTF8(AP_STRING_ID_DLG_MarkRevisions_Title,s);
   dialog1 = abiDialogNew ( "mark revisions", TRUE, s.c_str());
 
-  dialog_vbox1 = gtk_dialog_get_content_area(GTK_DIALOG (dialog1));
+  dialog_vbox1 = abi_gtk_dialog_get_content_area(dialog1);
   gtk_widget_set_visible(dialog_vbox1, TRUE);
 
   constructWindowContents ( dialog_vbox1 ) ;
 
-  abiAddButton(GTK_DIALOG(dialog1), pSS->getValue(XAP_STRING_ID_DLG_Cancel),
+  abiAddButton(dialog1, pSS->getValue(XAP_STRING_ID_DLG_Cancel),
                BUTTON_CANCEL);
-  w = abiAddButton(GTK_DIALOG(dialog1),
+  w = abiAddButton(dialog1,
                    pSS->getValue(XAP_STRING_ID_DLG_OK), BUTTON_OK);
   mButtonOK = w;
   abiSetActivateOnWidgetToActivateButton( mComment, mButtonOK );

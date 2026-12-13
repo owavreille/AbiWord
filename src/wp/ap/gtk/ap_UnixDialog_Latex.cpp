@@ -88,7 +88,7 @@ void AP_UnixDialog_Latex::runModeless(XAP_Frame * pFrame)
 	constructDialog();
 	UT_return_if_fail(m_windowMain);
 
-	abiSetupModelessDialog(GTK_DIALOG(m_windowMain), pFrame, this, 
+	abiSetupModelessDialog(m_windowMain, pFrame, this, 
 						   GTK_RESPONSE_CLOSE);
 	gtk_widget_set_visible(m_windowMain, TRUE);
 }
@@ -181,11 +181,11 @@ void AP_UnixDialog_Latex::constructDialog(void)
 
 #ifdef HAVE_GO_MATH_EDITOR_NEW
 	m_windowMain = abiDialogNew("latex", TRUE);
-	m_wClose = gtk_dialog_add_button(GTK_DIALOG(m_windowMain),"Close",0);
-	m_wInsert = gtk_dialog_add_button(GTK_DIALOG(m_windowMain),"Insert",1);
+	m_wClose = abi_gtk_dialog_add_button(m_windowMain,"Close",0);
+	m_wInsert = abi_gtk_dialog_add_button(m_windowMain,"Insert",1);
 	m_wText = go_math_editor_new();
 	gtk_widget_set_size_request (m_wText, 300, -1);
-	abi_gtk_box_append(GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(m_windowMain))),
+	abi_gtk_box_append(GTK_BOX(abi_gtk_dialog_get_content_area(m_windowMain)),
 	                m_wText, TRUE, TRUE);
 #else
 	// load the dialog from the UI file

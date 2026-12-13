@@ -86,7 +86,7 @@ fill_store (XAP_UnixDialog_ClipArt *self)
 		err = nullptr;
 #endif
 
-		gtk_dialog_response(GTK_DIALOG(dlg), GTK_RESPONSE_CANCEL);
+		abi_gtk_dialog_response(dlg, GTK_RESPONSE_CANCEL);
 	}
 	return FALSE;
 }
@@ -150,15 +150,15 @@ void XAP_UnixDialog_ClipArt::runModal(XAP_Frame * pFrame)
 
 	this->dlg = abiDialogNew ("clipart dialog", TRUE, pSS->getValue (XAP_STRING_ID_DLG_CLIPART_Title));
 	gtk_window_set_default_size (GTK_WINDOW (this->dlg), 640, 480);
-	abiAddButton(GTK_DIALOG(this->dlg),
+	abiAddButton(this->dlg,
                  pSS->getValue(XAP_STRING_ID_DLG_Cancel),
                  GTK_RESPONSE_CANCEL);
-	abiAddButton(GTK_DIALOG(this->dlg),
+	abiAddButton(this->dlg,
                  pSS->getValue(XAP_STRING_ID_DLG_OK), GTK_RESPONSE_OK);
 	connectFocus(GTK_WIDGET(this->dlg), pFrame);
 
 	GtkWidget *vbox = gtk_box_new (GTK_ORIENTATION_VERTICAL, 10);
-	abi_gtk_box_append(GTK_BOX (gtk_dialog_get_content_area(GTK_DIALOG(this->dlg))), vbox, TRUE, TRUE);
+	abi_gtk_box_append(GTK_BOX (abi_gtk_dialog_get_content_area(this->dlg)), vbox, TRUE, TRUE);
 
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_CLIPART_Loading, s);
 	this->progress = gtk_progress_bar_new ();
@@ -197,7 +197,7 @@ void XAP_UnixDialog_ClipArt::runModal(XAP_Frame * pFrame)
 	this->dir_path = getInitialDir ();
 	g_idle_add ((GSourceFunc) fill_store, this);
 
-	switch (abiRunModalDialog(GTK_DIALOG(this->dlg), pFrame, this, GTK_RESPONSE_CANCEL, false)) {
+	switch (abiRunModalDialog(this->dlg, pFrame, this, GTK_RESPONSE_CANCEL, false)) {
 	case GTK_RESPONSE_OK:
 		list = gtk_icon_view_get_selected_items (GTK_ICON_VIEW (this->icon_view));
 		if (list && list->data) {
@@ -319,5 +319,5 @@ next:
  */
 void XAP_UnixDialog_ClipArt::onItemActivated()
 {
-	gtk_dialog_response(GTK_DIALOG(this->dlg), GTK_RESPONSE_OK);
+	abi_gtk_dialog_response(this->dlg, GTK_RESPONSE_OK);
 }

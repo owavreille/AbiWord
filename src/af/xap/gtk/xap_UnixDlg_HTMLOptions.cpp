@@ -75,7 +75,7 @@ void XAP_UnixDialog_HTMLOptions::runModal (XAP_Frame * pFrame)
 
 	bool stop = false;
 	while (!stop)
-		switch (abiRunModalDialog (GTK_DIALOG (mainWindow), pFrame, this, BUTTON_OK, false))
+		switch (abiRunModalDialog(mainWindow, pFrame, this, BUTTON_OK, false))
 			{
 			case BUTTON_OK:
 				event_OK ();
@@ -290,7 +290,7 @@ GtkWidget * XAP_UnixDialog_HTMLOptions::_constructWindow ()
 
 	/* This is the top level organization widget, which packs things vertically
 	 */
-	GtkWidget * vboxMain = gtk_dialog_get_content_area(GTK_DIALOG(m_windowMain));
+	GtkWidget * vboxMain = abi_gtk_dialog_get_content_area(m_windowMain);
 
 	/* The top item in the vbox is a simple label
 	 */
@@ -386,14 +386,14 @@ GtkWidget * XAP_UnixDialog_HTMLOptions::_constructWindow ()
 
 	std::string s;
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_HTMLOPT_ExpSave, s);
-	abiAddButton (GTK_DIALOG(m_windowMain), s, BUTTON_SAVE_SETTINGS);
+	abiAddButton(m_windowMain, s, BUTTON_SAVE_SETTINGS);
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_HTMLOPT_ExpRestore, s);
-	abiAddButton (GTK_DIALOG(m_windowMain), s, BUTTON_RESTORE_SETTINGS);
+	abiAddButton(m_windowMain, s, BUTTON_RESTORE_SETTINGS);
 
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_Cancel, s);
-	abiAddButton (GTK_DIALOG(m_windowMain), s, BUTTON_CANCEL);
+	abiAddButton(m_windowMain, s, BUTTON_CANCEL);
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_OK, s);
-	abiAddButton (GTK_DIALOG(m_windowMain), s, BUTTON_OK);
+	abiAddButton(m_windowMain, s, BUTTON_OK);
 
 	return m_windowMain;
 }
