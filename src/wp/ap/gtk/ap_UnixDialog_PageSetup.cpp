@@ -521,8 +521,10 @@ GtkWidget * AP_UnixDialog_PageSetup::_constructWindow (void)
 	m_pBuilder = newDialogBuilderFromResource("ap_UnixDialog_PageSetup.ui");
 
 	const XAP_StringSet * pSS = m_pApp->getStringSet ();
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	GList *glist;
 	GtkLabel *orientation;
+#endif
 
 	m_window = _getWidget("ap_UnixDialog_PageSetup");
 	m_wHelp = _getWidget("wHelp");

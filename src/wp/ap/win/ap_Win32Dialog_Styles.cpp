@@ -569,7 +569,7 @@ BOOL AP_Win32Dialog_Styles::_onCommand(HWND hWnd, WPARAM wParam, LPARAM /*lParam
 			memcpy(m_newStyleName, text, n);
 			m_newStyleName[n] = 0;
 
-			if( !m_newStyleName || !strlen(m_newStyleName) )
+			if( !m_newStyleName[0] )
 			{
 			    getFrame()->showMessageBox( pSS->getValue (AP_STRING_ID_DLG_Styles_ErrBlankName),
 											XAP_Dialog_MessageBox::b_O,
