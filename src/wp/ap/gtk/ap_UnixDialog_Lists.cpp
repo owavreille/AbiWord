@@ -201,7 +201,7 @@ void AP_UnixDialog_Lists::runModal( XAP_Frame * pFrame)
 	// *** this is how we add the gc for Lists Preview ***
 
 	// Now Display the dialog, so m_wPreviewArea->window exists
-	gtk_widget_show(m_windowMain);	
+	gtk_widget_set_visible(m_windowMain, TRUE);	
 	UT_ASSERT(m_wPreviewArea && XAP_HAS_NATIVE_WINDOW(m_wPreviewArea));
 
 	// make a new Unix GC
@@ -246,7 +246,7 @@ void AP_UnixDialog_Lists::runModeless (XAP_Frame * pFrame)
 	m_bDontUpdate = false;
 
 	// Now Display the dialog
-	gtk_widget_show(m_windowMain);
+	gtk_widget_set_visible(m_windowMain, TRUE);
 
 	// *** this is how we add the gc for Lists Preview ***
 
@@ -583,7 +583,7 @@ GtkWidget * AP_UnixDialog_Lists::_constructWindow(void)
 	vbox1 = gtk_dialog_get_content_area(GTK_DIALOG(m_windowMain));
 
 	contents = _constructWindowContents();
-	gtk_widget_show (contents);
+	gtk_widget_set_visible(contents, TRUE);
 	abi_gtk_box_append (GTK_BOX (vbox1), contents, FALSE, TRUE);
 
 	const XAP_StringSet* pSS = XAP_App::getApp()->getStringSet();
@@ -695,19 +695,19 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 	             "column-spacing", 12,
 	             "border-width", 12,
 	             nullptr);
-	gtk_widget_show(list_grid);
+	gtk_widget_set_visible(list_grid, TRUE);
 	if(!isModal())
 	{
 
 // Note Book creation
 
 		wNoteBook = gtk_notebook_new ();
-		gtk_widget_show(wNoteBook);
+		gtk_widget_set_visible(wNoteBook, TRUE);
 
 // Container for the lists
 		pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_PageProperties,s);
 		GtkWidget * lbPageLists = gtk_label_new(s.c_str());
-		gtk_widget_show(lbPageLists);
+		gtk_widget_set_visible(lbPageLists, TRUE);
 		gtk_notebook_append_page(GTK_NOTEBOOK(wNoteBook),list_grid,lbPageLists);
 
 		m_iPageLists = gtk_notebook_page_num(GTK_NOTEBOOK(wNoteBook),list_grid);
@@ -721,8 +721,8 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 		             "column-spacing", 12,
 		             "border-width", 12,
 		             nullptr);
-		gtk_widget_show(lbPageFolding);
-		gtk_widget_show(wFoldingGrid);
+		gtk_widget_set_visible(lbPageFolding, TRUE);
+		gtk_widget_set_visible(wFoldingGrid, TRUE);
 		gtk_notebook_append_page(GTK_NOTEBOOK(wNoteBook),wFoldingGrid,lbPageFolding);
 
 		m_iPageFold = gtk_notebook_page_num(GTK_NOTEBOOK(wNoteBook),wFoldingGrid);
@@ -733,7 +733,7 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 
 		localizeLabelMarkup(lbFoldHeading,pSS,AP_STRING_ID_DLG_Lists_FoldingLevelexp);
 		gtk_grid_attach(GTK_GRID(wFoldingGrid), lbFoldHeading, 0, 0, 2, 1);
-		gtk_widget_show(lbFoldHeading);
+		gtk_widget_set_visible(lbFoldHeading, TRUE);
 
 		m_vecFoldCheck.clear();
 		m_vecFoldID.clear();
@@ -751,7 +751,7 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 						 (gpointer) this);
 		gtk_grid_attach(GTK_GRID(wFoldingGrid), wF, 0, 1, 1, 1);
 		gtk_widget_set_margin_start (wF, 18);
-		gtk_widget_show(wF);
+		gtk_widget_set_visible(wF, TRUE);
 		m_vecFoldCheck.addItem(wF);
 		m_vecFoldID.addItem(ID);
 
@@ -764,7 +764,7 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 						 (gpointer) this);
 		gtk_grid_attach(GTK_GRID(wFoldingGrid), wF, 0, 2, 1, 1);
 		gtk_widget_set_margin_start (wF, 18);
-		gtk_widget_show(wF);
+		gtk_widget_set_visible(wF, TRUE);
 		m_vecFoldCheck.addItem(wF);
 		m_vecFoldID.addItem(ID);
 
@@ -777,7 +777,7 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 						 (gpointer) this);
 		gtk_grid_attach(GTK_GRID(wFoldingGrid), wF, 0, 3, 1, 1);
 		gtk_widget_set_margin_start (wF, 18);
-		gtk_widget_show(wF);
+		gtk_widget_set_visible(wF, TRUE);
 		m_vecFoldCheck.addItem(wF);
 		m_vecFoldID.addItem(ID);
 
@@ -790,7 +790,7 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 						 (gpointer) this);
 		gtk_grid_attach(GTK_GRID(wFoldingGrid), wF, 0, 4, 1, 1);
 		gtk_widget_set_margin_start (wF, 18);
-		gtk_widget_show(wF);
+		gtk_widget_set_visible(wF, TRUE);
 		m_vecFoldCheck.addItem(wF);
 		m_vecFoldID.addItem(ID);
 
@@ -803,10 +803,10 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 						 (gpointer) this);
 		gtk_grid_attach(GTK_GRID(wFoldingGrid), wF, 0, 5, 1, 1);
 		gtk_widget_set_margin_start (wF, 18);
-		gtk_widget_show(wF);
+		gtk_widget_set_visible(wF, TRUE);
 		m_vecFoldCheck.addItem(wF);
 		m_vecFoldID.addItem(ID);
-		gtk_widget_show(wFoldingGrid);
+		gtk_widget_set_visible(wFoldingGrid, TRUE);
 
 		gtk_notebook_set_current_page(GTK_NOTEBOOK(wNoteBook),m_iPageLists);
 	}
@@ -818,11 +818,11 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 	             "row-spacing", 6,
 	             "column-spacing", 12,
 	             nullptr);
-	gtk_widget_show(grid1);
+	gtk_widget_set_visible(grid1, TRUE);
 	gtk_grid_attach(GTK_GRID(list_grid), grid1, 0, 0, 1, 1);
 
 	style_om = gtk_combo_box_text_new();
-	gtk_widget_show (style_om);
+	gtk_widget_set_visible(style_om, TRUE);
 	gtk_grid_attach(GTK_GRID(grid1), style_om, 1, 1, 1, 1);
 
 	m_wListStyleNone_menu.take(std::move(
@@ -846,7 +846,7 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 							GTK_TREE_MODEL(m_wListStyleNumbered_menu.obj()));
 
 	type_om = gtk_combo_box_text_new();
-	gtk_widget_show (type_om);
+	gtk_widget_set_visible(type_om, TRUE);
 	gtk_grid_attach(GTK_GRID(grid1), type_om, 1, 0, 1, 1);
 	
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_Type_none,s);
@@ -862,21 +862,21 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 	g_object_set(G_OBJECT(type_lb),
                               "xalign", 0.0, "yalign", 0.5,
                               nullptr);
-	gtk_widget_show (type_lb);
+	gtk_widget_set_visible(type_lb, TRUE);
 	gtk_grid_attach(GTK_GRID(grid1), type_lb, 0, 0, 1, 1);
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_Style,s);
 	style_lb = gtk_label_new(s.c_str());
 	g_object_set(G_OBJECT(style_lb),
                                "xalign", 0.0, "yalign", 0.5,
                                nullptr);
-	gtk_widget_show (style_lb);
+	gtk_widget_set_visible(style_lb, TRUE);
 	gtk_grid_attach(GTK_GRID(grid1), style_lb, 0, 1, 1, 1);
 
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_SetDefault,s);
 	customized_cb = gtk_dialog_add_button (GTK_DIALOG(m_windowMain), s.c_str(), BUTTON_RESET);
 	GtkWidget *img = abi_gtk_image_new_from_icon_name_button("document-revert");
 	abi_gtk_button_set_image(customized_cb, img);
-	gtk_widget_show (customized_cb);
+	gtk_widget_set_visible(customized_cb, TRUE);
 
 	/* todo
 	gtk_grid_attach(GTK_GRID(grid1), customized_cb, 0, 2, 1, 1);
@@ -888,7 +888,7 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 	             "column-spacing", 12,
 	             "margin-top", 12,
 	             nullptr);
-	gtk_widget_show(grid2);
+	gtk_widget_set_visible(grid2, TRUE);
 	gtk_grid_attach(GTK_GRID(list_grid), grid2, 0, 1, 1, 1);
 	gtk_widget_set_sensitive (grid2, TRUE);
 
@@ -897,34 +897,34 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 
 	font_om = GTK_COMBO_BOX(gtk_combo_box_text_new());
 	gtk_combo_box_set_model(font_om, GTK_TREE_MODEL(font_om_menu));
-	gtk_widget_show (GTK_WIDGET(font_om));
+	gtk_widget_set_visible(GTK_WIDGET(font_om), TRUE);
 	gtk_grid_attach (GTK_GRID (grid2), GTK_WIDGET(font_om), 1, 1, 1, 1);
 
 	format_en = gtk_entry_new ();
 	gtk_entry_set_max_length(GTK_ENTRY(format_en), 20);
-	gtk_widget_show (format_en);
+	gtk_widget_set_visible(format_en, TRUE);
 	gtk_grid_attach (GTK_GRID (grid2), format_en, 1, 0, 1, 1);
 
 	decimal_en = gtk_entry_new ();
-	gtk_widget_show (decimal_en);
+	gtk_widget_set_visible(decimal_en, TRUE);
 	gtk_grid_attach (GTK_GRID (grid2), decimal_en, 1, 2, 1, 1);
 	XAP_gtk_entry_set_text (GTK_ENTRY (format_en), "");
 
 	start_sb_adj = (GtkAdjustment*)gtk_adjustment_new (1, 0, G_MAXINT32, 1, 10, 10);
 	start_sb = gtk_spin_button_new (GTK_ADJUSTMENT (start_sb_adj), 1, 0);
-	gtk_widget_show (start_sb);
+	gtk_widget_set_visible(start_sb, TRUE);
 	gtk_grid_attach (GTK_GRID (grid2), start_sb, 1, 3, 1, 1);
 
 	text_align_sb_adj = (GtkAdjustment*)gtk_adjustment_new (0.25, 0, 10, 0.01, 0.2, 1);
 	text_align_sb = gtk_spin_button_new (GTK_ADJUSTMENT (text_align_sb_adj), 0.05, 2);
-	gtk_widget_show (text_align_sb);
+	gtk_widget_set_visible(text_align_sb, TRUE);
 	gtk_grid_attach (GTK_GRID (grid2), text_align_sb, 1, 4, 1, 1);
 	gtk_spin_button_set_snap_to_ticks (GTK_SPIN_BUTTON (text_align_sb), TRUE);
 	gtk_spin_button_set_wrap (GTK_SPIN_BUTTON (text_align_sb), TRUE);
 
 	label_align_sb_adj = (GtkAdjustment*)gtk_adjustment_new (0, 0, 10, 0.01, 0.2, 1);
 	label_align_sb = gtk_spin_button_new (GTK_ADJUSTMENT (label_align_sb_adj), 0.05, 2);
-	gtk_widget_show (label_align_sb);
+	gtk_widget_set_visible(label_align_sb, TRUE);
 	gtk_grid_attach (GTK_GRID (grid2), label_align_sb, 1, 5, 1, 1);
 	gtk_spin_button_set_snap_to_ticks (GTK_SPIN_BUTTON (label_align_sb), TRUE);
 	gtk_spin_button_set_wrap (GTK_SPIN_BUTTON (label_align_sb), TRUE);
@@ -934,7 +934,7 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 	g_object_set(G_OBJECT(format_lb),
                               "xalign", 0.0, "yalign", 0.5,
                               nullptr);
-	gtk_widget_show (format_lb);
+	gtk_widget_set_visible(format_lb, TRUE);
 	gtk_grid_attach (GTK_GRID (grid2), format_lb, 0, 0, 1, 1);
 
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_Font,s);
@@ -942,7 +942,7 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 	g_object_set(G_OBJECT(font_lb),
                               "xalign", 0.0, "yalign", 0.5,
                               nullptr);
-	gtk_widget_show (font_lb);
+	gtk_widget_set_visible(font_lb, TRUE);
 	gtk_grid_attach (GTK_GRID (grid2), font_lb, 0, 1, 1, 1);
 
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_DelimiterString,s);
@@ -950,7 +950,7 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 	g_object_set(G_OBJECT(delimiter_lb),
                               "xalign", 0.0, "yalign", 0.5,
                               nullptr);
-	gtk_widget_show (delimiter_lb);
+	gtk_widget_set_visible(delimiter_lb, TRUE);
 	gtk_grid_attach (GTK_GRID (grid2), delimiter_lb, 0, 2, 1, 1);
 
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_Start,s);
@@ -958,7 +958,7 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 	g_object_set(G_OBJECT(start_at_lb),
                               "xalign", 0.0, "yalign", 0.5,
                               nullptr);
-	gtk_widget_show (start_at_lb);
+	gtk_widget_set_visible(start_at_lb, TRUE);
 	gtk_grid_attach (GTK_GRID (grid2), start_at_lb, 0, 3, 1, 1);
 
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_Align,s);
@@ -966,7 +966,7 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 	g_object_set(G_OBJECT(text_align_lb),
                               "xalign", 0.0, "yalign", 0.5,
                               nullptr);
-	gtk_widget_show (text_align_lb);
+	gtk_widget_set_visible(text_align_lb, TRUE);
 	gtk_grid_attach (GTK_GRID (grid2), text_align_lb, 0, 4, 1, 1);
 
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_Indent,s);
@@ -974,46 +974,46 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 	g_object_set(G_OBJECT(label_align_lb),
                               "xalign", 0.0, "yalign", 0.5,
                               nullptr);
-	gtk_widget_show (label_align_lb);
+	gtk_widget_set_visible(label_align_lb, TRUE);
 	gtk_grid_attach (GTK_GRID (grid2), label_align_lb, 0, 5, 1, 1);
 
 	grid3 = gtk_grid_new();
-	gtk_widget_show(grid3);
+	gtk_widget_set_visible(grid3, TRUE);
 	gtk_grid_attach(GTK_GRID(list_grid), grid3, 1, 0, 1, 2);
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_Preview,s);
 	preview_lb = gtk_label_new(s.c_str());
 	g_object_set(G_OBJECT(preview_lb),
                               "xalign", 0.0, "yalign", 0.5,
                               nullptr);
-	gtk_widget_show(preview_lb);
+	gtk_widget_set_visible(preview_lb, TRUE);
 	gtk_grid_attach(GTK_GRID(grid3), preview_lb, 0, 0, 1, 1);
 
 	preview_area = gtk_drawing_area_new();
 	gtk_widget_set_size_request (preview_area, 180, 225);
 	gtk_widget_set_margin_start (preview_area, 18);
-	gtk_widget_show (preview_area);
+	gtk_widget_set_visible(preview_area, TRUE);
 	gtk_grid_attach(GTK_GRID(grid3), preview_area, 0, 1, 1, 1);
 
 	hbox1 = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 16);
 	if(!isModal())
-		gtk_widget_show (hbox1);
+		gtk_widget_set_visible(hbox1, TRUE);
 	gtk_grid_attach(GTK_GRID(list_grid), hbox1, 0, 2, 2, 1);
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_Apply_Current,s);
 	apply_list_rb = abi_gtk_radio_button_new (action_group, s.c_str());
 	action_group = apply_list_rb;
 	if(!isModal())
-		gtk_widget_show (apply_list_rb);
+		gtk_widget_set_visible(apply_list_rb, TRUE);
 	abi_gtk_box_append (GTK_BOX (hbox1), apply_list_rb, FALSE, FALSE);
 	abi_gtk_toggle_set_active(apply_list_rb, TRUE);
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_Start_New,s);
 	start_list_rb = abi_gtk_radio_button_new (action_group, s.c_str());
 	if(!isModal())
-		gtk_widget_show (start_list_rb);
+		gtk_widget_set_visible(start_list_rb, TRUE);
 	abi_gtk_box_append (GTK_BOX (hbox1), start_list_rb, FALSE, FALSE);
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_Resume,s);
 	resume_list_rb = abi_gtk_radio_button_new (action_group, s.c_str());
 	if(!isModal())
-		gtk_widget_show (resume_list_rb);
+		gtk_widget_set_visible(resume_list_rb, TRUE);
 	abi_gtk_box_append (GTK_BOX (hbox1), resume_list_rb, FALSE, FALSE);
 
 	// Save useful widgets in member variables
@@ -1052,8 +1052,8 @@ GtkWidget *AP_UnixDialog_Lists::_constructWindowContents (void)
 
 	// Start by hiding the Custom frame
 	//
-	//	gtk_widget_hide(m_wCustomFrame);
-	gtk_widget_show(m_wCustomFrame);
+	//	gtk_widget_set_visible(m_wCustomFrame, FALSE);
+	gtk_widget_set_visible(m_wCustomFrame, TRUE);
 
 	setbisCustomized(false);
 

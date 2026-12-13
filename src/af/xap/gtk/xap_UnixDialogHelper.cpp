@@ -523,7 +523,7 @@ void abiSetupModalDialog(GtkDialog * dialog, XAP_Frame *pFrame, XAP_Dialog * pDl
 	sAddHelpButton (GTK_DIALOG (popup), pDlg);
 
 	// show the window
-	gtk_widget_show (GTK_WIDGET (popup));
+	gtk_widget_set_visible(GTK_WIDGET (popup), TRUE);
 }
 
 gint abiRunModalDialog(GtkDialog * me, bool destroyDialog, AtkRole role)
@@ -624,7 +624,7 @@ void abiSetupModelessDialog(GtkDialog * me, XAP_Frame * pFrame, XAP_Dialog * pDl
     pDlg->maybeClosePopupPreviewBubbles();
         
 	// show the window
-	gtk_widget_show ( GTK_WIDGET(me) ) ;
+	gtk_widget_set_visible(GTK_WIDGET(me), TRUE) ;
 }
 
 /*!
@@ -935,7 +935,7 @@ void messageBoxOK(const char * message)
 	gtk_window_set_role(GTK_WINDOW(msg), "message dialog");
 #endif
 
-	gtk_widget_show ( msg ) ;
+	gtk_widget_set_visible(msg, TRUE) ;
 	abi_gtk_dialog_run ( GTK_DIALOG(msg) ) ;
 	abi_gtk_widget_destroy ( msg ) ; // TOPLEVEL
 }

@@ -702,7 +702,7 @@ void XAP_UnixDialog_FileOpenSaveAs::runModal(XAP_Frame * pFrame)
 	if (m_id == XAP_DIALOG_ID_INSERT_PICTURE)
 	{
 		GtkWidget * preview = gtk_drawing_area_new();
-		gtk_widget_show (preview);
+		gtk_widget_set_visible(preview, TRUE);
 		m_preview = preview;
 		gtk_widget_set_size_request (preview, PREVIEW_WIDTH, PREVIEW_HEIGHT);
 		
@@ -725,7 +725,7 @@ void XAP_UnixDialog_FileOpenSaveAs::runModal(XAP_Frame * pFrame)
 
 	// hbox for our pulldown menu (GTK does its pulldown this way */
 	GtkWidget * pulldown_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 15);
-	gtk_widget_show(pulldown_hbox);
+	gtk_widget_set_visible(pulldown_hbox, TRUE);
 
 	// pulldown label
 	GtkWidget * filetypes_label = gtk_label_new(convertMnemonics(szFileTypeLabel).c_str());
@@ -737,7 +737,7 @@ void XAP_UnixDialog_FileOpenSaveAs::runModal(XAP_Frame * pFrame)
 
 	// pulldown menu
 	filetypes_pulldown = gtk_combo_box_new();
-	gtk_widget_show(filetypes_pulldown);
+	gtk_widget_set_visible(filetypes_pulldown, TRUE);
 	abi_gtk_box_append(GTK_BOX(pulldown_hbox), filetypes_pulldown, TRUE, TRUE);
     gtk_label_set_mnemonic_widget(GTK_LABEL(filetypes_label), filetypes_pulldown);
 	//
@@ -917,7 +917,7 @@ void XAP_UnixDialog_FileOpenSaveAs::runModal(XAP_Frame * pFrame)
 	centerDialog(parent, GTK_WIDGET(m_FC));
 	xxx_UT_DEBUGMSG(("After center IS WIDGET WINDOW %d \n",(GTK_IS_WINDOW(parent))));
 
-	gtk_widget_show(GTK_WIDGET(m_FC));
+	gtk_widget_set_visible(GTK_WIDGET(m_FC), TRUE);
 #if !GTK_CHECK_VERSION(4, 0, 0)
 	gtk_grab_add(GTK_WIDGET(m_FC));
 #endif

@@ -88,7 +88,7 @@ GtkWidget * AP_UnixDialog_ToggleCase::_constructWindow (void)
   GtkWidget * windowMain = abiDialogNew("toggle case dialog", TRUE, s.c_str());
 
   GtkWidget *vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
-  gtk_widget_show(vbox);
+  gtk_widget_set_visible(vbox, TRUE);
   XAP_gtk_widget_set_margin(vbox, 12);
   abi_gtk_box_append(GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(windowMain))), vbox, TRUE, TRUE);
   _constructWindowContents(vbox);
@@ -113,27 +113,27 @@ void AP_UnixDialog_ToggleCase::_constructWindowContents (GtkWidget *vbox1)
   std::string s;
   pSS->getValueUTF8(AP_STRING_ID_DLG_ToggleCase_SentenceCase,s);
   sentenceCase = abi_gtk_radio_button_new (nullptr,s.c_str());
-  gtk_widget_show (sentenceCase);
+  gtk_widget_set_visible(sentenceCase, TRUE);
   abi_gtk_box_append (GTK_BOX (vbox1), sentenceCase, FALSE, FALSE);
 
   pSS->getValueUTF8(AP_STRING_ID_DLG_ToggleCase_LowerCase,s);
   lowerCase = abi_gtk_radio_button_new (sentenceCase,s.c_str());
-  gtk_widget_show (lowerCase);
+  gtk_widget_set_visible(lowerCase, TRUE);
   abi_gtk_box_append (GTK_BOX (vbox1), lowerCase, FALSE, FALSE);
 
   pSS->getValueUTF8(AP_STRING_ID_DLG_ToggleCase_UpperCase,s);
   upperCase = abi_gtk_radio_button_new (sentenceCase,s.c_str());
-  gtk_widget_show (upperCase);
+  gtk_widget_set_visible(upperCase, TRUE);
   abi_gtk_box_append (GTK_BOX (vbox1), upperCase, FALSE, FALSE);
 
   pSS->getValueUTF8(AP_STRING_ID_DLG_ToggleCase_FirstUpperCase,s);
   firstUpperCase = abi_gtk_radio_button_new (sentenceCase,s.c_str());
-  gtk_widget_show (firstUpperCase);
+  gtk_widget_set_visible(firstUpperCase, TRUE);
   abi_gtk_box_append (GTK_BOX (vbox1), firstUpperCase, FALSE, FALSE);
 
   pSS->getValueUTF8(AP_STRING_ID_DLG_ToggleCase_ToggleCase,s);
   toggleCase = abi_gtk_radio_button_new (sentenceCase,s.c_str());
-  gtk_widget_show (toggleCase);
+  gtk_widget_set_visible(toggleCase, TRUE);
   abi_gtk_box_append (GTK_BOX (vbox1), toggleCase, FALSE, FALSE);
 
   g_object_set_data (G_OBJECT(sentenceCase), "user_data", abi_tag_pointer(CASE_SENTENCE));

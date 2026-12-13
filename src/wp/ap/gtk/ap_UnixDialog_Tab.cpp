@@ -297,7 +297,7 @@ AP_UnixDialog_Tab::_constructWindow ()
 	GtkWidget *grNew = GTK_WIDGET(gtk_builder_get_object(m_pBuilder, "grNew"));
 
 	m_cobAlignment = gtk_combo_box_text_new ();
-	gtk_widget_show (m_cobAlignment);
+	gtk_widget_set_visible(m_cobAlignment, TRUE);
 	gtk_grid_attach(GTK_GRID(grNew), m_cobAlignment, 1, 1, 1, 1);
 
 
@@ -336,7 +336,7 @@ AP_UnixDialog_Tab::_constructWindow ()
 
 
 	m_cobLeader = gtk_combo_box_text_new ();
-	gtk_widget_show (m_cobLeader);
+	gtk_widget_set_visible(m_cobLeader, TRUE);
 	gtk_grid_attach(GTK_GRID(grNew), m_cobLeader, 1, 2, 1, 1);
 
 	pSS->getValueUTF8 (AP_STRING_ID_DLG_Tab_Radio_None, s);

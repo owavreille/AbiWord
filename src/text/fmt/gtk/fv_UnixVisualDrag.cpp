@@ -21,6 +21,7 @@
 #include "fv_View.h"
 #include "xap_Frame.h"
 #include "xap_UnixFrameImpl.h"
+#include "xap_Gtk4Compat.h"
 #include "xap_UnixApp.h"
 #include "xap_App.h"
 #include "ut_string.h"
@@ -145,10 +146,13 @@ void FV_UnixVisualDrag::mouseDrag(UT_sint32 x, UT_sint32 y)
 	 //
 	 // Now setup the gtk drag and drop code to handle this.
 	 //
-#if !GTK_CHECK_VERSION(4, 0, 0)
-         XAP_Frame * pFrame = static_cast<XAP_Frame*>(m_pView->getParentData());
-	 XAP_UnixFrameImpl * pFrameImpl =static_cast<XAP_UnixFrameImpl *>( pFrame->getFrameImpl());
+	 XAP_Frame * pFrame = static_cast<XAP_Frame*>(m_pView->getParentData());
+	 XAP_UnixFrameImpl * pFrameImpl = static_cast<XAP_UnixFrameImpl *>(pFrame->getFrameImpl());
 	 GtkWidget * pWindow = pFrameImpl->getTopLevelWindow();
+#if GTK_CHECK_VERSION(4, 0, 0)
+	 abi_gtk4_begin_file_drag(pWindow, sTmpF.utf8_str(),
+	                          pBuf->getPointer(0), pBuf->getLength(), "text/rtf", x, y);
+#else
 	 GtkTargetList *target_list = gtk_target_list_new(targets, G_N_ELEMENTS(targets));
 	 GdkDragContext *context = gtk_drag_begin_with_coordinates(
            pWindow, target_list,

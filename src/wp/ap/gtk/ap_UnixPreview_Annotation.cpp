@@ -58,7 +58,7 @@ void AP_UnixPreview_Annotation::runModeless(XAP_Frame * pFrame)
 	setSizeFromAnnotation();
 	_constructWindow();
 	gtk_window_set_modal ( GTK_WINDOW(m_pPreviewWindow), FALSE ) ;
-	gtk_widget_show(m_pPreviewWindow);
+	gtk_widget_set_visible(m_pPreviewWindow, TRUE);
 	
 	// make a new Unix GC
 	DELETEP(m_gc);
@@ -69,7 +69,7 @@ void AP_UnixPreview_Annotation::runModeless(XAP_Frame * pFrame)
 
 	_createAnnotationPreviewFromGC(m_gc, abi_gtk_widget_get_width(m_pPreviewWindow), abi_gtk_widget_get_height(m_pPreviewWindow));
 	m_gc->setZoomPercentage(100);
-	gtk_widget_show(m_pDrawingArea);
+	gtk_widget_set_visible(m_pDrawingArea, TRUE);
 }
 
 void AP_UnixPreview_Annotation::activate(void)
@@ -92,7 +92,7 @@ void  AP_UnixPreview_Annotation::_constructWindow(void)
 	gtk_window_set_decorated(GTK_WINDOW(m_pPreviewWindow), FALSE);
 	gtk_widget_set_size_request(m_pPreviewWindow, m_width, m_height);
 	m_pDrawingArea = gtk_drawing_area_new();
-	gtk_widget_show(GTK_WIDGET(m_pDrawingArea));
+	gtk_widget_set_visible(GTK_WIDGET(m_pDrawingArea), TRUE);
 	gtk_window_set_child(GTK_WINDOW(m_pPreviewWindow), m_pDrawingArea);
 	abi_gtk_widget_show_all(GTK_WIDGET(m_pPreviewWindow));
 #else
@@ -101,7 +101,7 @@ void  AP_UnixPreview_Annotation::_constructWindow(void)
 	gint root_x,root_y;
 	gtk_window_get_position (GTK_WINDOW(m_pPreviewWindow),&root_x,&root_y);
 	m_pDrawingArea = gtk_drawing_area_new();
-	gtk_widget_show(GTK_WIDGET(m_pDrawingArea));
+	gtk_widget_set_visible(GTK_WIDGET(m_pDrawingArea), TRUE);
 	gtk_container_add(GTK_CONTAINER(m_pPreviewWindow), m_pDrawingArea);
 	root_y -= (m_height/2 + m_Offset);
 	gtk_window_move(GTK_WINDOW(m_pPreviewWindow), root_x, root_y);

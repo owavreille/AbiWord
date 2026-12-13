@@ -340,10 +340,10 @@ GtkWidget * AP_UnixDialog_Replace::_constructWindow(void)
 	
 	if (m_id != (XAP_Dialog_Id)AP_DIALOG_ID_REPLACE){
 		// todo: get rid of this code once bug # 5085 is closed
-		gtk_widget_hide (labelReplace);
-		gtk_widget_hide (m_comboReplace);
-		gtk_widget_hide (m_buttonFindReplace);
-		gtk_widget_hide (m_buttonReplaceAll);
+		gtk_widget_set_visible(labelReplace, FALSE);
+		gtk_widget_set_visible(m_comboReplace, FALSE);
+		gtk_widget_set_visible(m_buttonFindReplace, FALSE);
+		gtk_widget_set_visible(m_buttonReplaceAll, FALSE);
 	}
 
 	connectBasicSignals();

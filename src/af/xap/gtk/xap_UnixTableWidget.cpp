@@ -294,7 +294,7 @@ restart_widget (AbiTable *table)
 	table->total_cols = my_max(init_cols + 1, 5);
 	table->total_rows = my_max(init_rows + 1, 6);
 	g_signal_emit_by_name(table, "released");
-	gtk_widget_hide(GTK_WIDGET(table->window));
+	gtk_widget_set_visible(GTK_WIDGET(table->window), FALSE);
 }
 
 /*
@@ -303,7 +303,7 @@ restart_widget (AbiTable *table)
 static void
 emit_selected (AbiTable *table)
 {
-	gtk_widget_hide(GTK_WIDGET(table->window));
+	gtk_widget_set_visible(GTK_WIDGET(table->window), FALSE);
 
 	while (g_main_context_pending(nullptr)) {
 		g_main_context_iteration(nullptr, false);
@@ -402,7 +402,7 @@ on_pressed(GtkButton* button, gpointer user_data)
 	gtk_window_move(table->window, table->pos_x, table->pos_y);
 	abi_table_resize(table);
 
-	gtk_widget_show(GTK_WIDGET(table->window));
+	gtk_widget_set_visible(GTK_WIDGET(table->window), TRUE);
 	gtk_widget_grab_focus(GTK_WIDGET(table->window));
 
 	/* Now transfer our grabs to the popup window; this
@@ -674,7 +674,7 @@ abi_table_init (AbiTable* table, gpointer)
 	abi_gtk_widget_show_all(GTK_WIDGET(table->window_vbox));
 	table->icon = gtk_image_new_from_icon_name("tb_insert_table", GTK_ICON_SIZE_LARGE_TOOLBAR);
 	gtk_image_set_pixel_size(GTK_IMAGE(table->icon), 24);
-	gtk_widget_show(table->icon);
+	gtk_widget_set_visible(table->icon, TRUE);
 	gtk_box_pack_end(GTK_BOX(table->button_box), table->icon, FALSE, FALSE, 0);
 	gtk_container_add(GTK_CONTAINER(table), GTK_WIDGET(table->button_box));
 	g_signal_connect(G_OBJECT(table), "pressed",

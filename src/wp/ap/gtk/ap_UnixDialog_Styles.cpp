@@ -527,14 +527,14 @@ GtkWidget * AP_UnixDialog_Styles::_constructWindow(void)
 	m_wParaPreviewArea = gtk_drawing_area_new();
 	gtk_widget_set_size_request(m_wParaPreviewArea, 300, 70);
 	abi_gtk_frame_set_child(frameParaPrev, m_wParaPreviewArea);
-	gtk_widget_show(m_wParaPreviewArea);
+	gtk_widget_set_visible(m_wParaPreviewArea, TRUE);
 
 	localizeLabelMarkup(GTK_WIDGET(gtk_builder_get_object(builder, "lbCharacter")), pSS, AP_STRING_ID_DLG_Styles_CharPrev);
 	GtkWidget *frameCharPrev = GTK_WIDGET(gtk_builder_get_object(builder, "frameCharacter"));
 	m_wCharPreviewArea = gtk_drawing_area_new();
 	gtk_widget_set_size_request(m_wCharPreviewArea, 300, 50);
 	abi_gtk_frame_set_child(frameCharPrev, m_wCharPreviewArea);
-	gtk_widget_show(m_wCharPreviewArea);
+	gtk_widget_set_visible(m_wCharPreviewArea, TRUE);
 
 	localizeLabelMarkup(GTK_WIDGET(gtk_builder_get_object(builder, "lbDescription")), pSS, AP_STRING_ID_DLG_Styles_Description);
 	m_lbAttributes = GTK_WIDGET(gtk_builder_get_object(builder, "lbAttributes"));
@@ -785,16 +785,16 @@ void  AP_UnixDialog_Styles::_constructModifyDialogContents(GtkWidget * container
 	const XAP_StringSet * pSS = m_pApp->getStringSet();
 
 	dialog_vbox1 = container;
-	gtk_widget_show (dialog_vbox1);
+	gtk_widget_set_visible(dialog_vbox1, TRUE);
 
 	OverallVbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-	gtk_widget_show(OverallVbox);
+	gtk_widget_set_visible(OverallVbox, TRUE);
 	abi_gtk_box_append(GTK_BOX(dialog_vbox1), OverallVbox, TRUE, TRUE);
 	XAP_gtk_widget_set_margin(OverallVbox, 5);
 
 	comboTable = gtk_grid_new ();
 	gtk_widget_set_hexpand (comboTable, TRUE);
-	gtk_widget_show(comboTable);
+	gtk_widget_set_visible(comboTable, TRUE);
 	abi_gtk_box_append(GTK_BOX(OverallVbox), comboTable, TRUE, TRUE);
 	XAP_gtk_widget_set_margin(comboTable, 2);
 	gtk_grid_set_column_spacing(GTK_GRID(comboTable), 2);
@@ -806,7 +806,7 @@ void  AP_UnixDialog_Styles::_constructModifyDialogContents(GtkWidget * container
                                     "xalign", 0.0, "yalign", 0.5,
                                     "justify", GTK_JUSTIFY_LEFT,
                                     "xpad", 2, "ypad", 2, "hexpand", TRUE, nullptr);
-	gtk_widget_show (nameLabel);
+	gtk_widget_set_visible(nameLabel, TRUE);
 	gtk_grid_attach(GTK_GRID (comboTable), nameLabel, 0, 0, 1, 1);
 
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Styles_ModifyType,s);
@@ -815,7 +815,7 @@ void  AP_UnixDialog_Styles::_constructModifyDialogContents(GtkWidget * container
                                         "xalign", 0.0, "yalign", 0.5,
                                         "justify", GTK_JUSTIFY_LEFT,
                                         "xpad", 2, "ypad", 2, "hexpand", TRUE, nullptr);
-	gtk_widget_show (styleTypeLabel);
+	gtk_widget_set_visible(styleTypeLabel, TRUE);
 	gtk_grid_attach (GTK_GRID (comboTable), styleTypeLabel, 1, 0, 1, 1);
 
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Styles_ModifyBasedOn,s);
@@ -824,7 +824,7 @@ void  AP_UnixDialog_Styles::_constructModifyDialogContents(GtkWidget * container
                                        "xalign", 0.0, "yalign", 0.5,
                                        "justify", GTK_JUSTIFY_LEFT,
                                        "xpad", 2, "ypad", 2, nullptr);
-	gtk_widget_show (basedOnLabel);
+	gtk_widget_set_visible(basedOnLabel, TRUE);
 	gtk_grid_attach (GTK_GRID (comboTable), basedOnLabel, 0, 2, 1, 1);
 
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Styles_ModifyFollowing,s);
@@ -832,28 +832,28 @@ void  AP_UnixDialog_Styles::_constructModifyDialogContents(GtkWidget * container
 	g_object_set(G_OBJECT(followingLabel),
                                          "xalign", 0.0, "yalign", 0.5,
                                          "xpad", 2, "ypad", 2, nullptr);
-	gtk_widget_show (followingLabel);
+	gtk_widget_set_visible(followingLabel, TRUE);
 	gtk_grid_attach (GTK_GRID (comboTable), followingLabel, 1, 2, 1, 1);
 
 	styleNameEntry = gtk_entry_new ();
-	gtk_widget_show (styleNameEntry);
+	gtk_widget_set_visible(styleNameEntry, TRUE);
 	gtk_grid_attach (GTK_GRID (comboTable), styleNameEntry, 0, 1, 1, 1);
 	gtk_widget_set_size_request (styleNameEntry, 158, -1);
 
 	basedOnCombo = gtk_combo_box_text_new_with_entry ();
-	gtk_widget_show (basedOnCombo);
+	gtk_widget_set_visible(basedOnCombo, TRUE);
 	gtk_grid_attach (GTK_GRID (comboTable), basedOnCombo, 0, 3, 1, 1);
 		
 	basedOnEntry = abi_gtk_combo_box_get_child(basedOnCombo);
-	gtk_widget_show (basedOnEntry);
+	gtk_widget_set_visible(basedOnEntry, TRUE);
 	gtk_widget_set_size_request (basedOnEntry, 158, -1);
 
 	followingCombo = gtk_combo_box_text_new_with_entry();
-	gtk_widget_show(followingCombo);
+	gtk_widget_set_visible(followingCombo, TRUE);
 	gtk_grid_attach(GTK_GRID(comboTable), followingCombo, 1, 3, 1, 1);
 
 	followingEntry = abi_gtk_combo_box_get_child(followingCombo);
-	gtk_widget_show (followingEntry);
+	gtk_widget_set_visible(followingEntry, TRUE);
 	gtk_widget_set_size_request (followingEntry, 158, -1);
 //
 // Cannot modify style type attribute
@@ -861,17 +861,17 @@ void  AP_UnixDialog_Styles::_constructModifyDialogContents(GtkWidget * container
 	if(isNew())
 	{
 		styleTypeCombo = gtk_combo_box_text_new_with_entry();
-		gtk_widget_show (styleTypeCombo);
+		gtk_widget_set_visible(styleTypeCombo, TRUE);
 		gtk_grid_attach (GTK_GRID (comboTable), styleTypeCombo, 1, 1, 1, 1);
 
 		styleTypeEntry = abi_gtk_combo_box_get_child(styleTypeCombo);
-		gtk_widget_show (styleTypeEntry);
+		gtk_widget_set_visible(styleTypeEntry, TRUE);
 		gtk_widget_set_size_request (styleTypeEntry, 158, -1);
 	}
 	else
 	{
 		styleTypeEntry = gtk_entry_new ();
-		gtk_widget_show (styleTypeEntry);
+		gtk_widget_set_visible(styleTypeEntry, TRUE);
 		gtk_grid_attach (GTK_GRID (comboTable), styleTypeEntry, 1, 1, 1, 1);
 		gtk_widget_set_size_request (styleTypeEntry, 158, -1);
 	}
@@ -880,13 +880,13 @@ void  AP_UnixDialog_Styles::_constructModifyDialogContents(GtkWidget * container
 	s = "<b>" + s + "</b>";
 	GtkWidget *lbPrevFrame = gtk_label_new(nullptr);
 	gtk_label_set_markup(GTK_LABEL(lbPrevFrame), s.c_str());
-	gtk_widget_show(lbPrevFrame);
+	gtk_widget_set_visible(lbPrevFrame, TRUE);
 	previewFrame = gtk_frame_new(nullptr);
 	gtk_frame_set_label_widget(GTK_FRAME(previewFrame), lbPrevFrame);
 #if !GTK_CHECK_VERSION(4, 0, 0)
 	gtk_frame_set_shadow_type(GTK_FRAME(previewFrame), GTK_SHADOW_NONE);
 #endif
-	gtk_widget_show (previewFrame);
+	gtk_widget_set_visible(previewFrame, TRUE);
 	abi_gtk_box_append (GTK_BOX (OverallVbox), previewFrame, TRUE, TRUE);
 	XAP_gtk_widget_set_margin(previewFrame, 3);
 
@@ -894,20 +894,20 @@ void  AP_UnixDialog_Styles::_constructModifyDialogContents(GtkWidget * container
 #if !GTK_CHECK_VERSION(4, 0, 0)
 	gtk_frame_set_shadow_type(GTK_FRAME(wDrawFrame), GTK_SHADOW_NONE);
 #endif
-	gtk_widget_show(wDrawFrame);
+	gtk_widget_set_visible(wDrawFrame, TRUE);
 	abi_gtk_frame_set_child(previewFrame, wDrawFrame);
 	XAP_gtk_widget_set_margin(wDrawFrame, 6);
 
 	modifyDrawingArea = gtk_drawing_area_new();
 	gtk_widget_set_size_request (modifyDrawingArea, -1, 85);
 	abi_gtk_frame_set_child (wDrawFrame, modifyDrawingArea);
-	gtk_widget_show (modifyDrawingArea);
+	gtk_widget_set_visible(modifyDrawingArea, TRUE);
 
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Styles_ModifyDescription,s);
 	s = "<b>" + s + "</b>";
 	GtkWidget *lbDescrFrame = gtk_label_new(nullptr);
 	gtk_label_set_markup(GTK_LABEL(lbDescrFrame), s.c_str());
-	gtk_widget_show(lbDescrFrame);
+	gtk_widget_set_visible(lbDescrFrame, TRUE);
 	GtkWidget *descriptionFrame = gtk_frame_new(nullptr);
 #if GTK_CHECK_VERSION(4, 0, 0)
 	g_object_set(G_OBJECT(descriptionFrame), "label-widget", lbDescrFrame, nullptr);
@@ -921,7 +921,7 @@ void  AP_UnixDialog_Styles::_constructModifyDialogContents(GtkWidget * container
 			   "shadow-type", GTK_SHADOW_NONE,
 			   "border-width", 5, nullptr);
 #endif
-	gtk_widget_show (descriptionFrame);
+	gtk_widget_set_visible(descriptionFrame, TRUE);
 	abi_gtk_box_append (GTK_BOX (OverallVbox), descriptionFrame, FALSE, FALSE);
 
 	DescriptionText = gtk_label_new(nullptr);
@@ -930,35 +930,35 @@ void  AP_UnixDialog_Styles::_constructModifyDialogContents(GtkWidget * container
 					  "wrap", TRUE,
 					  "max-width-chars", 64,
 					  nullptr);
-	gtk_widget_show (DescriptionText);
+	gtk_widget_set_visible(DescriptionText, TRUE);
 	abi_gtk_frame_set_child (descriptionFrame, DescriptionText);
 	gtk_widget_set_size_request(DescriptionText, 438, -1);
 //
 // Code to choose properties to be removed from the current style.
 //
 	GtkWidget * deleteRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 2);
-	gtk_widget_show (deleteRow);
+	gtk_widget_set_visible(deleteRow, TRUE);
 	abi_gtk_box_append (GTK_BOX (OverallVbox), deleteRow, TRUE, TRUE);
 	XAP_gtk_widget_set_margin(deleteRow, 2);
 
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Styles_RemoveLab,s);
 	GtkWidget * deleteLabel = gtk_label_new(s.c_str());
-	gtk_widget_show (deleteLabel);
+	gtk_widget_set_visible(deleteLabel, TRUE);
 	abi_gtk_box_append (GTK_BOX (deleteRow), deleteLabel, TRUE, TRUE);
 
 	GtkListStore * store = gtk_list_store_new(1, G_TYPE_STRING);
 	deletePropCombo = gtk_combo_box_new_with_model_and_entry(GTK_TREE_MODEL(store));
 	gtk_combo_box_set_entry_text_column(GTK_COMBO_BOX(deletePropCombo), 0);
-	gtk_widget_show (deletePropCombo);
+	gtk_widget_set_visible(deletePropCombo, TRUE);
 	abi_gtk_box_append (GTK_BOX (deleteRow), deletePropCombo, TRUE, TRUE);
 
 	deletePropEntry = abi_gtk_combo_box_get_child(deletePropCombo);
-	gtk_widget_show (deletePropEntry);
+	gtk_widget_set_visible(deletePropEntry, TRUE);
 	gtk_widget_set_size_request (deletePropEntry, 158, -1);
 
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Styles_RemoveButton,s);
 	deletePropButton = gtk_button_new_with_label(s.c_str());
-	gtk_widget_show(deletePropButton);
+	gtk_widget_set_visible(deletePropButton, TRUE);
 	abi_gtk_box_append (GTK_BOX (deleteRow), deletePropButton, TRUE, TRUE);
 
 	checkBoxRow = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 3);
@@ -967,19 +967,19 @@ void  AP_UnixDialog_Styles::_constructModifyDialogContents(GtkWidget * container
 
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Styles_ModifyTemplate,s);
 	checkAddTo = gtk_check_button_new_with_label (s.c_str());
-	gtk_widget_show (checkAddTo);
+	gtk_widget_set_visible(checkAddTo, TRUE);
 	abi_gtk_box_append (GTK_BOX (checkBoxRow), checkAddTo, TRUE, TRUE);
 
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Styles_ModifyAutomatic,s);
 	checkAutoUpdate = gtk_check_button_new_with_label (s.c_str());
-	gtk_widget_show (checkAutoUpdate);
+	gtk_widget_set_visible(checkAutoUpdate, TRUE);
 	abi_gtk_box_append (GTK_BOX (checkBoxRow), checkAutoUpdate, TRUE, TRUE);
 
 	GtkWidget* box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
 	abi_gtk_box_append(GTK_BOX(OverallVbox), box, TRUE, TRUE);
-	gtk_widget_show(box);
+	gtk_widget_set_visible(box, TRUE);
 	GtkWidget* formatMenu = gtk_combo_box_text_new();
-	gtk_widget_show(formatMenu);
+	gtk_widget_set_visible(formatMenu, TRUE);
 	abi_gtk_box_append(GTK_BOX(box), formatMenu, FALSE, FALSE);
 	_constructFormatList(formatMenu);
 
@@ -1017,7 +1017,7 @@ void   AP_UnixDialog_Styles::_constructGnomeModifyButtons()
 
 #if 0
 	shortCutButton = gtk_button_new_with_label (pSS->getValueUTF8(AP_STRING_ID_DLG_Styles_ModifyShortCut).c_str());
-	gtk_widget_show (shortCutButton);
+	gtk_widget_set_visible(shortCutButton, TRUE);
 	gtk_widget_set_sensitive ( shortCutButton, FALSE );
 	abi_gtk_box_append (GTK_BOX (bottomButtons), shortCutButton, TRUE, TRUE);
 #endif
@@ -1365,7 +1365,7 @@ void AP_UnixDialog_Styles::event_ModifyClicked(void)
 //
 // Hide the old window
 //
-    gtk_widget_hide(m_windowMain);
+    gtk_widget_set_visible(m_windowMain, FALSE);
 #endif
 //
 // fill the data structures needed for the Modify dialog
@@ -1393,7 +1393,7 @@ void AP_UnixDialog_Styles::event_ModifyClicked(void)
 //
 // Reveal main window again
 //
-	gtk_widget_show( m_windowMain);
+	gtk_widget_set_visible(m_windowMain, TRUE);
 #endif
 }
 
@@ -1608,7 +1608,7 @@ void   AP_UnixDialog_Styles::event_ModifyParagraph()
 //
 // Hide this window
 //
-    gtk_widget_hide(m_wModifyDialog);
+    gtk_widget_set_visible(m_wModifyDialog, FALSE);
 #endif
 
 //
@@ -1620,7 +1620,7 @@ void   AP_UnixDialog_Styles::event_ModifyParagraph()
 //
 // Restore this window
 //
-    gtk_widget_show(m_wModifyDialog);
+    gtk_widget_set_visible(m_wModifyDialog, TRUE);
 #endif
 
 //
@@ -1635,7 +1635,7 @@ void   AP_UnixDialog_Styles::event_ModifyFont()
 //
 // Hide this window
 //
-    gtk_widget_hide(m_wModifyDialog);
+    gtk_widget_set_visible(m_wModifyDialog, FALSE);
 #endif
 
 //
@@ -1647,7 +1647,7 @@ void   AP_UnixDialog_Styles::event_ModifyFont()
 //
 // Restore this window
 //
-    gtk_widget_show(m_wModifyDialog);
+    gtk_widget_set_visible(m_wModifyDialog, TRUE);
 #endif
 
 //
@@ -1659,13 +1659,13 @@ void   AP_UnixDialog_Styles::event_ModifyFont()
 void AP_UnixDialog_Styles::event_ModifyLanguage()
 {
 #if HIDE_MAIN_DIALOG
-	gtk_widget_hide (m_wModifyDialog);
+	gtk_widget_set_visible(m_wModifyDialog, FALSE);
 #endif
 
 	ModifyLang();
 	rebuildDeleteProps();
 #if HIDE_MAIN_DIALOG
-	gtk_widget_show (m_wModifyDialog);
+	gtk_widget_set_visible(m_wModifyDialog, TRUE);
 #endif
 
 	updateCurrentStyle();
@@ -1677,7 +1677,7 @@ void   AP_UnixDialog_Styles::event_ModifyNumbering()
 //
 // Hide this window
 //
-    gtk_widget_hide(m_wModifyDialog);
+    gtk_widget_set_visible(m_wModifyDialog, FALSE);
 #endif
 
 //
@@ -1689,7 +1689,7 @@ void   AP_UnixDialog_Styles::event_ModifyNumbering()
 //
 // Restore this window
 //
-    gtk_widget_show(m_wModifyDialog);
+    gtk_widget_set_visible(m_wModifyDialog, TRUE);
 #endif
 
 //
@@ -1706,7 +1706,7 @@ void   AP_UnixDialog_Styles::event_ModifyTabs()
 //
 // Hide this window
 //
-    gtk_widget_hide(m_wModifyDialog);
+    gtk_widget_set_visible(m_wModifyDialog, FALSE);
 #endif
 
 //
@@ -1718,7 +1718,7 @@ void   AP_UnixDialog_Styles::event_ModifyTabs()
 //
 // Restore this window
 //
-    gtk_widget_show(m_wModifyDialog);
+    gtk_widget_set_visible(m_wModifyDialog, TRUE);
 #endif
 
 //

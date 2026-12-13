@@ -98,11 +98,10 @@ if toolkit == 'gtk'
     fontconfig_dep = dependency('fontconfig')
     cairo_pdf_dep = dependency('cairo-pdf')
     cairo_ps_dep = dependency('cairo-ps')
-    x11_dep = dependency('x11')
     core_deps += [
       gtk_dep, rsvg_dep, pango_dep,
       pangocairo_dep, cairo_fc_dep, fontconfig_dep,
-      cairo_pdf_dep, cairo_ps_dep, x11_dep,
+      cairo_pdf_dep, cairo_ps_dep,
     ]
     if gtk_print_dep.found()
       core_deps += [gtk_print_dep]
@@ -118,12 +117,11 @@ if toolkit == 'gtk'
     cairo_pdf_dep = dependency('cairo-pdf')
     cairo_ps_dep = dependency('cairo-ps')
     goffice_dep = dependency('libgoffice-0.10', version: '>= 0.10.12')
-    x11_dep = dependency('x11')
     have_goffice = true
     core_deps += [
       gtk_dep, gtk_print_dep, rsvg_dep, pango_dep,
       pangocairo_dep, cairo_fc_dep, fontconfig_dep,
-      cairo_pdf_dep, cairo_ps_dep, goffice_dep, x11_dep,
+      cairo_pdf_dep, cairo_ps_dep, goffice_dep,
     ]
   endif
   with_cairo = true

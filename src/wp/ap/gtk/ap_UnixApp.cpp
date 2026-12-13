@@ -42,7 +42,6 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <signal.h>
-#include <X11/Xlib.h>
 #include <glib.h>
 
 #include "ut_compiler.h"
@@ -1376,29 +1375,60 @@ bool AP_UnixApp::doWindowlessArgs(const AP_Args *Args, bool & bSuccess)
 
 	if (Args->m_sGeometry)
     {
-		// [--geometry <X geometry string>]
-      
-		// TODO : does X have a dummy geometry value reserved for this?
-		gint dummy = 1 << ((sizeof(gint) * 8) - 1);
-		gint x = dummy;
-		gint y = dummy;
+		// [--geometry <X geometry string>]: [=][<width>x<height>][{+-}<x>{+-}<y>]
+		gint x = G_MININT;
+		gint y = G_MININT;
 		guint width = 0;
 		guint height = 0;
-		
-		XParseGeometry(Args->m_sGeometry, &x, &y, &width, &height);
-		
+
+		const char * p = Args->m_sGeometry;
+		if (*p == '=')
+			++p;
+		if (*p && *p != '+' && *p != '-')
+		{
+			char * end = nullptr;
+			unsigned long w = strtoul(p, &end, 10);
+			if (end != p && (*end == 'x' || *end == 'X'))
+			{
+				const char * hp = end + 1;
+				char * hend = nullptr;
+				unsigned long h = strtoul(hp, &hend, 10);
+				if (hend != hp)
+				{
+					width = static_cast<guint>(w);
+					height = static_cast<guint>(h);
+					p = hend;
+				}
+			}
+		}
+		if (*p == '+' || *p == '-')
+		{
+			char * end = nullptr;
+			long xv = strtol(p, &end, 10);
+			if (end != p && (*end == '+' || *end == '-'))
+			{
+				char * yend = nullptr;
+				long yv = strtol(end, &yend, 10);
+				if (yend != end)
+				{
+					x = static_cast<gint>(xv);
+					y = static_cast<gint>(yv);
+				}
+			}
+		}
+
 		// use both by default
 		UT_uint32 f = (XAP_UnixApp::GEOMETRY_FLAG_SIZE
 					   | XAP_UnixApp::GEOMETRY_FLAG_POS);
-		
+
 		// if pos (x and y) weren't provided just use size
-		if (x == dummy || y == dummy)
+		if (x == G_MININT || y == G_MININT)
 			f = XAP_UnixApp::GEOMETRY_FLAG_SIZE;
-		
+
 		// if size (width and height) weren't provided just use pos
 		if (width == 0 || height == 0)
 			f = XAP_UnixApp::GEOMETRY_FLAG_POS;
-		
+
 		// set the xap-level geometry for future frame use
 		Args->getApp()->setGeometry(x, y, width, height, f);
 	}

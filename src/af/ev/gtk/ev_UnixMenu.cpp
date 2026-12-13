@@ -737,7 +737,7 @@ bool EV_UnixMenu::synthesizeMenu(GtkWidget * wMenuRoot, bool isPopup)
 				// create the item widget
 				GtkWidget * w = gtk_menu_item_new_with_mnemonic(buf);
 				//gtk_object_set_user_data(GTK_OBJECT(w), this);
-				gtk_widget_show(w);
+				gtk_widget_set_visible(w, TRUE);
 
 				// create callback info data for action handling
 				_wd* wd = new _wd(this, id);
@@ -872,7 +872,7 @@ bool EV_UnixMenu::synthesizeMenu(GtkWidget * wMenuRoot, bool isPopup)
 			GtkWidget * wParent = stack.top();
 			UT_ASSERT(wParent);
 
-			gtk_widget_show(w);
+			gtk_widget_set_visible(w, TRUE);
 			gtk_menu_shell_append(GTK_MENU_SHELL(wParent),w);
 
 			// item is created, add to class vector
@@ -1229,7 +1229,7 @@ bool EV_UnixMenuBar::rebuildMenuBar()
 	synthesizeMenu(m_wMenuBar, false);
 
 	// show up the properly connected menu structure
-	gtk_widget_show(m_wMenuBar);
+	gtk_widget_set_visible(m_wMenuBar, TRUE);
 
 	abi_gtk_box_append(GTK_BOX(wVBox), m_wMenuBar, FALSE, TRUE);
 	abi_gtk_box_reorder_child(GTK_BOX(wVBox), m_wMenuBar, 0);
@@ -1338,7 +1338,7 @@ GtkWidget * EV_UnixMenu::s_createNormalMenuEntry(XAP_Menu_Id id,
 	  }
 
 	UT_return_val_if_fail(w, nullptr);
-	gtk_widget_show(w);
+	gtk_widget_set_visible(w, TRUE);
 	
 	// set menu data to relate to class
 	

@@ -305,7 +305,7 @@ next:
 	}
 	clipartCount = _count;
 
-	gtk_widget_hide (this->progress);
+	gtk_widget_set_visible(this->progress, FALSE);
 
 	return TRUE;
 }

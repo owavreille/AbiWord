@@ -142,12 +142,12 @@ void AP_UnixDialog_InsertHyperlink::_constructWindowContents ( GtkWidget * vbox2
   std::string s;
   pSS->getValueUTF8(AP_STRING_ID_DLG_InsertHyperlink_Msg,s);
   label1 = gtk_label_new (s.c_str());
-  gtk_widget_show (label1);
+  gtk_widget_set_visible(label1, TRUE);
   abi_gtk_box_append (GTK_BOX (vbox2), label1, FALSE, FALSE);
 
   m_entry = gtk_entry_new();
   abi_gtk_box_append (GTK_BOX (vbox2), m_entry, FALSE, FALSE);
-  gtk_widget_show(m_entry);
+  gtk_widget_set_visible(m_entry, TRUE);
   
   const gchar * hyperlink = getHyperlink();
 
@@ -166,7 +166,7 @@ void AP_UnixDialog_InsertHyperlink::_constructWindowContents ( GtkWidget * vbox2
   // the bookmark list
   m_swindow  = abi_gtk_scrolled_window_new();
   gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (m_swindow),GTK_POLICY_AUTOMATIC, GTK_POLICY_AUTOMATIC);
-  gtk_widget_show(m_swindow);
+  gtk_widget_set_visible(m_swindow, TRUE);
   abi_gtk_box_append (GTK_BOX (vbox2), m_swindow, TRUE, TRUE);
    
   GtkListStore * store = gtk_list_store_new(1, G_TYPE_STRING);
@@ -203,12 +203,12 @@ void AP_UnixDialog_InsertHyperlink::_constructWindowContents ( GtkWidget * vbox2
 
   pSS->getValueUTF8(AP_STRING_ID_DLG_InsertHyperlink_TitleLabel, s);
   label2 = gtk_label_new(s.c_str());
-  gtk_widget_show(label2);
+  gtk_widget_set_visible(label2, TRUE);
   abi_gtk_box_append(GTK_BOX(vbox2), label2, TRUE, TRUE);
 
   m_titleEntry = gtk_entry_new();
   abi_gtk_box_append(GTK_BOX(vbox2), m_titleEntry, FALSE, FALSE);
-  gtk_widget_show(m_titleEntry);
+  gtk_widget_set_visible(m_titleEntry, TRUE);
 
   const gchar * hyperlinkTitle = getHyperlinkTitle();
 
@@ -230,7 +230,7 @@ GtkWidget*  AP_UnixDialog_InsertHyperlink::_constructWindow(void)
   m_windowMain = abiDialogNew("insert table dialog", TRUE, s.c_str());
 
   frame1 = gtk_frame_new (nullptr);
-  gtk_widget_show (frame1);
+  gtk_widget_set_visible(frame1, TRUE);
   abi_gtk_box_append(GTK_BOX (gtk_dialog_get_content_area(GTK_DIALOG(m_windowMain))), frame1, TRUE, TRUE);
   XAP_gtk_widget_set_margin(frame1, 4);
 
@@ -239,7 +239,7 @@ GtkWidget*  AP_UnixDialog_InsertHyperlink::_constructWindow(void)
 #endif
 
   vbox2 = gtk_box_new (GTK_ORIENTATION_VERTICAL, 6);
-  gtk_widget_show (vbox2);
+  gtk_widget_set_visible(vbox2, TRUE);
   abi_gtk_frame_set_child (frame1, vbox2);
   XAP_gtk_widget_set_margin(vbox2, 5);
 

@@ -254,6 +254,46 @@ static inline gint abi_gtk_dialog_run(GtkDialog * dialog)
 	return data.response;
 }
 
+static inline void abi_gtk4_begin_file_drag(GtkWidget * widget,
+                                            const char * filePath,
+                                            const void * extraData,
+                                            gsize extraLen,
+                                            const char * extraMime,
+                                            double x,
+                                            double y)
+{
+	if (!widget || !filePath)
+		return;
+	GtkNative * native = gtk_widget_get_native(widget);
+	if (!native)
+		return;
+	GdkSurface * surface = gtk_native_get_surface(native);
+	GdkDisplay * display = gtk_widget_get_display(widget);
+	GdkSeat * seat = display ? gdk_display_get_default_seat(display) : nullptr;
+	GdkDevice * pointer = seat ? gdk_seat_get_pointer(seat) : nullptr;
+	if (!surface || !pointer)
+		return;
+
+	GFile * file = g_file_new_for_path(filePath);
+	GdkContentProvider * uriProvider = gdk_content_provider_new_typed(G_TYPE_FILE, file);
+	g_object_unref(file);
+
+	GdkContentProvider * provider = uriProvider;
+	if (extraData && extraLen > 0 && extraMime)
+	{
+		GBytes * bytes = g_bytes_new(extraData, extraLen);
+		GdkContentProvider * extraProvider = gdk_content_provider_new_for_bytes(extraMime, bytes);
+		g_bytes_unref(bytes);
+		GdkContentProvider * providers[2] = { extraProvider, uriProvider };
+		provider = gdk_content_provider_new_union(providers, 2);
+	}
+
+	GdkDrag * drag = gdk_drag_begin(surface, pointer, provider, GDK_ACTION_COPY, x, y);
+	if (drag)
+		g_object_unref(drag);
+	g_object_unref(provider);
+}
+
 #else /* GTK 3 */
 
 static inline void abi_gtk_box_append(GtkBox * box, GtkWidget * child, gboolean expand, gboolean fill)
