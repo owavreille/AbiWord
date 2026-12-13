@@ -76,11 +76,15 @@ fill_store (XAP_UnixDialog_ClipArt *self)
 		std::string s;
 		pSS->getValueUTF8(XAP_STRING_ID_DLG_CLIPART_Error, s);
 
+#if GTK_CHECK_VERSION(4, 10, 0)
+		abi_gtk_alert_ok(GTK_WINDOW(dlg), s.c_str(), "Close");
+#else
 		GtkWidget *err = abiMessageDialogNew(GTK_WINDOW(dlg), GTK_DIALOG_DESTROY_WITH_PARENT,
 			GTK_MESSAGE_ERROR, GTK_BUTTONS_CLOSE, s.c_str());
 		abi_gtk_dialog_run (GTK_DIALOG (err));
 		abi_gtk_widget_destroy(err); // TOPLEVEL
 		err = nullptr;
+#endif
 
 		gtk_dialog_response(GTK_DIALOG(dlg), GTK_RESPONSE_CANCEL);
 	}

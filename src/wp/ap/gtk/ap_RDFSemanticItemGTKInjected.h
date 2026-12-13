@@ -55,13 +55,13 @@ public:
 };
 
 void GDestroyNotify_GObjectSemItem(gpointer data);
-PD_RDFSemanticItemHandle getHandle(GtkDialog* d);
-void OnSemItemEdited ( GtkDialog* d, gint /*response_id*/,
+PD_RDFSemanticItemHandle getHandle(GtkWidget* d);
+void OnSemItemEdited ( GtkWidget* d, gint /*response_id*/,
 					   gpointer /*user_data*/);
 
 void GDestroyNotify_GObjectSemItem_List(gpointer data);
-PD_RDFSemanticItems getSemItemListHandle(GtkDialog* d);
-void OnSemItemListEdited ( GtkDialog* d, gint response_id,
+PD_RDFSemanticItems getSemItemListHandle(GtkWidget* d);
+void OnSemItemListEdited ( GtkWidget* d, gint response_id,
 						   gpointer /*user_data*/);
 
 
@@ -88,12 +88,8 @@ class ABI_EXPORT AP_RDFSemanticItemGTKInjected : public ParentClass
         const XAP_StringSet* pSS = XAP_App::getApp()->getStringSet();
         std::string s;
         pSS->getValueUTF8(XAP_STRING_ID_DLG_OK, s);
-        GtkWidget* d = gtk_dialog_new_with_buttons ("Message",
-                                                    0,
-                                                    GTK_DIALOG_DESTROY_WITH_PARENT,
-                                                    convertMnemonics(s).c_str(),
-                                                    GTK_RESPONSE_NONE,
-                                                    nullptr);
+        GtkWidget* d = abi_gtk_window_dialog_new("Message", nullptr, false);
+        abi_gtk_window_dialog_add_button(d, convertMnemonics(s).c_str(), GTK_RESPONSE_NONE);
         GtkWidget* w = GTK_WIDGET(c->createEditor());
         g_object_set_data_full( G_OBJECT(w),
                                 G_OBJECT_SEMITEM,
@@ -107,15 +103,15 @@ class ABI_EXPORT AP_RDFSemanticItemGTKInjected : public ParentClass
         g_object_ref(w);
 #if GTK_CHECK_VERSION(4, 0, 0)
         gtk_widget_unparent(w);
-        abi_gtk_box_append(GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(d))), w, TRUE, TRUE);
+        abi_gtk_box_append(GTK_BOX(abi_gtk_window_dialog_get_content_area(d)), w, TRUE, TRUE);
 #else
         GtkWidget* container = gtk_widget_get_parent(w);
         gtk_container_remove(GTK_CONTAINER(container), w);
-        gtk_container_add(GTK_CONTAINER(gtk_dialog_get_content_area( GTK_DIALOG (d))), w);
+        gtk_container_add(GTK_CONTAINER(abi_gtk_window_dialog_get_content_area(d)), w);
 #endif
         g_object_unref(w);
 
-        g_signal_connect (G_OBJECT(d), "response",  G_CALLBACK(OnSemItemEdited), c.get() );
+        abi_gtk_window_dialog_connect_response(d, OnSemItemEdited, c.get());
         abi_gtk_widget_show_all (d);
     }
 
@@ -126,14 +122,10 @@ class ABI_EXPORT AP_RDFSemanticItemGTKInjected : public ParentClass
         const XAP_StringSet* pSS = XAP_App::getApp()->getStringSet();
         std::string s;
         pSS->getValueUTF8(XAP_STRING_ID_DLG_OK, s);
-        GtkWidget* d = gtk_dialog_new_with_buttons ("Message",
-                                                    0,
-                                                    GTK_DIALOG_DESTROY_WITH_PARENT,
-                                                    convertMnemonics(s).c_str(),
-                                                    GTK_RESPONSE_NONE,
-                                                    nullptr);
+        GtkWidget* d = abi_gtk_window_dialog_new("Message", nullptr, false);
+        abi_gtk_window_dialog_add_button(d, convertMnemonics(s).c_str(), GTK_RESPONSE_NONE);
         GtkNotebook* notebook = GTK_NOTEBOOK(gtk_notebook_new());
-        abi_gtk_box_append( GTK_BOX(gtk_dialog_get_content_area( GTK_DIALOG (d))),
+        abi_gtk_box_append( GTK_BOX(abi_gtk_window_dialog_get_content_area(d)),
                            GTK_WIDGET(notebook), TRUE, TRUE );
         for( PD_RDFSemanticItems::iterator ci = cl.begin(); ci != cl.end(); ++ci )
         {
@@ -166,7 +158,7 @@ class ABI_EXPORT AP_RDFSemanticItemGTKInjected : public ParentClass
                                 G_OBJECT_SEMITEM_LIST,
                                 new ap_GObjectSemItem_List( cl ),
                                 GDestroyNotify_GObjectSemItem_List );
-        g_signal_connect (G_OBJECT(d), "response",  G_CALLBACK(OnSemItemListEdited), 0 );
+        abi_gtk_window_dialog_connect_response(d, OnSemItemListEdited, nullptr);
         abi_gtk_widget_show_all (d);
     }
 

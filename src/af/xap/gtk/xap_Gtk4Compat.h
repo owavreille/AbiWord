@@ -330,7 +330,52 @@ static inline void abi_gtk_window_dialog_response(GtkWidget * dialog, gint respo
 	GMainLoop * loop = static_cast<GMainLoop *>(g_object_get_data(G_OBJECT(dialog), "abi-run-loop"));
 	if (loop && g_main_loop_is_running(loop))
 		g_main_loop_quit(loop);
+	using RespCb = void (*)(GtkWidget *, gint, gpointer);
+	auto cb = reinterpret_cast<RespCb>(g_object_get_data(G_OBJECT(dialog), "abi-response-cb"));
+	if (cb)
+	{
+		gpointer ud = g_object_get_data(G_OBJECT(dialog), "abi-response-ud");
+		cb(dialog, response_id, ud);
+	}
 }
+
+static inline void abi_gtk_window_dialog_connect_response(GtkWidget * dialog,
+                                                          void (*callback)(GtkWidget *, gint, gpointer),
+                                                          gpointer user_data)
+{
+	if (!dialog || !callback)
+		return;
+	g_object_set_data(G_OBJECT(dialog), "abi-response-cb", reinterpret_cast<gpointer>(callback));
+	g_object_set_data(G_OBJECT(dialog), "abi-response-ud", user_data);
+	auto on_close = +[](GtkWindow * w, gpointer) -> gboolean {
+		abi_gtk_window_dialog_response(GTK_WIDGET(w), GTK_RESPONSE_DELETE_EVENT);
+		return TRUE;
+	};
+	g_signal_connect(dialog, "close-request", G_CALLBACK(on_close), nullptr);
+}
+
+#if GTK_CHECK_VERSION(4, 10, 0)
+static inline void abi_gtk_alert_ok(GtkWindow * parent, const char * message, const char * button_label)
+{
+	GtkAlertDialog * alert = gtk_alert_dialog_new("%s", message ? message : "");
+	gtk_alert_dialog_set_modal(alert, TRUE);
+	const char * labels[2] = { (button_label && *button_label) ? button_label : "OK", nullptr };
+	gtk_alert_dialog_set_buttons(alert, labels);
+	gtk_alert_dialog_set_default_button(alert, 0);
+	gtk_alert_dialog_set_cancel_button(alert, 0);
+	GMainLoop * loop = g_main_loop_new(nullptr, FALSE);
+	auto on_done = +[](GObject * source, GAsyncResult * res, gpointer ud) {
+		(void)gtk_alert_dialog_choose_finish(GTK_ALERT_DIALOG(source), res, nullptr);
+		auto * l = static_cast<GMainLoop *>(ud);
+		if (l && g_main_loop_is_running(l))
+			g_main_loop_quit(l);
+	};
+	gtk_alert_dialog_choose(alert, parent, nullptr, on_done, loop);
+	g_main_loop_run(loop);
+	g_main_loop_unref(loop);
+	g_object_unref(alert);
+}
+#endif
 
 static inline GtkWidget * abi_gtk_window_dialog_new(const char * title, GtkWindow * parent, bool modal)
 {
@@ -598,6 +643,14 @@ static inline void abi_gtk_window_dialog_response(GtkWidget * dialog, gint respo
 {
 	if (dialog)
 		gtk_dialog_response(GTK_DIALOG(dialog), response_id);
+}
+
+static inline void abi_gtk_window_dialog_connect_response(GtkWidget * dialog,
+                                                          void (*callback)(GtkWidget *, gint, gpointer),
+                                                          gpointer user_data)
+{
+	if (dialog && callback)
+		g_signal_connect(G_OBJECT(dialog), "response", G_CALLBACK(callback), user_data);
 }
 
 static inline gint abi_gtk_window_dialog_run(GtkWidget * dialog)

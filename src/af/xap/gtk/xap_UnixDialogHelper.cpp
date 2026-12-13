@@ -930,6 +930,9 @@ void setLabelMarkup(GtkWidget * widget, const gchar * str)
  */
 void messageBoxOK(const char * message)
 {
+#if GTK_CHECK_VERSION(4, 10, 0)
+	abi_gtk_alert_ok(nullptr, message, "OK");
+#else
 	GtkWidget * msg = abiMessageDialogNew(nullptr, GTK_DIALOG_MODAL,
 					      GTK_MESSAGE_INFO, GTK_BUTTONS_OK, message);
 
@@ -941,6 +944,7 @@ void messageBoxOK(const char * message)
 	gtk_widget_set_visible(msg, TRUE) ;
 	abi_gtk_dialog_run ( GTK_DIALOG(msg) ) ;
 	abi_gtk_widget_destroy ( msg ) ; // TOPLEVEL
+#endif
 }
 
 /****************************************************************/

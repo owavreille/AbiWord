@@ -105,20 +105,20 @@ void GDestroyNotify_GObjectSemItem(gpointer data)
     delete obj;
 }
 
-PD_RDFSemanticItemHandle getHandle(GtkDialog* d)
+PD_RDFSemanticItemHandle getHandle(GtkWidget* d)
 {
     ap_GObjectSemItem* data = (ap_GObjectSemItem*)
         g_object_get_data( G_OBJECT(d), G_OBJECT_SEMITEM );
     return data->h;
 }
 
-void OnSemItemEdited ( GtkDialog* d, gint /*response_id*/, 
+void OnSemItemEdited ( GtkWidget* d, gint /*response_id*/, 
 					   gpointer /*user_data*/)
 {
     UT_DEBUGMSG(("OnSemItemEdited()\n"));
     PD_RDFSemanticItemHandle h = getHandle( d );
     h->updateFromEditorData();
-    abi_gtk_widget_destroy(GTK_WIDGET(d)); // TOPLEVEL
+    abi_gtk_widget_destroy(d); // TOPLEVEL
 }
 
 
@@ -128,13 +128,13 @@ void GDestroyNotify_GObjectSemItem_List(gpointer data)
     ap_GObjectSemItem_List* obj = (ap_GObjectSemItem_List*)data;
     delete obj;
 }
-PD_RDFSemanticItems getSemItemListHandle(GtkDialog* d)
+PD_RDFSemanticItems getSemItemListHandle(GtkWidget* d)
 {
     ap_GObjectSemItem_List* data = (ap_GObjectSemItem_List*)
         g_object_get_data( G_OBJECT(d), G_OBJECT_SEMITEM_LIST );
     return data->cl;
 }
-void OnSemItemListEdited ( GtkDialog* d, gint response_id, 
+void OnSemItemListEdited ( GtkWidget* d, gint response_id, 
 						   gpointer /*user_data*/)
 {
     UT_DEBUGMSG(("OnSemItemListEdited() response_id:%d\n", response_id ));
@@ -147,7 +147,7 @@ void OnSemItemListEdited ( GtkDialog* d, gint response_id,
             c->updateFromEditorData();
         }
     }
-    abi_gtk_widget_destroy(GTK_WIDGET(d)); // TOPLEVEL
+    abi_gtk_widget_destroy(d); // TOPLEVEL
 }
 
 
