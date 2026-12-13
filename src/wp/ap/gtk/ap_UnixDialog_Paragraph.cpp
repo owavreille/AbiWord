@@ -841,9 +841,9 @@ void AP_UnixDialog_Paragraph::_connectCallbackSignals(void)
 	CONNECT_SPIN_SIGNAL_FOCUS_OUT(m_spinbuttonAfter);
 	CONNECT_SPIN_SIGNAL_FOCUS_OUT(m_spinbuttonAt);
 
-	abi_gtk_dropdown_connect_changed(m_listAlignment, s_combobox_changed, this);
-	abi_gtk_dropdown_connect_changed(m_listSpecial, s_combobox_changed, this);
-	abi_gtk_dropdown_connect_changed(m_listLineSpacing, s_combobox_changed, this);
+	abi_gtk_dropdown_connect_changed(m_listAlignment, G_CALLBACK(s_combobox_changed), this);
+	abi_gtk_dropdown_connect_changed(m_listSpecial, G_CALLBACK(s_combobox_changed), this);
+	abi_gtk_dropdown_connect_changed(m_listLineSpacing, G_CALLBACK(s_combobox_changed), this);
 
 	// all the checkbuttons
 	g_signal_connect(G_OBJECT(m_checkbuttonWidowOrphan), "toggled",

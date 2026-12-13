@@ -620,18 +620,27 @@ static inline void abi_gtk_dropdown_remove_all(GtkWidget * w)
 
 static inline gint abi_gtk_dropdown_get_active(GtkWidget * w)
 {
-	if (!w || !GTK_IS_DROP_DOWN(w))
+	if (!w)
 		return -1;
-	const guint sel = gtk_drop_down_get_selected(GTK_DROP_DOWN(w));
-	return (sel == GTK_INVALID_LIST_POSITION) ? -1 : static_cast<gint>(sel);
+	if (GTK_IS_DROP_DOWN(w))
+	{
+		const guint sel = gtk_drop_down_get_selected(GTK_DROP_DOWN(w));
+		return (sel == GTK_INVALID_LIST_POSITION) ? -1 : static_cast<gint>(sel);
+	}
+	return gtk_combo_box_get_active(GTK_COMBO_BOX(w));
 }
 
 static inline void abi_gtk_dropdown_set_active(GtkWidget * w, gint index)
 {
-	if (!w || !GTK_IS_DROP_DOWN(w))
+	if (!w)
 		return;
-	gtk_drop_down_set_selected(GTK_DROP_DOWN(w),
-	                           index < 0 ? GTK_INVALID_LIST_POSITION : static_cast<guint>(index));
+	if (GTK_IS_DROP_DOWN(w))
+	{
+		gtk_drop_down_set_selected(GTK_DROP_DOWN(w),
+		                           index < 0 ? GTK_INVALID_LIST_POSITION : static_cast<guint>(index));
+		return;
+	}
+	gtk_combo_box_set_active(GTK_COMBO_BOX(w), index);
 }
 
 static inline gchar * abi_gtk_dropdown_get_active_text(GtkWidget * w)
@@ -680,16 +689,18 @@ static inline gboolean abi_gtk_dropdown_set_active_id(GtkWidget * w, const char 
 }
 
 static inline gulong abi_gtk_dropdown_connect_changed(GtkWidget * w,
-                                                      void (*callback)(GtkWidget *, gpointer),
+                                                      GCallback callback,
                                                       gpointer user_data)
 {
 	if (!w || !callback)
 		return 0;
+	if (!GTK_IS_DROP_DOWN(w))
+		return g_signal_connect(G_OBJECT(w), "changed", callback, user_data);
 	struct DropDownCbData {
 		void (*cb)(GtkWidget *, gpointer);
 		gpointer ud;
 	};
-	auto * d = new DropDownCbData{ callback, user_data };
+	auto * d = new DropDownCbData{ reinterpret_cast<void (*)(GtkWidget *, gpointer)>(callback), user_data };
 	auto on_notify = +[](GObject * obj, GParamSpec *, gpointer data) {
 		auto * dd = static_cast<DropDownCbData *>(data);
 		dd->cb(GTK_WIDGET(obj), dd->ud);
@@ -986,10 +997,10 @@ static inline gboolean abi_gtk_dropdown_set_active_id(GtkWidget * w, const char 
 }
 
 static inline gulong abi_gtk_dropdown_connect_changed(GtkWidget * w,
-                                                      void (*callback)(GtkWidget *, gpointer),
+                                                      GCallback callback,
                                                       gpointer user_data)
 {
-	return (w && callback) ? g_signal_connect(G_OBJECT(w), "changed", G_CALLBACK(callback), user_data) : 0;
+	return (w && callback) ? g_signal_connect(G_OBJECT(w), "changed", callback, user_data) : 0;
 }
 
 #endif /* GTK_CHECK_VERSION(4, 0, 0) */

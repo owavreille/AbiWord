@@ -339,7 +339,7 @@ void AP_UnixDialog_FormatTable::setBorderThicknessInGUI(const std::string & sThi
 {
 	guint closest = _findClosestThickness(sThick.c_str());
 	XAP_GtkSignalBlocker b(G_OBJECT(m_wBorderThickness),m_iBorderThicknessConnect);
-	gtk_combo_box_set_active(GTK_COMBO_BOX(m_wBorderThickness), closest);
+	abi_gtk_dropdown_set_active(m_wBorderThickness, closest);
 }
 
 void AP_UnixDialog_FormatTable::setBackgroundColorInGUI(const UT_RGBColor& clr)
@@ -353,7 +353,7 @@ void AP_UnixDialog_FormatTable::event_BorderThicknessChanged(void)
 {
 	if(m_wBorderThickness)
 	{
-		gint history = gtk_combo_box_get_active(GTK_COMBO_BOX(m_wBorderThickness));
+		gint history = abi_gtk_dropdown_get_active(m_wBorderThickness);
 		double thickness = m_dThickness[history];
 
 		std::string sThickness;
@@ -371,7 +371,7 @@ void AP_UnixDialog_FormatTable::event_ApplyToChanged(void)
 {
 	if (m_wApplyToMenu)
 	{
-		gint history = gtk_combo_box_get_active(GTK_COMBO_BOX(m_wApplyToMenu));
+		gint history = abi_gtk_dropdown_get_active(m_wApplyToMenu);
 		switch (history)
 		{
 			case 0:
@@ -486,8 +486,8 @@ GtkWidget * AP_UnixDialog_FormatTable::_constructWindow(void)
 // Now the Border Thickness Option menu
 // 
 	m_wBorderThickness = GTK_WIDGET(gtk_builder_get_object(builder, "omBorderThickness"));
-	GtkComboBox* combo = GTK_COMBO_BOX(m_wBorderThickness);
-	XAP_makeGtkComboBoxText(GTK_COMBO_BOX(combo), G_TYPE_NONE);
+	GtkWidget* combo = m_wBorderThickness;
+	XAP_makeGtkComboBoxText(combo, G_TYPE_NONE);
 	XAP_appendComboBoxText(combo, "1/2 pt");
 	XAP_appendComboBoxText(combo, "3/4 pt");
 	XAP_appendComboBoxText(combo, "1 pt");
@@ -496,14 +496,14 @@ GtkWidget * AP_UnixDialog_FormatTable::_constructWindow(void)
 	XAP_appendComboBoxText(combo, "3 pt");
 	XAP_appendComboBoxText(combo, "4 1/2 pt");
 	XAP_appendComboBoxText(combo, "6 pt");
-	gtk_combo_box_set_active(GTK_COMBO_BOX(combo), 0);
+	abi_gtk_dropdown_set_active(combo, 0);
 
 	// add the options to the "Apply to" menu
 	// NOTE: if you change this order, make sure to adjust event_ApplyToChanged as well!
 	// FIXME: PLEASE ADD A "localizeMenuItem" HELPER FUNCTION OR SOMETHING LIKE THAT
 	m_wApplyToMenu = GTK_WIDGET(gtk_builder_get_object(builder, "omApplyTo"));
-	combo = GTK_COMBO_BOX(m_wApplyToMenu);
-	XAP_makeGtkComboBoxText(GTK_COMBO_BOX(combo), G_TYPE_NONE);
+	combo = m_wApplyToMenu;
+	XAP_makeGtkComboBoxText(combo, G_TYPE_NONE);
 	
 	std::string s;
 	pSS->getValueUTF8(AP_STRING_ID_DLG_FormatTable_Apply_To_Selection,s);
@@ -515,7 +515,7 @@ GtkWidget * AP_UnixDialog_FormatTable::_constructWindow(void)
 	pSS->getValueUTF8(AP_STRING_ID_DLG_FormatTable_Apply_To_Table,s);
 	XAP_appendComboBoxText(combo, s.c_str());
 
-	gtk_combo_box_set_active(GTK_COMBO_BOX(combo), 0);
+	abi_gtk_dropdown_set_active(combo, 0);
 
 	// add the apply and ok buttons to the dialog
 	m_wCloseButton = GTK_WIDGET(gtk_builder_get_object(builder, "btClose"));
@@ -612,13 +612,11 @@ void AP_UnixDialog_FormatTable::_connectSignals(void)
 			 reinterpret_cast<gpointer>(this));
 #endif
 
-	g_signal_connect(G_OBJECT(m_wApplyToMenu),
-							"changed",
+	abi_gtk_dropdown_connect_changed(m_wApplyToMenu,
 							G_CALLBACK(s_apply_to_changed),
 							reinterpret_cast<gpointer>(this));
 
-	m_iBorderThicknessConnect = g_signal_connect(G_OBJECT(m_wBorderThickness),
-							"changed",
+	m_iBorderThicknessConnect = abi_gtk_dropdown_connect_changed(m_wBorderThickness,
 							G_CALLBACK(s_border_thickness),
 							reinterpret_cast<gpointer>(this));
 }

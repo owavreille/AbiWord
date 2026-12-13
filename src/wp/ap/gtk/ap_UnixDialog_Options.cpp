@@ -228,7 +228,7 @@ void AP_UnixDialog_Options::addPage ( const XAP_NotebookDialog::Page *page )
 
 void AP_UnixDialog_Options::_setupUnitMenu ( GtkWidget *optionmenu, const XAP_StringSet *pSS )
 {
-	GtkComboBox *combo = GTK_COMBO_BOX(optionmenu);
+	GtkWidget *combo = optionmenu;
 	UnitMenuContent content;
 	_getUnitMenuContent(pSS, content);
 	XAP_makeGtkComboBoxText(combo, G_TYPE_INT);
@@ -237,7 +237,7 @@ void AP_UnixDialog_Options::_setupUnitMenu ( GtkWidget *optionmenu, const XAP_St
 		iter != content.end(); ++iter) {
 		XAP_appendComboBoxTextAndInt(combo, iter->first.c_str(), iter->second);
 	}
-	gtk_combo_box_set_active(combo, 0);
+	abi_gtk_dropdown_set_active(combo, 0);
 }
 
 void AP_UnixDialog_Options::_constructWindowContents ( GtkBuilder * builder )
@@ -508,6 +508,13 @@ GtkWidget* AP_UnixDialog_Options::_constructWindow ()
         UT_ASSERT ( g_object_get_data ( G_OBJECT ( w ), "tControl" ) == nullptr );
 
         g_object_set_data ( G_OBJECT ( w ), "tControl", reinterpret_cast<gpointer> ( i ) );
+#if GTK_CHECK_VERSION(4, 0, 0)
+        if ( GTK_IS_DROP_DOWN ( w ) )
+            abi_gtk_dropdown_connect_changed ( w,
+                                               G_CALLBACK ( s_control_changed ),
+                                               static_cast<gpointer> ( this ) );
+        else
+#endif
         if ( GTK_IS_COMBO_BOX ( w ) || GTK_IS_ENTRY ( w ) )
             g_signal_connect ( G_OBJECT ( w ),
                                "changed",
@@ -754,20 +761,20 @@ void AP_UnixDialog_Options::_setAutoSaveFilePeriod ( const UT_String &stPeriod )
 UT_Dimension AP_UnixDialog_Options::_gatherViewRulerUnits ( void )
 {
     UT_ASSERT ( m_menuUnits && GTK_IS_COMBO_BOX ( m_menuUnits ) );
-	return ( UT_Dimension ) XAP_comboBoxGetActiveInt(GTK_COMBO_BOX(m_menuUnits));
+	return ( UT_Dimension ) XAP_comboBoxGetActiveInt(m_menuUnits);
 }
 
 gint AP_UnixDialog_Options::_gatherOuterQuoteStyle ( void )
 {
     UT_ASSERT ( m_omOuterQuoteStyle && GTK_IS_COMBO_BOX( m_omOuterQuoteStyle ) );
-	return XAP_comboBoxGetActiveInt(GTK_COMBO_BOX(m_omOuterQuoteStyle));
+	return XAP_comboBoxGetActiveInt(m_omOuterQuoteStyle);
 }
 
 
 gint AP_UnixDialog_Options::_gatherInnerQuoteStyle ( void )
 {
     UT_ASSERT ( m_omInnerQuoteStyle && GTK_IS_COMBO_BOX ( m_omInnerQuoteStyle ) );
-	return XAP_comboBoxGetActiveInt(GTK_COMBO_BOX(m_omInnerQuoteStyle));
+	return XAP_comboBoxGetActiveInt(m_omInnerQuoteStyle);
 }
 
 
@@ -777,20 +784,20 @@ gint AP_UnixDialog_Options::_gatherInnerQuoteStyle ( void )
 
 void AP_UnixDialog_Options::_setViewRulerUnits ( UT_Dimension dim )
 {
-    UT_ASSERT ( m_menuUnits && GTK_COMBO_BOX ( m_menuUnits ) );
+    UT_ASSERT ( m_menuUnits );
 
-	XAP_comboBoxSetActiveFromIntCol(GTK_COMBO_BOX(m_menuUnits), 1, dim);
+	XAP_comboBoxSetActiveFromIntCol(m_menuUnits, 1, dim);
 }
 void AP_UnixDialog_Options::_setOuterQuoteStyle ( gint nIndex )
 {
-    UT_ASSERT ( m_omOuterQuoteStyle && GTK_COMBO_BOX ( m_omOuterQuoteStyle ) );
-	XAP_comboBoxSetActiveFromIntCol(GTK_COMBO_BOX(m_omOuterQuoteStyle), 1, nIndex);
+    UT_ASSERT ( m_omOuterQuoteStyle );
+	XAP_comboBoxSetActiveFromIntCol(m_omOuterQuoteStyle, 1, nIndex);
 }
 
 void AP_UnixDialog_Options::_setInnerQuoteStyle ( gint nIndex )
 {
-    UT_ASSERT ( m_omInnerQuoteStyle && GTK_COMBO_BOX ( m_omInnerQuoteStyle ) );
-	XAP_comboBoxSetActiveFromIntCol(GTK_COMBO_BOX(m_omInnerQuoteStyle), 1, nIndex);
+    UT_ASSERT ( m_omInnerQuoteStyle );
+	XAP_comboBoxSetActiveFromIntCol(m_omInnerQuoteStyle, 1, nIndex);
 }
 
 DEFINE_GET_SET_BOOL ( AutoLoadPlugins )
@@ -879,7 +886,7 @@ void AP_UnixDialog_Options::_storeWindowData ( void )
 
 void AP_UnixDialog_Options::_setupSmartQuotesCombos(  GtkWidget *optionmenu  )
 {
-	GtkComboBox * combo = GTK_COMBO_BOX(optionmenu);
+	GtkWidget * combo = optionmenu;
 
 	XAP_makeGtkComboBoxText(combo, G_TYPE_INT);
 
@@ -894,5 +901,5 @@ void AP_UnixDialog_Options::_setupSmartQuotesCombos(  GtkWidget *optionmenu  )
 		XAP_appendComboBoxTextAndInt(combo, szDisplayStringUTF8, i);
         g_free ( szDisplayStringUTF8 );
 	}
-	gtk_combo_box_set_active(combo, 0);
+	abi_gtk_dropdown_set_active(combo, 0);
 }

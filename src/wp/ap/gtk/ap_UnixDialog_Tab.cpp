@@ -431,11 +431,11 @@ AP_UnixDialog_Tab::_connectSignals (GtkBuilder *builder)
 
 
     m_hSigAlignmentChanged = abi_gtk_dropdown_connect_changed (m_cobAlignment,
-					  AP_UnixDialog_Tab__onAlignmentChanged,
+					  G_CALLBACK(AP_UnixDialog_Tab__onAlignmentChanged),
 					  (gpointer)this);
 	
     m_hSigLeaderChanged = abi_gtk_dropdown_connect_changed (m_cobLeader,
-					  AP_UnixDialog_Tab__onLeaderChanged,
+					  G_CALLBACK(AP_UnixDialog_Tab__onLeaderChanged),
 					  (gpointer)this);	
 
     g_signal_connect (GTK_WIDGET(gtk_builder_get_object(builder, "btAdd")), 

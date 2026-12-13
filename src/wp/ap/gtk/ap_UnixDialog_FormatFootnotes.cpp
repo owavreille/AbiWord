@@ -213,12 +213,7 @@ void AP_UnixDialog_FormatFootnotes::event_EndRestartSection(void)
 
 void AP_UnixDialog_FormatFootnotes::event_MenuStyleFootnoteChange(GtkWidget * widget)
 {
-	GtkTreeIter iter;
-	GtkComboBox * combo = GTK_COMBO_BOX(widget);
-	gtk_combo_box_get_active_iter(combo, &iter);
-	GtkTreeModel *store = gtk_combo_box_get_model(combo);
-	int value;
-	gtk_tree_model_get(store, &iter, 1, &value, -1);
+	int value = XAP_comboBoxGetActiveInt(widget);
 	setFootnoteType((FootnoteType)value);
 	refreshVals();
 }
@@ -226,12 +221,7 @@ void AP_UnixDialog_FormatFootnotes::event_MenuStyleFootnoteChange(GtkWidget * wi
 
 void AP_UnixDialog_FormatFootnotes::event_MenuStyleEndnoteChange(GtkWidget * widget)
 {
-	GtkTreeIter iter;
-	GtkComboBox * combo = GTK_COMBO_BOX(widget);
-	gtk_combo_box_get_active_iter(combo, &iter);
-	GtkTreeModel *store = gtk_combo_box_get_model(combo);
-	int value;
-	gtk_tree_model_get(store, &iter, 1, &value, -1);
+	int value = XAP_comboBoxGetActiveInt(widget);
 	setEndnoteType((FootnoteType)value);
 	refreshVals();
 }
@@ -240,7 +230,7 @@ void AP_UnixDialog_FormatFootnotes::event_MenuStyleEndnoteChange(GtkWidget * wid
 void AP_UnixDialog_FormatFootnotes::event_MenuFootnoteChange(GtkWidget * widget)
 {
 	UT_ASSERT(widget);
-	int idx = gtk_combo_box_get_active(GTK_COMBO_BOX(widget));
+	int idx = abi_gtk_dropdown_get_active(widget);
 	switch(idx) {
 	case 0:
 		setRestartFootnoteOnPage(false);
@@ -267,7 +257,7 @@ void AP_UnixDialog_FormatFootnotes::event_MenuEndnoteChange(GtkWidget * widget)
 {
 	
 	UT_ASSERT(widget);
-	int idx = gtk_combo_box_get_active(GTK_COMBO_BOX(widget));
+	int idx = abi_gtk_dropdown_get_active(widget);
 	switch(idx) {
 	case 0:
 		setPlaceAtDocEnd(true);
@@ -302,24 +292,24 @@ void  AP_UnixDialog_FormatFootnotes::refreshVals(void)
 
 	if(getRestartFootnoteOnSection())
 	{
-		gtk_combo_box_set_active(GTK_COMBO_BOX(m_wFootnoteNumberingMenu),1);
+		abi_gtk_dropdown_set_active(m_wFootnoteNumberingMenu, 1);
 	}
 	else if(getRestartFootnoteOnPage())
 	{
-		gtk_combo_box_set_active(GTK_COMBO_BOX(m_wFootnoteNumberingMenu),2);
+		abi_gtk_dropdown_set_active(m_wFootnoteNumberingMenu, 2);
 	}
 	else
 	{
-		gtk_combo_box_set_active(GTK_COMBO_BOX(m_wFootnoteNumberingMenu),0);
+		abi_gtk_dropdown_set_active(m_wFootnoteNumberingMenu, 0);
 	}
 
 	if(getPlaceAtDocEnd())
 	{
-		gtk_combo_box_set_active(GTK_COMBO_BOX(m_wEndnotesPlaceMenu),0);
+		abi_gtk_dropdown_set_active(m_wEndnotesPlaceMenu, 0);
 	}
 	else if(getPlaceAtSecEnd())
 	{
-		gtk_combo_box_set_active(GTK_COMBO_BOX(m_wEndnotesPlaceMenu),1);
+		abi_gtk_dropdown_set_active(m_wEndnotesPlaceMenu, 1);
 	}
 
 	abi_gtk_toggle_set_active(m_wEndnotesRestartOnSection, static_cast<gboolean>(getRestartEndnoteOnSection()));
@@ -395,22 +385,22 @@ GtkWidget * AP_UnixDialog_FormatFootnotes::_constructWindow(void)
 
 	
 		
-	m_wFootnotesStyleMenu = GTK_COMBO_BOX(gtk_builder_get_object(builder, "omFootnoteStyle"));
+	m_wFootnotesStyleMenu = GTK_WIDGET(gtk_builder_get_object(builder, "omFootnoteStyle"));
 	UT_ASSERT(m_wFootnotesStyleMenu );
 	XAP_makeGtkComboBoxText(m_wFootnotesStyleMenu, G_TYPE_INT);
 	_populateCombo(m_wFootnotesStyleMenu, footnoteTypeList);
-	gtk_combo_box_set_active(m_wFootnotesStyleMenu, 0);
+	abi_gtk_dropdown_set_active(m_wFootnotesStyleMenu, 0);
 
-	m_wEndnotesStyleMenu = GTK_COMBO_BOX(gtk_builder_get_object(builder, "omEndnoteStyle"));
+	m_wEndnotesStyleMenu = GTK_WIDGET(gtk_builder_get_object(builder, "omEndnoteStyle"));
 	UT_ASSERT(m_wEndnotesStyleMenu);
 	XAP_makeGtkComboBoxText(m_wEndnotesStyleMenu, G_TYPE_INT);
 	_populateCombo(m_wEndnotesStyleMenu, footnoteTypeList);
-	gtk_combo_box_set_active(m_wEndnotesStyleMenu, 0);
+	abi_gtk_dropdown_set_active(m_wEndnotesStyleMenu, 0);
 
 //
 // Footnotes number menu
 //
-	m_wFootnoteNumberingMenu = GTK_COMBO_BOX(gtk_builder_get_object(builder, "omNumbering"));
+	m_wFootnoteNumberingMenu = GTK_WIDGET(gtk_builder_get_object(builder, "omNumbering"));
 	UT_ASSERT(m_wFootnoteNumberingMenu );
 	XAP_makeGtkComboBoxText(m_wFootnoteNumberingMenu, G_TYPE_NONE);
 	pSS->getValueUTF8(AP_STRING_ID_DLG_FormatFootnotes_FootRestartNone,s);
@@ -426,7 +416,7 @@ GtkWidget * AP_UnixDialog_FormatFootnotes::_constructWindow(void)
 //
 // Endnotes placement menu
 //
-	m_wEndnotesPlaceMenu = GTK_COMBO_BOX(gtk_builder_get_object(builder, "omEndnotePlacement"));
+	m_wEndnotesPlaceMenu = GTK_WIDGET(gtk_builder_get_object(builder, "omEndnotePlacement"));
 	UT_ASSERT(m_wEndnotesPlaceMenu );
 	XAP_makeGtkComboBoxText(m_wEndnotesPlaceMenu, G_TYPE_NONE);
 	pSS->getValueUTF8(AP_STRING_ID_DLG_FormatFootnotes_EndPlaceEndDoc,s);
@@ -469,17 +459,16 @@ void AP_UnixDialog_FormatFootnotes::_connectSignals(void)
 											  "changed",
 											  G_CALLBACK(s_EndInitial),
 											  reinterpret_cast<gpointer>(this));
-	m_FootStyleID = g_signal_connect(G_OBJECT(m_wFootnotesStyleMenu), "changed",
+	m_FootStyleID = abi_gtk_dropdown_connect_changed(m_wFootnotesStyleMenu,
 									 G_CALLBACK(s_menu_item_footnote_style),
 									 reinterpret_cast<gpointer>(this));
-	m_EndStyleID = g_signal_connect(G_OBJECT(m_wEndnotesStyleMenu), "changed",
+	m_EndStyleID = abi_gtk_dropdown_connect_changed(m_wEndnotesStyleMenu,
 									G_CALLBACK(s_menu_item_endnote_style),
 									reinterpret_cast<gpointer>(this));
-	m_FootNumberingID = g_signal_connect(G_OBJECT(m_wFootnoteNumberingMenu), 
-										 "changed",
+	m_FootNumberingID = abi_gtk_dropdown_connect_changed(m_wFootnoteNumberingMenu,
 										 G_CALLBACK(s_menu_item_footnote_activate),
 										 reinterpret_cast<gpointer>(this));
-	m_EndPlaceID = g_signal_connect(G_OBJECT(m_wEndnotesPlaceMenu), "changed",
+	m_EndPlaceID = abi_gtk_dropdown_connect_changed(m_wEndnotesPlaceMenu,
 					 G_CALLBACK(s_menu_item_endnote_activate),
 					 reinterpret_cast<gpointer>(this));
 	m_EndRestartSectionID = g_signal_connect(G_OBJECT(m_wEndnotesRestartOnSection ),

@@ -100,7 +100,7 @@ static void s_Landscape_changed(GtkWidget * w,  AP_UnixDialog_PageSetup *dlg)
 static void s_page_size_changed (GtkWidget * w, AP_UnixDialog_PageSetup *dlg)
 {
 	UT_return_if_fail(w && dlg);
-	fp_PageSize::Predefined pos = (fp_PageSize::Predefined)gtk_combo_box_get_active(GTK_COMBO_BOX(w));
+	fp_PageSize::Predefined pos = (fp_PageSize::Predefined)abi_gtk_dropdown_get_active(w);
 	dlg->event_PageSizeChanged (pos);
 }
 
@@ -251,7 +251,7 @@ void AP_UnixDialog_PageSetup::_updatePageSizeList(void)
 						(m_PageSize.getPredefinedName ()));
 
 	XAP_GtkSignalBlocker b(G_OBJECT(m_comboPageSize), m_iComboPageSizeListID);
-	gtk_combo_box_set_active(GTK_COMBO_BOX(m_comboPageSize), page_index);
+	abi_gtk_dropdown_set_active(m_comboPageSize, page_index);
 }
 
 void AP_UnixDialog_PageSetup::event_OK (void)
@@ -305,7 +305,7 @@ void AP_UnixDialog_PageSetup::event_Cancel (void)
 void AP_UnixDialog_PageSetup::event_PageUnitsChanged (void)
 {
 	UT_Dimension pu = static_cast<UT_Dimension>(XAP_comboBoxGetActiveInt(
-													GTK_COMBO_BOX(m_optionPageUnits)));
+													m_optionPageUnits));
 
 	double width, height;
 
@@ -352,7 +352,7 @@ void AP_UnixDialog_PageSetup::event_PageSizeChanged (fp_PageSize::Predefined pd)
 	// change the units in the dialog, too.
 	UT_Dimension new_units = ps.getDims();
 	setPageUnits(new_units);
-	XAP_comboBoxSetActiveFromIntCol(GTK_COMBO_BOX (m_optionPageUnits), 1, new_units);
+	XAP_comboBoxSetActiveFromIntCol(m_optionPageUnits, 1, new_units);
 
 	float w, h;
 
@@ -382,7 +382,7 @@ void AP_UnixDialog_PageSetup::event_PageSizeChanged (fp_PageSize::Predefined pd)
   }
   else
   {																	
-	  UT_Dimension dim = (UT_Dimension)XAP_comboBoxGetActiveInt(GTK_COMBO_BOX(m_optionPageUnits));
+	  UT_Dimension dim = (UT_Dimension)XAP_comboBoxGetActiveInt(m_optionPageUnits);
 	  ps.Set(atof(XAP_gtk_entry_get_text(GTK_ENTRY(m_entryPageWidth))),
 			 atof(XAP_gtk_entry_get_text(GTK_ENTRY(m_entryPageHeight))),
 			 dim);
@@ -391,7 +391,7 @@ void AP_UnixDialog_PageSetup::event_PageSizeChanged (fp_PageSize::Predefined pd)
 
 void AP_UnixDialog_PageSetup::event_MarginUnitsChanged (void)
 {
-	UT_Dimension mu =  (UT_Dimension)XAP_comboBoxGetActiveInt(GTK_COMBO_BOX(m_optionMarginUnits));
+	UT_Dimension mu =  (UT_Dimension)XAP_comboBoxGetActiveInt(m_optionMarginUnits);
 
 	float top, bottom, left, right, header, footer;
 
@@ -485,11 +485,9 @@ void AP_UnixDialog_PageSetup::_connectSignals (void)
  					  G_CALLBACK(s_Landscape_changed),
  					   static_cast<gpointer>(this));
 
-	g_signal_connect(G_OBJECT(m_optionPageUnits),
-					 "changed",
+	abi_gtk_dropdown_connect_changed(m_optionPageUnits,
 					 G_CALLBACK(s_page_units_changed), this);
-	g_signal_connect(G_OBJECT(m_optionMarginUnits),
-					 "changed",
+	abi_gtk_dropdown_connect_changed(m_optionMarginUnits,
 					 G_CALLBACK(s_margin_units_changed), this);
 }
 
@@ -607,24 +605,18 @@ GtkWidget * AP_UnixDialog_PageSetup::_constructWindow (void)
 	gtk_spin_button_set_value (GTK_SPIN_BUTTON (m_spinPageScale), static_cast<float>(getPageScale ()));
 
 	// fill the combobox all of our supported page sizes
-	GtkListStore* pagesize_store = gtk_list_store_new (2, G_TYPE_STRING, G_TYPE_POINTER);
-	GtkTreeIter pagesize_iter;
+	XAP_makeGtkComboBoxText(m_comboPageSize, G_TYPE_NONE);
 	for (UT_uint32 i = fp_PageSize::_first_predefined_pagesize_; i < fp_PageSize::_last_predefined_pagesize_dont_use_; i++)
 	{
-		gtk_list_store_append(pagesize_store, &pagesize_iter);
-		gtk_list_store_set(pagesize_store, &pagesize_iter,
-					0, pSS->getValue(fp_PageSize::PredefinedToLocalName((fp_PageSize::Predefined) i)),
-					1, this,
-					-1);
+		XAP_appendComboBoxText(m_comboPageSize,
+			pSS->getValue(fp_PageSize::PredefinedToLocalName((fp_PageSize::Predefined) i)));
 	}
-	gtk_combo_box_set_model(GTK_COMBO_BOX(m_comboPageSize), GTK_TREE_MODEL(pagesize_store));
-	m_iComboPageSizeListID = g_signal_connect(G_OBJECT(m_comboPageSize),
-							"changed",
+	m_iComboPageSizeListID = abi_gtk_dropdown_connect_changed(m_comboPageSize,
 							G_CALLBACK(s_page_size_changed),
 							static_cast<gpointer>(this));
 
 	/* setup page units menu */
-	GtkComboBox *combo = GTK_COMBO_BOX(m_optionPageUnits);
+	GtkWidget *combo = m_optionPageUnits;
 	XAP_makeGtkComboBoxText(combo, G_TYPE_INT);
 	XAP_appendComboBoxTextAndInt(combo, _(XAP, DLG_Unit_inch), DIM_IN);
 	XAP_appendComboBoxTextAndInt(combo, _(XAP, DLG_Unit_cm), DIM_CM);
@@ -632,7 +624,7 @@ GtkWidget * AP_UnixDialog_PageSetup::_constructWindow (void)
 	XAP_comboBoxSetActiveFromIntCol(combo, 1, getPageUnits());
 
 	/* setup margin units menu */
-	combo = GTK_COMBO_BOX(m_optionMarginUnits);
+	combo = m_optionMarginUnits;
 	XAP_makeGtkComboBoxText(combo, G_TYPE_INT);
 	XAP_appendComboBoxTextAndInt(combo, _(XAP, DLG_Unit_inch), DIM_IN);
 	XAP_appendComboBoxTextAndInt(combo, _(XAP, DLG_Unit_cm), DIM_CM);

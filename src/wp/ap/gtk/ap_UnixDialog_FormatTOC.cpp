@@ -51,11 +51,6 @@ static void s_destroy_clicked(GtkWidget * /*wid*/, AP_UnixDialog_FormatTOC * me 
 void AP_UnixDialog_FormatTOC::s_NumType_changed(GtkWidget * wid, 
 												AP_UnixDialog_FormatTOC * me )
 {
-
-	GtkTreeIter iter;
-	GtkComboBox * combo = GTK_COMBO_BOX(wid);
-	gtk_combo_box_get_active_iter(combo, &iter);
-	GtkTreeModel *store = gtk_combo_box_get_model(combo);
 	std::string sProp;
 	if(wid == me->m_wLabelChoose) {
 		sProp = "toc-label-type";
@@ -66,29 +61,16 @@ void AP_UnixDialog_FormatTOC::s_NumType_changed(GtkWidget * wid,
 	else {
 		UT_ASSERT_HARMLESS(UT_SHOULD_NOT_HAPPEN);
 	}
-	char * value2;
-	gtk_tree_model_get(store, &iter, 2, &value2, -1);
-
-	std::string sVal = value2;
+	std::string sVal = XAP_comboBoxGetActiveStringCol(wid, 2);
 	sProp += UT_std_string_sprintf("%d",me->getDetailsLevel());
 	me->setTOCProperty(sProp,sVal);
-	g_free(value2);
 }
 
 
 static void s_TabLeader_changed(GtkWidget * wid, AP_UnixDialog_FormatTOC * me )
 {
-
-	GtkTreeIter iter;
-	GtkComboBox * combo = GTK_COMBO_BOX(wid);
-	gtk_combo_box_get_active_iter(combo, &iter);
-	GtkTreeModel *store = gtk_combo_box_get_model(combo);
-	char * value1;
-	char * value2;
-	gtk_tree_model_get(store, &iter, 1, &value1, 2, &value2, -1);
-
-	std::string sProp = value1;
-	std::string sVal = value2;
+	std::string sProp = XAP_comboBoxGetActiveStringCol(wid, 1);
+	std::string sVal = XAP_comboBoxGetActiveStringCol(wid, 2);
 	UT_String sNum =  UT_String_sprintf("%d",me->getDetailsLevel());
 	sProp += sNum.c_str();
 	me->setTOCProperty(sProp,sVal);
@@ -97,14 +79,14 @@ static void s_TabLeader_changed(GtkWidget * wid, AP_UnixDialog_FormatTOC * me )
 
 static void s_MainLevel_changed(GtkWidget * wid, AP_UnixDialog_FormatTOC * me )
 {
-	UT_sint32 iLevel = XAP_comboBoxGetActiveInt(GTK_COMBO_BOX(wid));
+	UT_sint32 iLevel = XAP_comboBoxGetActiveInt(wid);
 	me->setMainLevel(iLevel);
 }
 
 
 static void s_DetailsLevel_changed(GtkWidget * wid, AP_UnixDialog_FormatTOC * me )
 {
-	UT_sint32 iLevel = XAP_comboBoxGetActiveInt(GTK_COMBO_BOX(wid));
+	UT_sint32 iLevel = XAP_comboBoxGetActiveInt(wid);
 	me->setDetailsLevel(iLevel);
 }
 
@@ -491,19 +473,19 @@ void AP_UnixDialog_FormatTOC::setDetailsLevel(UT_sint32 iLevel)
 	FV_View * pView = static_cast<FV_View *>(getActiveFrame()->getCurrentView());
 	sVal = getTOCPropVal("toc-label-type",getDetailsLevel());
 	pW = _getWidget("wLabelChoose"); 
-	GtkComboBox *combo = GTK_COMBO_BOX(pW);
+	GtkWidget *combo = pW;
 	UT_sint32 iHist = static_cast<UT_sint32>(pView->getLayout()->FootnoteTypeFromString(sVal.c_str()));
-	gtk_combo_box_set_active(combo,iHist);
+	abi_gtk_dropdown_set_active(combo,iHist);
 
 	sVal = getTOCPropVal("toc-page-type",getDetailsLevel());
 	pW = _getWidget("wPageNumberingChoose"); 
-	combo = GTK_COMBO_BOX(pW);
+	combo = pW;
 	iHist = static_cast<UT_sint32>(pView->getLayout()->FootnoteTypeFromString(sVal.c_str()));
-	gtk_combo_box_set_active(combo,iHist);
+	abi_gtk_dropdown_set_active(combo,iHist);
 
 	sVal = getTOCPropVal("toc-tab-leader",getDetailsLevel());
 	pW = _getWidget("wTabLeaderChoose");
-	combo = GTK_COMBO_BOX(pW);
+	combo = pW;
 	if(g_ascii_strcasecmp(sVal.c_str(),"none") == 0)
 	{
 		iHist = 0;
@@ -524,7 +506,7 @@ void AP_UnixDialog_FormatTOC::setDetailsLevel(UT_sint32 iLevel)
 	{
 		iHist = 1;
 	}
-	gtk_combo_box_set_active(combo,iHist);
+	abi_gtk_dropdown_set_active(combo,iHist);
 }
 
 void AP_UnixDialog_FormatTOC::_createLevelItems(void)
@@ -534,7 +516,7 @@ void AP_UnixDialog_FormatTOC::_createLevelItems(void)
 
 	GtkComboBox *combo;
 
-	combo = GTK_COMBO_BOX(_getWidget("wLevelOption"));
+	combo = _getWidget("wLevelOption");
 	XAP_makeGtkComboBoxText(combo, G_TYPE_INT);
 	pSS->getValueUTF8(AP_STRING_ID_DLG_FormatTOC_Level1,s);
 	XAP_appendComboBoxTextAndInt(combo, s.c_str(), 1);
@@ -544,11 +526,11 @@ void AP_UnixDialog_FormatTOC::_createLevelItems(void)
 	XAP_appendComboBoxTextAndInt(combo, s.c_str(), 3);
 	pSS->getValueUTF8(AP_STRING_ID_DLG_FormatTOC_Level4,s);
 	XAP_appendComboBoxTextAndInt(combo, s.c_str(), 4);
-	gtk_combo_box_set_active(combo, 0);
+	abi_gtk_dropdown_set_active(combo, 0);
 
 //////////////////////////////////////////////////////////////////////////////
 
-	combo = GTK_COMBO_BOX(_getWidget("wDetailsLevel"));
+	combo = _getWidget("wDetailsLevel");
 	XAP_makeGtkComboBoxText(combo, G_TYPE_INT);
 	pSS->getValueUTF8(AP_STRING_ID_DLG_FormatTOC_Level1,s);
 	XAP_appendComboBoxTextAndInt(combo, s.c_str(), 1);
@@ -558,7 +540,7 @@ void AP_UnixDialog_FormatTOC::_createLevelItems(void)
 	XAP_appendComboBoxTextAndInt(combo, s.c_str(), 3);
 	pSS->getValueUTF8(AP_STRING_ID_DLG_FormatTOC_Level4,s);
 	XAP_appendComboBoxTextAndInt(combo, s.c_str(), 4);
-	gtk_combo_box_set_active(combo, 0);
+	abi_gtk_dropdown_set_active(combo, 0);
 }
 
 void AP_UnixDialog_FormatTOC::_createLabelTypeItems(void)
@@ -567,7 +549,7 @@ void AP_UnixDialog_FormatTOC::_createLabelTypeItems(void)
 
 //	sProp = new std::string("toc-label-type");
 	m_wLabelChoose = _getWidget("wLabelChoose");
-	GtkComboBox * combo = GTK_COMBO_BOX(m_wLabelChoose);
+	GtkWidget * combo = m_wLabelChoose;
 	XAP_makeGtkComboBoxText2(combo, G_TYPE_INT, G_TYPE_STRING);
 	const FootnoteTypeDesc* current = vecTypeList;
 	for(; current->n != _FOOTNOTE_TYPE_INVALID; current++)
@@ -582,7 +564,7 @@ void AP_UnixDialog_FormatTOC::_createLabelTypeItems(void)
 //
 //	sProp = new std::string("toc-page-type");
 	m_wPageNumberingChoose = _getWidget("wPageNumberingChoose");
-	combo = GTK_COMBO_BOX(m_wPageNumberingChoose);
+	combo = m_wPageNumberingChoose;
 	XAP_makeGtkComboBoxText2(combo, G_TYPE_INT, G_TYPE_STRING);
 	current = vecTypeList;
 	for(; current->n != _FOOTNOTE_TYPE_INVALID; current++)
@@ -601,7 +583,7 @@ void AP_UnixDialog_FormatTOC::_createTABTypeItems(void)
 	UT_sint32 nTypes = vecLabels->getItemCount();
 	UT_sint32 j = 0;
 	const char *sProp = "toc-tab-leader";
-	GtkComboBox * combo = GTK_COMBO_BOX(_getWidget("wTabLeaderChoose"));
+	GtkWidget * combo = _getWidget("wTabLeaderChoose");
 	XAP_makeGtkComboBoxText2(combo, G_TYPE_STRING, G_TYPE_STRING);
 	for(j=0; j< nTypes; j++)
 	{
@@ -651,8 +633,8 @@ void  AP_UnixDialog_FormatTOC::_fillGUI(void)
 	sVal = getTOCPropVal("toc-has-heading");
 
 	GtkWidget * pW;
-	GtkComboBox * combo = GTK_COMBO_BOX(_getWidget("wLevelOption"));
-	gtk_combo_box_set_active(combo, getMainLevel()-1);
+	GtkWidget * combo = _getWidget("wLevelOption");
+	abi_gtk_dropdown_set_active(combo, getMainLevel()-1);
 
 	pW = _getWidget("cbHasHeading");
 	if(g_ascii_strcasecmp(sVal.c_str(),"1") == 0)
@@ -762,12 +744,12 @@ void  AP_UnixDialog_FormatTOC::_fillGUI(void)
 	sVal = getTOCPropVal("toc-label-type",getDetailsLevel());
 	pW = _getWidget("wLabelChoose"); 
 	UT_sint32 iHist = static_cast<UT_sint32>(pView->getLayout()->FootnoteTypeFromString(sVal.c_str()));
-	XAP_comboBoxSetActiveFromIntCol(GTK_COMBO_BOX(pW),1,iHist);
+	XAP_comboBoxSetActiveFromIntCol(pW,1,iHist);
 
 	sVal = getTOCPropVal("toc-page-type",getDetailsLevel());
 	pW = _getWidget("wPageNumberingChoose"); 
 	iHist = static_cast<UT_sint32>(pView->getLayout()->FootnoteTypeFromString(sVal.c_str()));
-	XAP_comboBoxSetActiveFromIntCol(GTK_COMBO_BOX(pW),1,iHist);
+	XAP_comboBoxSetActiveFromIntCol(pW,1,iHist);
 
 	sVal = getTOCPropVal("toc-source-style",getMainLevel());
 	pW = _getWidget("wFillStyle");
@@ -798,7 +780,7 @@ void  AP_UnixDialog_FormatTOC::_fillGUI(void)
 	{
 		iHist = 1;
 	}
-	gtk_combo_box_set_active(GTK_COMBO_BOX(pW),iHist);
+	abi_gtk_dropdown_set_active(pW,iHist);
 }
 
 void  AP_UnixDialog_FormatTOC::_populateWindowData(void)
@@ -833,24 +815,19 @@ void  AP_UnixDialog_FormatTOC::_connectSignals(void)
 					 G_CALLBACK(s_set_style),
 					 (gpointer) this);
 
-	g_signal_connect(G_OBJECT(_getWidget("wLevelOption")),
-					 "changed",
+	abi_gtk_dropdown_connect_changed(_getWidget("wLevelOption"),
 					 G_CALLBACK(s_MainLevel_changed),
 					 (gpointer) this);
-	g_signal_connect(G_OBJECT(_getWidget("wDetailsLevel")),
-					 "changed",
+	abi_gtk_dropdown_connect_changed(_getWidget("wDetailsLevel"),
 					 G_CALLBACK(s_DetailsLevel_changed),
 					 (gpointer) this);
-	g_signal_connect(G_OBJECT(_getWidget("wLabelChoose")),
-					 "changed",
+	abi_gtk_dropdown_connect_changed(_getWidget("wLabelChoose"),
 					 G_CALLBACK(s_NumType_changed),
 					 (gpointer) this);
-	g_signal_connect(G_OBJECT(_getWidget("wPageNumberingChoose")),
-					 "changed",
+	abi_gtk_dropdown_connect_changed(_getWidget("wPageNumberingChoose"),
 					 G_CALLBACK(s_NumType_changed),
 					 (gpointer) this);
-	g_signal_connect(G_OBJECT(_getWidget("wTabLeaderChoose")),
-					 "changed",
+	abi_gtk_dropdown_connect_changed(_getWidget("wTabLeaderChoose"),
 					 G_CALLBACK(s_TabLeader_changed),
 					 (gpointer) this);
 #if GTK_CHECK_VERSION(4, 0, 0)

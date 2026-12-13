@@ -321,6 +321,14 @@ def convert_object(root: ET.Element, obj: ET.Element, stock_images: dict[str, st
         convert_dialog_to_window(obj)
         cls = "GtkWindow"
 
+    if cls == "GtkComboBox":
+        has_entry_p = get_prop(obj, "has-entry")
+        if has_entry_p is None or not is_truthy(has_entry_p.text):
+            cls = "GtkDropDown"
+            obj.attrib["class"] = "GtkDropDown"
+            for ch in list(obj.findall("child")):
+                obj.remove(ch)
+
     if cls in CLASS_MAP:
         cls = CLASS_MAP[cls]
         obj.attrib["class"] = cls

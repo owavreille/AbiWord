@@ -369,14 +369,14 @@ void AP_UnixDialog_FormatFrame::setBorderThicknessInGUI(const std::string & sThi
 		}
 	}
 	XAP_GtkSignalBlocker b(G_OBJECT(m_wBorderThickness),m_iBorderThicknessConnect);
-	gtk_combo_box_set_active(GTK_COMBO_BOX(m_wBorderThickness), closest);
+	abi_gtk_dropdown_set_active(m_wBorderThickness, closest);
 }
 
 void AP_UnixDialog_FormatFrame::event_BorderThicknessChanged(void)
 {
 	if(m_wBorderThickness)
 	{
-		gint history = gtk_combo_box_get_active(GTK_COMBO_BOX(m_wBorderThickness));
+		gint history = abi_gtk_dropdown_get_active(m_wBorderThickness);
 		double thickness = m_dThickness[history];
 
 		std::string sThickness;
@@ -546,7 +546,7 @@ GtkWidget * AP_UnixDialog_FormatFrame::_constructWindow(void)
 // Now the Border Thickness Option menu
 // 
 	m_wBorderThickness = GTK_WIDGET(gtk_builder_get_object(builder, "omBorderThickness"));
-	GtkComboBox* combo = GTK_COMBO_BOX(m_wBorderThickness);
+	GtkWidget* combo = m_wBorderThickness;
 	XAP_makeGtkComboBoxText(combo, G_TYPE_NONE);
 	// TODO WTF is this hardcoded. 
 	XAP_appendComboBoxText(combo, "1/2 pt");
@@ -557,7 +557,7 @@ GtkWidget * AP_UnixDialog_FormatFrame::_constructWindow(void)
 	XAP_appendComboBoxText(combo, "3 pt");
 	XAP_appendComboBoxText(combo, "4 1/2 pt");
 	XAP_appendComboBoxText(combo, "6 pt");
-	gtk_combo_box_set_active(GTK_COMBO_BOX(combo), 0);
+	abi_gtk_dropdown_set_active(combo, 0);
 	
 	// add the apply and ok buttons to the dialog
 	m_wCloseButton = GTK_WIDGET(gtk_builder_get_object(builder, "btClose"));
@@ -651,8 +651,7 @@ void AP_UnixDialog_FormatFrame::_connectSignals(void)
 							reinterpret_cast<gpointer>(this));	   
 #endif
 
-	m_iBorderThicknessConnect = g_signal_connect(G_OBJECT(m_wBorderThickness),
-							"changed",
+	m_iBorderThicknessConnect = abi_gtk_dropdown_connect_changed(m_wBorderThickness,
 							G_CALLBACK(s_border_thickness),
 							reinterpret_cast<gpointer>(this));
 						   

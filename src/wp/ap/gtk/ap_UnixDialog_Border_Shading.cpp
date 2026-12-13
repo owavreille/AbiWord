@@ -366,7 +366,7 @@ void AP_UnixDialog_Border_Shading::setBorderThicknessInGUI(const std::string & s
 
 	guint closest = _findClosestThickness(sThick.c_str());
 	XAP_GtkSignalBlocker b(G_OBJECT(m_wBorderThickness),m_iBorderThicknessConnect);
-	gtk_combo_box_set_active(GTK_COMBO_BOX(m_wBorderThickness), closest);
+	abi_gtk_dropdown_set_active(m_wBorderThickness, closest);
 }
 
 void AP_UnixDialog_Border_Shading::setBorderStyleInGUI(const std::string & sStyle)
@@ -379,7 +379,7 @@ void AP_UnixDialog_Border_Shading::setBorderStyleInGUI(const std::string & sStyl
 	if (index >= 0)
 	{
 		XAP_GtkSignalBlocker b(G_OBJECT(m_wBorderStyle),m_iBorderStyleConnect);
-		gtk_combo_box_set_active(GTK_COMBO_BOX(m_wBorderStyle), index);
+		abi_gtk_dropdown_set_active(m_wBorderStyle, index);
 	}
 }
 
@@ -416,14 +416,14 @@ void AP_UnixDialog_Border_Shading::setShadingOffsetInGUI(const std::string & sOf
 
 	guint closest = _findClosestOffset(sOffset.c_str());
 	XAP_GtkSignalBlocker b(G_OBJECT(m_wShadingOffset),m_iShadingOffsetConnect);
-	gtk_combo_box_set_active(GTK_COMBO_BOX(m_wShadingOffset), closest);
+	abi_gtk_dropdown_set_active(m_wShadingOffset, closest);
 }
 
 void AP_UnixDialog_Border_Shading::event_BorderThicknessChanged(void)
 {
 	if(m_wBorderThickness)
 	{
-		gint history = gtk_combo_box_get_active(GTK_COMBO_BOX(m_wBorderThickness));
+		gint history = abi_gtk_dropdown_get_active(m_wBorderThickness);
 		double thickness = m_dThickness[history];
 
 		std::string sThickness;
@@ -440,7 +440,7 @@ void AP_UnixDialog_Border_Shading::event_BorderStyleChanged(void)
 {
 	if(m_wBorderStyle)
 	{
-		gint index = gtk_combo_box_get_active(GTK_COMBO_BOX(m_wBorderStyle));
+		gint index = abi_gtk_dropdown_get_active(m_wBorderStyle);
 		UT_DEBUGMSG(("border index %d\n", index));
 		if (index >= 0 && index < BORDER_SHADING_NUMOFSTYLES)
 		{
@@ -454,7 +454,7 @@ void AP_UnixDialog_Border_Shading::event_ShadingOffsetChanged(void)
 {
 	if(m_wShadingOffset)
 	{
-		gint history = gtk_combo_box_get_active(GTK_COMBO_BOX(m_wShadingOffset));
+		gint history = abi_gtk_dropdown_get_active(m_wShadingOffset);
 		double offset = m_dShadingOffset[history];
 
 		std::string sOffset;
@@ -568,7 +568,7 @@ GtkWidget * AP_UnixDialog_Border_Shading::_constructWindow(void)
 // Border Thickness Option menu
 // 
 	m_wBorderThickness = GTK_WIDGET(gtk_builder_get_object(builder, "omBorderThickness"));
-	GtkComboBox* combo = GTK_COMBO_BOX(m_wBorderThickness);
+	GtkWidget* combo = m_wBorderThickness;
 	XAP_makeGtkComboBoxText(combo, G_TYPE_NONE);
 	XAP_appendComboBoxText(combo, "1/2 pt");
 	XAP_appendComboBoxText(combo, "3/4 pt");
@@ -578,13 +578,13 @@ GtkWidget * AP_UnixDialog_Border_Shading::_constructWindow(void)
 	XAP_appendComboBoxText(combo, "3 pt");
 	XAP_appendComboBoxText(combo, "4 1/2 pt");
 	XAP_appendComboBoxText(combo, "6 pt");
-	gtk_combo_box_set_active(GTK_COMBO_BOX(combo), 0);
+	abi_gtk_dropdown_set_active(combo, 0);
 
 //
 // Border Style Option menu
 //
 	m_wBorderStyle = GTK_WIDGET(gtk_builder_get_object(builder, "cmbBorderStyle"));
-	GtkComboBox* combo_style = GTK_COMBO_BOX(m_wBorderStyle);
+	GtkWidget* combo_style = m_wBorderStyle;
 	XAP_makeGtkComboBoxText(combo_style, G_TYPE_NONE);
 	
 	std::string s;
@@ -596,13 +596,13 @@ GtkWidget * AP_UnixDialog_Border_Shading::_constructWindow(void)
 	XAP_appendComboBoxText(combo_style, s.c_str());
 	pSS->getValueUTF8(AP_STRING_ID_DLG_BorderShading_Border_Style_Dashed, s);
 	XAP_appendComboBoxText(combo_style, s.c_str());
-	gtk_combo_box_set_active(GTK_COMBO_BOX(combo_style), 0);
+	abi_gtk_dropdown_set_active(combo_style, 0);
 
 //
 // Shading offset Option menu
 //
 	m_wShadingOffset = GTK_WIDGET(gtk_builder_get_object(builder, "cmbShadingOffset"));
-	GtkComboBox* combo_offset = GTK_COMBO_BOX(m_wShadingOffset);
+	GtkWidget* combo_offset = m_wShadingOffset;
 	XAP_makeGtkComboBoxText(combo_offset, G_TYPE_NONE);
 	XAP_appendComboBoxText(combo_offset, "1/2 pt");
 	XAP_appendComboBoxText(combo_offset, "3/4 pt");
@@ -612,7 +612,7 @@ GtkWidget * AP_UnixDialog_Border_Shading::_constructWindow(void)
 	XAP_appendComboBoxText(combo_offset, "3 pt");
 	XAP_appendComboBoxText(combo_offset, "4 1/2 pt");
 	XAP_appendComboBoxText(combo_offset, "6 pt");
-	gtk_combo_box_set_active(GTK_COMBO_BOX(combo_offset), 0);
+	abi_gtk_dropdown_set_active(combo_offset, 0);
 
 	// add the apply and ok buttons to the dialog
 	m_wCloseButton = GTK_WIDGET(gtk_builder_get_object(builder, "btClose"));
@@ -695,18 +695,15 @@ void AP_UnixDialog_Border_Shading::_connectSignals(void)
 							reinterpret_cast<gpointer>(this));
 #endif
 
-	m_iShadingOffsetConnect = g_signal_connect(G_OBJECT(m_wShadingOffset),
-											"changed",
+	m_iShadingOffsetConnect = abi_gtk_dropdown_connect_changed(m_wShadingOffset,
 											G_CALLBACK(s_on_shading_offset_clicked),
 											reinterpret_cast<gpointer>(this));
 
-	m_iBorderThicknessConnect = g_signal_connect(G_OBJECT(m_wBorderThickness),
-												"changed",
+	m_iBorderThicknessConnect = abi_gtk_dropdown_connect_changed(m_wBorderThickness,
 												G_CALLBACK(s_on_border_thickness_clicked),
 												reinterpret_cast<gpointer>(this));
 
-	m_iBorderStyleConnect = g_signal_connect(G_OBJECT(m_wBorderStyle),
-											"changed",
+	m_iBorderStyleConnect = abi_gtk_dropdown_connect_changed(m_wBorderStyle,
 											G_CALLBACK(s_on_border_style_clicked),
 											reinterpret_cast<gpointer>(this));
 
