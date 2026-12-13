@@ -112,8 +112,9 @@ static void s_spin_changed(GtkWidget * widget,
 	dlg->event_SpinChanged(widget);
 }
 
-static void s_combobox_changed(GtkWidget * widget, AP_UnixDialog_Paragraph * dlg)
+static void s_combobox_changed(GtkWidget * widget, gpointer user_data)
 {
+	AP_UnixDialog_Paragraph * dlg = static_cast<AP_UnixDialog_Paragraph *>(user_data);
 	UT_ASSERT(widget && dlg);
 
 	dlg->event_ComboBoxChanged(widget);
@@ -238,7 +239,7 @@ void AP_UnixDialog_Paragraph::event_ComboBoxChanged(GtkWidget * widget)
 	tControl id = (tControl) GPOINTER_TO_INT(g_object_get_data(G_OBJECT(widget),
 								   WIDGET_ID_TAG));
 
-	UT_uint32 value = (UT_uint32)XAP_comboBoxGetActiveInt(GTK_COMBO_BOX(widget));
+	UT_uint32 value = (UT_uint32)XAP_comboBoxGetActiveInt(widget);
 
 	_setMenuItemValue(id, value);
 }
@@ -363,14 +364,14 @@ GtkWidget * AP_UnixDialog_Paragraph::_constructWindowContents(GtkWidget *windowM
 	GtkWidget * tabMain;
 	GtkWidget * boxSpacing;
 	GtkWidget * hboxAlignment;
-	GtkComboBox * listAlignment;
+	GtkWidget * listAlignment;
 	GtkWidget * spinbuttonLeft;
 	GtkWidget * spinbuttonRight;
-	GtkComboBox * listSpecial;
+	GtkWidget * listSpecial;
 	GtkWidget * spinbuttonBy;
 	GtkWidget * spinbuttonBefore;
 	GtkWidget * spinbuttonAfter;
-	GtkComboBox * listLineSpacing;
+	GtkWidget * listLineSpacing;
 	GtkWidget * spinbuttonAt;
 	GtkWidget * labelAlignment;
 	GtkWidget * labelBy;
@@ -439,11 +440,11 @@ GtkWidget * AP_UnixDialog_Paragraph::_constructWindowContents(GtkWidget *windowM
 
 	hboxAlignment = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 5);
 	gtk_widget_set_visible(hboxAlignment, TRUE);
-	listAlignment = GTK_COMBO_BOX(gtk_combo_box_new ());
+	listAlignment = abi_gtk_dropdown_new ();
 	XAP_makeGtkComboBoxText(listAlignment, G_TYPE_INT);
 	g_object_set_data(G_OBJECT(listAlignment), WIDGET_ID_TAG, abi_tag_pointer(id_MENU_ALIGNMENT));
-	gtk_widget_set_visible(GTK_WIDGET(listAlignment), TRUE);
-	abi_gtk_box_append (GTK_BOX (hboxAlignment), GTK_WIDGET(listAlignment), FALSE, FALSE);
+	gtk_widget_set_visible(listAlignment, TRUE);
+	abi_gtk_box_append (GTK_BOX (hboxAlignment), listAlignment, FALSE, FALSE);
 	gtk_grid_attach(GTK_GRID(boxSpacing), hboxAlignment, 1, 0, 1, 1);
 
 	XAP_appendComboBoxTextAndInt(listAlignment, " ", 0); // add an empty menu option to fix bug 594
@@ -456,7 +457,7 @@ GtkWidget * AP_UnixDialog_Paragraph::_constructWindowContents(GtkWidget *windowM
 	XAP_appendComboBoxTextAndInt(listAlignment, s.c_str(), align_RIGHT);
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Para_AlignJustified,s);
 	XAP_appendComboBoxTextAndInt(listAlignment, s.c_str(), align_JUSTIFIED);
-	gtk_combo_box_set_active(listAlignment, 0);
+	abi_gtk_dropdown_set_active(listAlignment, 0);
 
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Para_DomDirection,s);
 	unixstr = UT_XML_cloneNoAmpersands(s);
@@ -524,11 +525,11 @@ GtkWidget * AP_UnixDialog_Paragraph::_constructWindowContents(GtkWidget *windowM
 	gtk_widget_set_visible(labelSpecial, TRUE);
 	gtk_grid_attach(GTK_GRID(boxSpacing), labelSpecial, 2, 2, 1, 1);
 
-	listSpecial = GTK_COMBO_BOX(gtk_combo_box_new ());
+	listSpecial = abi_gtk_dropdown_new ();
 	XAP_makeGtkComboBoxText(listSpecial, G_TYPE_INT);
 	g_object_set_data(G_OBJECT(listSpecial), WIDGET_ID_TAG, (gpointer) id_MENU_SPECIAL_INDENT);
-	gtk_widget_set_visible(GTK_WIDGET(listSpecial), TRUE);
-	gtk_grid_attach(GTK_GRID(boxSpacing), (GtkWidget*)listSpecial, 2, 3, 1, 1);
+	gtk_widget_set_visible(listSpecial, TRUE);
+	gtk_grid_attach(GTK_GRID(boxSpacing), listSpecial, 2, 3, 1, 1);
 	XAP_appendComboBoxTextAndInt(listSpecial, " ", 0);
 
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Para_SpecialNone,s);
@@ -537,7 +538,7 @@ GtkWidget * AP_UnixDialog_Paragraph::_constructWindowContents(GtkWidget *windowM
 	XAP_appendComboBoxTextAndInt(listSpecial, s.c_str(), indent_FIRSTLINE);
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Para_SpecialHanging,s);
 	XAP_appendComboBoxTextAndInt(listSpecial, s.c_str(),  indent_HANGING);
-	gtk_combo_box_set_active(listSpecial, 0);
+	abi_gtk_dropdown_set_active(listSpecial, 0);
 
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Para_LabelBy,s);
 	unixstr = UT_XML_cloneNoAmpersands(s);
@@ -603,10 +604,10 @@ GtkWidget * AP_UnixDialog_Paragraph::_constructWindowContents(GtkWidget *windowM
                                       nullptr);
 	gtk_grid_attach(GTK_GRID(boxSpacing), labelLineSpacing, 2, 5, 1, 1);
 
-	listLineSpacing = GTK_COMBO_BOX(gtk_combo_box_new ());
+	listLineSpacing = abi_gtk_dropdown_new ();
 	XAP_makeGtkComboBoxText(listLineSpacing, G_TYPE_INT);
 	g_object_set_data(G_OBJECT(listLineSpacing), WIDGET_ID_TAG, (gpointer) id_MENU_SPECIAL_SPACING);
-	gtk_grid_attach(GTK_GRID(boxSpacing), GTK_WIDGET(listLineSpacing), 2, 6, 1, 1);
+	gtk_grid_attach(GTK_GRID(boxSpacing), listLineSpacing, 2, 6, 1, 1);
 
 	XAP_appendComboBoxTextAndInt(listLineSpacing, " ", 0); // add an empty menu option to fix bug 594
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Para_SpacingSingle,s);
@@ -621,7 +622,7 @@ GtkWidget * AP_UnixDialog_Paragraph::_constructWindowContents(GtkWidget *windowM
 	XAP_appendComboBoxTextAndInt(listLineSpacing, s.c_str(), spacing_EXACTLY);
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Para_SpacingMultiple,s);
 	XAP_appendComboBoxTextAndInt(listLineSpacing, s.c_str(), spacing_MULTIPLE);
-	gtk_combo_box_set_active(listLineSpacing, 0);
+	abi_gtk_dropdown_set_active(listLineSpacing, 0);
 
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Para_LabelAt,s);
 	unixstr = UT_XML_cloneNoAmpersands(s);
@@ -840,12 +841,9 @@ void AP_UnixDialog_Paragraph::_connectCallbackSignals(void)
 	CONNECT_SPIN_SIGNAL_FOCUS_OUT(m_spinbuttonAfter);
 	CONNECT_SPIN_SIGNAL_FOCUS_OUT(m_spinbuttonAt);
 
-	g_signal_connect(G_OBJECT(m_listAlignment), "changed",
-					 G_CALLBACK(s_combobox_changed), this);
-	g_signal_connect(G_OBJECT(m_listSpecial), "changed",
-					 G_CALLBACK(s_combobox_changed), this);
-	g_signal_connect(G_OBJECT(m_listLineSpacing), "changed",
-					 G_CALLBACK(s_combobox_changed), this);
+	abi_gtk_dropdown_connect_changed(m_listAlignment, s_combobox_changed, this);
+	abi_gtk_dropdown_connect_changed(m_listSpecial, s_combobox_changed, this);
+	abi_gtk_dropdown_connect_changed(m_listLineSpacing, s_combobox_changed, this);
 
 	// all the checkbuttons
 	g_signal_connect(G_OBJECT(m_checkbuttonWidowOrphan), "toggled",
@@ -875,7 +873,7 @@ void AP_UnixDialog_Paragraph::_populateWindowData(void)
 
 	// alignment option menu
 	UT_ASSERT(m_listAlignment);
-	XAP_comboBoxSetActiveFromIntCol(GTK_COMBO_BOX(m_listAlignment), 1,
+	XAP_comboBoxSetActiveFromIntCol(m_listAlignment, 1,
 									(gint) _getMenuItemValue(id_MENU_ALIGNMENT));
 
 	// indent and paragraph margins
@@ -892,7 +890,7 @@ void AP_UnixDialog_Paragraph::_populateWindowData(void)
 					   (const gchar *) _getSpinItemValue(id_SPIN_SPECIAL_INDENT));
 
 	UT_ASSERT(m_listSpecial);
-	XAP_comboBoxSetActiveFromIntCol(GTK_COMBO_BOX(m_listSpecial), 1,
+	XAP_comboBoxSetActiveFromIntCol(m_listSpecial, 1,
 								(gint) _getMenuItemValue(id_MENU_SPECIAL_INDENT));
 
 	// spacing
@@ -909,7 +907,7 @@ void AP_UnixDialog_Paragraph::_populateWindowData(void)
 					   (const gchar *) _getSpinItemValue(id_SPIN_SPECIAL_SPACING));
 
 	UT_ASSERT(m_listLineSpacing);
-	XAP_comboBoxSetActiveFromIntCol(GTK_COMBO_BOX(m_listLineSpacing), 1,
+	XAP_comboBoxSetActiveFromIntCol(m_listLineSpacing, 1,
 								(gint) _getMenuItemValue(id_MENU_SPECIAL_SPACING));
 
 	// set the check boxes
