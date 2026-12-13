@@ -45,6 +45,8 @@ AP_RDFContactGTK::createEditor()
 	w_homePage = GTK_ENTRY(gtk_builder_get_object(builder, "homePage"));
 	w_imageUrl = GTK_ENTRY(gtk_builder_get_object(builder, "imageUrl"));
 	w_phone    = GTK_ENTRY(gtk_builder_get_object(builder, "phone"));
+	GObject *jabber = gtk_builder_get_object(builder, "jabberID");
+	w_jabberID = (jabber && GTK_IS_ENTRY(jabber)) ? GTK_ENTRY(jabber) : nullptr;
 
     setEntry( w_name, m_name );
     setEntry( w_nick, m_nick );
@@ -52,7 +54,8 @@ AP_RDFContactGTK::createEditor()
     setEntry( w_homePage, m_homePage );
     setEntry( w_imageUrl, m_imageUrl );
     setEntry( w_phone, m_phone );
-    setEntry( w_jabberID, m_jabberID );
+    if (w_jabberID)
+        setEntry( w_jabberID, m_jabberID );
 
     g_object_unref((GObject*)builder);
     
@@ -85,7 +88,8 @@ AP_RDFContactGTK::updateFromEditorData( PD_DocumentRDFMutationHandle m )
     updateTriple( m, m_homePage, tostr(GTK_ENTRY(w_homePage)), predBase + "homepage");
     updateTriple( m, m_imageUrl, tostr(GTK_ENTRY(w_imageUrl)), predBase + "image");
     updateTriple( m, m_phone,    tostr(GTK_ENTRY(w_phone)), predBase + "phone");
-    updateTriple( m, m_jabberID, tostr(GTK_ENTRY(w_jabberID)), predBase + "jabberid");
+    if (w_jabberID)
+        updateTriple( m, m_jabberID, tostr(w_jabberID), predBase + "jabberid");
     
     if (getRDF())
     {

@@ -33,7 +33,9 @@ public:
 	void runModal(XAP_Frame * pFrame) override;
 
 	void						eventOk();
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	void						eventToggle(gchar* path_str);
+#endif
 
 private:
 	GtkWidget*	 				_constructWindow(void);
@@ -44,6 +46,9 @@ private:
 	void _refreshWindow() override;
 	void						_getSelectedBuddies(std::vector<std::string>& vACL);
 	void						_freeBuddyList();
+#if GTK_CHECK_VERSION(4, 0, 0)
+	void						_ensureBuddyView(void);
+#endif
 
 	GtkWidget*					m_wWindowMain;
 	GtkWidget*					m_wAccount;
@@ -53,9 +58,14 @@ private:
 	GtkWidget*					m_wAccountHintHbox;
 
 	GtkWidget*					m_wBuddyTree;
+#if GTK_CHECK_VERSION(4, 0, 0)
+	GListStore*					m_pBuddyModel;
+	std::vector<AccountHandler*>	m_accounts;
+#else
 	GtkTreeModel*				m_pAccountModel;
 	GtkListStore*				m_pBuddyModel;
 	GObject*					m_crToggle;
+#endif
 	GtkWidget*					m_wOk;
 };
 

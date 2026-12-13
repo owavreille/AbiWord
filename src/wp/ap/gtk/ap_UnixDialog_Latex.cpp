@@ -35,6 +35,8 @@
 #include "xap_Dlg_MessageBox.h"
 #ifdef HAVE_GO_MATH_EDITOR_NEW
 #include <goffice/goffice.h>
+#else
+#include <pango/pangocairo.h>
 #endif
 
 static void s_close_clicked(GtkWidget * /*widget*/,AP_UnixDialog_Latex * dlg)
@@ -65,6 +67,9 @@ AP_UnixDialog_Latex::AP_UnixDialog_Latex(XAP_DialogFactory * pDlgFactory, XAP_Di
   m_wClose(nullptr),
   m_wInsert(nullptr),
   m_wText(nullptr)
+#ifndef HAVE_GO_MATH_EDITOR_NEW
+  , m_wPreview(nullptr)
+#endif
 {
   UT_DEBUGMSG(("Constructing Latex dialog %p \n",this));
 }
@@ -125,6 +130,9 @@ void AP_UnixDialog_Latex::destroy(void)
 {
 	m_answer = AP_Dialog_Latex::a_CANCEL;	
 	modeless_cleanup();
+#ifndef HAVE_GO_MATH_EDITOR_NEW
+	m_wPreview = nullptr;
+#endif
 	if (m_windowMain != nullptr)
 	{
 		abi_gtk_widget_destroy(m_windowMain); // TOPLEVEL
@@ -142,6 +150,7 @@ void AP_UnixDialog_Latex::setLatexInGUI(void)
 #else
 	GtkTextBuffer * buffer = gtk_text_view_get_buffer (GTK_TEXT_VIEW (m_wText));
 	gtk_text_buffer_set_text (buffer, sLatex.utf8_str(), -1);
+	queueSourcePreview();
 #endif
 }
 
@@ -172,6 +181,115 @@ bool AP_UnixDialog_Latex::getLatexFromGUI(void)
 	return true;
 }
 
+#ifndef HAVE_GO_MATH_EDITOR_NEW
+
+/*
+ * No MathML typesetter is linked without libgoffice.
+ * GR_EmbedManager::render only replays a PNG or SVG snapshot, and
+ * convert() returns false. The abimathview plugin is not in this tree,
+ * so the preview shows the source as entered.
+ */
+static void s_latex_buffer_changed(GtkTextBuffer * /*buffer*/, AP_UnixDialog_Latex * dlg)
+{
+	if (dlg)
+		dlg->queueSourcePreview();
+}
+
+#if GTK_CHECK_VERSION(4, 0, 0)
+static void s_latex_preview_draw(GtkDrawingArea * area, cairo_t * cr, int width, int height, gpointer data)
+{
+	static_cast<AP_UnixDialog_Latex *>(data)->drawSourcePreview(GTK_WIDGET(area), cr, width, height);
+}
+#else
+static gboolean s_latex_preview_draw(GtkWidget * widget, cairo_t * cr, gpointer data)
+{
+	GtkAllocation alloc;
+	gtk_widget_get_allocation(widget, &alloc);
+	static_cast<AP_UnixDialog_Latex *>(data)->drawSourcePreview(widget, cr, alloc.width, alloc.height);
+	return FALSE;
+}
+#endif
+
+void AP_UnixDialog_Latex::queueSourcePreview(void)
+{
+	if (m_wPreview)
+		gtk_widget_queue_draw(m_wPreview);
+}
+
+void AP_UnixDialog_Latex::drawSourcePreview(GtkWidget * area, cairo_t * cr, int width, int height)
+{
+	if (!area || !cr || !m_wText || width <= 2 || height <= 2)
+		return;
+
+	GdkRGBA fg = { 0.f, 0.f, 0.f, 1.f };
+#if GTK_CHECK_VERSION(4, 0, 0)
+	gtk_widget_get_color(area, &fg);
+#else
+	GtkStyleContext * ctx = gtk_widget_get_style_context(area);
+	if (ctx)
+		gtk_style_context_get_color(ctx, GTK_STATE_FLAG_NORMAL, &fg);
+#endif
+
+	cairo_set_source_rgba(cr, fg.red, fg.green, fg.blue, 0.06);
+	cairo_rectangle(cr, 0, 0, width, height);
+	cairo_fill(cr);
+	cairo_set_source_rgba(cr, fg.red, fg.green, fg.blue, 0.45);
+	cairo_set_line_width(cr, 1.0);
+	cairo_rectangle(cr, 0.5, 0.5, width - 1.0, height - 1.0);
+	cairo_stroke(cr);
+
+	GtkTextBuffer * buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(m_wText));
+	GtkTextIter startIter, endIter;
+	gtk_text_buffer_get_start_iter(buffer, &startIter);
+	gtk_text_buffer_get_end_iter(buffer, &endIter);
+	gchar * sz = gtk_text_buffer_get_text(buffer, &startIter, &endIter, FALSE);
+	if (!sz || !*sz)
+	{
+		g_free(sz);
+		return;
+	}
+
+	const int pad = 10;
+	int inner = width - 2 * pad;
+	if (inner < 1)
+		inner = 1;
+
+	PangoLayout * layout = gtk_widget_create_pango_layout(area, sz);
+	g_free(sz);
+	if (!layout)
+		return;
+
+	PangoFontDescription * desc = pango_font_description_from_string("Serif Italic 16");
+	if (desc)
+	{
+		pango_layout_set_font_description(layout, desc);
+		pango_font_description_free(desc);
+	}
+	pango_layout_set_width(layout, inner * PANGO_SCALE);
+	pango_layout_set_wrap(layout, PANGO_WRAP_WORD_CHAR);
+	pango_layout_set_alignment(layout, PANGO_ALIGN_CENTER);
+
+	int th = 0;
+	pango_layout_get_pixel_size(layout, nullptr, &th);
+	int avail = height - 2 * pad;
+	if (avail < 1)
+		avail = 1;
+	int y = pad;
+	if (avail > th)
+		y = pad + (avail - th) / 2;
+
+	cairo_save(cr);
+	cairo_rectangle(cr, pad, pad, inner, avail);
+	cairo_clip(cr);
+	cairo_set_source_rgba(cr, fg.red, fg.green, fg.blue, fg.alpha);
+	cairo_move_to(cr, pad, y);
+	pango_cairo_update_layout(cr, layout);
+	pango_cairo_show_layout(cr, layout);
+	cairo_restore(cr);
+	g_object_unref(layout);
+}
+
+#endif
 
 /*****************************************************************/
 
@@ -227,6 +345,22 @@ void AP_UnixDialog_Latex::constructDialog(void)
 					   reinterpret_cast<gpointer>(this));
 
 #ifndef HAVE_GO_MATH_EDITOR_NEW
+	m_wPreview = GTK_WIDGET(gtk_builder_get_object(builder, "wLatexPreview"));
+	if (m_wPreview && m_wText)
+	{
+#if GTK_CHECK_VERSION(4, 0, 0)
+		gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(m_wPreview),
+					       s_latex_preview_draw, this, nullptr);
+#else
+		g_signal_connect(G_OBJECT(m_wPreview), "draw",
+				 G_CALLBACK(s_latex_preview_draw),
+				 reinterpret_cast<gpointer>(this));
+#endif
+		GtkTextBuffer * buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(m_wText));
+		g_signal_connect(G_OBJECT(buffer), "changed",
+				 G_CALLBACK(s_latex_buffer_changed),
+				 reinterpret_cast<gpointer>(this));
+	}
 	g_object_unref(G_OBJECT(builder));
 #endif
 }

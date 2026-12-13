@@ -415,18 +415,10 @@ static void abi_string_list_bind(GtkSignalListItemFactory *, GtkListItem * item,
 		gtk_label_set_text(GTK_LABEL(label), gtk_string_object_get_string(text));
 }
 
-GtkWidget * abi_gtk_string_list_view_take(GtkWidget * tree_view)
+/* gtk_single_selection_new() consomme le GtkStringList (GTK 4.18).
+ * gtk_list_view_set_factory() et gtk_list_view_set_model() non. */
+static void abi_string_list_view_install(GtkListView * list)
 {
-	if (!tree_view)
-		return nullptr;
-	if (GTK_IS_LIST_VIEW(tree_view))
-		return tree_view;
-
-	GtkWidget * list = gtk_list_view_new(nullptr, nullptr);
-	gtk_widget_set_hexpand(list, TRUE);
-	gtk_widget_set_vexpand(list, TRUE);
-	gtk_widget_set_visible(list, TRUE);
-
 	GtkStringList * strings = gtk_string_list_new(nullptr);
 	GtkSingleSelection * selection = gtk_single_selection_new(G_LIST_MODEL(strings));
 	gtk_single_selection_set_autoselect(selection, FALSE);
@@ -435,10 +427,28 @@ GtkWidget * abi_gtk_string_list_view_take(GtkWidget * tree_view)
 	GtkListItemFactory * factory = gtk_signal_list_item_factory_new();
 	g_signal_connect(factory, "setup", G_CALLBACK(abi_string_list_setup), nullptr);
 	g_signal_connect(factory, "bind", G_CALLBACK(abi_string_list_bind), nullptr);
-	gtk_list_view_set_factory(GTK_LIST_VIEW(list), factory);
-	gtk_list_view_set_model(GTK_LIST_VIEW(list), GTK_SELECTION_MODEL(selection));
+	gtk_list_view_set_factory(list, factory);
+	gtk_list_view_set_model(list, GTK_SELECTION_MODEL(selection));
 	g_object_unref(factory);
 	g_object_unref(selection);
+}
+
+GtkWidget * abi_gtk_string_list_view_take(GtkWidget * tree_view)
+{
+	if (!tree_view)
+		return nullptr;
+	if (GTK_IS_LIST_VIEW(tree_view)) {
+		if (gtk_list_view_get_model(GTK_LIST_VIEW(tree_view)))
+			return tree_view;
+		abi_string_list_view_install(GTK_LIST_VIEW(tree_view));
+		return tree_view;
+	}
+
+	GtkWidget * list = gtk_list_view_new(nullptr, nullptr);
+	gtk_widget_set_hexpand(list, TRUE);
+	gtk_widget_set_vexpand(list, TRUE);
+	gtk_widget_set_visible(list, TRUE);
+	abi_string_list_view_install(GTK_LIST_VIEW(list));
 
 	GtkWidget * parent = gtk_widget_get_parent(tree_view);
 	if (GTK_IS_SCROLLED_WINDOW(parent))
@@ -523,6 +533,347 @@ void abi_gtk_string_list_view_select(GtkWidget * list_view, gint index)
 	guint pos = static_cast<guint>(index);
 	gtk_single_selection_set_selected(GTK_SINGLE_SELECTION(selection), pos);
 	gtk_list_view_scroll_to(GTK_LIST_VIEW(list_view), pos, GTK_LIST_SCROLL_FOCUS, nullptr);
+}
+
+/* 40 couleurs standard de GOffice (8 colonnes), canal alpha retiré. */
+static const guint s_abi_palette[] = {
+	0x000000, 0x993300, 0x333300, 0x003300, 0x003366, 0x000080, 0x333399, 0x333333,
+	0x800000, 0xff6600, 0x808000, 0x008000, 0x008080, 0x0000ff, 0x666699, 0x808080,
+	0xff0000, 0xff9900, 0x99cc00, 0x339966, 0x33cccc, 0x3366ff, 0x800080, 0x969696,
+	0xff00ff, 0xffcc00, 0xffff00, 0x00ff00, 0x00ffff, 0x00ccff, 0x993366, 0xc0c0c0,
+	0xff99cc, 0xffcc99, 0xffff99, 0xccffcc, 0xccffff, 0x99ccff, 0xcc99ff, 0xffffff
+};
+
+static const guint s_abi_palette_columns = 8;
+
+struct AbiColorPalette
+{
+	GtkBox parent;
+	GdkRGBA color;
+	GtkWidget *grid;
+	GtkWidget *preview;
+};
+
+struct AbiColorPaletteClass
+{
+	GtkBoxClass parent_class;
+};
+
+static guint s_palette_color_activated = 0;
+
+static void abi_color_palette_init(AbiColorPalette * self);
+static void abi_color_palette_class_init(AbiColorPaletteClass * klass);
+
+G_DEFINE_TYPE(AbiColorPalette, abi_color_palette, GTK_TYPE_BOX)
+
+static AbiColorPalette * abi_color_palette_cast(GtkWidget * widget)
+{
+	if (!widget || !G_TYPE_CHECK_INSTANCE_TYPE(widget, abi_color_palette_get_type()))
+		return nullptr;
+	return reinterpret_cast<AbiColorPalette *>(widget);
+}
+
+static guint abi_color_palette_rgb_of(const GdkRGBA * rgba)
+{
+	if (!rgba)
+		return 0;
+	return (static_cast<guint>(rgba->red * 255.0 + 0.5) << 16)
+		| (static_cast<guint>(rgba->green * 255.0 + 0.5) << 8)
+		| static_cast<guint>(rgba->blue * 255.0 + 0.5);
+}
+
+static void abi_color_palette_redraw(AbiColorPalette * self)
+{
+	if (!self)
+		return;
+	if (self->preview)
+		gtk_widget_queue_draw(self->preview);
+	if (!self->grid)
+		return;
+	for (GtkWidget * child = gtk_widget_get_first_child(self->grid);
+	     child != nullptr;
+	     child = gtk_widget_get_next_sibling(child)) {
+		GtkWidget * swatch = GTK_IS_BUTTON(child) ? gtk_button_get_child(GTK_BUTTON(child)) : nullptr;
+		if (swatch)
+			gtk_widget_queue_draw(swatch);
+	}
+}
+
+static void abi_color_palette_apply(AbiColorPalette * self, const GdkRGBA * rgba, gboolean notify)
+{
+	if (!self || !rgba)
+		return;
+	self->color = *rgba;
+	abi_color_palette_redraw(self);
+	if (notify && s_palette_color_activated)
+		g_signal_emit(self, s_palette_color_activated, 0, &self->color);
+}
+
+static void abi_palette_paint_swatch(GtkDrawingArea * area, cairo_t * cr, int width, int height, gpointer user_data)
+{
+	AbiColorPalette * self = static_cast<AbiColorPalette *>(user_data);
+	guint rgb = GPOINTER_TO_UINT(g_object_get_data(G_OBJECT(area), "abi-rgb"));
+	cairo_set_source_rgb(cr,
+		((rgb >> 16) & 0xff) / 255.0,
+		((rgb >> 8) & 0xff) / 255.0,
+		(rgb & 0xff) / 255.0);
+	cairo_rectangle(cr, 0, 0, width, height);
+	cairo_fill(cr);
+
+	gboolean selected = self
+		&& self->color.alpha > 0.5f
+		&& abi_color_palette_rgb_of(&self->color) == rgb;
+	if (selected) {
+		cairo_set_source_rgb(cr, 0.10, 0.45, 0.95);
+		cairo_set_line_width(cr, 3.0);
+	} else {
+		cairo_set_source_rgba(cr, 0, 0, 0, 0.35);
+		cairo_set_line_width(cr, 1.0);
+	}
+	cairo_rectangle(cr, 1.5, 1.5, width - 3.0, height - 3.0);
+	cairo_stroke(cr);
+}
+
+static void abi_palette_paint_current(GtkDrawingArea *, cairo_t * cr, int width, int height, gpointer user_data)
+{
+	AbiColorPalette * self = static_cast<AbiColorPalette *>(user_data);
+	if (!self)
+		return;
+	if (self->color.alpha <= 0.5f) {
+		cairo_set_source_rgb(cr, 0.92, 0.92, 0.92);
+		cairo_rectangle(cr, 0, 0, width, height);
+		cairo_fill(cr);
+		cairo_set_source_rgb(cr, 0.55, 0.55, 0.55);
+		cairo_set_line_width(cr, 1.0);
+		cairo_move_to(cr, 1, height - 1);
+		cairo_line_to(cr, width - 1, 1);
+		cairo_stroke(cr);
+		return;
+	}
+	cairo_set_source_rgb(cr, self->color.red, self->color.green, self->color.blue);
+	cairo_rectangle(cr, 0, 0, width, height);
+	cairo_fill(cr);
+	cairo_set_source_rgba(cr, 0, 0, 0, 0.45);
+	cairo_set_line_width(cr, 1.0);
+	cairo_rectangle(cr, 0.5, 0.5, width - 1.0, height - 1.0);
+	cairo_stroke(cr);
+}
+
+static void abi_palette_swatch_clicked(GtkButton * button, gpointer data)
+{
+	AbiColorPalette * self = static_cast<AbiColorPalette *>(data);
+	guint rgb = GPOINTER_TO_UINT(g_object_get_data(G_OBJECT(button), "abi-rgb"));
+	GdkRGBA rgba = {
+		static_cast<float>(((rgb >> 16) & 0xff) / 255.0),
+		static_cast<float>(((rgb >> 8) & 0xff) / 255.0),
+		static_cast<float>((rgb & 0xff) / 255.0),
+		1.0f
+	};
+	abi_color_palette_apply(self, &rgba, TRUE);
+}
+
+struct AbiPalettePick
+{
+	AbiColorPalette * palette;
+	GtkColorDialog * dialog;
+};
+
+static void abi_palette_pick_gone(gpointer data, GObject * /*gone*/)
+{
+	static_cast<AbiPalettePick *>(data)->palette = nullptr;
+}
+
+static void abi_palette_custom_done(GObject * source, GAsyncResult * result, gpointer data)
+{
+	AbiPalettePick * pick = static_cast<AbiPalettePick *>(data);
+	GdkRGBA * chosen = gtk_color_dialog_choose_rgba_finish(GTK_COLOR_DIALOG(source), result, nullptr);
+	if (chosen && pick->palette) {
+		GdkRGBA color = {
+			static_cast<float>(chosen->red),
+			static_cast<float>(chosen->green),
+			static_cast<float>(chosen->blue),
+			1.0f
+		};
+		abi_color_palette_apply(pick->palette, &color, TRUE);
+	}
+	if (chosen)
+		gdk_rgba_free(chosen);
+	if (pick->palette)
+		g_object_weak_unref(G_OBJECT(pick->palette), abi_palette_pick_gone, pick);
+	g_object_unref(pick->dialog);
+	g_free(pick);
+}
+
+static void abi_palette_custom_clicked(GtkButton * button, gpointer data)
+{
+	AbiColorPalette * self = static_cast<AbiColorPalette *>(data);
+	if (!self)
+		return;
+	GtkColorDialog * dialog = gtk_color_dialog_new();
+	gtk_color_dialog_set_modal(dialog, TRUE);
+	gtk_color_dialog_set_with_alpha(dialog, FALSE);
+	const char * title = gtk_button_get_label(button);
+	if (title && *title)
+		gtk_color_dialog_set_title(dialog, title);
+	GdkRGBA rgba = {
+		static_cast<float>(self->color.red),
+		static_cast<float>(self->color.green),
+		static_cast<float>(self->color.blue),
+		1.0f
+	};
+	GtkWidget * root = GTK_WIDGET(gtk_widget_get_root(GTK_WIDGET(self)));
+	GtkWindow * parent = (root && GTK_IS_WINDOW(root)) ? GTK_WINDOW(root) : nullptr;
+	AbiPalettePick * pick = g_new0(AbiPalettePick, 1);
+	pick->palette = self;
+	pick->dialog = dialog;
+	g_object_weak_ref(G_OBJECT(self), abi_palette_pick_gone, pick);
+	gtk_color_dialog_choose_rgba(dialog, parent, &rgba, nullptr, abi_palette_custom_done, pick);
+}
+
+static GtkWidget * abi_color_palette_swatch(AbiColorPalette * self, guint rgb)
+{
+	GtkWidget * swatch = gtk_drawing_area_new();
+	g_object_set_data(G_OBJECT(swatch), "abi-rgb", GUINT_TO_POINTER(rgb));
+	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(swatch), abi_palette_paint_swatch, self, nullptr);
+	gtk_widget_set_hexpand(swatch, TRUE);
+	gtk_widget_set_vexpand(swatch, TRUE);
+
+	GtkWidget * button = gtk_button_new();
+	gtk_widget_add_css_class(button, "flat");
+	gtk_widget_set_hexpand(button, TRUE);
+	gtk_widget_set_vexpand(button, TRUE);
+	gtk_widget_set_size_request(button, 36, 28);
+	gtk_button_set_child(GTK_BUTTON(button), swatch);
+	g_object_set_data(G_OBJECT(button), "abi-rgb", GUINT_TO_POINTER(rgb));
+	g_signal_connect(button, "clicked", G_CALLBACK(abi_palette_swatch_clicked), self);
+	return button;
+}
+
+static void abi_color_palette_class_init(AbiColorPaletteClass * klass)
+{
+	s_palette_color_activated = g_signal_new("color-activated",
+		G_TYPE_FROM_CLASS(klass),
+		G_SIGNAL_RUN_FIRST,
+		0, nullptr, nullptr, nullptr,
+		G_TYPE_NONE, 1, G_TYPE_POINTER);
+}
+
+static void abi_color_palette_init(AbiColorPalette * self)
+{
+	self->color.red = 0.f;
+	self->color.green = 0.f;
+	self->color.blue = 0.f;
+	self->color.alpha = 1.f;
+	self->grid = nullptr;
+	self->preview = nullptr;
+
+	gtk_orientable_set_orientation(GTK_ORIENTABLE(self), GTK_ORIENTATION_VERTICAL);
+	gtk_box_set_spacing(GTK_BOX(self), 8);
+	gtk_widget_set_halign(GTK_WIDGET(self), GTK_ALIGN_FILL);
+	gtk_widget_set_valign(GTK_WIDGET(self), GTK_ALIGN_FILL);
+	gtk_widget_set_hexpand(GTK_WIDGET(self), TRUE);
+	gtk_widget_set_vexpand(GTK_WIDGET(self), TRUE);
+	gtk_widget_set_visible(GTK_WIDGET(self), TRUE);
+
+	self->grid = gtk_grid_new();
+	gtk_widget_set_hexpand(self->grid, TRUE);
+	gtk_widget_set_vexpand(self->grid, TRUE);
+	gtk_widget_set_size_request(self->grid, 320, 180);
+	gtk_grid_set_row_spacing(GTK_GRID(self->grid), 4);
+	gtk_grid_set_column_spacing(GTK_GRID(self->grid), 4);
+	gtk_grid_set_row_homogeneous(GTK_GRID(self->grid), TRUE);
+	gtk_grid_set_column_homogeneous(GTK_GRID(self->grid), TRUE);
+	for (guint i = 0; i < G_N_ELEMENTS(s_abi_palette); ++i)
+		gtk_grid_attach(GTK_GRID(self->grid),
+			abi_color_palette_swatch(self, s_abi_palette[i]),
+			static_cast<int>(i % s_abi_palette_columns),
+			static_cast<int>(i / s_abi_palette_columns),
+			1, 1);
+	gtk_box_append(GTK_BOX(self), self->grid);
+
+	self->preview = gtk_drawing_area_new();
+	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(self->preview), abi_palette_paint_current, self, nullptr);
+	gtk_widget_set_size_request(self->preview, 36, 28);
+	gtk_widget_set_valign(self->preview, GTK_ALIGN_CENTER);
+
+	std::string custom;
+	const char * custom_label = "Color";
+	XAP_App * app = XAP_App::getApp();
+	const XAP_StringSet * pSS = app ? app->getStringSet() : nullptr;
+	if (pSS) {
+		pSS->getValueUTF8(XAP_STRING_ID_DLG_UP_Color, custom);
+		if (!custom.empty())
+			custom_label = custom.c_str();
+	}
+	GtkWidget * custom_button = gtk_button_new_with_label(custom_label);
+	gtk_widget_set_hexpand(custom_button, TRUE);
+	g_signal_connect(custom_button, "clicked", G_CALLBACK(abi_palette_custom_clicked), self);
+
+	GtkWidget * row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+	gtk_widget_set_hexpand(row, TRUE);
+	gtk_box_append(GTK_BOX(row), self->preview);
+	gtk_box_append(GTK_BOX(row), custom_button);
+	gtk_box_append(GTK_BOX(self), row);
+}
+
+static void abi_color_palette_copy_margins(GtkWidget * from, GtkWidget * to)
+{
+	if (!from || !to)
+		return;
+	gtk_widget_set_margin_top(to, gtk_widget_get_margin_top(from));
+	gtk_widget_set_margin_bottom(to, gtk_widget_get_margin_bottom(from));
+	gtk_widget_set_margin_start(to, gtk_widget_get_margin_start(from));
+	gtk_widget_set_margin_end(to, gtk_widget_get_margin_end(from));
+}
+
+GtkWidget * abi_color_palette_new(void)
+{
+	return GTK_WIDGET(g_object_new(abi_color_palette_get_type(), nullptr));
+}
+
+GtkWidget * abi_color_palette_take(GtkWidget * chooser)
+{
+	if (!chooser)
+		return nullptr;
+	if (abi_color_palette_cast(chooser))
+		return chooser;
+
+	GtkWidget * palette = abi_color_palette_new();
+	abi_color_palette_copy_margins(chooser, palette);
+
+	GtkWidget * parent = gtk_widget_get_parent(chooser);
+	if (GTK_IS_SCROLLED_WINDOW(parent))
+		gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(parent), palette);
+	else if (parent && GTK_IS_BOX(parent)) {
+		GtkWidget * previous = gtk_widget_get_prev_sibling(chooser);
+		gtk_box_remove(GTK_BOX(parent), chooser);
+		if (previous)
+			gtk_box_insert_child_after(GTK_BOX(parent), palette, previous);
+		else
+			gtk_box_prepend(GTK_BOX(parent), palette);
+	} else
+		UT_DEBUGMSG(("abi_color_palette_take: parent inattendu\n"));
+	return palette;
+}
+
+void abi_color_palette_get_rgba(GtkWidget * palette, GdkRGBA * rgba)
+{
+	if (!rgba)
+		return;
+	AbiColorPalette * self = abi_color_palette_cast(palette);
+	if (!self) {
+		rgba->red = 0.f;
+		rgba->green = 0.f;
+		rgba->blue = 0.f;
+		rgba->alpha = 1.f;
+		return;
+	}
+	*rgba = self->color;
+}
+
+void abi_color_palette_set_rgba(GtkWidget * palette, const GdkRGBA * rgba)
+{
+	abi_color_palette_apply(abi_color_palette_cast(palette), rgba, FALSE);
 }
 
 #endif

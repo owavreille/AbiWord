@@ -21,6 +21,7 @@
 #ifndef AP_UNIXDIALOG_LATEX_H
 #define AP_UNIXDIALOG_LATEX_H
 
+#include "config.h"
 #include "xap_UnixDialog.h"
 #include "ap_Dialog_Latex.h"
 
@@ -50,6 +51,10 @@ public:
 	void			event_WindowDelete(void);
 	virtual void setLatexInGUI(void) override;
 	virtual bool getLatexFromGUI(void) override;
+#ifndef HAVE_GO_MATH_EDITOR_NEW
+	void			queueSourcePreview(void);
+	void			drawSourcePreview(GtkWidget * area, cairo_t * cr, int width, int height);
+#endif
 
 protected:
 	virtual void constructDialog(void) override;
@@ -59,6 +64,9 @@ protected:
 	GtkWidget * m_wClose;
 	GtkWidget * m_wInsert;
 	GtkWidget * m_wText;
+#ifndef HAVE_GO_MATH_EDITOR_NEW
+	GtkWidget * m_wPreview;
+#endif
 };
 
 #endif /* AP_UNIXDIALOG_Latex_H */

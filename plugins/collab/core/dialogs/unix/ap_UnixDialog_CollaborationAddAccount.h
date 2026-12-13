@@ -21,6 +21,7 @@
 #define AP_UNIXDIALOG_COLLABORATIONADDACCOUNT_H
 
 #include <gtk/gtk.h>
+#include <vector>
 #include <xp/ap_Dialog_CollaborationAddAccount.h>
 
 class XAP_Frame;
@@ -47,7 +48,11 @@ private:
 
 	GtkWidget*					m_wWindowMain;
 	GtkWidget*					m_wAccountType;
+#if GTK_CHECK_VERSION(4, 0, 0)
+	std::vector<AccountHandler*>	m_accounts;
+#else
 	GtkTreeModel*				m_model;
+#endif
 	GtkBox*					m_wEmbeddingParent;
 	GtkWidget*					m_wOk;
 };

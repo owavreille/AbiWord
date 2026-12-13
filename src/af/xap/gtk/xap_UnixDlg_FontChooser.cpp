@@ -534,8 +534,12 @@ void XAP_UnixDialog_FontChooser::sizeRowChanged(void)
 
 void XAP_UnixDialog_FontChooser::fgColorChanged(void)
 {
+#if GTK_CHECK_VERSION(4, 0, 0)
+	abi_color_palette_get_rgba(m_colorSelector, &m_currentFGColor);
+#else
 	gtk_color_chooser_get_rgba (GTK_COLOR_CHOOSER(m_colorSelector),
 							   &m_currentFGColor);
+#endif
 	UT_RGBColor * rgbcolor = UT_UnixGdkRGBAToRGBColor(m_currentFGColor);
 	UT_HashColor hash_color;
 	const char * c = hash_color.setColor(*rgbcolor);
@@ -547,8 +551,12 @@ void XAP_UnixDialog_FontChooser::fgColorChanged(void)
 
 void XAP_UnixDialog_FontChooser::bgColorChanged(void)
 {
+#if GTK_CHECK_VERSION(4, 0, 0)
+	abi_color_palette_get_rgba(m_bgcolorSelector, &m_currentBGColor);
+#else
 	gtk_color_chooser_get_rgba (GTK_COLOR_CHOOSER(m_bgcolorSelector),
 								&m_currentBGColor);
+#endif
 	UT_RGBColor * rgbcolor = UT_UnixGdkRGBAToRGBColor(m_currentBGColor);
 	UT_HashColor hash_color;
 	abi_gtk_toggle_set_active(m_checkTransparency, FALSE);
@@ -761,6 +769,10 @@ GtkWidget * XAP_UnixDialog_FontChooser::constructWindowContents(GtkWidget *)
 
 	hbox1 = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
 	gtk_widget_set_visible(hbox1, TRUE);
+#if GTK_CHECK_VERSION(4, 0, 0)
+	gtk_widget_set_hexpand(hbox1, TRUE);
+	gtk_widget_set_vexpand(hbox1, TRUE);
+#endif
 
     // Label for second page of the notebook
 
@@ -773,9 +785,15 @@ GtkWidget * XAP_UnixDialog_FontChooser::constructWindowContents(GtkWidget *)
 //
     gtk_notebook_append_page(GTK_NOTEBOOK(notebookMain), hbox1,labelTabColor);
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	colorSelector = abi_color_palette_new();
+#else
 	colorSelector = gtk_color_chooser_widget_new ();
+#endif
 	XAP_gtk_widget_set_margin(colorSelector, 6);
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	gtk_color_chooser_set_use_alpha(GTK_COLOR_CHOOSER(colorSelector), FALSE);
+#endif
 	gtk_widget_set_visible(colorSelector, TRUE);
 	abi_gtk_box_append (GTK_BOX (hbox1), colorSelector, TRUE, TRUE);
 
@@ -783,6 +801,10 @@ GtkWidget * XAP_UnixDialog_FontChooser::constructWindowContents(GtkWidget *)
 
 	GtkWidget * vboxBG = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
 	gtk_widget_set_visible(vboxBG, TRUE);
+#if GTK_CHECK_VERSION(4, 0, 0)
+	gtk_widget_set_hexpand(vboxBG, TRUE);
+	gtk_widget_set_vexpand(vboxBG, TRUE);
+#endif
 
     // Label for third page of the notebook
 
@@ -794,9 +816,15 @@ GtkWidget * XAP_UnixDialog_FontChooser::constructWindowContents(GtkWidget *)
 //
     gtk_notebook_append_page(GTK_NOTEBOOK(notebookMain), vboxBG,labelTabBGColor);
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	colorBGSelector = abi_color_palette_new();
+#else
 	colorBGSelector = gtk_color_chooser_widget_new ();
+#endif
 	XAP_gtk_widget_set_margin(colorBGSelector, 6);
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	gtk_color_chooser_set_use_alpha(GTK_COLOR_CHOOSER(colorBGSelector), FALSE);
+#endif
 	gtk_widget_set_visible(colorBGSelector, TRUE);
 	abi_gtk_box_append (GTK_BOX (vboxBG), colorBGSelector, TRUE, TRUE);
 
@@ -1159,7 +1187,11 @@ void XAP_UnixDialog_FontChooser::runModal(XAP_Frame * pFrame)
 		GdkRGBA *color = UT_UnixRGBColorToGdkRGBA(c);
 		m_currentFGColor = *color;
 		gdk_rgba_free(color);
+#if GTK_CHECK_VERSION(4, 0, 0)
+		abi_color_palette_set_rgba(m_colorSelector, &m_currentFGColor);
+#else
 		gtk_color_chooser_set_rgba(GTK_COLOR_CHOOSER(m_colorSelector), &m_currentFGColor);
+#endif
 	}
 	else
 	{
@@ -1168,7 +1200,11 @@ void XAP_UnixDialog_FontChooser::runModal(XAP_Frame * pFrame)
 		// the cases except where the user specifically enters -1 for
 		// all Red, Green and Blue attributes manually.  This user
 		// should expect it not to touch the color.  :)
+#if GTK_CHECK_VERSION(4, 0, 0)
+		abi_color_palette_set_rgba(m_colorSelector, &m_funkyColor);
+#else
 		gtk_color_chooser_set_rgba(GTK_COLOR_CHOOSER(m_colorSelector), &m_funkyColor);
+#endif
 	}
 
 	// Set color in the color selector
@@ -1182,7 +1218,11 @@ void XAP_UnixDialog_FontChooser::runModal(XAP_Frame * pFrame)
 		m_currentBGColor = *color;
 		gdk_rgba_free(color);
 		abi_gtk_toggle_set_active(m_checkTransparency, FALSE);
+#if GTK_CHECK_VERSION(4, 0, 0)
+		abi_color_palette_set_rgba(m_bgcolorSelector, &m_currentBGColor);
+#else
 		gtk_color_chooser_set_rgba(GTK_COLOR_CHOOSER(m_bgcolorSelector), &m_currentBGColor);
+#endif
 	}
 	else
 		abi_gtk_toggle_set_active(m_checkTransparency, TRUE);

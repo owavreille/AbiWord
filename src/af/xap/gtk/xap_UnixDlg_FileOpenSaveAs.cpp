@@ -579,6 +579,495 @@ static void s_abi_file_dialog_done(GObject * source, GAsyncResult * res, gpointe
 	if (state->loop && g_main_loop_is_running(state->loop))
 		g_main_loop_quit(state->loop);
 }
+
+/* GtkFileDialog cannot host a preview widget. This window lists one
+ * folder (GtkDirectoryList) and reuses previewPicture() on a drawing area.
+ * gtk_single_selection_new() and gtk_list_view_new() take their model and
+ * factory; those references are not unref'd again here. */
+struct AbiInsertPictureState
+{
+	XAP_UnixDialog_FileOpenSaveAs *dlg;
+	GtkWidget *window;
+	GtkWidget *list;
+	GtkWidget *up;
+	GtkWidget *folderLabel;
+	GtkDirectoryList *dir;
+	GtkCustomFilter *filter;
+	const char **suffixes;
+	int suffixCount;
+	int filterIndex;
+};
+
+static gboolean s_pic_name_matches(const char *name, const char *patterns)
+{
+	if (!name || !patterns || !*patterns || strcmp(patterns, "*") == 0)
+		return TRUE;
+
+	gchar *lowerName = g_ascii_strdown(name, -1);
+	gchar **parts = g_strsplit(patterns, ";", -1);
+	gboolean ok = FALSE;
+	for (gsize i = 0; parts && parts[i]; ++i)
+	{
+		gchar *pat = g_strstrip(parts[i]);
+		if (!pat || !*pat)
+			continue;
+		gchar *lowerPat = g_ascii_strdown(pat, -1);
+		if (g_pattern_match_simple(lowerPat, lowerName))
+			ok = TRUE;
+		g_free(lowerPat);
+		if (ok)
+			break;
+	}
+	g_strfreev(parts);
+	g_free(lowerName);
+	return ok;
+}
+
+static gboolean s_pic_filter_match(gpointer item, gpointer user_data)
+{
+	AbiInsertPictureState *st = static_cast<AbiInsertPictureState *>(user_data);
+	if (!G_IS_FILE_INFO(item))
+		return FALSE;
+
+	GFileInfo *info = G_FILE_INFO(item);
+	if (g_file_info_get_is_hidden(info))
+		return FALSE;
+
+	GFileType type = g_file_info_get_file_type(info);
+	if (type == G_FILE_TYPE_DIRECTORY)
+		return TRUE;
+	if (type != G_FILE_TYPE_REGULAR)
+		return FALSE;
+	if (!st || st->filterIndex <= 0 || !st->suffixes)
+		return TRUE;
+	if (st->filterIndex > st->suffixCount)
+		return TRUE;
+
+	const char *pattern = st->suffixes[st->filterIndex - 1];
+	const char *name = g_file_info_get_name(info);
+	if (!pattern || !*pattern)
+		return TRUE;
+	return name && s_pic_name_matches(name, pattern);
+}
+
+/* Full reference. GLib 2.84 has no standard::file attribute macro. */
+static GFile *s_pic_info_file(AbiInsertPictureState *st, GFileInfo *info)
+{
+	if (!st || !st->dir || !info)
+		return nullptr;
+	const char *name = g_file_info_get_name(info);
+	GFile *folder = gtk_directory_list_get_file(st->dir);
+	if (!name || !*name || !folder)
+		return nullptr;
+	return g_file_get_child(folder, name);
+}
+
+static GFileInfo *s_pic_selected_info(GtkWidget *list)
+{
+	if (!list || !GTK_IS_LIST_VIEW(list))
+		return nullptr;
+	GtkSelectionModel *model = gtk_list_view_get_model(GTK_LIST_VIEW(list));
+	if (!model || !GTK_IS_SINGLE_SELECTION(model))
+		return nullptr;
+	if (gtk_single_selection_get_selected(GTK_SINGLE_SELECTION(model)) == GTK_INVALID_LIST_POSITION)
+		return nullptr;
+	gpointer item = gtk_single_selection_get_selected_item(GTK_SINGLE_SELECTION(model));
+	if (!item || !G_IS_FILE_INFO(item))
+		return nullptr;
+	return G_FILE_INFO(item);
+}
+
+static void s_pic_apply_selection(AbiInsertPictureState *st)
+{
+	if (!st || !st->dlg)
+		return;
+	GFileInfo *info = s_pic_selected_info(st->list);
+	GFile *file = nullptr;
+	if (info && g_file_info_get_file_type(info) == G_FILE_TYPE_REGULAR)
+		file = s_pic_info_file(st, info);
+	char *uri = file ? g_file_get_uri(file) : nullptr;
+	st->dlg->notePreviewSelection(uri);
+	g_free(uri);
+	if (file)
+		g_object_unref(file);
+}
+
+static void s_pic_enter_directory(AbiInsertPictureState *st, GFile *folder)
+{
+	if (!st || !st->dir || !folder)
+		return;
+
+	if (st->dlg)
+		st->dlg->notePreviewSelection(nullptr);
+	if (st->list && GTK_IS_LIST_VIEW(st->list))
+	{
+		GtkSelectionModel *model = gtk_list_view_get_model(GTK_LIST_VIEW(st->list));
+		if (model && GTK_IS_SINGLE_SELECTION(model))
+			gtk_single_selection_set_selected(GTK_SINGLE_SELECTION(model), GTK_INVALID_LIST_POSITION);
+	}
+	gtk_directory_list_set_file(st->dir, folder);
+	if (st->folderLabel)
+	{
+		char *parse = g_file_get_parse_name(folder);
+		gtk_label_set_text(GTK_LABEL(st->folderLabel), parse ? parse : "");
+		g_free(parse);
+	}
+	if (st->up)
+	{
+		GFile *parent = g_file_get_parent(folder);
+		gtk_widget_set_sensitive(st->up, parent != nullptr);
+		if (parent)
+			g_object_unref(parent);
+	}
+}
+
+static void s_pic_selection_changed(GtkSelectionModel *, guint, guint, gpointer user_data)
+{
+	s_pic_apply_selection(static_cast<AbiInsertPictureState *>(user_data));
+}
+
+static void s_pic_activate(GtkListView *view, guint position, gpointer user_data)
+{
+	AbiInsertPictureState *st = static_cast<AbiInsertPictureState *>(user_data);
+	GtkSelectionModel *model = gtk_list_view_get_model(view);
+	if (!st || !model)
+		return;
+
+	GFileInfo *info = G_FILE_INFO(g_list_model_get_item(G_LIST_MODEL(model), position));
+	if (!info)
+		return;
+
+	GFile *file = s_pic_info_file(st, info);
+	GFileType type = g_file_info_get_file_type(info);
+	if (type == G_FILE_TYPE_DIRECTORY && file)
+		s_pic_enter_directory(st, file);
+	else if (type == G_FILE_TYPE_REGULAR && file)
+		abi_gtk_window_dialog_response(st->window, GTK_RESPONSE_ACCEPT);
+	if (file)
+		g_object_unref(file);
+	g_object_unref(info);
+}
+
+static void s_pic_up_clicked(GtkButton *, gpointer user_data)
+{
+	AbiInsertPictureState *st = static_cast<AbiInsertPictureState *>(user_data);
+	if (!st || !st->dir)
+		return;
+	GFile *cur = gtk_directory_list_get_file(st->dir);
+	GFile *parent = cur ? g_file_get_parent(cur) : nullptr;
+	if (parent)
+	{
+		s_pic_enter_directory(st, parent);
+		g_object_unref(parent);
+	}
+}
+
+static void s_pic_filter_notify(GObject *obj, GParamSpec *, gpointer user_data)
+{
+	AbiInsertPictureState *st = static_cast<AbiInsertPictureState *>(user_data);
+	if (!st)
+		return;
+	guint selected = gtk_drop_down_get_selected(GTK_DROP_DOWN(obj));
+	st->filterIndex = (selected == GTK_INVALID_LIST_POSITION) ? 0 : static_cast<int>(selected);
+	if (st->filter)
+		gtk_filter_changed(GTK_FILTER(st->filter), GTK_FILTER_CHANGE_DIFFERENT);
+	s_pic_apply_selection(st);
+}
+
+static void s_pic_row_setup(GtkSignalListItemFactory *, GtkListItem *item, gpointer)
+{
+	GtkWidget *label = gtk_label_new(nullptr);
+	gtk_label_set_xalign(GTK_LABEL(label), 0.0f);
+	gtk_widget_set_margin_start(label, 6);
+	gtk_widget_set_margin_end(label, 6);
+	gtk_widget_set_margin_top(label, 2);
+	gtk_widget_set_margin_bottom(label, 2);
+	gtk_list_item_set_child(item, label);
+}
+
+static void s_pic_row_bind(GtkSignalListItemFactory *, GtkListItem *item, gpointer)
+{
+	GtkWidget *label = gtk_list_item_get_child(item);
+	GFileInfo *info = G_FILE_INFO(gtk_list_item_get_item(item));
+	if (!label)
+		return;
+	if (!info)
+	{
+		gtk_label_set_text(GTK_LABEL(label), "");
+		return;
+	}
+	const char *name = g_file_info_get_display_name(info);
+	if (g_file_info_get_file_type(info) == G_FILE_TYPE_DIRECTORY)
+	{
+		gchar *marked = g_strdup_printf("%s/", name ? name : "");
+		gtk_label_set_text(GTK_LABEL(label), marked);
+		g_free(marked);
+	}
+	else
+	{
+		gtk_label_set_text(GTK_LABEL(label), name ? name : "");
+	}
+}
+
+static void s_pic_draw(GtkDrawingArea *, cairo_t *cr, int, int, gpointer user_data)
+{
+	XAP_UnixDialog_FileOpenSaveAs *dlg = static_cast<XAP_UnixDialog_FileOpenSaveAs *>(user_data);
+	if (!dlg)
+		return;
+	dlg->notePreviewCairo(cr);
+	dlg->previewPicture();
+	dlg->notePreviewCairo(nullptr);
+}
+
+static gboolean s_pic_key_pressed(GtkEventControllerKey *, guint keyval, guint, GdkModifierType, gpointer user_data)
+{
+	AbiInsertPictureState *st = static_cast<AbiInsertPictureState *>(user_data);
+	if (st && keyval == GDK_KEY_Escape)
+	{
+		abi_gtk_window_dialog_response(st->window, GTK_RESPONSE_CANCEL);
+		return TRUE;
+	}
+	return FALSE;
+}
+
+void XAP_UnixDialog_FileOpenSaveAs::notePreviewSelection(const char * uri)
+{
+	if (uri && *uri)
+		m_previewUri = uri;
+	else
+		m_previewUri.clear();
+	if (m_preview)
+		gtk_widget_queue_draw(m_preview);
+}
+
+void XAP_UnixDialog_FileOpenSaveAs::notePreviewCairo(cairo_t * cr)
+{
+	m_previewCr = cr;
+}
+
+void XAP_UnixDialog_FileOpenSaveAs::_runInsertPictureDialog(GtkWidget * parent,
+							   const std::string & szTitle,
+							   const std::string & szFileTypeLabel)
+{
+	const XAP_StringSet * pSS = m_pApp->getStringSet();
+	m_answer = a_CANCEL;
+	m_previewUri.clear();
+	m_previewCr = nullptr;
+	m_preview = nullptr;
+
+	AbiInsertPictureState st = {};
+	st.dlg = this;
+	st.suffixes = m_szSuffixes;
+	st.suffixCount = 0;
+	st.filterIndex = 0;
+	if (m_szDescriptions)
+		st.suffixCount = static_cast<int>(g_strv_length((gchar **)m_szDescriptions));
+
+	GtkWindow *parentWin = (parent && GTK_IS_WINDOW(parent)) ? GTK_WINDOW(parent) : nullptr;
+	GtkWidget *win = abi_gtk_window_dialog_new(szTitle.c_str(), parentWin, true);
+	st.window = win;
+	gtk_window_set_default_size(GTK_WINDOW(win), 640, 420);
+	gtk_window_set_resizable(GTK_WINDOW(win), TRUE);
+	if (parent)
+		centerDialog(parent, win);
+
+	GtkWidget *content = abi_gtk_window_dialog_get_content_area(win);
+
+	GtkWidget *nav = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+	st.up = gtk_button_new_with_label("..");
+	g_signal_connect(st.up, "clicked", G_CALLBACK(s_pic_up_clicked), &st);
+	gtk_box_append(GTK_BOX(nav), st.up);
+	st.folderLabel = gtk_label_new("");
+	gtk_label_set_xalign(GTK_LABEL(st.folderLabel), 0.0f);
+	gtk_label_set_ellipsize(GTK_LABEL(st.folderLabel), PANGO_ELLIPSIZE_START);
+	gtk_widget_set_hexpand(st.folderLabel, TRUE);
+	gtk_box_append(GTK_BOX(nav), st.folderLabel);
+	gtk_box_append(GTK_BOX(content), nav);
+
+	std::string autoLabel;
+	pSS->getValueUTF8(XAP_STRING_ID_DLG_FOSA_FileTypeAutoDetect, autoLabel);
+	if (autoLabel.empty())
+		autoLabel = "All files";
+	GtkStringList *typeNames = gtk_string_list_new(nullptr);
+	gtk_string_list_append(typeNames, autoLabel.c_str());
+	if (m_szDescriptions)
+	{
+		for (int i = 0; i < st.suffixCount; ++i)
+			gtk_string_list_append(typeNames, m_szDescriptions[i] ? m_szDescriptions[i] : "");
+	}
+	GtkWidget *types = gtk_drop_down_new(nullptr, nullptr);
+	gtk_drop_down_set_model(GTK_DROP_DOWN(types), G_LIST_MODEL(typeNames));
+	g_object_unref(typeNames);
+	gtk_drop_down_set_selected(GTK_DROP_DOWN(types), 0);
+	gtk_widget_set_hexpand(types, TRUE);
+
+	GtkWidget *typeRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+	std::string typeLabel = szFileTypeLabel;
+	GtkWidget *typeLbl = gtk_label_new_with_mnemonic(convertMnemonics(typeLabel).c_str());
+	gtk_label_set_mnemonic_widget(GTK_LABEL(typeLbl), types);
+	gtk_box_append(GTK_BOX(typeRow), typeLbl);
+	gtk_box_append(GTK_BOX(typeRow), types);
+	gtk_box_append(GTK_BOX(content), typeRow);
+
+	GFile *folder = nullptr;
+	const std::string & initPath = !m_initialPathname.empty() ? m_initialPathname : m_persistPathname;
+	if (!initPath.empty())
+	{
+		gchar *dirUri = UT_go_dirname_from_uri(initPath.c_str(), FALSE);
+		if (dirUri)
+		{
+			folder = g_file_new_for_uri(dirUri);
+			g_free(dirUri);
+		}
+	}
+	if (!folder)
+	{
+		gchar *cwd = g_get_current_dir();
+		if (cwd)
+		{
+			folder = g_file_new_for_path(cwd);
+			g_free(cwd);
+		}
+	}
+	if (!folder)
+	{
+		const gchar *home = g_get_home_dir();
+		if (home && *home)
+			folder = g_file_new_for_path(home);
+	}
+
+	const char *attrs =
+		G_FILE_ATTRIBUTE_STANDARD_DISPLAY_NAME ","
+		G_FILE_ATTRIBUTE_STANDARD_NAME ","
+		G_FILE_ATTRIBUTE_STANDARD_TYPE ","
+		G_FILE_ATTRIBUTE_STANDARD_IS_HIDDEN;
+	GtkDirectoryList *dir = gtk_directory_list_new(attrs, folder);
+	gtk_directory_list_set_monitored(dir, TRUE);
+	st.dir = dir;
+	if (folder)
+	{
+		char *parse = g_file_get_parse_name(folder);
+		gtk_label_set_text(GTK_LABEL(st.folderLabel), parse ? parse : "");
+		g_free(parse);
+		GFile *parentDir = g_file_get_parent(folder);
+		gtk_widget_set_sensitive(st.up, parentDir != nullptr);
+		if (parentDir)
+			g_object_unref(parentDir);
+		g_object_unref(folder);
+	}
+
+	/* gtk_filter_list_model_new() consumes dir (GTK 4.18). */
+	GtkFilterListModel *filtered = gtk_filter_list_model_new(G_LIST_MODEL(dir), nullptr);
+	st.filter = gtk_custom_filter_new(s_pic_filter_match, &st, nullptr);
+	gtk_filter_list_model_set_filter(filtered, GTK_FILTER(st.filter));
+
+	GtkListItemFactory *factory = gtk_signal_list_item_factory_new();
+	g_signal_connect(factory, "setup", G_CALLBACK(s_pic_row_setup), nullptr);
+	g_signal_connect(factory, "bind", G_CALLBACK(s_pic_row_bind), nullptr);
+
+	/* gtk_single_selection_new() consumes filtered. */
+	GtkSingleSelection *sel = gtk_single_selection_new(G_LIST_MODEL(filtered));
+	gtk_single_selection_set_autoselect(sel, FALSE);
+	gtk_single_selection_set_can_unselect(sel, TRUE);
+	/* gtk_list_view_new() consumes sel and factory. */
+	st.list = gtk_list_view_new(GTK_SELECTION_MODEL(sel), factory);
+	gtk_list_view_set_single_click_activate(GTK_LIST_VIEW(st.list), FALSE);
+	gtk_widget_set_hexpand(st.list, TRUE);
+	gtk_widget_set_vexpand(st.list, TRUE);
+	g_signal_connect(sel, "selection-changed", G_CALLBACK(s_pic_selection_changed), &st);
+	g_signal_connect(st.list, "activate", G_CALLBACK(s_pic_activate), &st);
+	g_signal_connect(types, "notify::selected", G_CALLBACK(s_pic_filter_notify), &st);
+
+	GtkWidget *scrolled = gtk_scrolled_window_new();
+	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scrolled), GTK_POLICY_AUTOMATIC, GTK_POLICY_AUTOMATIC);
+	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrolled), st.list);
+	gtk_widget_set_hexpand(scrolled, TRUE);
+	gtk_widget_set_vexpand(scrolled, TRUE);
+	gtk_widget_set_size_request(scrolled, 280, PREVIEW_HEIGHT);
+
+	GtkWidget *preview = gtk_drawing_area_new();
+	m_preview = preview;
+	gtk_widget_set_size_request(preview, PREVIEW_WIDTH, PREVIEW_HEIGHT);
+	gtk_drawing_area_set_content_width(GTK_DRAWING_AREA(preview), PREVIEW_WIDTH);
+	gtk_drawing_area_set_content_height(GTK_DRAWING_AREA(preview), PREVIEW_HEIGHT);
+	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(preview), s_pic_draw, this, nullptr);
+	GtkWidget *previewFrame = gtk_frame_new(nullptr);
+	XAP_gtk_widget_set_margin(preview, 4);
+	gtk_frame_set_child(GTK_FRAME(previewFrame), preview);
+	gtk_widget_set_valign(previewFrame, GTK_ALIGN_START);
+	gtk_widget_set_halign(previewFrame, GTK_ALIGN_START);
+
+	GtkWidget *hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
+	gtk_widget_set_hexpand(hbox, TRUE);
+	gtk_widget_set_vexpand(hbox, TRUE);
+	gtk_box_append(GTK_BOX(hbox), scrolled);
+	gtk_box_append(GTK_BOX(hbox), previewFrame);
+	gtk_box_append(GTK_BOX(content), hbox);
+
+	std::string cancel;
+	std::string validate;
+	pSS->getValueUTF8(XAP_STRING_ID_DLG_Cancel, cancel);
+	pSS->getValueUTF8(XAP_STRING_ID_DLG_Open, validate);
+	abi_gtk_window_dialog_add_button(win, convertMnemonics(cancel).c_str(), GTK_RESPONSE_CANCEL);
+	abi_gtk_window_dialog_add_button(win, convertMnemonics(validate).c_str(), GTK_RESPONSE_ACCEPT);
+	abi_gtk_dialog_set_default_response(win, GTK_RESPONSE_ACCEPT);
+	gtk_window_set_focus(GTK_WINDOW(win), st.list);
+
+	GtkEventController *keys = gtk_event_controller_key_new();
+	g_signal_connect(keys, "key-pressed", G_CALLBACK(s_pic_key_pressed), &st);
+	gtk_widget_add_controller(win, keys);
+
+	for (;;)
+	{
+		const gint response = abi_gtk_window_dialog_run(win);
+		if (response != GTK_RESPONSE_ACCEPT && response != GTK_RESPONSE_OK)
+		{
+			m_answer = a_CANCEL;
+			break;
+		}
+
+		GFileInfo *info = s_pic_selected_info(st.list);
+		if (!info)
+			continue;
+
+		GFile *file = s_pic_info_file(&st, info);
+		if (g_file_info_get_file_type(info) == G_FILE_TYPE_DIRECTORY && file)
+		{
+			s_pic_enter_directory(&st, file);
+			g_object_unref(file);
+			continue;
+		}
+		if (g_file_info_get_file_type(info) == G_FILE_TYPE_REGULAR && file)
+		{
+			char *uri = g_file_get_uri(file);
+			g_object_unref(file);
+			if (uri)
+			{
+				m_finalPathname = uri;
+				g_free(uri);
+				m_answer = a_OK;
+				m_nFileType = XAP_DIALOG_FILEOPENSAVEAS_FILE_TYPE_AUTO;
+				break;
+			}
+		}
+		else if (file)
+			g_object_unref(file);
+		m_answer = a_CANCEL;
+		break;
+	}
+
+	st.list = nullptr;
+	st.dir = nullptr;
+	st.up = nullptr;
+	st.folderLabel = nullptr;
+	st.window = nullptr;
+	m_preview = nullptr;
+	m_previewCr = nullptr;
+	m_previewUri.clear();
+	gtk_window_destroy(GTK_WINDOW(win));
+	if (st.filter)
+		g_object_unref(st.filter);
+}
 #endif
 
 void XAP_UnixDialog_FileOpenSaveAs::runModal(XAP_Frame * pFrame)
@@ -688,6 +1177,14 @@ void XAP_UnixDialog_FileOpenSaveAs::runModal(XAP_Frame * pFrame)
 	}
 
 #if GTK_CHECK_VERSION(4, 10, 0)
+	/* GtkFileDialog has no preview. Insert Picture uses its own window.
+	 * Open, save, import and export stay on GtkFileDialog. */
+	if (m_id == XAP_DIALOG_ID_INSERT_PICTURE)
+	{
+		_runInsertPictureDialog(parent, szTitle, szFileTypeLabel);
+		return;
+	}
+
 	GtkFileDialog * fd = gtk_file_dialog_new();
 	gtk_file_dialog_set_title(fd, szTitle.c_str());
 	gtk_file_dialog_set_modal(fd, TRUE);
@@ -1098,7 +1595,12 @@ void XAP_UnixDialog_FileOpenSaveAs::runModal(XAP_Frame * pFrame)
 
 gint XAP_UnixDialog_FileOpenSaveAs::previewPicture (void)
 {
+#if GTK_CHECK_VERSION(4, 10, 0)
+	if (!m_preview)
+		return 0;
+#else
 	UT_ASSERT (m_FC && m_preview);
+#endif
 
 	UT_ASSERT(XAP_App::getApp());
 
@@ -1116,7 +1618,23 @@ gint XAP_UnixDialog_FileOpenSaveAs::previewPicture (void)
 	GR_CairoGraphics* pGr =
 		(GR_CairoGraphics*) XAP_App::getApp()->newGraphics(ai);
 
+#if GTK_CHECK_VERSION(4, 10, 0)
+	/* GTK 4 only paints inside the drawing-area callback. Hand it that
+	 * cairo context; clear it before the graphics object is destroyed so
+	 * its destructor does not cairo_destroy() GTK's context. */
+	if (pGr && m_previewCr)
+		pGr->setCairo(m_previewCr);
+#endif
+
+#if GTK_CHECK_VERSION(4, 10, 0)
+	gchar * file_name = nullptr;
+	if (!m_previewUri.empty())
+		file_name = g_strdup(m_previewUri.c_str());
+	else if (m_FC)
+		file_name = s_fc_get_uri(m_FC);
+#else
 	const gchar * file_name = s_fc_get_uri (m_FC);
+#endif
 	
 	GR_Font * fnt = pGr->findFont("Times New Roman",
 								  "normal", "", "normal",
@@ -1231,6 +1749,10 @@ gint XAP_UnixDialog_FileOpenSaveAs::previewPicture (void)
 	
  Cleanup:
 	FREEP(file_name);
+#if GTK_CHECK_VERSION(4, 10, 0)
+	if (pGr && m_previewCr)
+		pGr->setCairo(nullptr);
+#endif
 	DELETEP(pImage);
 	DELETEP(pGr);
 

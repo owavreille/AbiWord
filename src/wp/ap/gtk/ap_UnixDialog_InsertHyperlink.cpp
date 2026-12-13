@@ -193,7 +193,7 @@ void AP_UnixDialog_InsertHyperlink::_constructWindowContents ( GtkWidget * vbox2
   std::sort(m_pBookmarks.begin(), m_pBookmarks.end());
 
 #if GTK_CHECK_VERSION(4, 0, 0)
-  m_clist = gtk_tree_view_new();
+  m_clist = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
   abi_gtk_scrolled_window_set_child(m_swindow, m_clist);
   m_clist = abi_gtk_string_list_view_take(m_clist);
   for (int i = 0; i < static_cast<int>(m_pBookmarks.size()); i++)

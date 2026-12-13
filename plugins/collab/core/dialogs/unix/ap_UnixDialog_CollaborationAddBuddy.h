@@ -20,9 +20,11 @@
 #define AP_UNIXDIALOG_COLLABORATIONADDBUDDY_H
 
 #include <gtk/gtk.h>
+#include <vector>
 #include <xp/ap_Dialog_CollaborationAddBuddy.h>
 
 class XAP_Frame;
+class AccountHandler;
 
 class AP_UnixDialog_CollaborationAddBuddy : public AP_Dialog_CollaborationAddBuddy
 {
@@ -44,7 +46,11 @@ private:
 	GtkWidget*					m_wOk;
 	GtkWidget*					m_wName;
 	GtkWidget*					m_wAccount;
+#if GTK_CHECK_VERSION(4, 0, 0)
+	std::vector<AccountHandler*>	m_accounts;
+#else
 	GtkTreeModel*				m_model;
+#endif
 	AccountHandler*				m_pAccount;
 };
 

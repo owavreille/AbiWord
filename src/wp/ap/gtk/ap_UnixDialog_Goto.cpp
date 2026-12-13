@@ -241,30 +241,31 @@ static GtkWidget *goto_place_widget(GtkWidget *old_widget, GtkWidget *replacemen
 	return replacement;
 }
 
-static GtkWidget *goto_take_string_list(GtkWidget *tree)
+static GtkWidget *goto_make_string_column_view(const char *title)
 {
-	if (!tree)
-		return nullptr;
-	GtkWidget *parent = gtk_widget_get_parent(tree);
-	GtkNotebook *notebook = GTK_IS_NOTEBOOK(parent) ? GTK_NOTEBOOK(parent) : nullptr;
-	int page = -1;
-	GtkWidget *tab = nullptr;
-	if (notebook) {
-		page = gtk_notebook_page_num(notebook, tree);
-		tab = gtk_notebook_get_tab_label(notebook, tree);
-		if (tab)
-			g_object_ref(tab);
-	}
-	GtkWidget *list = abi_gtk_string_list_view_take(tree);
-	if (notebook && list && !gtk_widget_get_parent(list) && page >= 0) {
-		gtk_notebook_remove_page(notebook, page);
-		gtk_widget_set_hexpand(list, TRUE);
-		gtk_widget_set_vexpand(list, TRUE);
-		gtk_notebook_insert_page(notebook, list, tab, page);
-	}
-	if (tab)
-		g_object_unref(tab);
-	return list;
+	/* gtk_sort_list_model_new takes the string list and the null sorter.
+	 * gtk_single_selection_new takes the sort model.
+	 * gtk_column_view_new takes the selection model.
+	 * goto_add_column consumes the factory via column_new, unrefs the sorter
+	 * after set_sorter, and leaves the column ref for the caller. */
+	GtkStringList *store = gtk_string_list_new(nullptr);
+	GtkSortListModel *sort = gtk_sort_list_model_new(G_LIST_MODEL(store), nullptr);
+	GtkSingleSelection *selection = gtk_single_selection_new(G_LIST_MODEL(sort));
+	gtk_single_selection_set_autoselect(selection, FALSE);
+	gtk_single_selection_set_can_unselect(selection, TRUE);
+	GtkWidget *view = gtk_column_view_new(GTK_SELECTION_MODEL(selection));
+	GtkColumnViewColumn *column = goto_add_column(GTK_COLUMN_VIEW(view),
+		title ? title : "",
+		G_CALLBACK(goto_column_bind_string),
+		"string",
+		goto_string_sorter(GTK_TYPE_STRING_OBJECT, "string"));
+	gtk_column_view_column_set_expand(column, TRUE);
+	g_object_unref(column);
+	gtk_sort_list_model_set_sorter(sort, gtk_column_view_get_sorter(GTK_COLUMN_VIEW(view)));
+	gtk_widget_set_hexpand(view, TRUE);
+	gtk_widget_set_vexpand(view, TRUE);
+	gtk_widget_set_visible(view, TRUE);
+	return view;
 }
 
 static GtkWidget *goto_make_anno_view(const char *id_title, const char *title_title, const char *author_title)
@@ -316,32 +317,37 @@ static GListStore *goto_anno_store(GtkWidget *view)
 	return G_LIST_STORE(gtk_sort_list_model_get_model(sort));
 }
 
-static void goto_string_list_select_next(GtkWidget *view)
+static GtkStringList *goto_string_column_store(GtkWidget *view)
 {
-	if (!view)
-		return;
-	gint count = static_cast<gint>(abi_gtk_string_list_view_get_n_items(view));
-	if (count <= 0)
-		return;
-	gint selected = abi_gtk_string_list_view_get_selected(view);
-	if (selected >= 0 && selected + 1 < count)
-		abi_gtk_string_list_view_select(view, selected + 1);
-	else
-		abi_gtk_string_list_view_select(view, 0);
+	if (!view || !GTK_IS_COLUMN_VIEW(view))
+		return nullptr;
+	GtkSelectionModel *model = gtk_column_view_get_model(GTK_COLUMN_VIEW(view));
+	if (!GTK_IS_SINGLE_SELECTION(model))
+		return nullptr;
+	GListModel *sorted = gtk_single_selection_get_model(GTK_SINGLE_SELECTION(model));
+	if (!GTK_IS_SORT_LIST_MODEL(sorted))
+		return nullptr;
+	GListModel *base = gtk_sort_list_model_get_model(GTK_SORT_LIST_MODEL(sorted));
+	if (!GTK_IS_STRING_LIST(base))
+		return nullptr;
+	return GTK_STRING_LIST(base);
 }
 
-static void goto_string_list_select_prev(GtkWidget *view)
+static void goto_string_column_clear(GtkWidget *view)
 {
-	if (!view)
+	GtkStringList *strings = goto_string_column_store(view);
+	if (!strings)
 		return;
-	gint count = static_cast<gint>(abi_gtk_string_list_view_get_n_items(view));
-	if (count <= 0)
-		return;
-	gint selected = abi_gtk_string_list_view_get_selected(view);
-	if (selected > 0)
-		abi_gtk_string_list_view_select(view, selected - 1);
-	else
-		abi_gtk_string_list_view_select(view, count - 1);
+	guint count = g_list_model_get_n_items(G_LIST_MODEL(strings));
+	if (count)
+		gtk_string_list_splice(strings, 0, count, nullptr);
+}
+
+static void goto_string_column_append(GtkWidget *view, const char *text)
+{
+	GtkStringList *strings = goto_string_column_store(view);
+	if (strings)
+		gtk_string_list_append(strings, text ? text : "");
 }
 
 static void goto_column_select_next(GtkWidget *view)
@@ -374,9 +380,19 @@ static void goto_column_select_prev(GtkWidget *view)
 		gtk_single_selection_set_selected(selection, count - 1);
 }
 
-static std::string goto_string_list_selected(GtkWidget *view)
+static std::string goto_string_column_selected(GtkWidget *view)
 {
-	const char *text = abi_gtk_string_list_view_get_selected_text(view);
+	/* The selected position indexes the sorted model. The row text lives on
+	 * the GtkStringObject, so a header click cannot make this return another row. */
+	if (!view || !GTK_IS_COLUMN_VIEW(view))
+		return "";
+	GtkSelectionModel *model = gtk_column_view_get_model(GTK_COLUMN_VIEW(view));
+	if (!GTK_IS_SINGLE_SELECTION(model))
+		return "";
+	GObject *item = G_OBJECT(gtk_single_selection_get_selected_item(GTK_SINGLE_SELECTION(model)));
+	if (!item || !GTK_IS_STRING_OBJECT(item))
+		return "";
+	const char *text = gtk_string_object_get_string(GTK_STRING_OBJECT(item));
 	return text ? text : "";
 }
 
@@ -394,15 +410,19 @@ static std::string goto_anno_selected_label(GtkWidget *view)
 	return tostr(static_cast<long>(row->anno_id));
 }
 
-static void AP_UnixDialog_Goto__onBookmarkActivated(GtkListView *view, guint position, gpointer data)
+static void AP_UnixDialog_Goto__onBookmarkActivated(GtkColumnView *view, guint position, gpointer data)
 {
-	abi_gtk_string_list_view_select(GTK_WIDGET(view), static_cast<gint>(position));
+	GtkSelectionModel *model = gtk_column_view_get_model(view);
+	if (GTK_IS_SINGLE_SELECTION(model))
+		gtk_single_selection_set_selected(GTK_SINGLE_SELECTION(model), position);
 	static_cast<AP_UnixDialog_Goto *>(data)->onBookmarkDblClicked();
 }
 
-static void AP_UnixDialog_Goto__onXMLIDActivated(GtkListView *view, guint position, gpointer data)
+static void AP_UnixDialog_Goto__onXMLIDActivated(GtkColumnView *view, guint position, gpointer data)
 {
-	abi_gtk_string_list_view_select(GTK_WIDGET(view), static_cast<gint>(position));
+	GtkSelectionModel *model = gtk_column_view_get_model(view);
+	if (GTK_IS_SINGLE_SELECTION(model))
+		gtk_single_selection_set_selected(GTK_SINGLE_SELECTION(model), position);
 	static_cast<AP_UnixDialog_Goto *>(data)->onXMLIDDblClicked();
 }
 
@@ -856,7 +876,7 @@ AP_UnixDialog_Goto::onPrevClicked ()
 			break;
 		case AP_JUMPTARGET_XMLID:
 #if GTK_CHECK_VERSION(4, 0, 0)
-			goto_string_list_select_prev(m_lvXMLIDs);
+			goto_column_select_prev(m_lvXMLIDs);
 #else
             selectPrev(GTK_TREE_VIEW (m_lvXMLIDs));
 #endif
@@ -902,7 +922,7 @@ AP_UnixDialog_Goto::onNextClicked ()
 			break;
 		case AP_JUMPTARGET_XMLID:
 #if GTK_CHECK_VERSION(4, 0, 0)
-			goto_string_list_select_next(m_lvXMLIDs);
+			goto_column_select_next(m_lvXMLIDs);
 #else
             selectNext(GTK_TREE_VIEW (m_lvXMLIDs));
 #endif
@@ -961,7 +981,7 @@ void
 AP_UnixDialog_Goto::setupXMLIDList( GtkWidget* w )
 {
 #if GTK_CHECK_VERSION(4, 0, 0)
-	m_lvXMLIDs = goto_take_string_list(w);
+	m_lvXMLIDs = goto_place_widget(w, goto_make_string_column_view("Name"));
 	if (!m_lvXMLIDs)
 		return;
 	s_goto_connect_focus_enter(m_lvXMLIDs, G_CALLBACK(AP_UnixDialog_Goto__onFocusXMLIDsEnter), static_cast<gpointer>(this));
@@ -1130,7 +1150,7 @@ AP_UnixDialog_Goto::_constructWindow (XAP_Frame * /*pFrame*/)
 			gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(sw), m_lvBookmarks);
 		}
 	}
-	m_lvBookmarks = abi_gtk_string_list_view_take(m_lvBookmarks);
+	m_lvBookmarks = goto_place_widget(m_lvBookmarks, goto_make_string_column_view("Name"));
 #else
 	// Liststore and -view
 	GtkListStore *store = gtk_list_store_new (NUM_COLUMNS, G_TYPE_STRING);
@@ -1216,12 +1236,12 @@ AP_UnixDialog_Goto::_updateWindow ()
 
 	// bookmarks, detaching model for faster updates
 #if GTK_CHECK_VERSION(4, 0, 0)
-	abi_gtk_string_list_view_clear(m_lvBookmarks);
+	goto_string_column_clear(m_lvBookmarks);
 	UT_uint32 numBookmarks = getExistingBookmarksCount();
 	for (UT_uint32 i = 0; i < numBookmarks; i++) {
 		const std::string & name = getNthExistingBookmark(i);
 		UT_DEBUGMSG (("    ROB: '%s'\n", name.c_str()));
-		abi_gtk_string_list_view_append(m_lvBookmarks, name.c_str());
+		goto_string_column_append(m_lvBookmarks, name.c_str());
 	}
 #else
 	GtkTreeModel *model = gtk_tree_view_get_model (GTK_TREE_VIEW (m_lvBookmarks));
@@ -1256,7 +1276,7 @@ void
 AP_UnixDialog_Goto::updateXMLIDList( GtkWidget* w )
 {
 #if GTK_CHECK_VERSION(4, 0, 0)
-	abi_gtk_string_list_view_clear(w);
+	goto_string_column_clear(w);
 	if (PD_DocumentRDFHandle rdf = getRDF())
 	{
 		std::set<std::string> xmlids;
@@ -1265,7 +1285,7 @@ AP_UnixDialog_Goto::updateXMLIDList( GtkWidget* w )
 		for (std::set<std::string>::iterator xiter = xmlids.begin(); xiter != xmlids.end(); ++xiter)
 		{
 			UT_DEBUGMSG (("    MIQ: '%s'\n", xiter->c_str()));
-			abi_gtk_string_list_view_append(w, xiter->c_str());
+			goto_string_column_append(w, xiter->c_str());
 		}
 	}
 #else
@@ -1403,7 +1423,7 @@ AP_UnixDialog_Goto::_selectPrevBookmark ()
 {
 	UT_DEBUGMSG (("ROB: AP_UnixDialog_Goto::_selectPrevBookmark ()\n"));
 #if GTK_CHECK_VERSION(4, 0, 0)
-	goto_string_list_select_prev(m_lvBookmarks);
+	goto_column_select_prev(m_lvBookmarks);
 #else
     selectPrev(GTK_TREE_VIEW (m_lvBookmarks));
 #endif
@@ -1419,7 +1439,7 @@ AP_UnixDialog_Goto::_selectNextBookmark ()
 {
 	UT_DEBUGMSG (("ROB: AP_UnixDialog_Goto::_selectNextBookmark ()\n"));
 #if GTK_CHECK_VERSION(4, 0, 0)
-	goto_string_list_select_next(m_lvBookmarks);
+	goto_column_select_next(m_lvBookmarks);
 #else
     selectNext(GTK_TREE_VIEW (m_lvBookmarks));
 #endif
@@ -1434,7 +1454,7 @@ AP_UnixDialog_Goto::_getSelectedBookmarkLabel ()
 {
 	UT_DEBUGMSG (("ROB: AP_UnixDialog_Goto::_getSelectedBookmarkLabel ()\n"));
 #if GTK_CHECK_VERSION(4, 0, 0)
-	return goto_string_list_selected(m_lvBookmarks);
+	return goto_string_column_selected(m_lvBookmarks);
 #else
     std::string ret = getSelectedText( GTK_TREE_VIEW (m_lvBookmarks), COLUMN_NAME );
 	return ret;
@@ -1446,7 +1466,7 @@ AP_UnixDialog_Goto::_getSelectedXMLIDLabel()
 {
 	UT_DEBUGMSG (("MIQ: AP_UnixDialog_Goto::_getSelectedXMLIDLabel ()\n"));
 #if GTK_CHECK_VERSION(4, 0, 0)
-	return goto_string_list_selected(m_lvXMLIDs);
+	return goto_string_column_selected(m_lvXMLIDs);
 #else
     std::string ret = getSelectedText( GTK_TREE_VIEW (m_lvXMLIDs), COLUMN_NAME );
 	return ret;

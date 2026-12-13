@@ -137,6 +137,30 @@ CLASS_MAP = {
     "GtkComboBoxText": "GtkDropDown",
 }
 
+# Propriétés de GtkTreeView absentes de GtkListView. « model » y désigne
+# un GtkTreeModel, pas le GtkSelectionModel attendu par GtkListView.
+# Les propriétés GtkScrollable (hscroll-policy, vscroll-policy, …) restent.
+TREEVIEW_ONLY_PROPS = {
+    "activate-on-single-click",
+    "enable-grid-lines",
+    "enable-search",
+    "enable-tree-lines",
+    "expander-column",
+    "fixed-height-mode",
+    "headers-clickable",
+    "headers-visible",
+    "hover-expand",
+    "hover-selection",
+    "level-indentation",
+    "model",
+    "reorderable",
+    "rubber-banding",
+    "rules-hint",
+    "search-column",
+    "show-expanders",
+    "tooltip-column",
+}
+
 XALIGN_ALLOWED = {"GtkLabel", "GtkEntry", "GtkSpinButton", "GtkCellRendererText", "GtkCellRendererToggle"}
 YALIGN_ALLOWED = {"GtkLabel", "GtkCellRendererText", "GtkCellRendererToggle"}
 
@@ -310,6 +334,20 @@ def convert_dialog_to_window(obj: ET.Element) -> None:
                 set_prop(desc, "name", f"{prefix}{resp}")
 
 
+def convert_tree_view(obj: ET.Element) -> None:
+    """GtkTreeView → GtkListView. L'id est conservé.
+
+    Colonnes, cell renderers et GtkTreeSelection ne sont pas des enfants
+    valides d'un GtkListView : gtk4-builder-tool les refuse.
+    """
+    obj.attrib["class"] = "GtkListView"
+    for child in list(obj.findall("child")):
+        obj.remove(child)
+    for prop in list(obj.findall("property")):
+        if norm_prop(prop.attrib.get("name", "")) in TREEVIEW_ONLY_PROPS:
+            obj.remove(prop)
+
+
 def convert_object(root: ET.Element, obj: ET.Element, stock_images: dict[str, str]) -> None:
     cls = obj.attrib.get("class", "")
 
@@ -322,12 +360,18 @@ def convert_object(root: ET.Element, obj: ET.Element, stock_images: dict[str, st
         cls = "GtkWindow"
 
     if cls == "GtkComboBox":
+        # has-entry : combo éditable, on le laisse en GtkComboBox.
+        # gtk4-builder-tool n'accepte pas un type maison à la place.
         has_entry_p = get_prop(obj, "has-entry")
         if has_entry_p is None or not is_truthy(has_entry_p.text):
             cls = "GtkDropDown"
             obj.attrib["class"] = "GtkDropDown"
             for ch in list(obj.findall("child")):
                 obj.remove(ch)
+
+    if cls == "GtkTreeView":
+        convert_tree_view(obj)
+        cls = "GtkListView"
 
     if cls in CLASS_MAP:
         cls = CLASS_MAP[cls]

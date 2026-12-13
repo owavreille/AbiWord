@@ -72,8 +72,11 @@ GtkBuilder * newDialogBuilder(const char * name);
 GtkBuilder* newDialogBuilderFromResource(const char* name);
 
 #if GTK_CHECK_VERSION(4, 0, 0)
-/* Remplace un GtkTreeView à une colonne, chargé depuis un fichier .ui,
- * par un GtkListView de textes. Le fichier .ui reste un TreeView. */
+/* Prépare un GtkListView de textes.
+ * Un GtkListView qui a déjà un GtkSelectionModel est renvoyé tel quel.
+ * Un GtkListView sans modèle reçoit le GtkStringList, la sélection et
+ * la factory. Un GtkTreeView, un GtkBox ou un autre widget est remplacé
+ * dans son GtkScrolledWindow ou son GtkBox parent. */
 GtkWidget * abi_gtk_string_list_view_take(GtkWidget * tree_view);
 GtkSelectionModel * abi_gtk_string_list_view_selection(GtkWidget * list_view);
 void abi_gtk_string_list_view_clear(GtkWidget * list_view);
@@ -83,6 +86,15 @@ const char * abi_gtk_string_list_view_get_text(GtkWidget * list_view, guint inde
 gint abi_gtk_string_list_view_get_selected(GtkWidget * list_view);
 const char * abi_gtk_string_list_view_get_selected_text(GtkWidget * list_view);
 void abi_gtk_string_list_view_select(GtkWidget * list_view, gint index);
+
+/* Palette pleine page (8×5 couleurs GOffice, sans alpha) plus une couleur
+ * personnalisée via GtkColorDialog. Le signal « color-activated » a la
+ * même signature que GtkColorChooser (widget, GdkRGBA *, user_data) et
+ * n'est émis que pour un choix de l'utilisateur. set_rgba ne l'émet pas. */
+GtkWidget * abi_color_palette_new(void);
+GtkWidget * abi_color_palette_take(GtkWidget * chooser);
+void abi_color_palette_get_rgba(GtkWidget * palette, GdkRGBA * rgba);
+void abi_color_palette_set_rgba(GtkWidget * palette, const GdkRGBA * rgba);
 #endif
 void connectFocus(GtkWidget *widget,const XAP_Frame *frame);
 void connectFocusModeless(GtkWidget *widget,const XAP_App *pApp);

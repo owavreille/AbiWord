@@ -114,10 +114,29 @@ GtkWidget * AP_UnixDialog_CollaborationAddBuddy::_constructWindow(void)
 
 void AP_UnixDialog_CollaborationAddBuddy::_populateWindowData()
 {
+	AbiCollabSessionManager* pManager = AbiCollabSessionManager::getManager();
+
+#if GTK_CHECK_VERSION(4, 0, 0)
+	m_accounts.clear();
+	abi_gtk_dropdown_remove_all(m_wAccount);
+	for (UT_uint32 i = 0; i < pManager->getAccounts().size(); i++)
+	{
+		AccountHandler* pHandler = pManager->getAccounts()[i];
+		if (pHandler && pHandler->allowsManualBuddies())
+		{
+			abi_gtk_dropdown_append(m_wAccount, pHandler->getDescription().utf8_str());
+			m_accounts.push_back(pHandler);
+		}
+	}
+
+	if (pManager->getAccounts().size() > 0)
+		abi_gtk_dropdown_set_active(m_wAccount, 0);
+	else
+		abi_gtk_dropdown_set_active(m_wAccount, -1);
+#else
 	// populate the account combobox
 	GtkListStore* store = gtk_list_store_new (2, G_TYPE_STRING, G_TYPE_POINTER);
 	GtkTreeIter iter;
-	AbiCollabSessionManager* pManager = AbiCollabSessionManager::getManager();
 
 	for (UT_uint32 i = 0; i < pManager->getAccounts().size(); i++)
 	{
@@ -144,10 +163,21 @@ void AP_UnixDialog_CollaborationAddBuddy::_populateWindowData()
 		// nope, we don't have any account :'-(
 		gtk_combo_box_set_active(GTK_COMBO_BOX(m_wAccount), -1);
 	}
+#endif
 }
 
 void AP_UnixDialog_CollaborationAddBuddy::event_Ok()
 {
+#if GTK_CHECK_VERSION(4, 0, 0)
+	const gint idx = abi_gtk_dropdown_get_active(m_wAccount);
+	if (idx >= 0 && static_cast<size_t>(idx) < m_accounts.size() && m_accounts[static_cast<size_t>(idx)])
+	{
+		m_pAccount = m_accounts[static_cast<size_t>(idx)];
+		_setName(XAP_gtk_entry_get_text(GTK_ENTRY(m_wName)));
+	}
+	else
+		UT_ASSERT_HARMLESS(UT_SHOULD_NOT_HAPPEN);
+#else
 	GtkTreeIter iter;
 	if (gtk_combo_box_get_active_iter(GTK_COMBO_BOX(m_wAccount), &iter))
 	{
@@ -164,5 +194,6 @@ void AP_UnixDialog_CollaborationAddBuddy::event_Ok()
 	}
 	else
 		UT_ASSERT_HARMLESS(UT_SHOULD_NOT_HAPPEN);
+#endif
 }
 

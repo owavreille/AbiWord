@@ -57,6 +57,10 @@ GType abi_font_combo_get_type (void);
 GtkWidget * 	abi_font_combo_new (void);
 void		abi_font_combo_insert_font (GtkWidget *self, const gchar *font, gboolean select);
 void		abi_font_combo_set_fonts (GtkWidget *self, const gchar **fonts);
+#if GTK_CHECK_VERSION(4, 0, 0)
+gchar *		abi_font_combo_get_active_text (GtkWidget *self);
+gboolean	abi_font_combo_set_active_text (GtkWidget *self, const gchar *text);
+#endif
 
 G_END_DECLS
 

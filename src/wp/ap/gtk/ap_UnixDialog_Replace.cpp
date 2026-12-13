@@ -29,6 +29,7 @@
 #include "ut_debugmsg.h"
 #include "xap_UnixDialogHelper.h"
 #include "xap_GtkUtils.h"
+#include "xap_GtkComboBoxHelpers.h"
 
 #include "xap_App.h"
 #include "xap_UnixApp.h"
@@ -178,9 +179,17 @@ void AP_UnixDialog_Replace::runModeless(XAP_Frame * pFrame)
 static UT_UCS4String
 get_combobox_text(GtkWidget* combo)
 {
+#if GTK_CHECK_VERSION(4, 0, 0)
+	/* Avec saisie, get_active_text relit le GtkEntry, pas seulement une ligne d'historique. */
+	gchar * text = abi_gtk_combo_text_get_active_text(combo);
+	UT_UCS4String ucs(text ? text : "");
+	g_free(text);
+	return ucs;
+#else
 	UT_UCS4String ucs = abi_gtk_entry_get_text(abi_gtk_combo_box_get_child(GTK_WIDGET(combo)));
 
 	return ucs;
+#endif
 }
 
 void AP_UnixDialog_Replace::event_Find(void)
@@ -275,6 +284,62 @@ void AP_UnixDialog_Replace::destroy(void)
 
 /*****************************************************************/
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+/* Le .ui reste un GtkComboBox has-entry : GtkBuilder refuse AbiEntryCombo.
+ * On le remplace par abi_gtk_combo_text_new(TRUE), dans la même cellule. */
+static GtkWidget * replace_builder_combo_with_entry(GtkWidget * old_combo)
+{
+	if (!old_combo)
+		return nullptr;
+
+	GtkWidget * combo = abi_gtk_combo_text_new(TRUE);
+	gtk_widget_set_visible(combo, TRUE);
+	gtk_widget_set_hexpand(combo, gtk_widget_get_hexpand(old_combo));
+	gtk_widget_set_vexpand(combo, gtk_widget_get_vexpand(old_combo));
+
+	int req_width = -1;
+	int req_height = -1;
+	gtk_widget_get_size_request(old_combo, &req_width, &req_height);
+	gtk_widget_set_size_request(combo, req_width, req_height);
+	gtk_widget_set_margin_start(combo, gtk_widget_get_margin_start(old_combo));
+	gtk_widget_set_margin_end(combo, gtk_widget_get_margin_end(old_combo));
+	gtk_widget_set_margin_top(combo, gtk_widget_get_margin_top(old_combo));
+	gtk_widget_set_margin_bottom(combo, gtk_widget_get_margin_bottom(old_combo));
+
+	GtkWidget * parent = gtk_widget_get_parent(old_combo);
+	if (parent && GTK_IS_GRID(parent))
+	{
+		int col = 0;
+		int row = 0;
+		int width = 1;
+		int height = 1;
+		gtk_grid_query_child(GTK_GRID(parent), old_combo, &col, &row, &width, &height);
+		gtk_grid_remove(GTK_GRID(parent), old_combo);
+		gtk_grid_attach(GTK_GRID(parent), combo, col, row, width, height);
+		return combo;
+	}
+
+	g_object_ref_sink(combo);
+	g_object_unref(combo);
+	return old_combo;
+}
+
+/* L'historique est une ligne : set_active_text la sélectionne.
+ * Sinon le texte libre est écrit dans l'entrée. */
+static void set_entry_combo_text(GtkWidget * combo, const UT_UCS4Char * str)
+{
+	if (!combo)
+		return;
+	UT_UCS4String ucs(str, 0);
+	const char * utf8 = ucs.utf8_str() ? ucs.utf8_str() : "";
+	if (abi_gtk_combo_text_set_active_text(combo, utf8))
+		return;
+	GtkWidget * entry = abi_gtk_combo_text_get_entry(combo);
+	if (entry)
+		abi_gtk_entry_set_text(entry, utf8);
+}
+#endif
+
 GtkWidget * AP_UnixDialog_Replace::_constructWindow(void)
 {
 	const XAP_StringSet * pSS = m_pApp->getStringSet();
@@ -294,11 +359,16 @@ GtkWidget * AP_UnixDialog_Replace::_constructWindow(void)
 	m_checkbuttonWholeWord = GTK_WIDGET(gtk_builder_get_object(builder, "chkWholeWord"));
 	m_checkbuttonReverseFind = GTK_WIDGET(gtk_builder_get_object(builder, "chkReverseFind"));
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	m_comboFind = replace_builder_combo_with_entry(m_comboFind);
+	m_comboReplace = replace_builder_combo_with_entry(m_comboReplace);
+#else
 	GtkListStore* comboFind_model = gtk_list_store_new (2, G_TYPE_STRING, G_TYPE_POINTER);
 	gtk_combo_box_set_model(GTK_COMBO_BOX(m_comboFind), GTK_TREE_MODEL(comboFind_model));
 
 	GtkListStore* comboReplace_model = gtk_list_store_new (2, G_TYPE_STRING, G_TYPE_POINTER);
 	gtk_combo_box_set_model(GTK_COMBO_BOX(m_comboReplace), GTK_TREE_MODEL(comboReplace_model));
+#endif
 
 	GtkWidget * labelFind = GTK_WIDGET(gtk_builder_get_object(builder, "lblFind"));
 	GtkWidget * labelReplace = GTK_WIDGET(gtk_builder_get_object(builder, "lblReplace"));
@@ -366,6 +436,24 @@ GtkWidget * AP_UnixDialog_Replace::_constructWindow(void)
 					 G_CALLBACK(s_reverse_find_toggled),
 					 this);
 	
+#if GTK_CHECK_VERSION(4, 0, 0)
+	GtkWidget * findEntry = abi_gtk_combo_text_get_entry(m_comboFind);
+	GtkWidget * replaceEntry = abi_gtk_combo_text_get_entry(m_comboReplace);
+	if (findEntry)
+		g_signal_connect(G_OBJECT(findEntry),
+				 "activate",
+				 G_CALLBACK(s_find_entry_activate),
+				 (gpointer) this);
+	g_signal_connect(G_OBJECT(m_comboFind),
+			 "changed",
+			 G_CALLBACK(s_find_entry_change),
+			 (gpointer) this);
+	if (replaceEntry)
+		g_signal_connect(G_OBJECT(replaceEntry),
+				 "activate",
+				 G_CALLBACK(s_replace_entry_activate),
+				 (gpointer) this);
+#else
 	g_signal_connect(G_OBJECT(abi_gtk_combo_box_get_child(m_comboFind)),
 			 "activate",
 			 G_CALLBACK(s_find_entry_activate),
@@ -378,6 +466,7 @@ GtkWidget * AP_UnixDialog_Replace::_constructWindow(void)
 			 "activate",
 			 G_CALLBACK(s_replace_entry_activate),
 			 (gpointer) this);
+#endif
 
 	g_signal_connect (G_OBJECT(m_buttonFind), "clicked", G_CALLBACK(s_find_clicked), m_windowMain);
 	g_signal_connect (G_OBJECT(m_buttonFindReplace), "clicked", G_CALLBACK(s_findreplace_clicked), m_windowMain);
@@ -397,6 +486,7 @@ GtkWidget * AP_UnixDialog_Replace::_constructWindow(void)
 	return m_windowMain;
 }
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
 static void append_string_to_model(const UT_UCS4Char* str, GtkWidget* combo, AP_UnixDialog_Replace* pThis)
 {
 	GtkTreeIter iter;
@@ -409,11 +499,18 @@ static void append_string_to_model(const UT_UCS4Char* str, GtkWidget* combo, AP_
 			   1, pThis,
 			   -1);
 }
+#endif
 
 void AP_UnixDialog_Replace::_populateWindowData(void)
 {
 	UT_ASSERT(m_comboFind && m_checkbuttonMatchCase);
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+	UT_UCS4Char * findStr = getFindString();
+	UT_UCS4Char * replaceStr = nullptr;
+	if (m_id == (XAP_Dialog_Id)AP_DIALOG_ID_REPLACE)
+		replaceStr = getReplaceString();
+#else
 	// last used find string
 	{
 		auto str = getFindString();
@@ -429,15 +526,36 @@ void AP_UnixDialog_Replace::_populateWindowData(void)
 		append_string_to_model(str, m_comboReplace, this);
 		FREEP(str);
 	}
+#endif
 
 	// update lists
 	_updateLists();
+
+#if GTK_CHECK_VERSION(4, 0, 0)
+	/* Après l'historique : une ligne connue, sinon le texte libre dans l'entrée. */
+	set_entry_combo_text(m_comboFind, findStr);
+	FREEP(findStr);
+	if (m_id == (XAP_Dialog_Id)AP_DIALOG_ID_REPLACE)
+	{
+		UT_ASSERT(m_comboReplace);
+		set_entry_combo_text(m_comboReplace, replaceStr);
+		FREEP(replaceStr);
+	}
+	event_FindEntryChange();
+#endif
 
 	// match case button
 	abi_gtk_toggle_set_active(m_checkbuttonMatchCase, getMatchCase());
 
 	// Find entry should have focus, for immediate typing
+#if GTK_CHECK_VERSION(4, 0, 0)
+	{
+		GtkWidget * entry = abi_gtk_combo_text_get_entry(m_comboFind);
+		gtk_widget_grab_focus(entry ? entry : m_comboFind);
+	}
+#else
 	gtk_widget_grab_focus(m_comboFind);	
+#endif
 }
 
 void AP_UnixDialog_Replace::_storeWindowData(void)
@@ -458,7 +576,24 @@ void AP_UnixDialog_Replace::_updateList(GtkWidget* combo, UT_GenericVector<UT_UC
 {
 	if (!combo) return; // no combo? do nothing
 	if (!list) return; // no list? do nothing
-	
+
+#if GTK_CHECK_VERSION(4, 0, 0)
+	gchar * current = abi_gtk_combo_text_get_active_text(combo);
+	abi_gtk_combo_text_remove_all(combo);
+
+	for (UT_sint32 i = 0; i < list->getItemCount(); i++)
+	{
+		UT_UCS4String ucs4s(list->getNthItem(i), 0);
+		abi_gtk_combo_text_append(combo, ucs4s.utf8_str());
+	}
+
+	if (current && *current)
+	{
+		UT_UCS4String kept(current);
+		set_entry_combo_text(combo, kept.ucs4_str());
+	}
+	g_free(current);
+#else
 	GtkListStore* model = GTK_LIST_STORE(gtk_combo_box_get_model(GTK_COMBO_BOX(combo)));
 	gtk_list_store_clear(model);
 
@@ -467,4 +602,5 @@ void AP_UnixDialog_Replace::_updateList(GtkWidget* combo, UT_GenericVector<UT_UC
 		UT_UCS4String ucs4s(list->getNthItem(i), 0); 
 		append_string_to_model(list->getNthItem(i), combo, this);
 	}
+#endif
 }

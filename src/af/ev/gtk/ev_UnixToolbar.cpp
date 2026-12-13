@@ -255,7 +255,15 @@ combo_box_set_active_text (GtkWidget *combo,
 			g_signal_handler_block (G_OBJECT (combo), prelight_handler_id);
 	}
 
-	gboolean found = abi_gtk_combo_text_set_active_text (combo, text);
+	gboolean found;
+#if GTK_CHECK_VERSION(4, 0, 0)
+	if (ABI_IS_FONT_COMBO (combo))
+		found = abi_font_combo_set_active_text (combo, text);
+	else
+		found = abi_gtk_combo_text_set_active_text (combo, text);
+#else
+	found = abi_gtk_combo_text_set_active_text (combo, text);
+#endif
 	if (!found && ABI_IS_FONT_COMBO (combo)) {
 		abi_font_combo_insert_font (combo, text, TRUE);
 		found = TRUE;
@@ -440,7 +448,6 @@ public:									// we create...
 
 	static void s_font_popup_shown(GObject * object, GParamSpec * /*pspec*/, _wd * wd)
 	{
-		GtkComboBox * combo = GTK_COMBO_BOX (object);
 		gboolean shown = FALSE;
 		g_object_get (object, "popup-shown", &shown, nullptr);
 		if (!wd || !wd->m_pUnixToolbar || !shown)
@@ -449,17 +456,22 @@ public:									// we create...
 			return;
 
 		gchar * current = nullptr;
+#if GTK_CHECK_VERSION(4, 0, 0)
+		current = abi_font_combo_get_active_text (GTK_WIDGET (object));
+#else
+		GtkComboBox * combo = GTK_COMBO_BOX (object);
 		GtkTreeIter iter;
 		if (gtk_combo_box_get_active_iter (combo, &iter))
 			gtk_tree_model_get (gtk_combo_box_get_model (combo), &iter, 0, &current, -1);
+#endif
 
 		bool wasBlocked = wd->m_blockSignal;
 		wd->m_blockSignal = true;
-		g_signal_handler_block (G_OBJECT (combo), wd->m_handlerId);
-		wd->m_pUnixToolbar->refillFontCombo (GTK_WIDGET (combo));
+		g_signal_handler_block (G_OBJECT (object), wd->m_handlerId);
+		wd->m_pUnixToolbar->refillFontCombo (GTK_WIDGET (object));
 		if (current && !AP_fontMenuIsSeparator (current))
-			combo_box_set_active_text (GTK_WIDGET (combo), current, wd->m_handlerId);
-		g_signal_handler_unblock (G_OBJECT (combo), wd->m_handlerId);
+			combo_box_set_active_text (GTK_WIDGET (object), current, wd->m_handlerId);
+		g_signal_handler_unblock (G_OBJECT (object), wd->m_handlerId);
 		wd->m_blockSignal = wasBlocked;
 		g_free (current);
 	}
@@ -517,7 +529,15 @@ public:									// we create...
 	static void s_combo_apply_changes(GtkWidget * combo, _wd * wd)
 	{
 		const char *text;
-		gchar *buffer = abi_gtk_combo_text_get_active_text (combo);
+		gchar *buffer;
+#if GTK_CHECK_VERSION(4, 0, 0)
+		if (ABI_IS_FONT_COMBO (combo))
+			buffer = abi_font_combo_get_active_text (combo);
+		else
+			buffer = abi_gtk_combo_text_get_active_text (combo);
+#else
+		buffer = abi_gtk_combo_text_get_active_text (combo);
+#endif
 		if (!buffer)
 			return;
 		if (ABI_IS_FONT_COMBO (combo) && AP_fontMenuIsSeparator (buffer)) {
@@ -1113,7 +1133,6 @@ bool EV_UnixToolbar::synthesize(void)
 				else if (wd->m_id == (XAP_Toolbar_Id)AP_TOOLBAR_ID_FMT_FONT) {
 					combo = abi_font_combo_new ();
 					gtk_widget_set_name (combo, "AbiFontCombo");
-#if !GTK_CHECK_VERSION(4, 0, 0)
 					gulong handler_id = g_signal_connect (G_OBJECT(combo), "prelight", 
 												    G_CALLBACK(_wd::s_font_prelight), 
 												    wd);
@@ -1128,7 +1147,6 @@ bool EV_UnixToolbar::synthesize(void)
 									  wd);
 					g_object_set_data (G_OBJECT (combo), PROP_HANDLER_ID,
 									   GUINT_TO_POINTER(handler_id));
-#endif
 					// same size for font and font-size combos
 					// gtk_widget_set_size_request (combo, 0, -1);
 					// gtk_size_group_add_widget (m_wHSizeGroup, combo);
@@ -1422,7 +1440,14 @@ bool EV_UnixToolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 					bool wasBlocked = wd->m_blockSignal;
 					wd->m_blockSignal = true;
 					if (!szState) {
+#if GTK_CHECK_VERSION(4, 0, 0)
+						if (ABI_IS_FONT_COMBO (combo))
+							abi_font_combo_set_active_text (combo, nullptr);
+						else
+							abi_gtk_combo_text_set_active (combo, -1);
+#else
 						abi_gtk_combo_text_set_active (combo, -1);
+#endif
 					}
 					else if (wd->m_id == (XAP_Toolbar_Id)AP_TOOLBAR_ID_FMT_SIZE) {
 						const char * fsz = XAP_EncodingManager::fontsizes_mapping.lookupBySource(szState);
