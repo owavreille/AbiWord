@@ -354,11 +354,11 @@ bool EV_UnixMenu::_refreshMenu(AV_View * pView, GtkWidget * wMenuRoot)
 			g_simple_action_set_state(G_SIMPLE_ACTION(act), g_variant_new_boolean((state & EV_MIS_Toggled) != 0));
 	}
 
-	if (wMenuRoot && GTK_IS_POPOVER_MENU_BAR(wMenuRoot)) {
-		g_clear_object(&m_gMenu);
-		m_gMenu = _buildGMenu(false);
-		gtk_popover_menu_bar_set_menu_model(GTK_POPOVER_MENU_BAR(wMenuRoot), G_MENU_MODEL(m_gMenu));
-	} else if (wMenuRoot && GTK_IS_POPOVER_MENU(wMenuRoot)) {
+	// Never replace the GMenuModel of an active GtkPopoverMenuBar during refresh:
+	// doing so destroys/recreates all child popovers and causes menu flicker when
+	// moving rapidly across top-level menus. Updating GSimpleAction enabled/state
+	// above is reflected live by GTK 4 without rebuilding the menu bar.
+	if (wMenuRoot && GTK_IS_POPOVER_MENU(wMenuRoot) && !gtk_widget_get_visible(wMenuRoot)) {
 		g_clear_object(&m_gMenu);
 		m_gMenu = _buildGMenu(true);
 		gtk_popover_menu_set_menu_model(GTK_POPOVER_MENU(wMenuRoot), G_MENU_MODEL(m_gMenu));
