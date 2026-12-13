@@ -2191,8 +2191,8 @@ bool XAP_UnixFrameImpl::_updateTitle()
 	return true;
 }
 
-bool XAP_UnixFrameImpl::_runModalContextMenu(AV_View * /* pView */, const char * szMenuName,
-											 UT_sint32 /*x*/, UT_sint32 /*y*/)
+bool XAP_UnixFrameImpl::_runModalContextMenu(AV_View * pView, const char * szMenuName,
+											 UT_sint32 x, UT_sint32 y)
 {
 	XAP_Frame*	pFrame = getFrame();
 	bool bResult = true;
@@ -2205,7 +2205,40 @@ bool XAP_UnixFrameImpl::_runModalContextMenu(AV_View * /* pView */, const char *
 
 	if (m_pUnixPopup && m_pUnixPopup->synthesizeMenuPopup())
 	{
-#if !GTK_CHECK_VERSION(4, 0, 0)
+#if GTK_CHECK_VERSION(4, 0, 0)
+		m_pUnixPopup->refreshMenu(pView);
+		GtkWidget * popover = m_pUnixPopup->getMenuHandle();
+		GtkWidget * anchor = getViewWidget() ? getViewWidget() : m_wTopLevelWindow;
+		if (popover && anchor && GTK_IS_POPOVER(popover))
+		{
+			if (pView && pView->getGraphics())
+			{
+				x = pView->getGraphics()->tdu(x);
+				y = pView->getGraphics()->tdu(y);
+			}
+			gtk_widget_set_parent(popover, anchor);
+			GdkRectangle rect = { static_cast<int>(x), static_cast<int>(y), 1, 1 };
+			gtk_popover_set_pointing_to(GTK_POPOVER(popover), &rect);
+			gtk_popover_set_has_arrow(GTK_POPOVER(popover), FALSE);
+			gtk_popover_set_position(GTK_POPOVER(popover), GTK_POS_BOTTOM);
+
+			GMainLoop * loop = g_main_loop_new(nullptr, FALSE);
+			auto on_closed = +[](GtkPopover *, gpointer user_data) {
+				auto * l = static_cast<GMainLoop *>(user_data);
+				if (g_main_loop_is_running(l))
+					g_main_loop_quit(l);
+			};
+			gulong sigId = g_signal_connect(popover, "closed", G_CALLBACK(on_closed), loop);
+			gtk_popover_popup(GTK_POPOVER(popover));
+			g_main_loop_run(loop);
+			g_signal_handler_disconnect(popover, sigId);
+			g_main_loop_unref(loop);
+			gtk_widget_unparent(popover);
+		}
+#else
+		(void)pView;
+		(void)x;
+		(void)y;
 		// the popup will steal the mouse and so we won't get the
 		// button_release_event and we won't know to release our
 		// grab.  so let's do it here.  (when raised from a keyboard

@@ -470,24 +470,27 @@ void centerDialog(GtkWidget * parent, GtkWidget * child, bool set_transient_for)
 	UT_return_if_fail(parent);
 	UT_return_if_fail(child);
 
-	if (GTK_IS_DIALOG(child))
 #ifdef HAVE_GOFFICE
+	if (GTK_IS_DIALOG(child))
 	  go_dialog_guess_alternative_button_order(GTK_DIALOG(child));
 #endif
-	if(GTK_IS_WINDOW(parent) != TRUE)
-		parent  = gtk_widget_get_parent(parent);
+	if (!GTK_IS_WINDOW(parent))
+		parent = abi_gtk_widget_get_toplevel(parent);
 	xxx_UT_DEBUGMSG(("center IS WIDGET_TOP_LEVL %d \n",(GTK_WIDGET_TOPLEVEL(parent))));
 	xxx_UT_DEBUGMSG(("center IS WIDGET WINDOW %d \n",(GTK_IS_WINDOW(parent))));
 	xxx_UT_DEBUGMSG(("center child IS WIDGET WINDOW %d \n",(GTK_IS_WINDOW(child))));
-	if (set_transient_for)
+	if (set_transient_for && parent && GTK_IS_WINDOW(parent) && GTK_IS_WINDOW(child))
 	  gtk_window_set_transient_for(GTK_WINDOW(child),
 				       GTK_WINDOW(parent));
 
 #if !GTK_CHECK_VERSION(4, 0, 0)
-	GdkPixbuf * icon = gtk_window_get_icon(GTK_WINDOW(parent));	
-	if ( nullptr != icon )
+	if (parent && GTK_IS_WINDOW(parent) && GTK_IS_WINDOW(child))
 	{
-		gtk_window_set_icon(GTK_WINDOW(child), icon);
+		GdkPixbuf * icon = gtk_window_get_icon(GTK_WINDOW(parent));
+		if (nullptr != icon)
+		{
+			gtk_window_set_icon(GTK_WINDOW(child), icon);
+		}
 	}
 #endif
 }
