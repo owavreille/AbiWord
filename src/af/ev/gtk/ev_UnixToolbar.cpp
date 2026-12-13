@@ -781,6 +781,8 @@ static GtkWidget *abi_color_combo_new(const char *stock_id, const char *clear_la
 
 	cc->button = gtk_menu_button_new();
 	gtk_widget_add_css_class(cc->button, "flat");
+	gtk_widget_set_vexpand(cc->button, FALSE);
+	gtk_widget_set_valign(cc->button, GTK_ALIGN_CENTER);
 	gtk_menu_button_set_always_show_arrow(GTK_MENU_BUTTON(cc->button), TRUE);
 	gtk_menu_button_set_child(GTK_MENU_BUTTON(cc->button), face);
 	g_object_set_data_full(G_OBJECT(cc->button), "abi-color-combo", cc, g_free);
@@ -1007,6 +1009,8 @@ bool EV_UnixToolbar::synthesize(void)
 
 	m_wToolbar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
 	UT_ASSERT(m_wToolbar);
+	gtk_widget_set_vexpand(m_wToolbar, FALSE);
+	gtk_widget_set_valign(m_wToolbar, GTK_ALIGN_START);
 	gtk_widget_set_margin_top(m_wToolbar, TOOLBAR_VSPACING);
 	gtk_widget_set_margin_bottom(m_wToolbar, TOOLBAR_VSPACING);
 	gtk_widget_set_margin_start(m_wToolbar, TOOLBAR_HSPACING);

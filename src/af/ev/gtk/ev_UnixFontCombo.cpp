@@ -436,7 +436,10 @@ abi_font_combo_init (AbiFontCombo *self)
 
 	self->button = gtk_menu_button_new ();
 	gtk_widget_set_hexpand (self->button, TRUE);
-	gtk_widget_set_vexpand (self->button, TRUE);
+	gtk_widget_set_vexpand (self->button, FALSE);
+	gtk_widget_set_valign (self->button, GTK_ALIGN_CENTER);
+	gtk_widget_set_vexpand (GTK_WIDGET (self), FALSE);
+	gtk_widget_set_valign (GTK_WIDGET (self), GTK_ALIGN_CENTER);
 	self->label = gtk_label_new ("");
 	gtk_label_set_xalign (GTK_LABEL (self->label), 0.0f);
 	gtk_label_set_ellipsize (GTK_LABEL (self->label), PANGO_ELLIPSIZE_END);
