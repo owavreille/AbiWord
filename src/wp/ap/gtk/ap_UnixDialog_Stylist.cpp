@@ -265,7 +265,7 @@ void AP_UnixDialog_Stylist::runModeless(XAP_Frame * pFrame)
 	// Populate the window's data items
 	_populateWindowData();
 	_connectSignals();
-	abiSetupModelessDialog(GTK_DIALOG(mainWindow),pFrame,this,GTK_RESPONSE_CLOSE);
+	abiSetupModelessDialog(mainWindow,pFrame,this,GTK_RESPONSE_CLOSE);
 	startUpdater();
 }
 
@@ -281,7 +281,7 @@ void AP_UnixDialog_Stylist::runModal(XAP_Frame * pFrame)
 	_populateWindowData();
 	_connectSignals();
 
-	switch (abiRunModalDialog ( GTK_DIALOG(mainWindow), pFrame, this, GTK_RESPONSE_CLOSE,false ))
+	switch (abiRunModalDialog(mainWindow, pFrame, this, GTK_RESPONSE_CLOSE,false ))
 	{
 	case GTK_RESPONSE_CLOSE:
 		setStyleValid(false);
@@ -309,11 +309,11 @@ GtkWidget * AP_UnixDialog_Stylist::_constructWindow(void)
 
 	if(m_bIsModal)
 	{
-		/*button =*/ gtk_dialog_add_button(GTK_DIALOG(m_windowMain), "gtk-ok", GTK_RESPONSE_OK);
+		/*button =*/ abi_gtk_dialog_add_button(m_windowMain, "gtk-ok", GTK_RESPONSE_OK);
 	}
 	else
 	{
-		/*button =*/ gtk_dialog_add_button(GTK_DIALOG(m_windowMain), "gtk-apply", GTK_RESPONSE_APPLY);
+		/*button =*/ abi_gtk_dialog_add_button(m_windowMain, "gtk-apply", GTK_RESPONSE_APPLY);
 	}
 
 	// set the dialog title
@@ -449,7 +449,7 @@ void  AP_UnixDialog_Stylist::_connectSignals(void)
 {
 	connectBasicSignals();
 
-	g_signal_connect(G_OBJECT(m_windowMain), "response", 
+	abi_gtk_dialog_connect_response(m_windowMain, 
 					 G_CALLBACK(s_response_triggered), this);
 	// the catch-alls
 	// Dont use gtk_signal_connect_after for modeless dialogs

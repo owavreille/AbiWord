@@ -366,7 +366,7 @@ AP_UnixDialog_RDFQuery::_constructWindow (XAP_Frame * /*pFrame*/)
 					  G_CALLBACK (AP_UnixDialog_RDFQuery__onExecuteClicked), static_cast <gpointer>(this));
 	g_signal_connect (GTK_BUTTON (m_btShowAll), "clicked", 
 					  G_CALLBACK (AP_UnixDialog_RDFQuery__onShowAllClicked), static_cast <gpointer>(this));
-	g_signal_connect (GTK_DIALOG (m_wDialog), "response",
+	abi_gtk_dialog_connect_response(m_wDialog,
 					  G_CALLBACK (AP_UnixDialog_RDFQuery__onDialogResponse), static_cast <gpointer>(this));
 #if GTK_CHECK_VERSION(4, 0, 0)
 	g_signal_connect (m_wDialog, "close-request",
@@ -402,7 +402,7 @@ AP_UnixDialog_RDFQuery::runModeless (XAP_Frame * pFrame)
 	_constructWindow (pFrame);
 	UT_ASSERT (m_wDialog);
 	_updateWindow ();
-	abiSetupModelessDialog (GTK_DIALOG (m_wDialog), pFrame, this, GTK_RESPONSE_CLOSE);
+	abiSetupModelessDialog(m_wDialog, pFrame, this, GTK_RESPONSE_CLOSE);
 	abi_gtk_widget_show_all (m_wDialog);
 	gtk_window_present (GTK_WINDOW (m_wDialog));
 }

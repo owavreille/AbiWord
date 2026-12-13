@@ -173,7 +173,7 @@ static gboolean
 AP_UnixDialog_Tab__onCloseRequest (GtkWindow * /*window*/, gpointer data)
 {
 	AP_UnixDialog_Tab *dlg = static_cast<AP_UnixDialog_Tab*>(data);
-	gtk_dialog_response (GTK_DIALOG (dlg->getWindow ()), GTK_RESPONSE_CLOSE);
+	abi_gtk_dialog_response(dlg->getWindow (), GTK_RESPONSE_CLOSE);
 	return TRUE;
 }
 #else
@@ -183,7 +183,7 @@ AP_UnixDialog_Tab__onCloseWindow (GtkWidget * /*widget*/,
 								  gpointer   data)
 {
 	AP_UnixDialog_Tab *dlg = static_cast<AP_UnixDialog_Tab*>(data);
-	gtk_dialog_response (GTK_DIALOG (dlg->getWindow ()), GTK_RESPONSE_CLOSE);
+	abi_gtk_dialog_response(dlg->getWindow (), GTK_RESPONSE_CLOSE);
 	return TRUE;
 }
 #endif
@@ -253,7 +253,7 @@ void AP_UnixDialog_Tab::runModal (XAP_Frame *pFrame)
     // Populate the window's data items
     _populateWindowData ();
 
-    abiRunModalDialog (GTK_DIALOG (m_wDialog), pFrame, this, GTK_RESPONSE_CLOSE, false);
+    abiRunModalDialog(m_wDialog, pFrame, this, GTK_RESPONSE_CLOSE, false);
 
 	// TODO save state of expander
 

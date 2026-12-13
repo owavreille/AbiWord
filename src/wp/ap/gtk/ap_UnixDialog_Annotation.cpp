@@ -85,7 +85,7 @@ void AP_UnixDialog_Annotation::runModal(XAP_Frame * pFrame)
 	m_windowMain = _constructWindow();
 	UT_return_if_fail(m_windowMain);
 	
-	switch(abiRunModalDialog(GTK_DIALOG(m_windowMain), pFrame, this,
+	switch(abiRunModalDialog(m_windowMain, pFrame, this,
 				   GTK_RESPONSE_CANCEL, false))
 	{
 		case GTK_RESPONSE_APPLY:

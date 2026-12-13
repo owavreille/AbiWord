@@ -46,6 +46,7 @@ public:
 	virtual void onSuggestionSelected (void);
 	virtual void onSuggestionChanged  (void);
 
+	GtkWidget * getWindow (void) { return m_wDialog; }
 	const GtkWidget * getWindow (void) const { return m_wDialog; }
 
 protected:

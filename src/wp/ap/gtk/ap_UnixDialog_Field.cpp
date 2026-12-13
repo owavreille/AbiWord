@@ -80,7 +80,7 @@ void AP_UnixDialog_Field::s_field_dblclicked(GtkTreeView * /*treeview*/,
 											 GtkTreeViewColumn * /*arg2*/,
 											 AP_UnixDialog_Field * me)
 {
-	gtk_dialog_response (GTK_DIALOG(me->m_windowMain), CUSTOM_RESPONSE_INSERT);
+	abi_gtk_dialog_response(me->m_windowMain, CUSTOM_RESPONSE_INSERT);
 }
 
 /*****************************************************************/
@@ -96,7 +96,7 @@ void AP_UnixDialog_Field::runModal(XAP_Frame * pFrame)
 	// Populate the window's data items
 	_populateCatogries();
 
-	switch ( abiRunModalDialog ( GTK_DIALOG(m_windowMain), pFrame, this,
+	switch ( abiRunModalDialog(m_windowMain, pFrame, this,
 								 CUSTOM_RESPONSE_INSERT, false ) )
 	{
 		case CUSTOM_RESPONSE_INSERT:

@@ -77,7 +77,7 @@ void AP_UnixDialog_Insert_DateTime::runModal(XAP_Frame * pFrame)
 	// Populate the window's data items
 	_populateWindowData();
 
-	switch(abiRunModalDialog(GTK_DIALOG(m_windowMain), pFrame, this,
+	switch(abiRunModalDialog(m_windowMain, pFrame, this,
 							 CUSTOM_RESPONSE_INSERT, false ))
 	{
 		case CUSTOM_RESPONSE_INSERT:
@@ -96,7 +96,7 @@ void AP_UnixDialog_Insert_DateTime::s_date_dblclicked(GtkTreeView * /*treeview*/
 													  GtkTreeViewColumn * /*arg2*/,
 													  AP_UnixDialog_Insert_DateTime * me)
 {
-	gtk_dialog_response (GTK_DIALOG(me->m_windowMain), CUSTOM_RESPONSE_INSERT);
+	abi_gtk_dialog_response(me->m_windowMain, CUSTOM_RESPONSE_INSERT);
 }
 
 void AP_UnixDialog_Insert_DateTime::event_Insert(void)

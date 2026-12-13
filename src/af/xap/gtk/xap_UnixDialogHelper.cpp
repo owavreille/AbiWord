@@ -252,6 +252,61 @@ static gboolean focus_in_event_ModelessOther(GtkWidget *widget,GdkEvent */*event
 
 /*****************************************************************/
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+static void abi_gtk_wire_window_subtree(GtkWidget * win, GtkWidget * node)
+{
+	if (!node)
+		return;
+	const char * wname = gtk_widget_get_name(node);
+	if (wname)
+	{
+		if (g_strcmp0(wname, "abi-content-area") == 0)
+			g_object_set_data(G_OBJECT(win), "abi-content-area", node);
+		else if (g_strcmp0(wname, "abi-action-area") == 0)
+			g_object_set_data(G_OBJECT(win), "abi-action-area", node);
+		else if (GTK_IS_BUTTON(node) &&
+		         (g_str_has_prefix(wname, "abi-resp:") || g_str_has_prefix(wname, "abi-resp-default:")))
+		{
+			const bool isDefault = g_str_has_prefix(wname, "abi-resp-default:");
+			const char * idStr = wname + (isDefault ? 17 : 9);
+			const gint resp = static_cast<gint>(g_ascii_strtoll(idStr, nullptr, 10));
+			g_object_set_data(G_OBJECT(node), "abi-dialog", win);
+			g_object_set_data(G_OBJECT(node), "abi-response-id", GINT_TO_POINTER(resp));
+			auto on_clicked = +[](GtkButton * b, gpointer) {
+				GtkWidget * dlg = GTK_WIDGET(g_object_get_data(G_OBJECT(b), "abi-dialog"));
+				const gint r = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(b), "abi-response-id"));
+				abi_gtk_window_dialog_response(dlg, r);
+			};
+			g_signal_connect(node, "clicked", G_CALLBACK(on_clicked), nullptr);
+			if (isDefault)
+				gtk_window_set_default_widget(GTK_WINDOW(win), node);
+		}
+	}
+	for (GtkWidget * child = gtk_widget_get_first_child(node);
+	     child != nullptr;
+	     child = gtk_widget_get_next_sibling(child))
+	{
+		abi_gtk_wire_window_subtree(win, child);
+	}
+}
+
+static void abi_gtk_builder_wire_window_dialogs(GtkBuilder * builder)
+{
+	if (!builder)
+		return;
+	GSList * objects = gtk_builder_get_objects(builder);
+	for (GSList * l = objects; l != nullptr; l = l->next)
+	{
+		if (GTK_IS_WINDOW(l->data))
+		{
+			GtkWidget * win = GTK_WIDGET(l->data);
+			abi_gtk_wire_window_subtree(win, gtk_window_get_child(GTK_WINDOW(win)));
+		}
+	}
+	g_slist_free(objects);
+}
+#endif
+
 GtkBuilder * newDialogBuilder(const char * name)
 {
     UT_ASSERT(name);
@@ -259,6 +314,9 @@ GtkBuilder * newDialogBuilder(const char * name)
 
 	// load the dialog from the UI file
 	GtkBuilder* builder = gtk_builder_new_from_file(ui_path.c_str());
+#if GTK_CHECK_VERSION(4, 0, 0)
+	abi_gtk_builder_wire_window_dialogs(builder);
+#endif
 	return builder;
 }
 
@@ -269,6 +327,9 @@ GtkBuilder* newDialogBuilderFromResource(const char* name)
 
 	// load the dialog from the UI file
 	GtkBuilder* builder = gtk_builder_new_from_resource(ui_path.c_str());
+#if GTK_CHECK_VERSION(4, 0, 0)
+	abi_gtk_builder_wire_window_dialogs(builder);
+#endif
 	return builder;
 }
 

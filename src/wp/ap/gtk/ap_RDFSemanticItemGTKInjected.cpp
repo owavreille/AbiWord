@@ -442,7 +442,7 @@ public:
     
         g_signal_connect(GTK_WIDGET(gtk_builder_get_object(builder, "OK")), "button-release-event", G_CALLBACK(OnSemanticStylesheetsOk_cb), combo_box_data);                
     
-        g_signal_connect (G_OBJECT(window), "response",  G_CALLBACK(OnSemanticStylesheetsDialogResponse), pView );
+        abi_gtk_dialog_connect_response(window,  G_CALLBACK(OnSemanticStylesheetsDialogResponse), pView );
         abi_gtk_widget_show_all (window);
         
     }
@@ -513,7 +513,7 @@ public:
     
         g_signal_connect (GTK_TREE_VIEW (tv), "row-activated", 
                           G_CALLBACK (OnInsertReferenceDblClicked), static_cast <gpointer>(pView));
-        g_signal_connect (G_OBJECT(window), "response",  G_CALLBACK(OnInsertReference), pView );
+        abi_gtk_dialog_connect_response(window,  G_CALLBACK(OnInsertReference), pView );
         abi_gtk_widget_show_all (window);
 
         std::pair< PT_DocPosition, PT_DocPosition > ret;

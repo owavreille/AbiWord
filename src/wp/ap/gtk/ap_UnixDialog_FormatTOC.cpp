@@ -346,7 +346,7 @@ void AP_UnixDialog_FormatTOC::runModeless(XAP_Frame * pFrame)
 	// Populate the window's data items
 	_populateWindowData();
 	_connectSignals();
-	abiSetupModelessDialog(GTK_DIALOG(mainWindow),pFrame,this,GTK_RESPONSE_CLOSE);
+	abiSetupModelessDialog(mainWindow,pFrame,this,GTK_RESPONSE_CLOSE);
 	startUpdater();
 	s_DetailsLevel_changed(_getWidget("wDetailsLevel"), this);
 }
@@ -811,7 +811,7 @@ void  AP_UnixDialog_FormatTOC::_connectSignals(void)
 {
 	connectBasicSignals();
 
-	g_signal_connect(G_OBJECT(m_windowMain), "response", 
+	abi_gtk_dialog_connect_response(m_windowMain, 
 					 G_CALLBACK(s_response_triggered), this);
 	// the catch-alls
 	// Dont use gtk_signal_connect_after for modeless dialogs

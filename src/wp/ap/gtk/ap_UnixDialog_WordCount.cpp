@@ -85,7 +85,7 @@ void AP_UnixDialog_WordCount::runModeless(XAP_Frame * pFrame)
 
 	updateDialogData();
 
-	abiSetupModelessDialog(GTK_DIALOG(m_windowMain), pFrame, this, 
+	abiSetupModelessDialog(m_windowMain, pFrame, this, 
 						   GTK_RESPONSE_CLOSE);
 	gtk_widget_set_visible(m_windowMain, TRUE);
 
@@ -245,7 +245,7 @@ void AP_UnixDialog_WordCount::constructDialog(void)
 
 	gtk_window_set_title (GTK_WINDOW(m_windowMain), m_WindowName);
 
-   	g_signal_connect(G_OBJECT(m_windowMain), "response", 
+   	abi_gtk_dialog_connect_response(m_windowMain, 
 					 G_CALLBACK(s_response), this);
 	g_signal_connect(G_OBJECT(m_windowMain), "destroy",
 					   G_CALLBACK(s_destroy_clicked),

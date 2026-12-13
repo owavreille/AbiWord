@@ -110,7 +110,7 @@ void AP_UnixDialog_MailMerge::runModeless(XAP_Frame * pFrame)
 	m_windowMain = _constructWindow();
 	UT_return_if_fail(m_windowMain);
 
-	abiSetupModelessDialog(GTK_DIALOG(m_windowMain),
+	abiSetupModelessDialog(m_windowMain,
 						   pFrame, this, GTK_RESPONSE_CANCEL);
 	init ();
 }
@@ -187,7 +187,7 @@ GtkWidget * AP_UnixDialog_MailMerge::_constructWindow(void)
 						   G_CALLBACK(s_types_dblclicked),
 						   static_cast<gpointer>(this));
 
-	g_signal_connect(G_OBJECT(m_windowMain), "response", 
+	abi_gtk_dialog_connect_response(m_windowMain, 
 					 G_CALLBACK(s_response_triggered), this);
 	// the catch-alls
 	// Dont use gtk_signal_connect_after for modeless dialogs

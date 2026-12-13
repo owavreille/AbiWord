@@ -117,7 +117,7 @@ void AP_UnixDialog_CollaborationAccounts::runModal(XAP_Frame * pFrame)
 
 	_populateWindowData();
 
-	switch ( abiRunModalDialog ( GTK_DIALOG(m_wWindowMain),
+	switch ( abiRunModalDialog(m_wWindowMain,
 								 pFrame, this, GTK_RESPONSE_CLOSE, false ) )
 	{
 		case GTK_RESPONSE_CLOSE:

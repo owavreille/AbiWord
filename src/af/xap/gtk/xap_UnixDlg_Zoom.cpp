@@ -134,7 +134,7 @@ void XAP_UnixDialog_Zoom::runModal(XAP_Frame * pFrame)
 	// HACK : trigger a preview
 	_populateWindowData();
 
-	switch ( abiRunModalDialog ( GTK_DIALOG(m_windowMain), pFrame, this, GTK_RESPONSE_CANCEL, false ) )
+	switch ( abiRunModalDialog(m_windowMain, pFrame, this, GTK_RESPONSE_CANCEL, false ) )
 	{
 		case GTK_RESPONSE_OK:
 			m_answer = XAP_Dialog_Zoom::a_OK;

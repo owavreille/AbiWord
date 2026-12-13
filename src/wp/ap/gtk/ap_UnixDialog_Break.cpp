@@ -77,7 +77,7 @@ void AP_UnixDialog_Break::runModal(XAP_Frame * pFrame)
 
 	_populateWindowData();
 
-	switch ( abiRunModalDialog ( GTK_DIALOG(m_windowMain),
+	switch ( abiRunModalDialog(m_windowMain,
 								 pFrame, this, CUSTOM_RESPONSE_INSERT, false ) )
 	{
 		case CUSTOM_RESPONSE_INSERT:

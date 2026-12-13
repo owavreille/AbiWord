@@ -413,7 +413,7 @@ void XAP_UnixDialog_Image::runModal(XAP_Frame * pFrame)
 	setPositionToGUI();
 	wrappingChanged();
 
-	switch ( abiRunModalDialog ( GTK_DIALOG(cf), pFrame, this, BUTTON_CANCEL, false ) )
+	switch ( abiRunModalDialog(cf, pFrame, this, BUTTON_CANCEL, false ) )
     {
     case GTK_RESPONSE_OK:
 		event_Ok (); break;

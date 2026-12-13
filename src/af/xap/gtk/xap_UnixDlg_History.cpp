@@ -94,7 +94,7 @@ void XAP_UnixDialog_History::runModal(XAP_Frame * pFrame)
 	GtkWidget * cf = _constructWindow();    
 	UT_return_if_fail(cf);	
 
-	switch (abiRunModalDialog ( GTK_DIALOG(cf), pFrame, this, GTK_RESPONSE_CLOSE,false ))
+	switch (abiRunModalDialog(cf, pFrame, this, GTK_RESPONSE_CLOSE,false ))
 	{
 	case GTK_RESPONSE_CLOSE:
 		m_answer = a_CANCEL;

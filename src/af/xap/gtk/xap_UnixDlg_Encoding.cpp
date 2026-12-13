@@ -53,7 +53,7 @@ void XAP_UnixDialog_Encoding::s_encoding_dblclicked(GtkTreeView * /*treeview*/,
 													GtkTreeViewColumn * /*arg2*/,
 													XAP_UnixDialog_Encoding * me)
 {
-	gtk_dialog_response (GTK_DIALOG(me->m_windowMain), GTK_RESPONSE_OK);
+	abi_gtk_dialog_response(me->m_windowMain, GTK_RESPONSE_OK);
 }
 
 /*****************************************************************/
@@ -67,7 +67,7 @@ void XAP_UnixDialog_Encoding::runModal(XAP_Frame * pFrame)
   // Populate the window's data items
   _populateWindowData();
   
-  switch ( abiRunModalDialog ( GTK_DIALOG(mainWindow), pFrame, this, GTK_RESPONSE_CANCEL, false ) )
+  switch ( abiRunModalDialog(mainWindow, pFrame, this, GTK_RESPONSE_CANCEL, false ) )
     {
     case GTK_RESPONSE_OK:
       event_Ok (); break;

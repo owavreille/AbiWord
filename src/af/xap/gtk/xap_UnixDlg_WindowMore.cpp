@@ -60,7 +60,7 @@ void XAP_UnixDialog_WindowMore::s_list_dblclicked(GtkTreeView * /*treeview*/,
 												  GtkTreeViewColumn * /*arg2*/,
 												  XAP_UnixDialog_WindowMore * me)
 {
-	gtk_dialog_response (GTK_DIALOG(me->m_windowMain), CUSTOM_RESPONSE_VIEW);
+	abi_gtk_dialog_response(me->m_windowMain, CUSTOM_RESPONSE_VIEW);
 }
 
 /*****************************************************************/
@@ -78,7 +78,7 @@ void XAP_UnixDialog_WindowMore::runModal(XAP_Frame * pFrame)
   // Populate the window's data items
   _populateWindowData();
 
-  switch ( abiRunModalDialog ( GTK_DIALOG(mainWindow), pFrame, this, CUSTOM_RESPONSE_VIEW, false ) )
+  switch ( abiRunModalDialog(mainWindow, pFrame, this, CUSTOM_RESPONSE_VIEW, false ) )
     {
     case CUSTOM_RESPONSE_VIEW:
       event_View () ; break ;

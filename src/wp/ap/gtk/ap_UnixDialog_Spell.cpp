@@ -66,7 +66,7 @@ AP_UnixDialog_Spell__onAddClicked (GtkButton * /*button*/,
 								   gpointer   data)
 {
 	AP_UnixDialog_Spell *dlg = static_cast<AP_UnixDialog_Spell*>(data);
-	gtk_dialog_response (GTK_DIALOG (dlg->getWindow ()), SPELL_RESPONSE_ADD);
+	abi_gtk_dialog_response(dlg->getWindow (), SPELL_RESPONSE_ADD);
 }
 
 /*!
@@ -77,7 +77,7 @@ AP_UnixDialog_Spell__onIgnoreClicked (GtkButton * /*button*/,
 									  gpointer   data)
 {
 	AP_UnixDialog_Spell *dlg = static_cast<AP_UnixDialog_Spell*>(data);
-	gtk_dialog_response (GTK_DIALOG (dlg->getWindow ()), SPELL_RESPONSE_IGNORE);
+	abi_gtk_dialog_response(dlg->getWindow (), SPELL_RESPONSE_IGNORE);
 }
 
 /*!
@@ -88,7 +88,7 @@ AP_UnixDialog_Spell__onIgnoreAllClicked (GtkButton * /*button*/,
 										 gpointer   data)
 {
 	AP_UnixDialog_Spell *dlg = static_cast<AP_UnixDialog_Spell*>(data);
-	gtk_dialog_response (GTK_DIALOG (dlg->getWindow ()), SPELL_RESPONSE_IGNORE_ALL);
+	abi_gtk_dialog_response(dlg->getWindow (), SPELL_RESPONSE_IGNORE_ALL);
 }
 
 /*!
@@ -99,7 +99,7 @@ AP_UnixDialog_Spell__onChangeClicked (GtkButton * /*button*/,
 									  gpointer   data)
 {
 	AP_UnixDialog_Spell *dlg = static_cast<AP_UnixDialog_Spell*>(data);
-	gtk_dialog_response (GTK_DIALOG (dlg->getWindow ()), SPELL_RESPONSE_CHANGE);
+	abi_gtk_dialog_response(dlg->getWindow (), SPELL_RESPONSE_CHANGE);
 }
 
 /*!
@@ -110,7 +110,7 @@ AP_UnixDialog_Spell__onChangeAllClicked (GtkButton * /*button*/,
 										 gpointer   data)
 {
 	AP_UnixDialog_Spell *dlg = static_cast<AP_UnixDialog_Spell*>(data);
-	gtk_dialog_response (GTK_DIALOG (dlg->getWindow ()), SPELL_RESPONSE_CHANGE_ALL);
+	abi_gtk_dialog_response(dlg->getWindow (), SPELL_RESPONSE_CHANGE_ALL);
 }
 
 /*!
@@ -123,7 +123,7 @@ AP_UnixDialog_Spell__onSuggestionDblClicked (GtkTreeView       * /*tree*/,
 											 gpointer		    data)
 {
 	AP_UnixDialog_Spell *dlg = static_cast<AP_UnixDialog_Spell*>(data);
-	gtk_dialog_response (GTK_DIALOG (dlg->getWindow ()), SPELL_RESPONSE_CHANGE);
+	abi_gtk_dialog_response(dlg->getWindow (), SPELL_RESPONSE_CHANGE);
 }
 
 /*!
@@ -200,7 +200,7 @@ AP_UnixDialog_Spell::runModal (XAP_Frame * pFrame)
         // Populate the window's data items
         _populateWindowData();
       
-        abiSetupModalDialog(GTK_DIALOG(mainWindow), pFrame, this, GTK_RESPONSE_CLOSE);
+        abiSetupModalDialog(mainWindow, pFrame, this, GTK_RESPONSE_CLOSE);
 
         // now loop while there are still misspelled words
         while (bRes) {
@@ -215,7 +215,7 @@ AP_UnixDialog_Spell::runModal (XAP_Frame * pFrame)
 			g_signal_handler_unblock (inst, m_listHandlerID);
 
 			// run into the GTK event loop for this window
-	    gint response = abiRunModalDialog (GTK_DIALOG(mainWindow), false);
+	    gint response = abiRunModalDialog(mainWindow, false);
 	    UT_DEBUGMSG (("ROB: response='%d'\n", response));
             switch(response) {
 

@@ -50,7 +50,7 @@ void AP_UnixDialog_CollaborationEditAccount::runModal(XAP_Frame * pFrame)
 
 	_populateWindowData();
 
-	switch ( abiRunModalDialog ( GTK_DIALOG(m_wWindowMain),
+	switch ( abiRunModalDialog(m_wWindowMain,
 								 pFrame, this, GTK_RESPONSE_OK, false ) )
 	{
 		case GTK_RESPONSE_CANCEL:

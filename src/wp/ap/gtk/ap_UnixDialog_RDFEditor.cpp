@@ -682,7 +682,7 @@ AP_UnixDialog_RDFEditor::_constructWindow (XAP_Frame * /*pFrame*/)
 					  G_CALLBACK (AP_UnixDialog_RDFEditor__onActionImportRDFXML), static_cast <gpointer>(this));
 	g_signal_connect (m_aexportrdfxml, "activate", 
 					  G_CALLBACK (AP_UnixDialog_RDFEditor__onActionExportRDFXML), static_cast <gpointer>(this));
-    g_signal_connect (GTK_DIALOG (m_wDialog), "response",
+    abi_gtk_dialog_connect_response(m_wDialog,
 					  G_CALLBACK (AP_UnixDialog_RDFEditor__onDialogResponse), static_cast <gpointer>(this));
 #if GTK_CHECK_VERSION(4, 0, 0)
 	g_signal_connect (m_wDialog, "close-request",
@@ -721,7 +721,7 @@ AP_UnixDialog_RDFEditor::runModeless (XAP_Frame * pFrame)
 	UT_ASSERT (m_wDialog);
 	_updateWindow ();
 
-	abiSetupModelessDialog (GTK_DIALOG (m_wDialog), pFrame, this, GTK_RESPONSE_CLOSE);
+	abiSetupModelessDialog(m_wDialog, pFrame, this, GTK_RESPONSE_CLOSE);
 	showAllRDF();
 	abi_gtk_widget_show_all (m_wDialog);
 	gtk_window_present (GTK_WINDOW (m_wDialog));

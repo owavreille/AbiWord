@@ -248,12 +248,77 @@ def convert_menubar_to_gmenu(root: ET.Element, menubar_obj: ET.Element) -> None:
     root.insert(insert_pos, menu_el)
 
 
+def convert_dialog_to_window(obj: ET.Element) -> None:
+    """Convert a GtkDialog object into a native GtkWindow with AbiWord action tags."""
+    obj.attrib["class"] = "GtkWindow"
+
+    action_map: dict[str, tuple[str, bool]] = {}
+    for aw_group in list(obj.findall("action-widgets")):
+        for aw in aw_group.findall("action-widget"):
+            wid = (aw.text or "").strip()
+            resp = aw.attrib.get("response", "0").strip()
+            is_def = is_truthy(aw.attrib.get("default"))
+            if wid:
+                action_map[wid] = (resp, is_def)
+        obj.remove(aw_group)
+
+    vbox_obj: ET.Element | None = None
+    for child in list(obj.findall("child")):
+        internal = child.attrib.get("internal-child")
+        if internal in {"vbox", "content_area"}:
+            del child.attrib["internal-child"]
+            vbox_obj = child.find("object")
+            break
+
+    if vbox_obj is not None:
+        set_prop(vbox_obj, "name", "abi-content-area")
+        action_child: ET.Element | None = None
+        for vchild in list(vbox_obj.findall("child")):
+            if vchild.attrib.get("internal-child") == "action_area":
+                del vchild.attrib["internal-child"]
+                action_child = vchild
+                break
+        if action_child is not None:
+            action_obj = action_child.find("object")
+            if action_obj is not None:
+                set_prop(action_obj, "name", "abi-action-area")
+                set_prop(action_obj, "halign", "end")
+                set_prop(action_obj, "spacing", "6")
+                set_prop(action_obj, "margin-top", "6")
+            # Move action_area to the bottom (Glade puts it first with pack-type=end)
+            vbox_obj.remove(action_child)
+            vbox_obj.append(action_child)
+        else:
+            ac = ET.SubElement(vbox_obj, "child")
+            ao = ET.SubElement(ac, "object", {"class": "GtkBox"})
+            set_prop(ao, "name", "abi-action-area")
+            set_prop(ao, "orientation", "horizontal")
+            set_prop(ao, "spacing", "6")
+            set_prop(ao, "halign", "end")
+            set_prop(ao, "margin-top", "6")
+
+    if action_map:
+        for desc in obj.findall(".//object"):
+            oid = desc.attrib.get("id", "")
+            if oid in action_map:
+                resp, is_def = action_map[oid]
+                hd = get_prop(desc, "has-default")
+                if hd is not None and is_truthy(hd.text):
+                    is_def = True
+                prefix = "abi-resp-default:" if is_def else "abi-resp:"
+                set_prop(desc, "name", f"{prefix}{resp}")
+
+
 def convert_object(root: ET.Element, obj: ET.Element, stock_images: dict[str, str]) -> None:
     cls = obj.attrib.get("class", "")
 
     if cls == "GtkMenuBar":
         convert_menubar_to_gmenu(root, obj)
         cls = "GtkPopoverMenuBar"
+
+    if cls == "GtkDialog":
+        convert_dialog_to_window(obj)
+        cls = "GtkWindow"
 
     if cls in CLASS_MAP:
         cls = CLASS_MAP[cls]

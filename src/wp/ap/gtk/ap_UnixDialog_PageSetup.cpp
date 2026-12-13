@@ -456,7 +456,7 @@ void AP_UnixDialog_PageSetup::runModal (XAP_Frame *pFrame)
 	UT_return_if_fail(mainWindow);
 	m_PageSize = getPageSize();
 	_updatePageSizeList();
-	switch(abiRunModalDialog(GTK_DIALOG(mainWindow), pFrame, this,
+	switch(abiRunModalDialog(mainWindow, pFrame, this,
 							 BUTTON_CANCEL, false))
 	{
 		case BUTTON_OK:
@@ -661,9 +661,9 @@ GtkWidget * AP_UnixDialog_PageSetup::_constructWindow (void)
 
 	std::string s;
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_Cancel, s);
-	abiAddButton(GTK_DIALOG(m_window), s, BUTTON_CANCEL);
+	abiAddButton(m_window, s, BUTTON_CANCEL);
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_OK, s);
-	abiAddButton(GTK_DIALOG(m_window), s, BUTTON_OK);
+	abiAddButton(m_window, s, BUTTON_OK);
 	_connectSignals ();
 
 	return m_window;

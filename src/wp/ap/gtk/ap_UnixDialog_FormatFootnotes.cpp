@@ -152,7 +152,7 @@ void AP_UnixDialog_FormatFootnotes::runModal(XAP_Frame * pFrame)
 	refreshVals();
 
 
-	switch(abiRunModalDialog(GTK_DIALOG(m_windowMain), pFrame, this,
+	switch(abiRunModalDialog(m_windowMain, pFrame, this,
 							 GTK_RESPONSE_OK, true))
 	  {
 	  case BUTTON_DELETE:

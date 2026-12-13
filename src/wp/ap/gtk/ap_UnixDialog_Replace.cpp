@@ -130,17 +130,17 @@ static void s_destroy_clicked(GtkWidget * /* widget */,
 
 static void s_find_clicked(GtkWidget * /*btn*/, GtkWidget * dlg)
 {
-	gtk_dialog_response (GTK_DIALOG(dlg), AP_UnixDialog_Replace::BUTTON_FIND);
+	abi_gtk_dialog_response(dlg, AP_UnixDialog_Replace::BUTTON_FIND);
 }
 
 static void s_findreplace_clicked(GtkWidget * /*btn*/, GtkWidget * dlg)
 {
-	gtk_dialog_response (GTK_DIALOG(dlg), AP_UnixDialog_Replace::BUTTON_REPLACE);
+	abi_gtk_dialog_response(dlg, AP_UnixDialog_Replace::BUTTON_REPLACE);
 }
 
 static void s_replaceall_clicked(GtkWidget * /*btn*/, GtkWidget * dlg)
 {
-	gtk_dialog_response (GTK_DIALOG(dlg), AP_UnixDialog_Replace::BUTTON_REPLACE_ALL);
+	abi_gtk_dialog_response(dlg, AP_UnixDialog_Replace::BUTTON_REPLACE_ALL);
 }
 
 /*****************************************************************/
@@ -166,7 +166,7 @@ void AP_UnixDialog_Replace::runModeless(XAP_Frame * pFrame)
 	GtkWidget * mainWindow = _constructWindow();
 	UT_return_if_fail(mainWindow);
 
-	abiSetupModelessDialog (GTK_DIALOG(mainWindow), pFrame, this, BUTTON_CANCEL) ;
+	abiSetupModelessDialog(mainWindow, pFrame, this, BUTTON_CANCEL) ;
 
 	// Populate the window's data items
 	_populateWindowData();
@@ -347,7 +347,7 @@ GtkWidget * AP_UnixDialog_Replace::_constructWindow(void)
 	}
 
 	connectBasicSignals();
-	g_signal_connect(G_OBJECT(m_windowMain), "response", 
+	abi_gtk_dialog_connect_response(m_windowMain, 
 					 G_CALLBACK(s_response_triggered), this);
 
 	// attach generic signals

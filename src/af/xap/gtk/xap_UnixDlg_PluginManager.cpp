@@ -266,7 +266,7 @@ void XAP_UnixDialog_PluginManager::runModal(XAP_Frame * pFrame)
 	// load the data
 	_updatePluginList ();
 	
-	abiRunModalDialog (GTK_DIALOG(cf), pFrame, this, GTK_RESPONSE_CLOSE, true);
+	abiRunModalDialog(cf, pFrame, this, GTK_RESPONSE_CLOSE, true);
 }
 
 GtkWidget * XAP_UnixDialog_PluginManager::_constructWindow ()

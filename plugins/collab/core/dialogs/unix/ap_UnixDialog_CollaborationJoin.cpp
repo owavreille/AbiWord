@@ -88,7 +88,7 @@ void AP_UnixDialog_CollaborationJoin::runModal(XAP_Frame * pFrame)
 	// refresh the contents, just to be up to date
 	eventRefresh();
 	
-	switch ( abiRunModalDialog ( GTK_DIALOG(m_wWindowMain),
+	switch ( abiRunModalDialog(m_wWindowMain,
 								 pFrame, this, GTK_RESPONSE_CANCEL, false ) )
 	{
 		case GTK_RESPONSE_OK:

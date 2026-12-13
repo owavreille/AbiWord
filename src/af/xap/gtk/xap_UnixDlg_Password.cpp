@@ -48,7 +48,7 @@ void XAP_UnixDialog_Password::event_OK ()
 
 void XAP_UnixDialog_Password::event_Return()
 {
-	gtk_dialog_response ( GTK_DIALOG ( mMainWindow ), GTK_RESPONSE_OK ) ;
+	abi_gtk_dialog_response( mMainWindow , GTK_RESPONSE_OK ) ;
 }
 
 void XAP_UnixDialog_Password::event_Cancel ()
@@ -77,7 +77,7 @@ void XAP_UnixDialog_Password::runModal(XAP_Frame * pFrame)
 	GtkWidget * cf = _constructWindow();
 	UT_return_if_fail(cf);
 
-	switch ( abiRunModalDialog ( GTK_DIALOG(cf), pFrame, this, GTK_RESPONSE_OK, false ) )
+	switch ( abiRunModalDialog(cf, pFrame, this, GTK_RESPONSE_OK, false ) )
 	{
 	case GTK_RESPONSE_OK:
 		event_OK(); break;

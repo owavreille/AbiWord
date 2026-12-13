@@ -270,7 +270,7 @@ void AP_UnixDialog_FormatTable::runModeless(XAP_Frame * pFrame)
 	// Populate the window's data items
 	_populateWindowData();
 	_connectSignals();
-	abiSetupModelessDialog(GTK_DIALOG(m_windowMain), pFrame, this, BUTTON_CLOSE);
+	abiSetupModelessDialog(m_windowMain, pFrame, this, BUTTON_CLOSE);
 	
 	// *** this is how we add the gc for Column Preview ***
 	// attach a new graphics context to the drawing area

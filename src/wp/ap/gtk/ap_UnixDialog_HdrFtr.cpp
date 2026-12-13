@@ -114,7 +114,7 @@ void AP_UnixDialog_HdrFtr::runModal(XAP_Frame * pFrame)
 	m_windowMain = _constructWindow();
 	UT_return_if_fail(m_windowMain);
 
-	switch(abiRunModalDialog(GTK_DIALOG(m_windowMain), pFrame, this,
+	switch(abiRunModalDialog(m_windowMain, pFrame, this,
 							 GTK_RESPONSE_OK, true ))
 	{
 		case GTK_RESPONSE_OK:

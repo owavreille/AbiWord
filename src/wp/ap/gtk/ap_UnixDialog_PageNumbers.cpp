@@ -147,7 +147,7 @@ void AP_UnixDialog_PageNumbers::runModal(XAP_Frame * pFrame)
 	// hack in a quick draw here
 	_updatePreview(m_recentAlign, m_recentControl);
 
-	switch ( abiRunModalDialog ( GTK_DIALOG(m_window), pFrame, this,
+	switch ( abiRunModalDialog(m_window, pFrame, this,
 								 CUSTOM_RESPONSE_INSERT, false ) )
 	{
 		case CUSTOM_RESPONSE_INSERT:

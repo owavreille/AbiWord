@@ -96,7 +96,7 @@ void AP_UnixDialog_Options::runModal ( XAP_Frame * pFrame )
     gint response;
     do
     {
-        response = abiRunModalDialog ( GTK_DIALOG ( mainWindow ), pFrame,
+        response = abiRunModalDialog( mainWindow , pFrame,
                                        this, GTK_RESPONSE_CLOSE, FALSE );
     } while ( response != GTK_RESPONSE_CLOSE && response != GTK_RESPONSE_DELETE_EVENT );
 
@@ -196,7 +196,7 @@ void AP_UnixDialog_Options::event_ChooseTransparentColor ( void )
 
     // run into the gtk main loop for this window. If the reponse is 0, the user pressed Defaults.
     // Don't destroy it if he did so.
-    while (!abiRunModalDialog(GTK_DIALOG(dlg), m_pFrame, this,
+    while (!abiRunModalDialog(dlg, m_pFrame, this,
                                           GTK_RESPONSE_OK, FALSE)) {
         // Answer was 0, so reset color to default
         strncpy(m_CurrentTransparentColor, "ffffff", 9);

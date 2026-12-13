@@ -74,7 +74,7 @@ void AP_UnixDialog_New::runModal(XAP_Frame * pFrame)
 	GtkWidget * mainWindow = _constructWindow();
 	UT_return_if_fail(mainWindow);
 	
-	switch ( abiRunModalDialog ( GTK_DIALOG(mainWindow), pFrame, this,
+	switch ( abiRunModalDialog(mainWindow, pFrame, this,
 								 GTK_RESPONSE_OK, false ) )
 	{
 		case GTK_RESPONSE_OK:
@@ -189,7 +189,7 @@ void AP_UnixDialog_New::event_ToggleOpenExisting ()
 		}
 
 		// open file from filecooser without extra click
-		gtk_dialog_response (GTK_DIALOG (m_mainWindow), GTK_RESPONSE_OK);
+		abi_gtk_dialog_response(m_mainWindow, GTK_RESPONSE_OK);
 	}
 
 	FREEP(szDescList);
@@ -289,7 +289,7 @@ void AP_UnixDialog_New::s_template_dblclicked(GtkTreeView * /*treeview*/,
 											  AP_UnixDialog_New * me)
 {
 	me->event_ListClicked();
-	gtk_dialog_response (GTK_DIALOG(me->m_mainWindow), GTK_RESPONSE_OK);
+	abi_gtk_dialog_response(me->m_mainWindow, GTK_RESPONSE_OK);
 }
 
 GtkWidget * AP_UnixDialog_New::_constructWindow ()
