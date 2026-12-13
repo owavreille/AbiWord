@@ -31,6 +31,12 @@
 
 #include <gtk/gtk.h>
 #include <gdk/gdkkeysyms.h>
+#if GTK_CHECK_VERSION(4, 0, 0)
+#include <dlfcn.h>
+#ifdef GDK_WINDOWING_X11
+#include <gdk/x11/gdkx.h>
+#endif
+#endif
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -77,7 +83,6 @@
 #include "fg_Graphic.h"
 #include "xap_Gtk4Compat.h"
 
-#if !GTK_CHECK_VERSION(4, 0, 0)
 enum: uint8_t {
 	TARGET_DOCUMENT, // 0, to sync with gtk_drag_dest_add_text_target's default info value
  	TARGET_IMAGE,
@@ -86,6 +91,7 @@ enum: uint8_t {
 	TARGET_UNKNOWN
 };
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
 static const GtkTargetEntry XAP_UnixFrameImpl__knownDragTypes[] = {
 	{(gchar *)"text/uri-list", 	0, TARGET_URI_LIST},
 	{(gchar *)"_NETSCAPE_URL", 	0, TARGET_URL},
@@ -180,47 +186,51 @@ static DragInfo * s_getDragInfo ()
 
 	return &dragInfo;
 }
+#endif /* !GTK_CHECK_VERSION(4, 0, 0) */
 
 static int s_mapMimeToUriType (const char * uri)
 {
 	if (!uri || !strlen(uri))
 		return TARGET_UNKNOWN;
 
-	int target = TARGET_UNKNOWN;
-
-	gchar *mimeType;
-
-	mimeType = UT_go_get_mime_type (uri);
+	gchar *mimeType = UT_go_get_mime_type (uri);
+	if (!mimeType)
+		return TARGET_UNKNOWN;
 
 	if (g_ascii_strcasecmp (mimeType, "application/octet-stream") == 0) {
-		FREEP (mimeType);
+		g_free (mimeType);
+		mimeType = nullptr;
 		std::string suffix = UT_pathSuffix(uri);
 		if (!suffix.empty()) {
 			const gchar *mt = IE_Imp::getMimeTypeForSuffix(suffix.c_str());
-			if (!mt) {
+			if (!mt)
 				mt = IE_ImpGraphic::getMimeTypeForSuffix(suffix.c_str());
-			}
-			if (mt) {
-				/* we to g_free that later */
+			if (mt)
 				mimeType = g_strdup(mt);
-			}
-			else {
-				return target;
-			}
 		}
-		else {
-			return target;
-		}
+		if (!mimeType)
+			return TARGET_UNKNOWN;
 	}
 
 	UT_DEBUGMSG(("DOM: mimeType %s dropped into AbiWord(%s)\n", mimeType, uri));
 
-	DragInfo * dragInfo = s_getDragInfo();
-	for (size_t i = 0; i < dragInfo->count; i++)
-		if (!g_ascii_strcasecmp (mimeType, dragInfo->entries[i].target)) {
-			target = dragInfo->entries[i].info;
-			break;
+	bool isImage = (g_ascii_strncasecmp(mimeType, "image/", 6) == 0);
+	if (!isImage) {
+		const std::vector<std::string> &images = IE_ImpGraphic::getSupportedMimeTypes();
+		for (const std::string &mt : images) {
+			if (!g_ascii_strcasecmp(mimeType, mt.c_str())) {
+				isImage = true;
+				break;
+			}
 		}
+	}
+
+	int target = TARGET_UNKNOWN;
+	if (isImage)
+		target = TARGET_IMAGE;
+	else if (g_ascii_strcasecmp(mimeType, "text/x-vcard") == 0
+			 || IE_Imp::fileTypeForMimetype(mimeType) != IEFT_Unknown)
+		target = TARGET_DOCUMENT;
 
 	g_free (mimeType);
 	return target;
@@ -412,6 +422,81 @@ s_pasteText (XAP_Frame * pFrame, const char * target_name,
 		}
 }
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+static gboolean
+s_gtk4_drop(GtkDropTarget *, const GValue *value, double x, double y, gpointer data)
+{
+	XAP_UnixFrameImpl *impl = static_cast<XAP_UnixFrameImpl *>(data);
+	if (!impl || !value)
+		return FALSE;
+	XAP_Frame *frame = impl->getFrame();
+	if (!frame)
+		return FALSE;
+
+	const gint ix = static_cast<gint>(x);
+	const gint iy = static_cast<gint>(y);
+
+	if (G_VALUE_HOLDS(value, GDK_TYPE_FILE_LIST)) {
+		GdkFileList *list = static_cast<GdkFileList *>(g_value_get_boxed(value));
+		GSList *files = list ? gdk_file_list_get_files(list) : nullptr;
+		bool any = false;
+		for (GSList *item = files; item; item = item->next) {
+			gchar *uri = g_file_get_uri(G_FILE(item->data));
+			if (!uri)
+				continue;
+			s_loadUri(frame, uri, ix, iy);
+			g_free(uri);
+			any = true;
+		}
+		return any ? TRUE : FALSE;
+	}
+
+	if (G_VALUE_HOLDS(value, G_TYPE_FILE)) {
+		GFile *file = G_FILE(g_value_get_object(value));
+		gchar *uri = file ? g_file_get_uri(file) : nullptr;
+		if (!uri)
+			return FALSE;
+		s_loadUri(frame, uri, ix, iy);
+		g_free(uri);
+		return TRUE;
+	}
+
+	if (G_VALUE_HOLDS(value, GDK_TYPE_TEXTURE)) {
+		GdkTexture *texture = GDK_TEXTURE(g_value_get_object(value));
+		GBytes *png = texture ? gdk_texture_save_to_png_bytes(texture) : nullptr;
+		if (!png)
+			return FALSE;
+		gsize len = 0;
+		const guint8 *raw = static_cast<const guint8 *>(g_bytes_get_data(png, &len));
+		if (raw && len > 0) {
+			UT_ByteBufPtr bytes(new UT_ByteBuf(static_cast<UT_uint32>(len)));
+			bytes->append(raw, static_cast<UT_uint32>(len));
+			FV_View *view = static_cast<FV_View *>(frame->getCurrentView());
+			s_loadImage(bytes, view, frame, ix, iy);
+		}
+		g_bytes_unref(png);
+		return TRUE;
+	}
+
+	if (G_VALUE_HOLDS(value, G_TYPE_STRING)) {
+		const char *text = g_value_get_string(value);
+		if (!text || !*text)
+			return FALSE;
+		if (g_str_has_prefix(text, "file:") || g_str_has_prefix(text, "http:")
+			|| g_str_has_prefix(text, "https:") || strchr(text, '\n'))
+			s_loadUriList(frame, text, ix, iy);
+		else
+			s_pasteText(frame, "text/plain",
+						reinterpret_cast<const unsigned char *>(text),
+						static_cast<UT_uint32>(strlen(text)));
+		return TRUE;
+	}
+
+	return FALSE;
+}
+#endif
+
+#if !GTK_CHECK_VERSION(4, 0, 0)
 static void
 s_drag_data_get_cb (GtkWidget        * /*widget*/,
 					GdkDragContext   * /*context*/,
@@ -1144,7 +1229,12 @@ gboolean XAP_UnixFrameImpl::_fe::key_pressed(GtkEventControllerKey * ctrl, guint
 	AV_View * pView = pFrame->getCurrentView();
 	ev_UnixKeyboard * pUnixKeyboard = static_cast<ev_UnixKeyboard *>(pFrame->getKeyboard());
 	if (pView && pUnixKeyboard)
-		pUnixKeyboard->keyPressEvent(pView, keyval, keycode, state);
+	{
+		int group = 0;
+		if (ev)
+			group = static_cast<int>(gdk_key_event_get_layout(ev));
+		pUnixKeyboard->keyPressEvent(pView, keyval, keycode, group, state);
+	}
 
 	switch (keyval) {
 	case GDK_KEY_Tab:
@@ -1638,6 +1728,12 @@ void XAP_UnixFrameImpl::_createTopLevelWindow(void)
 	g_signal_connect(G_OBJECT(m_wTopLevelWindow), "destroy",
 					 G_CALLBACK(_fe::destroy), nullptr);
 
+	GType dropTypes[] = { GDK_TYPE_FILE_LIST, G_TYPE_FILE, G_TYPE_STRING, GDK_TYPE_TEXTURE };
+	GtkDropTarget *drop = gtk_drop_target_new(GDK_TYPE_FILE_LIST, GDK_ACTION_COPY);
+	gtk_drop_target_set_gtypes(drop, dropTypes, G_N_ELEMENTS(dropTypes));
+	g_signal_connect(drop, "drop", G_CALLBACK(s_gtk4_drop), this);
+	gtk_widget_add_controller(m_wTopLevelWindow, GTK_EVENT_CONTROLLER(drop));
+
 	// create a VBox inside it.
 	m_wVBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 	g_object_set_data(G_OBJECT(m_wTopLevelWindow), "vbox", m_wVBox);
@@ -1975,6 +2071,47 @@ GtkIMContext * XAP_UnixFrameImpl::getIMContext()
 	return m_imContext;
 }
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+struct AbiWindowPlace {
+	gint x;
+	gint y;
+};
+
+static void s_move_x11_window(GtkWidget *window, gint x, gint y)
+{
+#ifdef GDK_WINDOWING_X11
+	GtkNative *native = gtk_widget_get_native(window);
+	GdkSurface *surface = native ? gtk_native_get_surface(native) : nullptr;
+	if (!surface || !GDK_IS_X11_SURFACE(surface))
+		return;
+	using MoveFn = int (*)(void *, unsigned long, int, int);
+	using FlushFn = int (*)(void *);
+	MoveFn moveFn = reinterpret_cast<MoveFn>(dlsym(RTLD_DEFAULT, "XMoveWindow"));
+	FlushFn flushFn = reinterpret_cast<FlushFn>(dlsym(RTLD_DEFAULT, "XFlush"));
+	if (!moveFn)
+		return;
+	void *display = gdk_x11_display_get_xdisplay(gdk_surface_get_display(surface));
+	unsigned long xid = gdk_x11_surface_get_xid(surface);
+	moveFn(display, xid, x, y);
+	if (flushFn)
+		flushFn(display);
+#else
+	(void)window;
+	(void)x;
+	(void)y;
+#endif
+}
+
+static void s_place_on_map(GtkWidget *window, gpointer)
+{
+	AbiWindowPlace *place = static_cast<AbiWindowPlace *>(g_object_get_data(G_OBJECT(window), "abi-place"));
+	if (!place)
+		return;
+	s_move_x11_window(window, place->x, place->y);
+	g_object_set_data(G_OBJECT(window), "abi-place", nullptr);
+}
+#endif
+
 void XAP_UnixFrameImpl::_setGeometry ()
 {
 	UT_sint32 app_x = 0;
@@ -2094,13 +2231,19 @@ void XAP_UnixFrameImpl::_setGeometry ()
 	// places for new windows, instead of having our windows
 	// pile upon each other.
 
-#if !GTK_CHECK_VERSION(4, 0, 0)
 	if (pApp->getFrameCount () <= 1)
 		if (user_f & XAP_UnixApp::GEOMETRY_FLAG_POS)
 			{
+#if GTK_CHECK_VERSION(4, 0, 0)
+				AbiWindowPlace *place = g_new(AbiWindowPlace, 1);
+				place->x = user_x;
+				place->y = user_y;
+				g_object_set_data_full(G_OBJECT(m_wTopLevelWindow), "abi-place", place, g_free);
+				g_signal_connect(m_wTopLevelWindow, "map", G_CALLBACK(s_place_on_map), nullptr);
+#else
 				gtk_window_move (GTK_WINDOW(m_wTopLevelWindow), user_x, user_y);
-			}
 #endif
+			}
 
 	// Remember geometry settings for next time
 	pApp->getPrefs()->setGeometry (user_x, user_y, user_w, user_h, user_f);

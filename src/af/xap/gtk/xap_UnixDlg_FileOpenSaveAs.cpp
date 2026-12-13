@@ -1289,12 +1289,26 @@ void XAP_UnixDialog_FileOpenSaveAs::runModal(XAP_Frame * pFrame)
 			if (m_bSave)
 			{
 				m_nFileType = m_nDefaultFileType;
-				std::string ext = UT_pathSuffix(m_finalPathname);
-				if (!ext.empty())
+				bool typeFromFilter = false;
+				GtkFileFilter *chosen = gtk_file_dialog_get_default_filter(fd);
+				if (chosen)
 				{
-					IEFileType detected = IE_Exp::fileTypeForSuffix(ext.c_str());
-					if (detected != IEFT_Unknown)
-						m_nFileType = detected;
+					gpointer tag = g_object_get_data(G_OBJECT(chosen), "abi-filetype");
+					if (tag)
+					{
+						m_nFileType = GPOINTER_TO_INT(tag);
+						typeFromFilter = true;
+					}
+				}
+				if (!typeFromFilter)
+				{
+					std::string ext = UT_pathSuffix(m_finalPathname);
+					if (!ext.empty())
+					{
+						IEFileType detected = IE_Exp::fileTypeForSuffix(ext.c_str());
+						if (detected != IEFT_Unknown)
+							m_nFileType = detected;
+					}
 				}
 			}
 		}

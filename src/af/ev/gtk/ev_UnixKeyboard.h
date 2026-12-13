@@ -35,7 +35,7 @@ public:
 	virtual ~ev_UnixKeyboard(void);
 
 #if GTK_CHECK_VERSION(4, 0, 0)
-	bool keyPressEvent(AV_View * pView, guint keyval, guint keycode, GdkModifierType ev_state);
+	bool keyPressEvent(AV_View * pView, guint keyval, guint keycode, int group, GdkModifierType ev_state);
 #else
 	bool keyPressEvent(AV_View * pView, GdkEventKey* e);
 #endif

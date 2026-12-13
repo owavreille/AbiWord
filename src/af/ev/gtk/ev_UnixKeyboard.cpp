@@ -51,7 +51,7 @@ ev_UnixKeyboard::~ev_UnixKeyboard(void)
 }
 
 #if GTK_CHECK_VERSION(4, 0, 0)
-bool ev_UnixKeyboard::keyPressEvent(AV_View* pView, guint keyval, guint /*keycode*/, GdkModifierType ev_state)
+bool ev_UnixKeyboard::keyPressEvent(AV_View* pView, guint keyval, guint keycode, int group, GdkModifierType ev_state)
 {
 	EV_EditBits state = 0;
 	EV_EditEventMapperResult result;
@@ -64,7 +64,22 @@ bool ev_UnixKeyboard::keyPressEvent(AV_View* pView, guint keyval, guint /*keycod
 	if (ev_state & GDK_SHIFT_MASK)
 		state |= EV_EMS_SHIFT;
 	if (ev_state & GDK_CONTROL_MASK)
+	{
 		state |= EV_EMS_CONTROL;
+		// The controller keyval is already translated. With Control held,
+		// that translation hides the key the binding table expects (bug 9545).
+		if (keycode != 0 && !s_isVirtualKeyCode(charData))
+		{
+			if (GdkDisplay *display = gdk_display_get_default())
+			{
+				guint translated = 0;
+				if (gdk_display_translate_key(display, keycode, ev_state, group,
+											  &translated, nullptr, nullptr, nullptr)
+					&& translated != 0)
+					charData = translated;
+			}
+		}
+	}
 	if (ev_state & GDK_ALT_MASK)
 		state |= EV_EMS_ALT;
 #else
