@@ -62,7 +62,56 @@
 
 #include <string>
 
-static std::string s_menuLabelToGtk4(const char * src)
+static std::string s_extractTabAccel(const char * src)
+{
+	if (!src)
+		return std::string();
+	const char * tab = strchr(src, '\t');
+	return tab ? std::string(tab + 1) : std::string();
+}
+
+static std::string s_abiAccelToGtk4(const std::string & abiAccel)
+{
+	if (abiAccel.empty())
+		return std::string();
+	std::string out;
+	std::size_t pos = 0;
+	while (pos < abiAccel.size()) {
+		std::size_t plus = abiAccel.find('+', pos);
+		std::string tok = (plus == std::string::npos)
+			? abiAccel.substr(pos)
+			: abiAccel.substr(pos, plus - pos);
+		if (plus != std::string::npos) {
+			if (tok == "Ctrl" || tok == "Control")
+				out += "<Primary>";
+			else if (tok == "Shift")
+				out += "<Shift>";
+			else if (tok == "Alt")
+				out += "<Alt>";
+			else
+				out += "<" + tok + ">";
+			pos = plus + 1;
+		} else {
+			if (tok.size() == 1 && tok[0] >= 'A' && tok[0] <= 'Z')
+				tok[0] = static_cast<char>(tok[0] - 'A' + 'a');
+			else if (tok == "Del")
+				tok = "Delete";
+			else if (tok == "Ins")
+				tok = "Insert";
+			else if (tok == "Esc")
+				tok = "Escape";
+			else if (tok == "PgUp")
+				tok = "Page_Up";
+			else if (tok == "PgDn")
+				tok = "Page_Down";
+			out += tok;
+			break;
+		}
+	}
+	return out;
+}
+
+static std::string s_menuLabelToGtk4(const char * src, bool raisesDialog)
 {
 	if (!src)
 		return std::string();
@@ -71,8 +120,37 @@ static std::string s_menuLabelToGtk4(const char * src)
 	std::size_t tabPos = out.find('\t');
 	if (tabPos != std::string::npos)
 		out.erase(tabPos);
+	if (raisesDialog) {
+		if (out.size() < 3 || out.compare(out.size() - 3, 3, "...") != 0)
+			out += "...";
+	}
 	convertMnemonics(out);
 	return out;
+}
+
+static std::string s_lookupGtk4Accel(XAP_UnixApp * pUnixApp,
+                                     const EV_Menu_Action * pAction,
+                                     const char * rawLabel)
+{
+	std::string tabAccel = s_extractTabAccel(rawLabel);
+	if (!tabAccel.empty())
+		return s_abiAccelToGtk4(tabAccel);
+	if (!pUnixApp || !pAction)
+		return std::string();
+	const char * szMethodName = pAction->getMethodName();
+	if (!szMethodName)
+		return std::string();
+	const EV_EditMethodContainer * pEMC = pUnixApp->getEditMethodContainer();
+	const EV_EditEventMapper * pEEM = pUnixApp->getEditEventMapper();
+	if (!pEMC || !pEEM)
+		return std::string();
+	EV_EditMethod * pEM = pEMC->findEditMethodByName(szMethodName);
+	if (!pEM)
+		return std::string();
+	const char * shortcut = pEEM->getShortcutFor(pEM);
+	if (!shortcut || !*shortcut)
+		return std::string();
+	return s_abiAccelToGtk4(shortcut);
 }
 
 static void s_gtk4_menu_action_activated(GSimpleAction * action, GVariant * /*param*/, gpointer user_data)
@@ -140,6 +218,7 @@ GMenu * EV_UnixMenu::_buildGMenu(bool /*isPopup*/)
 
 	const EV_Menu_ActionSet * pMenuActionSet = m_pUnixApp->getMenuActionSet();
 	UT_uint32 nrLabelItemsInLayout = m_pMenuLayout->getLayoutItemCount();
+	AV_View * pView = m_pFrame ? m_pFrame->getCurrentView() : nullptr;
 
 	for (UT_uint32 k = 0; k < nrLabelItemsInLayout; ++k) {
 		EV_Menu_LayoutItem * pLayoutItem = m_pMenuLayout->getLayoutItem(k);
@@ -151,24 +230,55 @@ GMenu * EV_UnixMenu::_buildGMenu(bool /*isPopup*/)
 		case EV_MLF_Normal: {
 			if (!pLabel || !pAction)
 				break;
-			const char * szLabel = pLabel->getMenuLabel();
+			const char * szLabel = pAction->hasDynamicLabel()
+				? pAction->getDynamicLabel(pLabel)
+				: pLabel->getMenuLabel();
 			if (!szLabel || !*szLabel)
 				break;
-			std::string label = s_menuLabelToGtk4(szLabel);
+			std::string label = s_menuLabelToGtk4(szLabel, pAction->raisesDialog());
+			if (label.empty())
+				break;
 			std::string actionName = "m" + std::to_string(static_cast<unsigned long>(id));
-			if (!g_action_map_lookup_action(G_ACTION_MAP(m_actionGroup), actionName.c_str())) {
-				GSimpleAction * act = g_simple_action_new(actionName.c_str(), nullptr);
+			EV_Menu_ItemState state = EV_MIS_ZERO;
+			if (pView && pAction->hasGetStateFunction())
+				state = pAction->getMenuItemState(pView);
+			const bool isToggle = pAction->isCheckable() || pAction->isRadio();
+			const bool isChecked = (state & EV_MIS_Toggled) != 0;
+			const bool isEnabled = (state & EV_MIS_Gray) == 0;
+
+			GAction * existing = g_action_map_lookup_action(G_ACTION_MAP(m_actionGroup), actionName.c_str());
+			if (!existing) {
+				GSimpleAction * act = isToggle
+					? g_simple_action_new_stateful(actionName.c_str(), nullptr, g_variant_new_boolean(isChecked))
+					: g_simple_action_new(actionName.c_str(), nullptr);
+				g_simple_action_set_enabled(act, isEnabled);
 				g_signal_connect(act, "activate", G_CALLBACK(s_gtk4_menu_action_activated), this);
 				g_action_map_add_action(G_ACTION_MAP(m_actionGroup), G_ACTION(act));
 				g_object_unref(act);
+			} else {
+				g_simple_action_set_enabled(G_SIMPLE_ACTION(existing), isEnabled);
+				if (isToggle && g_action_get_state_type(existing))
+					g_simple_action_set_state(G_SIMPLE_ACTION(existing), g_variant_new_boolean(isChecked));
 			}
+
 			std::string fullAction = "abi." + actionName;
+			GMenuItem * item = g_menu_item_new(label.c_str(), fullAction.c_str());
+			std::string gtkAccel = s_lookupGtk4Accel(m_pUnixApp, pAction, szLabel);
+			if (!gtkAccel.empty())
+				g_menu_item_set_attribute(item, "accel", "s", gtkAccel.c_str());
 			GMenu * target = sectionStack.top() ? sectionStack.top() : menuStack.top();
-			g_menu_append(target, label.c_str(), fullAction.c_str());
+			g_menu_append_item(target, item);
+			g_object_unref(item);
 			break;
 		}
 		case EV_MLF_BeginSubMenu: {
-			std::string label = pLabel ? s_menuLabelToGtk4(pLabel->getMenuLabel()) : "";
+			const char * szSubLabel = nullptr;
+			if (pLabel) {
+				szSubLabel = (pAction && pAction->hasDynamicLabel())
+					? pAction->getDynamicLabel(pLabel)
+					: pLabel->getMenuLabel();
+			}
+			std::string label = s_menuLabelToGtk4(szSubLabel, false);
 			GMenu * sub = g_menu_new();
 			GMenu * target = sectionStack.top() ? sectionStack.top() : menuStack.top();
 			g_menu_append_submenu(target, label.c_str(), G_MENU_MODEL(sub));
@@ -187,7 +297,8 @@ GMenu * EV_UnixMenu::_buildGMenu(bool /*isPopup*/)
 			}
 			break;
 		case EV_MLF_Separator:
-			if (menuStack.size() > 1) {
+			if (menuStack.size() > 1 && sectionStack.top() &&
+			    g_menu_model_get_n_items(G_MENU_MODEL(sectionStack.top())) > 0) {
 				GMenu * sec = g_menu_new();
 				g_menu_append_section(menuStack.top(), nullptr, G_MENU_MODEL(sec));
 				sectionStack.top() = sec;
@@ -215,8 +326,43 @@ bool EV_UnixMenu::synthesizeMenu(GtkWidget * /*wMenuRoot*/, bool isPopup)
 	return m_gMenu != nullptr;
 }
 
-bool EV_UnixMenu::_refreshMenu(AV_View * /*pView*/, GtkWidget * /*wMenuRoot*/)
+bool EV_UnixMenu::_refreshMenu(AV_View * pView, GtkWidget * wMenuRoot)
 {
+	if (!m_actionGroup || !m_pUnixApp || !m_pMenuLayout)
+		return true;
+
+	const EV_Menu_ActionSet * pMenuActionSet = m_pUnixApp->getMenuActionSet();
+	if (!pMenuActionSet)
+		return true;
+
+	const UT_uint32 count = m_pMenuLayout->getLayoutItemCount();
+	for (UT_uint32 k = 0; k < count; ++k) {
+		EV_Menu_LayoutItem * pLayoutItem = m_pMenuLayout->getLayoutItem(k);
+		if (pLayoutItem->getMenuLayoutFlags() != EV_MLF_Normal)
+			continue;
+		XAP_Menu_Id id = pLayoutItem->getMenuId();
+		const EV_Menu_Action * pAction = pMenuActionSet->getAction(id);
+		if (!pAction || !pAction->hasGetStateFunction())
+			continue;
+		std::string actionName = "m" + std::to_string(static_cast<unsigned long>(id));
+		GAction * act = g_action_map_lookup_action(G_ACTION_MAP(m_actionGroup), actionName.c_str());
+		if (!act)
+			continue;
+		EV_Menu_ItemState state = pView ? pAction->getMenuItemState(pView) : EV_MIS_ZERO;
+		g_simple_action_set_enabled(G_SIMPLE_ACTION(act), (state & EV_MIS_Gray) == 0);
+		if ((pAction->isCheckable() || pAction->isRadio()) && g_action_get_state_type(act))
+			g_simple_action_set_state(G_SIMPLE_ACTION(act), g_variant_new_boolean((state & EV_MIS_Toggled) != 0));
+	}
+
+	if (wMenuRoot && GTK_IS_POPOVER_MENU_BAR(wMenuRoot)) {
+		g_clear_object(&m_gMenu);
+		m_gMenu = _buildGMenu(false);
+		gtk_popover_menu_bar_set_menu_model(GTK_POPOVER_MENU_BAR(wMenuRoot), G_MENU_MODEL(m_gMenu));
+	} else if (wMenuRoot && GTK_IS_POPOVER_MENU(wMenuRoot)) {
+		g_clear_object(&m_gMenu);
+		m_gMenu = _buildGMenu(true);
+		gtk_popover_menu_set_menu_model(GTK_POPOVER_MENU(wMenuRoot), G_MENU_MODEL(m_gMenu));
+	}
 	return true;
 }
 
