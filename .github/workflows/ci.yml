@@ -520,13 +520,11 @@ jobs:
           retention-days: 7
 
   probe-gtk4:
-    name: 2. Suivi migration GTK 4 (expérimental)
-    if: github.ref == 'refs/heads/feat/gtk4-migration' || github.head_ref == 'feat/gtk4-migration'
+    name: 2. Tests Linux (GTK 4 expérimental)
     needs: [cppcheck]
     runs-on: ubuntu-latest
     container: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
     timeout-minutes: 45
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v6
 
@@ -549,6 +547,9 @@ jobs:
             --src-root src \
             --out-dir /tmp/gtk4-ui \
             --out-xml /tmp/gtk4-ui/resources-gtk4.xml
+          for f in plugins/collab/core/dialogs/unix/*.ui; do
+            python3 tools/gtk4/convert_ui_3to4.py "$f" "/tmp/gtk4-ui/collab/$(basename "$f")"
+          done
           invalid=0
           total=0
           for f in $(find /tmp/gtk4-ui -name '*.ui' | sort); do
@@ -563,17 +564,12 @@ jobs:
           echo "=== Validation GtkBuilder GTK 4 : $((total - invalid))/$total fichiers .ui valides ==="
           test "$invalid" -eq 0
 
-      - name: Configurer et mesurer l'avancement de la compilation GTK 4
+      - name: Configurer, compiler et tester avec GTK 4
         run: |
-          meson setup build-gtk4 --prefix=/usr --buildtype=debugoptimized -Dgtk4=true -Dredland=enabled -Dspell=enabled -Dtests=false
-          set +e
-          ninja -C build-gtk4 -k 0 > /tmp/gtk4-build.log 2>&1
-          status=$?
-          set -e
-          failed=$(grep -c '^FAILED:' /tmp/gtk4-build.log || true)
-          echo "=== Avancement GTK 4 : $failed cibles en échec (code=$status) ==="
-          grep '^FAILED:' /tmp/gtk4-build.log | head -n 60 || true
-          exit "$status"
+          meson setup build-gtk4 --prefix=/usr --buildtype=debugoptimized -Dgtk4=true -Dredland=enabled -Dspell=enabled -Dtests=true
+          meson compile -C build-gtk4
+          GDK_BACKEND=x11 xvfb-run -a meson test -C build-gtk4 --print-errorlogs
+          GDK_BACKEND=x11 xvfb-run -a build-gtk4/src/abiword --version
 
   test-windows:
     name: 2b. Tests Windows (Win32)
