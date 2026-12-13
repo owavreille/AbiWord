@@ -735,6 +735,21 @@ void XAP_UnixDialog_FileOpenSaveAs::runModal(XAP_Frame * pFrame)
 	g_object_unref(autoFilter);
 	g_object_unref(filters);
 
+	std::string acceptLabel;
+	pSS->getValueUTF8(m_bSave ? XAP_STRING_ID_DLG_Save : XAP_STRING_ID_DLG_Open, acceptLabel);
+	if (!acceptLabel.empty())
+	{
+		std::string cleanLabel;
+		cleanLabel.reserve(acceptLabel.size());
+		for (char c : acceptLabel)
+		{
+			if (c != '&')
+				cleanLabel.push_back(c);
+		}
+		if (!cleanLabel.empty())
+			gtk_file_dialog_set_accept_label(fd, cleanLabel.c_str());
+	}
+
 	const std::string & initPath = !m_initialPathname.empty() ? m_initialPathname : m_persistPathname;
 	if (!initPath.empty())
 	{

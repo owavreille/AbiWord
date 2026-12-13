@@ -253,10 +253,57 @@ static gboolean focus_in_event_ModelessOther(GtkWidget *widget,GdkEvent */*event
 /*****************************************************************/
 
 #if GTK_CHECK_VERSION(4, 0, 0)
+static void abi_gtk_localize_stock_button(GtkWidget * button)
+{
+	if (!button || !GTK_IS_BUTTON(button))
+		return;
+	const char * lbl = gtk_button_get_label(GTK_BUTTON(button));
+	if (!lbl || !*lbl)
+		return;
+	const XAP_App * pApp = XAP_App::getApp();
+	if (!pApp)
+		return;
+	const XAP_StringSet * pSS = pApp->getStringSet();
+	if (!pSS)
+		return;
+
+	struct StockLabelMap {
+		const char * stockLabel;
+		XAP_String_Id id;
+	};
+	static const StockLabelMap kMap[] = {
+		{ "_Cancel", XAP_STRING_ID_DLG_Cancel },
+		{ "_OK",     XAP_STRING_ID_DLG_OK },
+		{ "_Close",  XAP_STRING_ID_DLG_Close },
+		{ "_Apply",  XAP_STRING_ID_DLG_Apply },
+		{ "_Open",   XAP_STRING_ID_DLG_Open },
+		{ "_Save",   XAP_STRING_ID_DLG_Save },
+		{ "_Delete", XAP_STRING_ID_DLG_Delete },
+		{ "_Yes",    XAP_STRING_ID_DLG_MB_Yes },
+		{ "_No",     XAP_STRING_ID_DLG_MB_No },
+		{ "_Help",   XAP_STRING_ID_DLG_HelpButton },
+	};
+	for (const auto & entry : kMap)
+	{
+		if (g_strcmp0(lbl, entry.stockLabel) == 0)
+		{
+			std::string localized;
+			if (pSS->getValueUTF8(entry.id, localized) && !localized.empty())
+			{
+				gtk_button_set_use_underline(GTK_BUTTON(button), TRUE);
+				gtk_button_set_label(GTK_BUTTON(button), convertMnemonics(localized).c_str());
+			}
+			return;
+		}
+	}
+}
+
 static void abi_gtk_wire_window_subtree(GtkWidget * win, GtkWidget * node)
 {
 	if (!node)
 		return;
+	if (GTK_IS_BUTTON(node))
+		abi_gtk_localize_stock_button(node);
 	const char * wname = gtk_widget_get_name(node);
 	if (wname)
 	{
