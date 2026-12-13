@@ -1401,7 +1401,8 @@ UT_go_file_get_date_changed (char const *uri)
 }
 
 /* ------------------------------------------------------------------------- */
-#if defined(TOOLKIT_GTK_ALL) && !GTK_CHECK_VERSION(4, 0, 0)
+#ifdef TOOLKIT_GTK_ALL
+#if !GTK_CHECK_VERSION(4, 0, 0)
 // We need this for systems where gtk_show_uri() is broken
 // Don't get me started.
 // Note that if gtk_show_uri() fails but returns true, then
@@ -1490,6 +1491,7 @@ fallback_open_uri(const gchar* url, GError** err)
 	g_free (browser);
 	g_free (clean_url);
 }
+#endif
 #endif
 
 #ifdef G_OS_WIN32
