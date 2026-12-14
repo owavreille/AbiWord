@@ -125,6 +125,47 @@ bool smoke_dialog(AP_UnixApp * app, AV_View * view, GtkWidget * mainWin,
 	return true;
 }
 
+struct SmokeContext {
+	AP_UnixApp * app;
+	const char * pluginDir;
+	bool ok;
+};
+
+void s_smoke_activate(GApplication * gapp, gpointer data)
+{
+	auto * ctx = static_cast<SmokeContext *>(data);
+	g_application_hold(gapp);
+
+	XAP_Frame * frame = ctx->app->newFrame();
+	if (!frame || frame->loadDocument(static_cast<const char *>(nullptr), IEFT_Unknown) != UT_OK)
+	{
+		std::fprintf(stderr, "FAIL: could not create main frame / empty document\n");
+		ctx->ok = false;
+		g_application_release(gapp);
+		g_application_quit(gapp);
+		return;
+	}
+
+	AV_View * view = frame->getCurrentView();
+	GtkWidget * mainWin = static_cast<XAP_UnixFrameImpl *>(frame->getFrameImpl())->getTopLevelWindow();
+	pump_events(150);
+
+	bool ok = true;
+	ok &= smoke_dialog(ctx->app, view, mainWin, "dlgOptions", true);
+	ok &= smoke_dialog(ctx->app, view, mainWin, "pageSetup", true);
+	ok &= smoke_dialog(ctx->app, view, mainWin, "dlgParagraph", true);
+	ok &= smoke_dialog(ctx->app, view, mainWin, "dlgBorders", false);
+	ok &= smoke_dialog(ctx->app, view, mainWin, "replace", false);
+	if (ctx->pluginDir && *ctx->pluginDir)
+		ok &= smoke_dialog(ctx->app, view, mainWin, "llmConfigureAction", true);
+
+	ctx->ok = ok;
+	ctx->app->forgetFrame(frame);
+	delete frame;
+	g_application_release(gapp);
+	g_application_quit(gapp);
+}
+
 } // namespace
 
 int main(int /*argc*/, char ** /*argv*/)
@@ -150,34 +191,18 @@ int main(int /*argc*/, char ** /*argv*/)
 		if (!XAP_ModuleManager::instance().loadModule(llmPath.c_str()))
 		{
 			std::fprintf(stderr, "FAIL: could not load %s\n", llmPath.c_str());
+			app->shutdown();
 			delete app;
 			return 1;
 		}
 	}
 
-	XAP_Frame * frame = app->newFrame();
-	if (!frame || frame->loadDocument(static_cast<const char *>(nullptr), IEFT_Unknown) != UT_OK)
-	{
-		std::fprintf(stderr, "FAIL: could not create main frame / empty document\n");
-		delete app;
-		return 1;
-	}
+	SmokeContext ctx = { app, pluginDir, false };
+	g_signal_connect(app->getGtkApp(), "activate", G_CALLBACK(s_smoke_activate), &ctx);
+	g_application_run(G_APPLICATION(app->getGtkApp()), 0, nullptr);
 
-	AV_View * view = frame->getCurrentView();
-	GtkWidget * mainWin = static_cast<XAP_UnixFrameImpl *>(frame->getFrameImpl())->getTopLevelWindow();
-	pump_events(150);
-
-	bool ok = true;
-	ok &= smoke_dialog(app, view, mainWin, "dlgOptions", true);
-	ok &= smoke_dialog(app, view, mainWin, "pageSetup", true);
-	ok &= smoke_dialog(app, view, mainWin, "dlgParagraph", true);
-	ok &= smoke_dialog(app, view, mainWin, "dlgBorders", false);
-	ok &= smoke_dialog(app, view, mainWin, "replace", false);
-	if (pluginDir && *pluginDir)
-		ok &= smoke_dialog(app, view, mainWin, "llmConfigureAction", true);
-
-	app->forgetFrame(frame);
-	delete frame;
+	XAP_ModuleManager::instance().unloadAllPlugins();
+	app->shutdown();
 	delete app;
-	return ok ? 0 : 1;
+	return ctx.ok ? 0 : 1;
 }
