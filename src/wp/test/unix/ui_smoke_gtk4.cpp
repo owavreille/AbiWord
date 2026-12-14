@@ -156,7 +156,7 @@ int main(int /*argc*/, char ** /*argv*/)
 	}
 
 	XAP_Frame * frame = app->newFrame();
-	if (!frame || frame->loadDocument(nullptr, IEFT_Unknown) != UT_OK)
+	if (!frame || frame->loadDocument(static_cast<const char *>(nullptr), IEFT_Unknown) != UT_OK)
 	{
 		std::fprintf(stderr, "FAIL: could not create main frame / empty document\n");
 		delete app;
