@@ -577,6 +577,7 @@ jobs:
         env:
           G_DEBUG: fatal-criticals
           GDK_BACKEND: x11
+          GSK_RENDERER: cairo
           NO_AT_BRIDGE: 1
           ABI_TEST_PLUGIN_DIR: ${{ github.workspace }}/build-gtk4/plugins
         run: |
