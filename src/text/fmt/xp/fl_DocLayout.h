@@ -23,6 +23,8 @@
 #include "config.h"
 #endif
 
+#include <atomic>
+#include <mutex>
 #include <stdio.h>
 #include "ut_types.h"
 #include "ut_vector.h"
@@ -428,8 +430,9 @@ private:
 	bool				m_bSpellCheckInternet;
 	bool                m_bAutoSpellCheck;
 	UT_uint32                       m_uDocBackgroundCheckReasons;
-	bool                         m_bStopSpellChecking; // Handshaking
-	bool                         m_bImSpellCheckingNow; // Variables
+	std::atomic<bool>            m_bStopSpellChecking; // Handshaking
+	std::atomic<bool>            m_bImSpellCheckingNow; // Variables
+	std::recursive_mutex         m_backgroundCheckMutex;
 	// smart quote latent instance
 	fl_BlockLayout*		m_pPendingBlockForSmartQuote;  // if nullptr, ignore m_uOffsetForSmartQuote
 	UT_uint32           m_uOffsetForSmartQuote;

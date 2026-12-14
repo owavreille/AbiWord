@@ -46,5 +46,5 @@ option('fuzz',
 
 option('gtk4',
   type: 'boolean',
-  value: false,
-  description: 'Activer le portage expérimental GTK 4 sur Linux (remplace GTK 3.24 et désactive libgoffice)')
+  value: true,
+  description: 'Utiliser GTK 4 par défaut sur Linux (mettre à false pour compiler avec GTK 3.24 + libgoffice)')

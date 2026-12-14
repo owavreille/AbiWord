@@ -1041,6 +1041,17 @@ if get_option('tests')
     },
     timeout: 180,
   )
+
+  if with_gtk4
+    abiword_ui_smoke_exe = executable(
+      'abiword-ui-smoke',
+      files('wp/test/unix/ui_smoke_gtk4.cpp'),
+      link_with: [libabiword],
+      include_directories: root_inc,
+      cpp_args: exe_cpp_args,
+      dependencies: core_deps,
+    )
+  endif
 endif
 
 if get_option('fuzz') and toolkit == 'gtk'

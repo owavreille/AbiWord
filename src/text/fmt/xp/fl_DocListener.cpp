@@ -652,20 +652,22 @@ bool fl_DocListener::populateStrux(pf_Frag_Strux* sdh,
 				UT_DEBUGMSG(("no memory for BlockLayout"));
 				return false;
 			}
-			// BUGBUG: this is *not* thread-safe, but should work for now
 #ifdef ENABLE_SPELL
 			if (m_bScreen)
 			{
-				UT_uint32 reason =  0;
-				if( m_pLayout->getAutoSpellCheck())
+				UT_uint32 reason = 0;
+				if (m_pLayout->getAutoSpellCheck())
 				{
-					reason = (UT_uint32) FL_DocLayout::bgcrSpelling;
+					reason = static_cast<UT_uint32>(FL_DocLayout::bgcrSpelling);
 				}
-				if( m_pLayout->getAutoGrammarCheck())
+				if (m_pLayout->getAutoGrammarCheck())
 				{
-					reason = reason | (UT_uint32) FL_DocLayout::bgcrGrammar;
+					reason |= static_cast<UT_uint32>(FL_DocLayout::bgcrGrammar);
 				}
-				m_pLayout->queueBlockForBackgroundCheck(reason, (fl_BlockLayout *)pCL,false);
+				if (reason != 0)
+				{
+					m_pLayout->queueBlockForBackgroundCheck(reason, static_cast<fl_BlockLayout *>(pCL), false);
+				}
 			}
 #endif
 		}
@@ -679,20 +681,22 @@ bool fl_DocListener::populateStrux(pf_Frag_Strux* sdh,
 				return false;
 			}
 
-			// BUGBUG: this is *not* thread-safe, but should work for now
 #ifdef ENABLE_SPELL
 			if (m_bScreen)
 			{
-				UT_uint32 reason =  0;
-				if( m_pLayout->getAutoSpellCheck())
+				UT_uint32 reason = 0;
+				if (m_pLayout->getAutoSpellCheck())
 				{
-					reason = (UT_uint32) FL_DocLayout::bgcrSpelling;
+					reason = static_cast<UT_uint32>(FL_DocLayout::bgcrSpelling);
 				}
-				if( m_pLayout->getAutoGrammarCheck())
+				if (m_pLayout->getAutoGrammarCheck())
 				{
-					reason = reason | (UT_uint32) FL_DocLayout::bgcrGrammar;
+					reason |= static_cast<UT_uint32>(FL_DocLayout::bgcrGrammar);
 				}
-				m_pLayout->queueBlockForBackgroundCheck(reason, (fl_BlockLayout *)pCL,false);
+				if (reason != 0)
+				{
+					m_pLayout->queueBlockForBackgroundCheck(reason, static_cast<fl_BlockLayout *>(pCL), false);
+				}
 			}
 #endif
 		}

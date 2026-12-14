@@ -26,6 +26,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include <thread>
 #include "ut_types.h"
 #include "ut_sleep.h"
 #include "fl_DocListener.h"
@@ -3449,6 +3450,7 @@ FL_DocLayout::queueBlockForBackgroundCheck(UT_uint32 iReason,
 										   fl_BlockLayout *pBlock,
 										   bool bHead)
 {
+	std::lock_guard<std::recursive_mutex> lock(m_backgroundCheckMutex);
 	// If there's no timer running, start one
 	if (!m_pBackgroundCheckTimer)
 	{
@@ -3632,6 +3634,7 @@ void FL_DocLayout::triggerPendingBlock(fl_BlockLayout * pBL)
 bool
 FL_DocLayout::dequeueBlockForBackgroundCheck(fl_BlockLayout *pBlock)
 {
+	std::lock_guard<std::recursive_mutex> lock(m_backgroundCheckMutex);
 	bool bRes = false;
 
 	// Remove block from queue if it's found there
@@ -3652,9 +3655,9 @@ FL_DocLayout::dequeueBlockForBackgroundCheck(fl_BlockLayout *pBlock)
 		{
 			m_pBackgroundCheckTimer->stop();
 			// Wait for checking to complete before returning.
-			while(m_bImSpellCheckingNow == true)
+			while(m_bImSpellCheckingNow.load())
 			{
-				// TODO shouldn't we have a little sleep here?
+				std::this_thread::yield();
 			}
 		}
 	}
@@ -3862,7 +3865,7 @@ void FL_DocLayout::removeSection(fl_DocSectionLayout * pSL)
 		}
 	}
 
-	if (pSL == m_pLastSection)
+	if (m_pLastSection && pSL == m_pLastSection)
 	{
 		m_pLastSection = m_pLastSection->getPrevDocSection();
 		if (!m_pLastSection)
