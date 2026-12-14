@@ -1882,11 +1882,13 @@ bool llm_reset_history(AV_View * view, EV_EditMethodCallData *)
 void remove_method(const char * name)
 {
 	EV_EditMethodContainer * methods = XAP_App::getApp()->getEditMethodContainer();
-	EV_EditMethod * method = ev_EditMethod_lookup(name);
-	if (!method)
-		return;
-	methods->removeEditMethod(method);
-	DELETEP(method);
+	// The same action can be registered twice (builtin copy and loaded .so).
+	// Drop every match while both copies are still mapped.
+	while (EV_EditMethod * method = ev_EditMethod_lookup(name))
+	{
+		methods->removeEditMethod(method);
+		DELETEP(method);
+	}
 }
 
 void add_to_menus()

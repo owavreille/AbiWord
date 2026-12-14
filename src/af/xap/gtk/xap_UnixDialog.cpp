@@ -22,15 +22,30 @@
 #include "xap_UnixDialog.h"
 #include "xap_UnixDialogHelper.h"
 
+#if GTK_CHECK_VERSION(4, 0, 0)
+static gboolean s_close_request(GtkWindow * window, gpointer)
+{
+  abiDestroyWidget(GTK_WIDGET(window));
+  return TRUE;
+}
+#else
 static void s_delete_clicked(GtkWidget * widget, gpointer, gpointer)
 {
   abiDestroyWidget(widget);
 }
+#endif
 
 void XAP_UnixDialog::connectBasicSignals()
 {
+#if GTK_CHECK_VERSION(4, 0, 0)
+  g_signal_connect(G_OBJECT(m_windowMain),
+                   "close-request",
+                   G_CALLBACK(s_close_request),
+                   static_cast<gpointer>(this));
+#else
   g_signal_connect(G_OBJECT(m_windowMain),
                    "delete_event",
                    G_CALLBACK(s_delete_clicked),
                    static_cast<gpointer>(this));
+#endif
 }

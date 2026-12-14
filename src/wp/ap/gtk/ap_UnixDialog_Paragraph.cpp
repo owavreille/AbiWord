@@ -475,8 +475,9 @@ GtkWidget * AP_UnixDialog_Paragraph::_constructWindowContents(GtkWidget *windowM
 	g_object_set(G_OBJECT(labelIndentation),
                                            "xalign", 0.0, "yalign", 0.5,
                                            "justify", GTK_JUSTIFY_LEFT,
-                                           "xpad", 0, "ypad", 3,
                                            nullptr);
+	gtk_widget_set_margin_top(labelIndentation, 3);
+	gtk_widget_set_margin_bottom(labelIndentation, 3);
 	gtk_widget_set_visible(labelIndentation, TRUE);
 	abi_gtk_box_append (GTK_BOX (hboxIndentation), labelIndentation, FALSE, FALSE);
 
@@ -562,8 +563,9 @@ GtkWidget * AP_UnixDialog_Paragraph::_constructWindowContents(GtkWidget *windowM
 	labelSpacing = gtk_label_new(unixstr.c_str());
 	g_object_set(G_OBJECT(labelSpacing),
                                        "xalign", 0.0, "yalign", 0.5,
-                                       "xpad", 0, "ypad", 3,
                                        nullptr);
+	gtk_widget_set_margin_top(labelSpacing, 3);
+	gtk_widget_set_margin_bottom(labelSpacing, 3);
 	abi_gtk_box_append (GTK_BOX (hboxSpacing), labelSpacing, FALSE, FALSE);
 	gtk_label_set_justify (GTK_LABEL (labelSpacing), GTK_JUSTIFY_LEFT);
 
@@ -671,9 +673,8 @@ GtkWidget * AP_UnixDialog_Paragraph::_constructWindowContents(GtkWidget *windowM
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Para_LabelPagination,s);
 	unixstr = UT_XML_cloneNoAmpersands(s);
 	labelPagination = gtk_label_new(unixstr.c_str());
-	g_object_set(G_OBJECT(labelPagination),
-                                          "xpad", 0, "ypad", 3,
-                                          nullptr);
+	gtk_widget_set_margin_top(labelPagination, 3);
+	gtk_widget_set_margin_bottom(labelPagination, 3);
 	gtk_widget_set_visible(labelPagination, TRUE);
 	abi_gtk_box_append (GTK_BOX (hboxPagination), labelPagination, FALSE, FALSE);
 
@@ -744,8 +745,9 @@ GtkWidget * AP_UnixDialog_Paragraph::_constructWindowContents(GtkWidget *windowM
 	g_object_set(G_OBJECT(labelPreview),
                                        "justify", GTK_JUSTIFY_LEFT,
                                        "xalign", 0.0, "yalign", 0.5,
-                                       "xpad", 0, "ypad", 8,
                                        nullptr);
+	gtk_widget_set_margin_top(labelPreview, 8);
+	gtk_widget_set_margin_bottom(labelPreview, 8);
 	gtk_widget_set_visible(labelPreview, TRUE);
 	abi_gtk_box_append (GTK_BOX (hboxPreview), labelPreview, FALSE, TRUE);
 
@@ -862,10 +864,17 @@ void AP_UnixDialog_Paragraph::_connectCallbackSignals(void)
 					   G_CALLBACK(s_check_toggled), (gpointer) this);
 
 	// the expose event off the preview
+#if GTK_CHECK_VERSION(4, 0, 0)
+	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(m_drawingareaPreview),
+		+[](GtkDrawingArea * area, cairo_t * cr, int, int, gpointer data) {
+			s_preview_draw(GTK_WIDGET(area), cr, static_cast<AP_UnixDialog_Paragraph *>(data));
+		}, this, nullptr);
+#else
 	g_signal_connect(G_OBJECT(m_drawingareaPreview),
 			 "draw",
 			 G_CALLBACK(s_preview_draw),
 			 (gpointer) this);
+#endif
 }
 
 void AP_UnixDialog_Paragraph::_populateWindowData(void)

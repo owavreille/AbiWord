@@ -1080,7 +1080,8 @@ void  AP_UnixDialog_Styles::_constructModifyDialogContents(GtkWidget * container
 	g_object_set(G_OBJECT(nameLabel),
                                     "xalign", 0.0, "yalign", 0.5,
                                     "justify", GTK_JUSTIFY_LEFT,
-                                    "xpad", 2, "ypad", 2, "hexpand", TRUE, nullptr);
+                                    "hexpand", TRUE, nullptr);
+	XAP_gtk_widget_set_margin(nameLabel, 2);
 	gtk_widget_set_visible(nameLabel, TRUE);
 	gtk_grid_attach(GTK_GRID (comboTable), nameLabel, 0, 0, 1, 1);
 
@@ -1089,7 +1090,8 @@ void  AP_UnixDialog_Styles::_constructModifyDialogContents(GtkWidget * container
 	g_object_set(G_OBJECT(styleTypeLabel),
                                         "xalign", 0.0, "yalign", 0.5,
                                         "justify", GTK_JUSTIFY_LEFT,
-                                        "xpad", 2, "ypad", 2, "hexpand", TRUE, nullptr);
+                                        "hexpand", TRUE, nullptr);
+	XAP_gtk_widget_set_margin(styleTypeLabel, 2);
 	gtk_widget_set_visible(styleTypeLabel, TRUE);
 	gtk_grid_attach (GTK_GRID (comboTable), styleTypeLabel, 1, 0, 1, 1);
 
@@ -1098,7 +1100,8 @@ void  AP_UnixDialog_Styles::_constructModifyDialogContents(GtkWidget * container
 	g_object_set(G_OBJECT(basedOnLabel),
                                        "xalign", 0.0, "yalign", 0.5,
                                        "justify", GTK_JUSTIFY_LEFT,
-                                       "xpad", 2, "ypad", 2, nullptr);
+                                       nullptr);
+	XAP_gtk_widget_set_margin(basedOnLabel, 2);
 	gtk_widget_set_visible(basedOnLabel, TRUE);
 	gtk_grid_attach (GTK_GRID (comboTable), basedOnLabel, 0, 2, 1, 1);
 
@@ -1106,7 +1109,8 @@ void  AP_UnixDialog_Styles::_constructModifyDialogContents(GtkWidget * container
 	followingLabel = gtk_label_new(s.c_str());
 	g_object_set(G_OBJECT(followingLabel),
                                          "xalign", 0.0, "yalign", 0.5,
-                                         "xpad", 2, "ypad", 2, nullptr);
+                                         nullptr);
+	XAP_gtk_widget_set_margin(followingLabel, 2);
 	gtk_widget_set_visible(followingLabel, TRUE);
 	gtk_grid_attach (GTK_GRID (comboTable), followingLabel, 1, 2, 1, 1);
 
@@ -1201,10 +1205,11 @@ void  AP_UnixDialog_Styles::_constructModifyDialogContents(GtkWidget * container
 
 	DescriptionText = gtk_label_new(nullptr);
 	g_object_set(G_OBJECT(DescriptionText),
-					  "xpad", 0, "ypad", 6,
 					  "wrap", TRUE,
 					  "max-width-chars", 64,
 					  nullptr);
+	gtk_widget_set_margin_top(DescriptionText, 6);
+	gtk_widget_set_margin_bottom(DescriptionText, 6);
 	gtk_widget_set_visible(DescriptionText, TRUE);
 	abi_gtk_frame_set_child (descriptionFrame, DescriptionText);
 	gtk_widget_set_size_request(DescriptionText, 438, -1);

@@ -200,8 +200,11 @@ GtkWidget * AP_UnixDialog_EpubExportOptions::_constructWindow ()
 	g_object_set(G_OBJECT(labelActivate),
 						    "justify", GTK_JUSTIFY_LEFT,
 						    "xalign", 0.0, "yalign", 0.0,
-						    "xpad", 10, "ypad", 5,
 						    NULL);
+	gtk_widget_set_margin_start(labelActivate, 10);
+	gtk_widget_set_margin_end(labelActivate, 10);
+	gtk_widget_set_margin_top(labelActivate, 5);
+	gtk_widget_set_margin_bottom(labelActivate, 5);
 	if (labelActivate)
 	{
 		gtk_widget_set_visible(labelActivate, TRUE);

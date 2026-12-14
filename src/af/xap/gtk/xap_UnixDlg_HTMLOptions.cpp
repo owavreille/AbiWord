@@ -297,9 +297,12 @@ GtkWidget * XAP_UnixDialog_HTMLOptions::_constructWindow ()
 	GtkWidget * labelActivate = gtk_label_new(label);
 	g_object_set(G_OBJECT(labelActivate),
 											   "xalign", 0.0,  "yalign", 0.0,
-											   "xpad", 10, "ypad", 5,
 											   "justify", GTK_JUSTIFY_LEFT,
 											   nullptr);
+	gtk_widget_set_margin_start(labelActivate, 10);
+	gtk_widget_set_margin_end(labelActivate, 10);
+	gtk_widget_set_margin_top(labelActivate, 5);
+	gtk_widget_set_margin_bottom(labelActivate, 5);
 	if (labelActivate)
 	{
 		gtk_widget_set_visible(labelActivate, TRUE);
