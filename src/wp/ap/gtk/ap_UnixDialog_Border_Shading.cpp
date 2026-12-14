@@ -317,10 +317,10 @@ void AP_UnixDialog_Border_Shading::setSensitivity(bool /* bSens */)
 {
 //	UT_DEBUGMSG(("========================= Set the sensitivity \n"));
 
-	gtk_toggle_button_set_active((GtkToggleButton*)m_wLineLeft, getLeftToggled() ? TRUE: FALSE);
-	gtk_toggle_button_set_active((GtkToggleButton*)m_wLineRight, getRightToggled() ? TRUE: FALSE);
-	gtk_toggle_button_set_active((GtkToggleButton*)m_wLineTop, getTopToggled() ? TRUE: FALSE);
-	gtk_toggle_button_set_active((GtkToggleButton*)m_wLineBottom, getBottomToggled() ? TRUE: FALSE);
+	abi_gtk_toggle_set_active(m_wLineLeft, getLeftToggled() ? TRUE: FALSE);
+	abi_gtk_toggle_set_active(m_wLineRight, getRightToggled() ? TRUE: FALSE);
+	abi_gtk_toggle_set_active(m_wLineTop, getTopToggled() ? TRUE: FALSE);
+	abi_gtk_toggle_set_active(m_wLineBottom, getBottomToggled() ? TRUE: FALSE);
 
 	gboolean bEnable = abi_gtk_toggle_get_active(m_wShadingEnable); 
 	gtk_widget_set_sensitive(m_wShadingColorButton, bEnable);

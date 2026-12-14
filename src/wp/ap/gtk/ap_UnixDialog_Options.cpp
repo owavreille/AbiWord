@@ -537,7 +537,7 @@ GtkWidget* AP_UnixDialog_Options::_constructWindow ()
                                "changed",
                                G_CALLBACK ( s_control_changed ),
                                static_cast<gpointer> ( this ) );
-        else if ( GTK_IS_TOGGLE_BUTTON ( w ) )
+        else if ( abi_gtk_is_toggle ( w ) )
             g_signal_connect ( G_OBJECT ( w ),
                                "toggled",
                                G_CALLBACK ( s_control_changed ),
@@ -665,13 +665,11 @@ void AP_UnixDialog_Options::_controlEnable ( tControl id, bool value )
 
 #define DEFINE_GET_SET_BOOL(button) \
     bool     AP_UnixDialog_Options::_gather##button(void) {    \
-        UT_ASSERT(m_checkbutton##button && GTK_IS_BUTTON(m_checkbutton##button)); \
-        return gtk_toggle_button_get_active(        \
-                GTK_TOGGLE_BUTTON(m_checkbutton##button) ); }   \
+        UT_ASSERT(m_checkbutton##button && abi_gtk_is_toggle(m_checkbutton##button)); \
+        return abi_gtk_toggle_get_active(m_checkbutton##button); }   \
     void        AP_UnixDialog_Options::_set##button(bool b) { \
-        UT_ASSERT(m_checkbutton##button && GTK_IS_BUTTON(m_checkbutton##button)); \
-        gtk_toggle_button_set_active (          \
-                                                GTK_TOGGLE_BUTTON(m_checkbutton##button), b ); }
+        UT_ASSERT(m_checkbutton##button && abi_gtk_is_toggle(m_checkbutton##button)); \
+        abi_gtk_toggle_set_active(m_checkbutton##button, b); }
 
 #define DEFINE_GET_SET_BOOL_D(button) \
     bool     AP_UnixDialog_Options::_gather##button(void) {    \
@@ -891,7 +889,7 @@ void AP_UnixDialog_Options::_setNotebookPageNum ( int pn )
     gboolean is_toggled;
     UT_ASSERT ( dlg );
 
-    is_toggled = gtk_toggle_button_get_active ( togglebutton );
+    is_toggled = abi_gtk_toggle_get_active ( GTK_WIDGET(togglebutton) );
     gtk_widget_set_sensitive ( dlg->m_tableAutoSaveFile, is_toggled );
 }
 
