@@ -72,9 +72,8 @@ struct ModalCloser {
 gboolean s_close_modal_cb(gpointer data)
 {
 	auto * ctx = static_cast<ModalCloser *>(data);
-	ctx->timerId = 0;
-	ctx->closed += close_secondary_windows(ctx->mainWin, GTK_RESPONSE_CANCEL);
-	return G_SOURCE_REMOVE;
+	ctx->closed += close_secondary_windows(ctx->mainWin, GTK_RESPONSE_DELETE_EVENT);
+	return G_SOURCE_CONTINUE;
 }
 
 bool smoke_dialog(AP_UnixApp * app, AV_View * view, GtkWidget * mainWin,
@@ -93,6 +92,9 @@ bool smoke_dialog(AP_UnixApp * app, AV_View * view, GtkWidget * mainWin,
 		return false;
 	}
 
+	std::printf("OPEN: %s\n", methodName);
+	std::fflush(stdout);
+
 	EV_EditMethodCallData callData;
 	if (isModal)
 	{
@@ -100,7 +102,10 @@ bool smoke_dialog(AP_UnixApp * app, AV_View * view, GtkWidget * mainWin,
 		closer.timerId = g_timeout_add(150, s_close_modal_cb, &closer);
 		em->Fn(view, &callData);
 		if (closer.timerId != 0)
+		{
 			g_source_remove(closer.timerId);
+			closer.timerId = 0;
+		}
 		pump_events(40);
 		if (closer.closed == 0)
 		{
