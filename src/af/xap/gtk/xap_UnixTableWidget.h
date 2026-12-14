@@ -53,7 +53,9 @@ struct AbiTable
 	GtkLabel* window_label;
 	GSList* handlers;
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	GtkStyleContext* style_context;
+#endif
 
 	gint pos_x;
 	gint pos_y;

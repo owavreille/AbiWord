@@ -66,6 +66,7 @@ tostr( GtkEntry* e )
     return ret;
 }
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
 std::string
 getSelectedText( GtkTreeView* tv, int colnum )
 {
@@ -199,6 +200,7 @@ std::string tostr( GtkComboBox* combo )
     }
     return "";
 }
+#endif
 
 void setEntry( GtkWidget* w, const std::string& v )
 {
@@ -228,6 +230,7 @@ void setEntry( GtkEntry* w, double v )
 
 
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
 static
 void collect_cb_fe( GtkTreeModel * /*model*/, GtkTreePath * /*path*/, GtkTreeIter * iter, gpointer udata)
 {
@@ -290,6 +293,7 @@ void scrollToIter( GtkTreeView* tv, GtkTreeIter* iter, int colnum, gboolean star
     gtk_tree_view_set_cursor( tv, path, focus_column, start_editing );
     gtk_tree_path_free( path );
 }
+#endif
 
 
 /********************************************************************************/

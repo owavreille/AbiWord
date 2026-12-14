@@ -68,6 +68,7 @@ gboolean abi_gtk_combo_text_set_active_text(GtkWidget * combo, const char * text
 GtkWidget * abi_gtk_combo_text_get_entry(GtkWidget * combo);
 void abi_gtk_combo_text_register(void);
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
 inline void XAP_makeGtkComboBoxText(GtkComboBox * combo, GType secondaryType)
 { XAP_makeGtkComboBoxText(GTK_WIDGET(combo), secondaryType); }
 inline void XAP_makeGtkComboBoxText2(GtkComboBox * combo, GType secondaryType, GType tertiaryType)
@@ -90,3 +91,4 @@ inline std::string XAP_comboBoxGetActiveText(GtkComboBox * combo)
 { return XAP_comboBoxGetActiveText(GTK_WIDGET(combo)); }
 inline bool XAP_comboBoxSetActiveFromIntCol(GtkComboBox * combo, int col, int value)
 { return XAP_comboBoxSetActiveFromIntCol(GTK_WIDGET(combo), col, value); }
+#endif

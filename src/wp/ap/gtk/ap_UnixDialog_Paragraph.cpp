@@ -234,7 +234,7 @@ void AP_UnixDialog_Paragraph::event_MenuChanged(GtkWidget * widget)
 
 void AP_UnixDialog_Paragraph::event_ComboBoxChanged(GtkWidget * widget)
 {
-	UT_ASSERT(widget && GTK_IS_COMBO_BOX(widget));
+	UT_ASSERT(widget);
 
 	tControl id = (tControl) GPOINTER_TO_INT(g_object_get_data(G_OBJECT(widget),
 								   WIDGET_ID_TAG));
@@ -942,7 +942,7 @@ void AP_UnixDialog_Paragraph::_syncControls(tControl changed, bool bAll /* = fal
 		// typing in the control can change the associated combo
 		if (_getMenuItemValue(id_MENU_SPECIAL_INDENT) == indent_FIRSTLINE)
 		{
-			XAP_comboBoxSetActiveFromIntCol(GTK_COMBO_BOX(m_listSpecial),1,
+			XAP_comboBoxSetActiveFromIntCol(m_listSpecial,1,
 										(gint) _getMenuItemValue(id_MENU_SPECIAL_INDENT));
 		}
 	}
@@ -971,7 +971,7 @@ void AP_UnixDialog_Paragraph::_syncControls(tControl changed, bool bAll /* = fal
 		// typing in the control can change the associated combo
 		if (_getMenuItemValue(id_MENU_SPECIAL_SPACING) == spacing_MULTIPLE)
 		{
-			XAP_comboBoxSetActiveFromIntCol(GTK_COMBO_BOX(m_listLineSpacing),1,
+			XAP_comboBoxSetActiveFromIntCol(m_listLineSpacing,1,
 										(gint) _getMenuItemValue(id_MENU_SPECIAL_SPACING));
 		}
 	}

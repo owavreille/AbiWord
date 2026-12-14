@@ -135,7 +135,7 @@ static void s_style_statusbar_frame(GtkWidget * frame)
 			css_installed = true;
 			GtkCssProvider * provider = gtk_css_provider_new();
 			const char * css = "frame.abi-statusbar { border-radius: 0; }\n";
-			gtk_css_provider_load_from_data(provider, css, -1);
+			gtk_css_provider_load_from_string(provider, css);
 			gtk_style_context_add_provider_for_display(
 				display,
 				GTK_STYLE_PROVIDER(provider),

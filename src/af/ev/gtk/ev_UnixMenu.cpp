@@ -416,7 +416,7 @@ static void s_ensure_menu_css()
 		"dropdown > popover.menu.background > contents { padding: 8px; }\n"
 		"dropdown popover listview > row { padding: 4px 10px; }\n"
 		"popover.background:not(.menu):not(.abi-handle) > contents { padding: 12px; }\n";
-	gtk_css_provider_load_from_data(provider, css, -1);
+	gtk_css_provider_load_from_string(provider, css);
 	gtk_style_context_add_provider_for_display(
 		display,
 		GTK_STYLE_PROVIDER(provider),

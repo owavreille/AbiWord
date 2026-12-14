@@ -54,8 +54,10 @@ public:
 protected:
 	GdkPixbuf *            pixbufForByteBuf (UT_ByteBuf * pBB);
 
+#if !GTK_CHECK_VERSION(4, 10, 0)
 	bool					_run_main_loop(XAP_Frame * pFrame,
 										  GtkWidget * filetypes_pulldown);
+#endif
 	void 					_notifyError_OKOnly(XAP_Frame * pFrame,
 												XAP_String_Id sid);
 	void 					_notifyError_OKOnly(XAP_Frame * pFrame,
@@ -64,7 +66,9 @@ protected:
 	bool 				_askOverwrite_YesNo(XAP_Frame * pFrame,
 												const char * fileName);
 
+#if !GTK_CHECK_VERSION(4, 10, 0)
 	GtkFileChooser * m_FC;
+#endif
 	GtkWidget * m_preview;
 private:
 	bool				m_bSave;

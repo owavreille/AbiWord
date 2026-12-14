@@ -1271,6 +1271,7 @@ GtkWidget * abiDialogNew(const char * role, gboolean resizable)
   return dlg ;
 }
 
+#if !GTK_CHECK_VERSION(4, 10, 0)
 GtkWidget * abiMessageDialogNew(GtkWindow * parent, GtkDialogFlags flags,
 	GtkMessageType type, GtkButtonsType buttons, const char * text)
 {
@@ -1288,6 +1289,7 @@ GtkWidget * abiMessageDialogNew(GtkWindow * parent, GtkDialogFlags flags,
   return gtk_message_dialog_new(parent, flags, type, buttons, "%s", text ? text : "");
 #endif
 }
+#endif
 
 /*!
  * Create a new GtkDialog with this title

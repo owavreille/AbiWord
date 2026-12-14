@@ -205,7 +205,7 @@ on_drawing_area_event (GtkWidget *area, cairo_t *cr, gpointer user_data)
 {
 	AbiTable* table = static_cast<AbiTable*>(user_data);
 
-	if (!table || !table->style_context) {
+	if (!table) {
 		return TRUE;
 	}
 
@@ -215,6 +215,30 @@ on_drawing_area_event (GtkWidget *area, cairo_t *cr, gpointer user_data)
 	guint selected_cols = table->selected_cols;
 	guint x;
 	guint y;
+
+#if GTK_CHECK_VERSION(4, 0, 0)
+	(void)area;
+	for (i = 0; i < table->total_rows; ++i) {
+		for (j = 0; j < table->total_cols; ++j) {
+			cells_to_pixels(j, i, &x, &y);
+			if (i < selected_rows && j < selected_cols) {
+				cairo_set_source_rgb(cr, 0.21, 0.52, 0.89);
+			} else {
+				cairo_set_source_rgb(cr, 1.0, 1.0, 1.0);
+			}
+			cairo_rectangle(cr, x + 1, y + 1, cell_width - 1, cell_height - 1);
+			cairo_fill(cr);
+
+			cairo_set_source_rgb(cr, 0.55, 0.55, 0.55);
+			cairo_set_line_width(cr, 1.0);
+			cairo_rectangle(cr, x + 0.5, y + 0.5, cell_width - 1, cell_height - 1);
+			cairo_stroke(cr);
+		}
+	}
+#else
+	if (!table->style_context) {
+		return TRUE;
+	}
 
 	GtkStyleContext* ctxt = gtk_widget_get_style_context(GTK_WIDGET(area));
 	gtk_style_context_save(ctxt);
@@ -235,6 +259,7 @@ on_drawing_area_event (GtkWidget *area, cairo_t *cr, gpointer user_data)
 		}
 	}
 	gtk_style_context_restore(ctxt);
+#endif
 
 	return TRUE;
 }
@@ -592,7 +617,9 @@ abi_table_dispose (GObject *instance)
 		self->szCancel = nullptr;
 	}
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	g_clear_object(&self->style_context);
+#endif
 
 	G_OBJECT_CLASS (abi_table_parent_class)->dispose (instance);
 }
@@ -620,8 +647,10 @@ abi_table_init (AbiTable* table, gpointer)
 {
 	char* text = g_strdup_printf("%d x %d ", init_rows, init_cols);
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
 	g_type_ensure(GTK_TYPE_TREE_VIEW);
 	table->style_context = XAP_GtkStyle_get_style(nullptr, "GtkTreeView.view"); // "textview.view"
+#endif
 
 	table->button_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 

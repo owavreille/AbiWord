@@ -241,8 +241,10 @@ if toolkit == 'gtk'
   ]
   if with_gtk4
     common_c_args += [
-      '-DGDK_VERSION_MIN_REQUIRED=GDK_VERSION_4_8',
+      '-DGDK_VERSION_MIN_REQUIRED=GDK_VERSION_4_12',
       '-DGDK_VERSION_MAX_ALLOWED=GDK_VERSION_4_12',
+      '-DGDK_DISABLE_DEPRECATED',
+      '-DGTK_DISABLE_DEPRECATED',
     ]
   else
     common_c_args += [

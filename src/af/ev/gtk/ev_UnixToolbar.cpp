@@ -818,7 +818,7 @@ static void s_ensure_swatch_css(void)
 		"  padding: 0;\n"
 		"  margin: 0;\n"
 		"}\n";
-	gtk_css_provider_load_from_data(provider, css, -1);
+	gtk_css_provider_load_from_string(provider, css);
 	gtk_style_context_add_provider_for_display(
 		display,
 		GTK_STYLE_PROVIDER(provider),

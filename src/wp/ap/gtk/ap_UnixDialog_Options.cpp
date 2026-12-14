@@ -529,9 +529,10 @@ GtkWidget* AP_UnixDialog_Options::_constructWindow ()
             abi_gtk_dropdown_connect_changed ( w,
                                                G_CALLBACK ( s_control_changed ),
                                                static_cast<gpointer> ( this ) );
-        else
-#endif
+        else if ( GTK_IS_ENTRY ( w ) )
+#else
         if ( GTK_IS_COMBO_BOX ( w ) || GTK_IS_ENTRY ( w ) )
+#endif
             g_signal_connect ( G_OBJECT ( w ),
                                "changed",
                                G_CALLBACK ( s_control_changed ),
@@ -776,20 +777,20 @@ void AP_UnixDialog_Options::_setAutoSaveFilePeriod ( const UT_String &stPeriod )
 
 UT_Dimension AP_UnixDialog_Options::_gatherViewRulerUnits ( void )
 {
-    UT_ASSERT ( m_menuUnits && GTK_IS_COMBO_BOX ( m_menuUnits ) );
+    UT_ASSERT ( m_menuUnits );
 	return ( UT_Dimension ) XAP_comboBoxGetActiveInt(m_menuUnits);
 }
 
 gint AP_UnixDialog_Options::_gatherOuterQuoteStyle ( void )
 {
-    UT_ASSERT ( m_omOuterQuoteStyle && GTK_IS_COMBO_BOX( m_omOuterQuoteStyle ) );
+    UT_ASSERT ( m_omOuterQuoteStyle );
 	return XAP_comboBoxGetActiveInt(m_omOuterQuoteStyle);
 }
 
 
 gint AP_UnixDialog_Options::_gatherInnerQuoteStyle ( void )
 {
-    UT_ASSERT ( m_omInnerQuoteStyle && GTK_IS_COMBO_BOX ( m_omInnerQuoteStyle ) );
+    UT_ASSERT ( m_omInnerQuoteStyle );
 	return XAP_comboBoxGetActiveInt(m_omInnerQuoteStyle);
 }
 

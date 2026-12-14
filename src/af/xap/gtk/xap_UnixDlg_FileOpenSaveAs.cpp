@@ -88,7 +88,11 @@ XAP_Dialog * XAP_UnixDialog_FileOpenSaveAs::static_constructor(XAP_DialogFactory
 
 XAP_UnixDialog_FileOpenSaveAs::XAP_UnixDialog_FileOpenSaveAs(XAP_DialogFactory * pDlgFactory,
 														   XAP_Dialog_Id id)
+#if GTK_CHECK_VERSION(4, 10, 0)
+  : XAP_Dialog_FileOpenSaveAs(pDlgFactory,id), m_preview(nullptr), m_bSave(true)
+#else
   : XAP_Dialog_FileOpenSaveAs(pDlgFactory,id), m_FC(nullptr), m_preview(nullptr), m_bSave(true)
+#endif
 {
 }
 
@@ -98,6 +102,7 @@ XAP_UnixDialog_FileOpenSaveAs::~XAP_UnixDialog_FileOpenSaveAs(void)
 
 /*****************************************************************/
 
+#if !GTK_CHECK_VERSION(4, 10, 0)
 static void s_dialog_response(GtkWidget * /* widget */,
 						gint answer,
 						XAP_Dialog_FileOpenSaveAs::tAnswer * ptr)
@@ -548,6 +553,8 @@ void XAP_UnixDialog_FileOpenSaveAs::fileTypeChanged(GtkWidget * w)
 	gtk_file_chooser_set_current_name(m_FC, UT_basename(sFileName.c_str()));
 }
 
+#endif /* !GTK_CHECK_VERSION(4, 10, 0) */
+
 void XAP_UnixDialog_FileOpenSaveAs::onDeleteCancel() 
 {
 #if !GTK_CHECK_VERSION(4, 0, 0)
@@ -555,7 +562,9 @@ void XAP_UnixDialog_FileOpenSaveAs::onDeleteCancel()
 		gtk_grab_remove (GTK_WIDGET (m_FC));
 	}
 #endif
+#if !GTK_CHECK_VERSION(4, 10, 0)
 	m_FC = nullptr;
+#endif
 	m_answer = a_CANCEL;
 }
 
@@ -1324,7 +1333,7 @@ void XAP_UnixDialog_FileOpenSaveAs::runModal(XAP_Frame * pFrame)
 	}
 	g_object_unref(fd);
 	return;
-#endif
+#else
 
 	std::string cancel, validate;
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_Cancel, cancel);
@@ -1605,6 +1614,7 @@ void XAP_UnixDialog_FileOpenSaveAs::runModal(XAP_Frame * pFrame)
 	}
 
 	return;
+#endif
 }
 
 gint XAP_UnixDialog_FileOpenSaveAs::previewPicture (void)
@@ -1644,8 +1654,6 @@ gint XAP_UnixDialog_FileOpenSaveAs::previewPicture (void)
 	gchar * file_name = nullptr;
 	if (!m_previewUri.empty())
 		file_name = g_strdup(m_previewUri.c_str());
-	else if (m_FC)
-		file_name = s_fc_get_uri(m_FC);
 #else
 	const gchar * file_name = s_fc_get_uri (m_FC);
 #endif
