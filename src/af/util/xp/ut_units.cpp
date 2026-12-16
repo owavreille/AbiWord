@@ -23,7 +23,6 @@
 #include <stdlib.h>
 #include <math.h>
 #include <ctype.h>
-#include "ut_locale.h"
 
 #include "ut_types.h"
 #include "ut_misc.h"
@@ -93,53 +92,56 @@ const char * UT_dimensionName(UT_Dimension dim)
 	}
 }
 
+static UT_Dimension s_parseUnit(const char * p, UT_Dimension fallback)
+{
+	if (p && *p)
+	{
+		while (*p && isspace(static_cast<unsigned char>(*p)))
+			p++;
+
+		if (g_ascii_strcasecmp(p, "in") == 0 || g_ascii_strcasecmp(p, "inch") == 0)
+			return DIM_IN;
+		else if (g_ascii_strcasecmp(p, "cm") == 0)
+			return DIM_CM;
+		else if (g_ascii_strcasecmp(p, "mm") == 0)
+			return DIM_MM;
+		else if (g_ascii_strcasecmp(p, "pi") == 0 || g_ascii_strcasecmp(p, "pc") == 0)
+			return DIM_PI;
+		else if (g_ascii_strcasecmp(p, "pt") == 0)
+			return DIM_PT;
+		else if (g_ascii_strcasecmp(p, "px") == 0)
+			return DIM_PX;
+		else if (g_ascii_strcasecmp(p, "%") == 0)
+			return DIM_PERCENT;
+
+		UT_DEBUGMSG(("ut_units - unknown unit presented '%s' \n", p));
+		UT_ASSERT_NOT_REACHED();
+	}
+
+	return fallback;
+}
+
+static double s_parseDimension(const char * sz, UT_Dimension & outDim, UT_Dimension fallback)
+{
+	if (!sz || !*sz)
+	{
+		outDim = fallback;
+		return 0.0;
+	}
+
+	char * p = nullptr;
+	char normalized[128];
+	const char * parse = s_usePeriodDecimal(sz, normalized, sizeof(normalized));
+	double val = g_ascii_strtod(parse, &p);
+	outDim = s_parseUnit(p, fallback);
+	return val;
+}
+
 UT_Dimension UT_determineDimension(const char * sz, UT_Dimension fallback)
 {
-  if (!sz || !*sz)
-    return fallback;
-
-  char * p = nullptr ;
-  char normalized[128];
-  const char * parse = s_usePeriodDecimal(sz, normalized, sizeof(normalized));
-
-  {
-	  UT_LocaleTransactor t(LC_NUMERIC, "C");
-	  strtod(parse, &p);
-  }
-
-  // p should now point to the unit
-  if (p && *p)
-    {
-      // trim off leading spaces
-      while (*p && isspace(static_cast<unsigned char>(*p)))
-	p++;
-
-      if (g_ascii_strcasecmp(p,"in") == 0 || g_ascii_strcasecmp(p, "inch") == 0)
-	return DIM_IN;
-      
-      else if (g_ascii_strcasecmp(p,"cm") == 0)
-	return DIM_CM;
-      
-      else if (g_ascii_strcasecmp(p,"mm") == 0)
-	return DIM_MM;
-      
-      else if (g_ascii_strcasecmp(p,"pi") == 0 || g_ascii_strcasecmp(p,"pc") == 0)
-	return DIM_PI;
-      
-      else if (g_ascii_strcasecmp(p,"pt") == 0)
-	return DIM_PT;
-      
-      else if (g_ascii_strcasecmp(p,"px") == 0)
-	return DIM_PX;
-      
-      else if (g_ascii_strcasecmp(p,"%") == 0)
-	return DIM_PERCENT;
-
-      UT_DEBUGMSG(("ut_units - unknown unit presented '%s' \n",p));
-      UT_ASSERT_NOT_REACHED();
-    }
-  
-  return fallback;
+	UT_Dimension dim = fallback;
+	s_parseDimension(sz, dim, fallback);
+	return dim;
 }
 
 double UT_convertInchesToDimension(double inches, UT_Dimension dim)
@@ -184,15 +186,11 @@ const char * UT_convertInchesToDimensionString(UT_Dimension dim, double valueInI
 const char * UT_formatDimensionString(UT_Dimension dim, double value, const char * szPrecision)
 {
 	// return pointer to static buffer -- use it quickly.
-	//
-	// We temporarily force the locale back to english so that
-	// we get a period as the decimal point.
-
-	// TODO what should the decimal precision of each different
-	// TODO unit of measurement be ??
+	// Uses g_ascii_formatd so the decimal mark is always '.' without mutating LC_NUMERIC.
 
 	static char buf[100];
-	char bufFormat[100];
+	const char * defPrec = "";
+	const char * suffix = "";
 
 	switch (dim)
 	{
@@ -200,48 +198,56 @@ const char * UT_formatDimensionString(UT_Dimension dim, double value, const char
 		// (1/16th (0.0625) is smallest unit the ui will
 		// let them enter (via the TopRuler), so let's
 		// set the precision so that we get nice roundoff.
-		// TODO we may need to improve this later.
-		snprintf(bufFormat, sizeof(bufFormat), "%%%sfin", ((szPrecision && *szPrecision) ? szPrecision : ".4"));
+		defPrec = ".4";
+		suffix = "in";
 		break;
 
 	case DIM_CM:
-		snprintf(bufFormat, sizeof(bufFormat), "%%%sfcm", ((szPrecision && *szPrecision) ? szPrecision : ".2"));
+		defPrec = ".2";
+		suffix = "cm";
 		break;
 
 	case DIM_MM:
-		snprintf(bufFormat, sizeof(bufFormat), "%%%sfmm", ((szPrecision && *szPrecision) ? szPrecision : ".1"));
+		defPrec = ".1";
+		suffix = "mm";
 		break;
 
 	case DIM_PI:
-		snprintf(bufFormat, sizeof(bufFormat), "%%%sfpi", ((szPrecision && *szPrecision) ? szPrecision : ".0"));
+		defPrec = ".0";
+		suffix = "pi";
 		break;
 
 	case DIM_PT:
-		snprintf(bufFormat, sizeof(bufFormat), "%%%sfpt", ((szPrecision && *szPrecision) ? szPrecision : ".0"));
+		defPrec = ".0";
+		suffix = "pt";
 		break;
 
 	case DIM_PX:
-		snprintf(bufFormat, sizeof(bufFormat), "%%%sfpx", ((szPrecision && *szPrecision) ? szPrecision : ".0"));
+		defPrec = ".0";
+		suffix = "px";
 		break;
 
- 	case DIM_none:
-		snprintf(bufFormat, sizeof(bufFormat), "%%%sf", ((szPrecision && *szPrecision) ? szPrecision : ""));
+	case DIM_none:
+		defPrec = "";
+		suffix = "";
 		break;
 
 	case DIM_PERCENT:
-		snprintf(bufFormat, sizeof(bufFormat), "%%%sf%%%%", ((szPrecision && *szPrecision) ? szPrecision : ""));
+		defPrec = "";
+		suffix = "%";
 		break;
 
 	default:
 		UT_ASSERT(UT_NOT_IMPLEMENTED);
-		snprintf(bufFormat, sizeof(bufFormat), "%%%sf", ((szPrecision && *szPrecision) ? szPrecision : ""));
 		break;
 	}
 
-	{
-		UT_LocaleTransactor t(LC_NUMERIC, "C");
-		snprintf(buf, sizeof(buf), bufFormat, value);
-	}
+	const char * prec = (szPrecision && *szPrecision) ? szPrecision : defPrec;
+	char numFmt[64];
+	snprintf(numFmt, sizeof(numFmt), "%%%.32sf", prec);
+	char numBuf[80];
+	g_ascii_formatd(numBuf, sizeof(numBuf), numFmt, value);
+	snprintf(buf, sizeof(buf), "%s%s", numBuf, suffix);
 
 	return buf;
 }
@@ -254,14 +260,12 @@ const char * UT_reformatDimensionString(UT_Dimension dim, const char *sz, const 
 		sz = "0.0in";
 		UT_DEBUGMSG(("UT_reformatDimensionString just made the assumption null = 0.0in\n"));
 	}
-	double d = UT_convertDimensionless(sz);
-
-	// if needed, switch unit systems and round off
-	UT_Dimension dimOld = UT_determineDimension(sz, dim);
+	UT_Dimension dimOld = dim;
+	double d = s_parseDimension(sz, dimOld, dim);
 
 	if (dimOld != dim)
 	{
-		double dInches = UT_convertToInches(sz);
+		double dInches = (d == 0.0) ? 0.0 : UT_convertDimToInches(d, dimOld);
 		d = UT_convertInchesToDimension(dInches, dim);
 	}
 
@@ -275,11 +279,10 @@ const char * UT_reformatDimensionString(UT_Dimension dim, const char *sz, const 
 */
 const char * UT_incrementDimString(const char * dimString, double inc)
 {
-  UT_Dimension dim = UT_determineDimension(dimString);
-  double val = UT_convertDimensionless(dimString);
-  val += inc;
-  const char * retv = UT_formatDimensionString(dim, val);
-  return retv;
+	UT_Dimension dim = DIM_IN;
+	double val = s_parseDimension(dimString, dim, DIM_IN);
+	val += inc;
+	return UT_formatDimensionString(dim, val);
 }
 
 
@@ -290,35 +293,28 @@ const char * UT_incrementDimString(const char * dimString, double inc)
 */
 const char * UT_multiplyDimString(const char * dimString, double mult)
 {
-  UT_Dimension dim = UT_determineDimension(dimString);
-  double val = UT_convertDimensionless(dimString);
-  val *= mult;
-  const char * retv = UT_formatDimensionString(dim, val);
-  return retv;
+	UT_Dimension dim = DIM_IN;
+	double val = s_parseDimension(dimString, dim, DIM_IN);
+	val *= mult;
+	return UT_formatDimensionString(dim, val);
 }
 
 
 double UT_convertToInches(const char* s)
 {
-	// NOTE: we explicitly use a period '.' as a decimal place
-	// NOTE: and assume that the locale is set to english.
-	// NOTE: all other places where we deal with these values
-	// NOTE: are wrapped with locale code.
-
-	double result = 0;
-
 	if (!s || !*s)
-		return 0;
+		return 0.;
 
-	double f = UT_convertDimensionless(s);
+	char * p = nullptr;
+	char normalized[128];
+	const char * parse = s_usePeriodDecimal(s, normalized, sizeof(normalized));
+	double f = g_ascii_strtod(parse, &p);
 
 	if (f == 0.)
-	    return 0.;
+		return 0.;
 
-	UT_Dimension dim = UT_determineDimension(s, (UT_Dimension)-1);
-	result = UT_convertDimToInches (f, dim);
-
-	return result;
+	UT_Dimension dim = s_parseUnit(p, static_cast<UT_Dimension>(-1));
+	return UT_convertDimToInches(f, dim);
 }
 
 double UT_convertDimToInches (double f, UT_Dimension dim)
@@ -346,8 +342,8 @@ double UT_convertToPoints(const char* s)
 		return 0.;
 
 	double result = 0.;
-	double f = UT_convertDimensionless(s);
-	UT_Dimension dim = UT_determineDimension(s, (UT_Dimension)-1);
+	UT_Dimension dim = static_cast<UT_Dimension>(-1);
+	double f = s_parseDimension(s, dim, static_cast<UT_Dimension>(-1));
 
 	switch(dim)
 	  {
@@ -387,44 +383,21 @@ double UT_convertDimensionless(const char * sz)
 {
 	UT_return_val_if_fail(sz, 0);
 
-	// convert given string into a number -- without using any dimension
-	// info that may be in the string.
-	//
-	// normally we would just use atof(), but that is locale-aware and
-	// we want our file format to be locale-independent and thus portable.
-	// this means that anything we do internally (eg top ruler gadgets),
-	// needs to be in this convention.
-	//
-	// we can let the GUI do locale-specific conversions for presentation
-	// in dialogs and etc.
-
-	double f;
+	// Locale-independent parsing via g_ascii_strtod (avoids setlocale churn).
 	char normalized[128];
 	const char * parse = s_usePeriodDecimal(sz, normalized, sizeof(normalized));
-	{
-		UT_LocaleTransactor t(LC_NUMERIC, "C");
-		f = atof(parse);
-	}
-
-	return f;
+	return g_ascii_strtod(parse, nullptr);
 }
 
 const char * UT_convertToDimensionlessString(double value, const char * szPrecision)
 {
 	// return pointer to static buffer -- use it quickly.
-	//
-	// We temporarily force the locale back to english so that
-	// we get a period as the decimal point.
-
 	static char buf[100];
 
-	char bufFormat[100];
-	snprintf(bufFormat, sizeof(bufFormat), "%%%sf", ((szPrecision && *szPrecision) ? szPrecision : ""));
-
-	{
-		UT_LocaleTransactor t(LC_NUMERIC, "C");
-		snprintf(buf, sizeof(buf), bufFormat, value);
-	}
+	char bufFormat[64];
+	snprintf(bufFormat, sizeof(bufFormat), "%%%.32sf",
+	         ((szPrecision && *szPrecision) ? szPrecision : ""));
+	g_ascii_formatd(buf, sizeof(buf), bufFormat, value);
 
 	return buf;
 }
@@ -440,17 +413,10 @@ bool UT_hasDimensionComponent(const char * sz)
 	char *p = nullptr;
 	char normalized[128];
 	const char * parse = s_usePeriodDecimal(sz, normalized, sizeof(normalized));
-
-	{
-		UT_LocaleTransactor t(LC_NUMERIC, "C");
-		strtod(parse, &p);
-	}
+	g_ascii_strtod(parse, &p);
 
 	// if we landed on non-nullptr, unit component
-	if(p && *p)
-		return true;
-	else
-		return false;
+	return (p && *p);
 }
 
 UT_sint32 UT_paperUnits(const char * sz)
@@ -542,18 +508,17 @@ const char * UT_formatDimensionedValue(double value,
 
 double UT_convertToDimension(const char* s, UT_Dimension dim)
 {
-	double d;
+	if (!s || !*s)
+		return 0.0;
+
+	UT_Dimension dimOld = dim;
+	double d = s_parseDimension(s, dimOld, dim);
 
 	// if needed, switch unit systems and round off
-
-	if (UT_determineDimension(s, dim) != dim)
+	if (dimOld != dim)
 	{
-		double dInches = UT_convertToInches(s);
+		double dInches = (d == 0.0) ? 0.0 : UT_convertDimToInches(d, dimOld);
 		d = UT_convertInchesToDimension(dInches, dim);
-	}
-	else
-	{
-		d = UT_convertDimensionless(s);
 	}
 
 	return d;
@@ -567,8 +532,6 @@ bool UT_isValidDimensionString(const char * sz, size_t max_length)
 	// This is not perfect, but good enough for most purposes. Feel g_free to improve the test.
 	if (!sz || !*sz)
 		return false;
-
-	UT_LocaleTransactor t(LC_NUMERIC, "C");
 
 	if (max_length > 0 && (strlen(sz) > max_length))
 		return false;
@@ -657,15 +620,11 @@ double UT_getDimensionResolution (UT_Dimension dim)
  */
 double  UT_convertFraction(const char * pszFrac)
 {
-    double res = 0.0;
-    UT_Dimension dim =  UT_determineDimension(pszFrac);
-    if(dim == DIM_PERCENT)
-    {
-      res = UT_convertDimensionless(pszFrac)/100.;
-    }
-    else
-    {
-        res = UT_convertDimensionless(pszFrac);
-    }
-    return res;
+	UT_Dimension dim = DIM_IN;
+	double res = s_parseDimension(pszFrac, dim, DIM_IN);
+	if (dim == DIM_PERCENT)
+	{
+		res /= 100.;
+	}
+	return res;
 }

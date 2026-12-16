@@ -116,4 +116,14 @@ TFTEST_MAIN("A comma is accepted as a decimal separator")
   TFPASS(UT_isValidDimensionString("1,5cm", 0));
   auto dim = UT_reformatDimensionString(DIM_CM, "1,5cm");
   TFPASSEQ(dim, "1.50cm");
+
+  TFPASS(UT_convertToInches("0") == 0.0);
+  TFPASS(UT_convertToInches("72pt") == 1.0);
+  TFPASS(UT_convertToPoints("1in") == 72.0);
+  TFPASSEQ(UT_convertToLogicalUnits("1in"), UT_LAYOUT_RESOLUTION);
+  TFPASS(UT_convertFraction("50%") == 0.5);
+  TFPASS(UT_convertFraction("1.25") == 1.25);
+  TFPASSEQ(UT_incrementDimString("10pt", 2.0), "12pt");
+  TFPASSEQ(UT_multiplyDimString("10pt", 1.5), "15pt");
+  TFPASSEQ(UT_convertToDimensionlessString(1.25, ".2"), "1.25");
 }

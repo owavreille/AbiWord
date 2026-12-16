@@ -45,13 +45,21 @@
 UT_LocaleTransactor::UT_LocaleTransactor (int category, const char * locale)
   : mCategory(category)
 {
-	mOldLocale = setlocale(category, nullptr);
+	const char * cur = setlocale(category, nullptr);
+	if (cur && locale && strcmp(cur, locale) == 0) {
+		return;
+	}
+	if (cur) {
+		mOldLocale = cur;
+	}
 	setlocale(category, locale);
 }
 
 UT_LocaleTransactor::~UT_LocaleTransactor ()
 {
-	setlocale(mCategory, mOldLocale.c_str());
+	if (!mOldLocale.empty()) {
+		setlocale(mCategory, mOldLocale.c_str());
+	}
 }
 
 /********************************************/
