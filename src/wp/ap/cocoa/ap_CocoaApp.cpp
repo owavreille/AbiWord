@@ -454,7 +454,8 @@ bool AP_CocoaApp::initialize(void)
 	bool bFound = getPrefsValueBool(XAP_PREF_KEY_AutoLoadPlugins, bLoadPlugins);
 	// Avant la boucle d'événements : --to s'exécute dans doWindowlessArgs,
 	// donc les greffons doivent déjà avoir enregistré leurs exporteurs.
-	if(bLoadPlugins || !bFound)
+	const bool bVersionOnly = (AP_Args::m_iVersion != 0) && (AP_Args::m_sPluginArgs == nullptr);
+	if((bLoadPlugins || !bFound) && !bVersionOnly)
 		loadAllPlugins();
 
     return true;
@@ -1213,7 +1214,9 @@ void AP_CocoaApp::errorMsgBadFile(XAP_Frame * pFrame, const char * file,
  */
 void AP_CocoaApp::loadAllPlugins()
 {
-	XAP_CocoaModule::loadAllPlugins();
+	const bool bSkipGuiOnly = (AP_Args::m_sPluginArgs == nullptr)
+		&& (AP_Args::m_sToFormat != nullptr || AP_Args::m_sPrintTo != nullptr || AP_Args::m_iToThumb != 0);
+	XAP_CocoaModule::loadAllPlugins(bSkipGuiOnly);
 }
 
 bool AP_CocoaApp::doWindowlessArgs(const AP_Args *Args, bool & bSuccess)

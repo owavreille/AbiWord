@@ -68,7 +68,7 @@ bool XAP_CocoaModule::load (const char *name)
     if (m_bLoaded || !name)
         return false;
 
-    if (!(m_module = g_module_open(name, G_MODULE_BIND_LAZY)))
+    if (!(m_module = g_module_open(name, static_cast<GModuleFlags>(G_MODULE_BIND_LAZY | G_MODULE_BIND_LOCAL))))
     {
         UT_WARNINGMSG(("Module \"%s\" cannot be loaded\n"
                        "    ERROR: %s\n", name, g_module_error() ? : "(null)"));
@@ -141,50 +141,6 @@ static bool s_dir_exists (const char *dirname)
     return true;
 }
 
-/*!
-  Creates a directory if the specified one does not yet exist.
-  /param  A character string representing the to-be-created directory.
-  /return True,  if the directory already existed, or was successfully created.
-          False, if the input path was already a file, not a directory, or if the directory was unable to be created.
-*/
-static bool s_createDirectoryIfNecessary(const char *szDir, bool publicdir = false)
-{
-    struct stat statbuf;
-
-    if (stat(szDir,&statbuf) == 0)      // if it exists
-    {
-        if (S_ISDIR(statbuf.st_mode))   // and is a directory
-            return true;
-
-        UT_DEBUGMSG(("Pathname [%s] is not a directory.\n",szDir));
-        return false;
-    }
-
-    bool success = true;
-    mode_t old_mask = umask(0);
-    if (mkdir(szDir, publicdir ? 0775 : 0700) != 0)
-    {
-        UT_DEBUGMSG(("Could not create Directory [%s].\n",szDir));
-        success = false;
-    }
-    umask (old_mask);
-    return success;
-}
-
-static void createSystemPluginsDirectory(void)
-{
-    if (!s_createDirectoryIfNecessary("/Library", true))
-        return;
-
-    if (!s_createDirectoryIfNecessary("/Library/Application Support", true))
-        return;
-
-    if (!s_createDirectoryIfNecessary("/Library/Application Support/AbiSuite", true))
-        return;
-
-    s_createDirectoryIfNecessary ("/Library/Application Support/AbiSuite/PlugIns", true);
-}
-
 /**
  * MacOSX applications look for plugins in Contents/PlugIns, and there's probably
  * no need to jump through scandir hoops identifying these. Third party plugins or
@@ -192,14 +148,14 @@ static void createSystemPluginsDirectory(void)
  * "/Library/Application Support" or in the user's home equivalent - I'm choosing
  * to make the plug-in directory "/Library/Application Support/AbiWord/PlugIns".
  */
-void XAP_CocoaModule::loadAllPlugins ()
+void XAP_CocoaModule::loadAllPlugins (bool bSkipGuiOnly)
 {
     int support_dir_count = 0;
 
     std::string support_dir[3];
 
     /* Load from:
-     *  a. "/Library/Application Support/AbiSuite/PlugIns"
+     *  a. "AbiWord.app/Contents/PlugIns"
      *  b. "/Library/Application Support/AbiSuite/PlugIns"
      *  c. "$HOME/Library/Application Support/AbiSuite/PlugIns"
      */
@@ -217,10 +173,6 @@ void XAP_CocoaModule::loadAllPlugins ()
         }
     }
 
-    /* create the system plugins directory - if we can...
-     */
-    createSystemPluginsDirectory();
-
     support_dir[support_dir_count] = "/Library/Application Support/AbiSuite/PlugIns";
 
     if (s_dir_exists(support_dir[support_dir_count].c_str()))
@@ -232,7 +184,7 @@ void XAP_CocoaModule::loadAllPlugins ()
         std::string plugin_dir(homedir);
         plugin_dir += "/PlugIns";
 
-        if (s_createDirectoryIfNecessary(plugin_dir.c_str()))
+        if (s_dir_exists(plugin_dir.c_str()))
             support_dir[support_dir_count++] = plugin_dir;
     }
 
@@ -253,8 +205,11 @@ void XAP_CocoaModule::loadAllPlugins ()
         std::string plugin_path;
         while (n--)
         {
-            plugin_path  = support_dir[i] + "/" + namelist[n]->d_name;
-            XAP_CocoaModule::loadPlugin(plugin_path);
+            if (!bSkipGuiOnly || !XAP_ModuleManager::isGuiOnlyPlugin(namelist[n]->d_name))
+            {
+                plugin_path  = support_dir[i] + "/" + namelist[n]->d_name;
+                XAP_CocoaModule::loadPlugin(plugin_path);
+            }
             free (namelist[n]);
         }
         free (namelist);

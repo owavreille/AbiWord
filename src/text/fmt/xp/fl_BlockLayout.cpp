@@ -190,6 +190,7 @@ fl_BlockLayout::fl_BlockLayout(pf_Frag_Strux* sdh,
 	  m_bNeedsRedraw(false),
 	  m_bIsHdrFtr(bIsHdrFtr),
 	  m_pFirstRun(nullptr),
+	  m_pCachedRun(nullptr),
 	  m_pSectionLayout(pSectionLayout),
 	  m_pAlignment(nullptr),
 	  m_bKeepTogether(false),
@@ -2081,6 +2082,7 @@ void fl_BlockLayout::purgeLayout(void)
 	UT_ASSERT(getFirstContainer() == nullptr);
 	UT_ASSERT(getLastContainer() == nullptr);
 
+	m_pCachedRun = nullptr;
 	while (m_pFirstRun)
 	{
 		fp_Run* pNext = m_pFirstRun->getNextRun();
@@ -4067,6 +4069,10 @@ void fl_BlockLayout::releaseLoadReformat(void)
 
 UT_sint32 fl_BlockLayout::findLineInBlock(fp_Line * pLine) const
 {
+	if (!pLine || pLine->getBlock() != this)
+	{
+		return -1;
+	}
 	auto pTmpLine = static_cast<const fp_Line *>(getFirstContainer());
 	UT_sint32 i = 0;
 	while(pTmpLine && pTmpLine != pLine)
@@ -11354,24 +11360,65 @@ fl_BlockLayout::debugFlashing(void)
 
 fp_Run* fl_BlockLayout::findRunAtOffset(UT_uint32 offset) const
 {
-	fp_Run * pRun = getFirstRun();
-	UT_return_val_if_fail(pRun, nullptr);
+	fp_Run * pFirst = getFirstRun();
+	UT_return_val_if_fail(pFirst, nullptr);
 
-	fp_Run * pRunResult = nullptr;
+	auto matchesOffset = [offset](const fp_Run * r) -> bool {
+		const UT_uint32 start = r->getBlockOffset();
+		return start <= offset && (start + r->getLength()) > offset;
+	};
 
-	while (pRun)
+	fp_Run * pRun = m_pCachedRun;
+	if (pRun)
 	{
-		if(    pRun->getBlockOffset() <= offset
-		   && (pRun->getBlockOffset() + pRun->getLength()) > offset )
+		if (matchesOffset(pRun))
 		{
-			pRunResult = pRun;
-			break;
+			return pRun;
 		}
-		
-		pRun = pRun->getNextRun();
+
+		const UT_uint32 cachedStart = pRun->getBlockOffset();
+		if (offset >= cachedStart)
+		{
+			for (fp_Run * cur = pRun->getNextRun(); cur; cur = cur->getNextRun())
+			{
+				if (matchesOffset(cur))
+				{
+					m_pCachedRun = cur;
+					return cur;
+				}
+				if (cur->getBlockOffset() > offset)
+				{
+					break;
+				}
+			}
+		}
+		else if ((cachedStart - offset) < offset)
+		{
+			for (fp_Run * cur = pRun->getPrevRun(); cur; cur = cur->getPrevRun())
+			{
+				if (matchesOffset(cur))
+				{
+					m_pCachedRun = cur;
+					return cur;
+				}
+				if ((cur->getBlockOffset() + cur->getLength()) <= offset)
+				{
+					break;
+				}
+			}
+		}
 	}
 
-	return pRunResult;
+	for (fp_Run * cur = pFirst; cur; cur = cur->getNextRun())
+	{
+		if (matchesOffset(cur))
+		{
+			m_pCachedRun = cur;
+			return cur;
+		}
+	}
+
+	return nullptr;
 }
 
 bool fl_BlockLayout::_canContainPoint() const

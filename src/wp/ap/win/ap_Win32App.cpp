@@ -343,10 +343,12 @@ bool AP_Win32App::initialize(void)
 
 	bool bLoadPlugins = true;
 	bool bFound = getPrefsValueBool(XAP_PREF_KEY_AutoLoadPlugins, bLoadPlugins);
+	const bool bVersionOnly = (AP_Args::m_iVersion != 0) && (AP_Args::m_sPluginArgs == nullptr);
 
-	if(bLoadPlugins || !bFound)
+	if((bLoadPlugins || !bFound) && !bVersionOnly)
 	{
 		WCHAR szPath[PATH_MAX];
+		WCHAR szPluginDir[PATH_MAX];
 		WCHAR szPlugin[PATH_MAX];
 		// lstrcatW writes past PATH_MAX when the install directory or the
 		// DLL name is long. Skip that file instead.
@@ -385,20 +387,29 @@ bool AP_Win32App::initialize(void)
 #undef ABI_L2
 #endif
 
+		szPluginDir[0] = 0;
+		const bool bHasPluginDir = szPath[0]
+			&& appendLimited(szPluginDir, PATH_MAX, szPath)
+			&& appendLimited(szPluginDir, PATH_MAX, dirTail);
+		const bool bSkipGuiOnly = (AP_Args::m_sPluginArgs == nullptr)
+			&& (AP_Args::m_sToFormat != nullptr || AP_Args::m_sPrintTo != nullptr || AP_Args::m_iToThumb != 0);
+
 		WIN32_FIND_DATAW cfile;
 		HANDLE findtag = INVALID_HANDLE_VALUE;
-		if (szPath[0] && appendLimited(szPath, PATH_MAX, searchTail))
+		if (bHasPluginDir && appendLimited(szPath, PATH_MAX, searchTail))
 			findtag = FindFirstFileW( szPath, &cfile );
 		if( findtag != INVALID_HANDLE_VALUE )
 		{
+			const size_t dirLen = wcslen(szPluginDir);
 			do
 			{
-				szPlugin[0] = 0;
-				if (_getExeDir(szPlugin, PATH_MAX) == 0
-					|| !appendLimited(szPlugin, PATH_MAX, dirTail)
-					|| !appendLimited(szPlugin, PATH_MAX, cfile.cFileName))
+				memcpy(szPlugin, szPluginDir, (dirLen + 1) * sizeof(WCHAR));
+				if (!appendLimited(szPlugin, PATH_MAX, cfile.cFileName))
 					continue;
-				XAP_ModuleManager::instance().loadModule( getUTF8String(szPlugin) );
+				const char * utf8Plugin = getUTF8String(szPlugin);
+				if (bSkipGuiOnly && XAP_ModuleManager::isGuiOnlyPlugin(utf8Plugin))
+					continue;
+				XAP_ModuleManager::instance().loadModule( utf8Plugin );
 			} while( FindNextFileW ( findtag, &cfile ) );
 			FindClose( findtag );
 		}

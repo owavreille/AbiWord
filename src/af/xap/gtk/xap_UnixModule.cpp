@@ -51,6 +51,8 @@ bool XAP_UnixModule::load (const char * name)
   
   if (m_module)
   {
+      FREEP(m_szname);
+      m_szname = g_strdup (name);
       m_bLoaded = true;
       return true;
   }

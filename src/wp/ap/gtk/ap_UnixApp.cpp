@@ -421,7 +421,8 @@ bool AP_UnixApp::initialize(bool has_display)
 
 	bool bLoadPlugins = true;
 	bool bFound = getPrefsValueBool(XAP_PREF_KEY_AutoLoadPlugins, bLoadPlugins);
-	if(bLoadPlugins || !bFound)
+	const bool bVersionOnly = (AP_Args::m_iVersion != 0) && (AP_Args::m_sPluginArgs == nullptr);
+	if((bLoadPlugins || !bFound) && !bVersionOnly)
 		loadAllPlugins();
 	//
 	// Now all the plugins are loaded we can initialize the clipboard
@@ -864,9 +865,16 @@ void AP_UnixApp::loadAllPlugins ()
 		continue;
 	}
 
+	const bool bSkipGuiOnly = (AP_Args::m_sPluginArgs == nullptr)
+		&& (AP_Args::m_sToFormat != nullptr || AP_Args::m_sPrintTo != nullptr || AP_Args::m_iToThumb != 0);
+
 	const char *name;
 	while (nullptr != (name = g_dir_read_name (dir))) {
 		if (is_so (name)) {
+			if (bSkipGuiOnly && XAP_ModuleManager::isGuiOnlyPlugin(name)) {
+				UT_DEBUGMSG(("Skipping GUI-only plugin in CLI mode: %s\n", name));
+				continue;
+			}
 			UT_String plugin (path + name);
 			UT_DEBUGMSG(("DOM: loading plugin %s\n", plugin.c_str()));
 

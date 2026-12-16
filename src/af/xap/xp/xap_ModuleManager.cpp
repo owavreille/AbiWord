@@ -90,6 +90,19 @@ XAP_ModuleManager & XAP_ModuleManager::instance ()
 	return me;
 }
 
+bool XAP_ModuleManager::isGuiOnlyPlugin (const char * szFilename)
+{
+	if (!szFilename || !*szFilename)
+		return false;
+	const char * base = UT_basename(szFilename);
+	if (!base || !*base)
+		return false;
+	return g_ascii_strcasecmp(base, "collab.so") == 0
+		|| g_ascii_strcasecmp(base, "collab.dll") == 0
+		|| g_ascii_strcasecmp(base, "llm.so") == 0
+		|| g_ascii_strcasecmp(base, "llm.dll") == 0;
+}
+
 /*!
  * Request that the ModuleManager load the module represented by szFilename.
  *
@@ -107,26 +120,11 @@ bool XAP_ModuleManager::loadModule (const char * szFilename)
 
 	UT_DEBUGMSG(("XAP_ModuleManager::loadModule: loading %s\n", szFilename));
 
-	// check to see if plugin is already loaded
-	
-	XAP_Module* pModuleLoop = nullptr;
-	const UT_GenericVector<class XAP_Module *> *pVec = enumModules();
-	
-	for (UT_sint32 i = 0; i < pVec->size(); i++)
+	// O(1) duplicate check by basename (avoids O(N^2) g_strdup/FREEP loop)
+	std::string baseName(UT_basename(szFilename));
+	if (m_loadedBasenames.find(baseName) != m_loadedBasenames.end())
 	{
-		pModuleLoop = (XAP_Module *)pVec->getNthItem (i);
-
-		char * moduleName = nullptr;
-		if(pModuleLoop && pModuleLoop->getModuleName(&moduleName))
-		{
-			if (!strcmp(UT_basename(szFilename), UT_basename(moduleName)))
-			{
-				// already loaded, don't attempt to load again and exit quietly
-				FREEP(moduleName);
-				return true;
-			}
-			FREEP(moduleName);
-		}
+		return true;
 	}
 
 
@@ -188,6 +186,8 @@ errorMsg?errorMsg:"Unknown")
 		delete pModule;
 		return false;
 	}
+
+	m_loadedBasenames.insert(std::move(baseName));
 
 	/* we (somehow :^) got here. count our blessings and return
 	 */
@@ -299,6 +299,12 @@ void XAP_ModuleManager::unloadModule (UT_sint32 ndx)
 	// so it had better damn well work in the opposite direction!
 
 	UT_nonnull_or_return(pModule,);
+	char * moduleName = nullptr;
+	if (pModule->getModuleName(&moduleName) && moduleName)
+	{
+		m_loadedBasenames.erase(UT_basename(moduleName));
+		FREEP(moduleName);
+	}
 	pModule->unregisterThySelf ();
 	pModule->setLoaded (false);
 
@@ -344,4 +350,5 @@ void XAP_ModuleManager::unloadAllPlugins ()
 			break;
 		}
 	}
+	m_loadedBasenames.clear();
 }

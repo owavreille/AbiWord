@@ -153,6 +153,10 @@ fp_Run::~fp_Run()
 {
   // no impl.
 	xxx_UT_DEBUGMSG(("~fp_Run %x deleted!!! \n",this));
+	if (m_pBL)
+	{
+		m_pBL->invalidateRunCache(this);
+	}
 
 // Zero these to trap mem errors.
 #if 1
@@ -161,6 +165,15 @@ fp_Run::~fp_Run()
 	m_pBL = nullptr;
 	m_pLine = nullptr;
 #endif
+}
+
+void fp_Run::_setBlock(fl_BlockLayout * pBL)
+{
+	if (m_pBL && m_pBL != pBL)
+	{
+		m_pBL->invalidateRunCache(this);
+	}
+	m_pBL = pBL;
 }
 
 UT_sint32 fp_Run::getHeight() const
@@ -653,6 +666,10 @@ void fp_Run::insertIntoRunListAfterThis(fp_Run& newRun)
 
 void fp_Run::unlinkFromRunList()
 {
+	if (m_pBL)
+	{
+		m_pBL->invalidateRunCache(this);
+	}
 	//first if this is the start of a hyperlink run,
 	//remove the references to it from the following runs
 	if(getType() == FPRUN_HYPERLINK)

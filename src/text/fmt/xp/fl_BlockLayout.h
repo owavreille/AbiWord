@@ -184,7 +184,12 @@ public:
 	virtual void     appendTextToBuf(UT_GrowBuf & buf) const override;
 	void             appendUTF8String(UT_UTF8String & sText) const;
 	virtual fp_Run* getFirstRun(void) const override { return m_pFirstRun; }
-	inline void setFirstRun(fp_Run* pRun) { m_pFirstRun = pRun; }
+	inline void setFirstRun(fp_Run* pRun) { m_pFirstRun = pRun; m_pCachedRun = nullptr; }
+	inline void invalidateRunCache(const fp_Run* pRun = nullptr) const
+	{
+		if (!pRun || m_pCachedRun == pRun)
+			m_pCachedRun = nullptr;
+	}
 	void        clearPrint(void) const;
 	inline bool isListItem(void) const { return m_bListItem; }
 	bool isFirstInList(void) const;
@@ -521,6 +526,7 @@ protected:
 	fb_LineBreaker 		    m_Breaker;
 
 	fp_Run* 				m_pFirstRun;
+	mutable fp_Run*			m_pCachedRun;
 	fl_SectionLayout*		m_pSectionLayout;
 
 	UT_GenericVector<fl_TabStop*>	m_vecTabs;

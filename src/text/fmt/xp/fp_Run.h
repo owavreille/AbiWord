@@ -385,7 +385,7 @@ protected:
 	UT_sint32 _getWidth() const  { return m_iWidth; }
 	UT_sint32 _getHeight() const { return m_iHeight; }
 
-	void				_setBlock(fl_BlockLayout * pBL) { m_pBL = pBL; }
+	void				_setBlock(fl_BlockLayout * pBL);
 	void				_setAscent(int iAscent) { m_iAscent = iAscent; }
 	void				_setDescent(int iDescent) {m_iDescent = iDescent;}
 	void				_setX(int iX) { m_iX = iX; }

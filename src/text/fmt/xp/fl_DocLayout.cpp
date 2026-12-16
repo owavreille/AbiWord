@@ -2565,20 +2565,27 @@ fl_BlockLayout* FL_DocLayout::findBlockAtPosition(PT_DocPosition pos, bool bLook
 	xxx_UT_DEBUGMSG(("Pos at entry %d \n",pos));
 	bRes = m_pDoc->getBounds(true, posEOD);
 	UT_ASSERT(bRes);
-	if(m_pDoc->isEndFootnoteAtPos(pos))
+	const bool hasNotes = m_bisLayoutFilling
+		|| (m_vecFootnotes.getItemCount() > 0)
+		|| (m_vecEndnotes.getItemCount() > 0)
+		|| (m_vecAnnotations.getItemCount() > 0);
+	if (hasNotes)
 	{
-		xxx_UT_DEBUGMSG(("End footnote found at %d \n",pos));
-		pos--;
-	}
-	if(m_pDoc->isFootnoteAtPos(pos))
-	{
-		xxx_UT_DEBUGMSG(("Start footnote found at %d \n",pos));
-		pos+=2;
-	}
-	if(m_pDoc->isFootnoteAtPos(pos-1))
-	{
-		xxx_UT_DEBUGMSG(("Start footnote found at %d \n",pos));
-		pos+=1;
+		if(m_pDoc->isEndFootnoteAtPos(pos))
+		{
+			xxx_UT_DEBUGMSG(("End footnote found at %d \n",pos));
+			pos--;
+		}
+		if(m_pDoc->isFootnoteAtPos(pos))
+		{
+			xxx_UT_DEBUGMSG(("Start footnote found at %d \n",pos));
+			pos+=2;
+		}
+		if(m_pDoc->isFootnoteAtPos(pos-1))
+		{
+			xxx_UT_DEBUGMSG(("Start footnote found at %d \n",pos));
+			pos+=1;
+		}
 	}
 
 	bRes = m_pDoc->getStruxOfTypeFromPosition(m_lid, pos, PTX_Block, &sfh);
@@ -2739,15 +2746,22 @@ fl_BlockLayout* FL_DocLayout::findBlockAtPositionReverse(PT_DocPosition pos) con
 
 	bRes = m_pDoc->getBounds(false, posBOD);
 	UT_ASSERT(bRes);
-	if(m_pDoc->isEndFootnoteAtPos(pos))
+	const bool hasNotes = m_bisLayoutFilling
+		|| (m_vecFootnotes.getItemCount() > 0)
+		|| (m_vecEndnotes.getItemCount() > 0)
+		|| (m_vecAnnotations.getItemCount() > 0);
+	if (hasNotes)
 	{
-		xxx_UT_DEBUGMSG(("End footnote found at %d \n",pos));
-		pos--;
-	}
-	if(m_pDoc->isFootnoteAtPos(pos))
-	{
-		xxx_UT_DEBUGMSG(("Start footnote found at %d \n",pos));
-		pos+=2;
+		if(m_pDoc->isEndFootnoteAtPos(pos))
+		{
+			xxx_UT_DEBUGMSG(("End footnote found at %d \n",pos));
+			pos--;
+		}
+		if(m_pDoc->isFootnoteAtPos(pos))
+		{
+			xxx_UT_DEBUGMSG(("Start footnote found at %d \n",pos));
+			pos+=2;
+		}
 	}
 	bRes = m_pDoc->getStruxOfTypeFromPosition(m_lid, pos, PTX_Block, &sfh);
 	// If block wasn't found at position, try finding it to the right,

@@ -24,6 +24,9 @@
 
 // Singleton class that will load/unload modules for us
 
+#include <string>
+#include <unordered_set>
+
 #include "ut_types.h"
 #include "ut_vector.h"
 
@@ -41,6 +44,7 @@ public:
 	~XAP_ModuleManager (); // grrr
 
 	static XAP_ModuleManager & instance ();
+	static bool  isGuiOnlyPlugin (const char * szFilename);
 
 	bool         loadModule (const char * szFilename);
 
@@ -61,4 +65,5 @@ private:
 	void operator=(const XAP_ModuleManager &) = delete;
 
 	UT_GenericVector<XAP_Module*> * m_modules;
+	std::unordered_set<std::string> m_loadedBasenames;
 };
