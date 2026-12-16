@@ -146,6 +146,10 @@ fp_Run::fp_Run(fl_BlockLayout* pBL,
 {
 	xxx_UT_DEBUGMSG(("fp_Run %x created!!! \n",this));
 	pBL->setPrevListLabel(false);
+	if (iType == FPRUN_FIELD || iType == FPRUN_HYPERLINK)
+	{
+		pBL->setHasFieldRun(true);
+	}
 	m_FillType.setDocLayout(m_pBL->getDocLayout());
 }
 
@@ -174,6 +178,10 @@ void fp_Run::_setBlock(fl_BlockLayout * pBL)
 		m_pBL->invalidateRunCache(this);
 	}
 	m_pBL = pBL;
+	if (m_pBL && (m_iType == FPRUN_FIELD || m_iType == FPRUN_HYPERLINK))
+	{
+		m_pBL->setHasFieldRun(true);
+	}
 }
 
 UT_sint32 fp_Run::getHeight() const

@@ -24,6 +24,7 @@
 #pragma once
 
 #include "ut_color.h"
+#include "ut_misc.h"
 #include "ut_timer.h"
 #include "ut_assert.h"
 #include "ut_string_class.h"
@@ -92,6 +93,7 @@ private:
 
 	void							_erase();
 	void							_blink(bool bExplicit);
+	void							_queueCaretRedraw();
 
 	UT_sint32						m_xPoint;
 	UT_sint32						m_yPoint;
@@ -135,6 +137,8 @@ private:
 	bool                                                    m_bPendingBlink;
 	bool                                                    m_bR1Saved;
 	bool                                                    m_bR2Saved;
+	UT_Rect                                                 m_lastDrawnRectLU;
+	bool                                                    m_hasLastDrawnRect;
 };
 
 class ABI_EXPORT GR_CaretDisabler

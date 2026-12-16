@@ -367,6 +367,9 @@ GR_CocoaGraphics::GR_CocoaGraphics(XAP_CocoaNSView* view, bool ownView)
     , m_currentColor(nil)
     , m_pFont(nullptr)
     , m_fontForGraphics(nil)
+    , m_cachedFontZoom(0)
+    , m_fontAttrs(nil)
+    , m_fontAttrsNoLigatures(nil)
     , m_pFontGUI(nullptr)
     , m_fLineWidth(1.0)
     , m_joinStyle(JOIN_MITER)
@@ -507,8 +510,18 @@ bool GR_CocoaGraphics::queryProperties(GR_Graphics::Properties gp) const
 
 void GR_CocoaGraphics::setZoomPercentage(UT_uint32 iZoom)
 {
+    if (m_pFont == m_pFontGUI) {
+        m_pFont = nullptr;
+        m_fontForGraphics = nil;
+        m_cachedFontZoom = 0;
+        m_fontAttrs = nil;
+        m_fontAttrsNoLigatures = nil;
+    }
     DELETEP(m_pFontGUI);
     GR_Graphics::setZoomPercentage(iZoom); // chain up
+    if (m_pFont && m_cachedFontZoom != iZoom) {
+        setFont(m_pFont);
+    }
 }
 
 void GR_CocoaGraphics::setLineProperties(double inWidth,
@@ -639,19 +652,30 @@ void GR_CocoaGraphics::_drawSpacedTextLine(CTLineRef ctLine,
             break;
 
         const CGGlyph* glyphs = ::CTRunGetGlyphsPtr(currentRun);
+        CGGlyph stackGlyphs[128];
         std::unique_ptr<CGGlyph[]> ownedGlyphs;
         if (!glyphs) {
-            ownedGlyphs.reset(new CGGlyph[runGlyphCount]);
-            ::CTRunGetGlyphs(currentRun, CFRangeMake(0, runGlyphCount), ownedGlyphs.get());
-            glyphs = ownedGlyphs.get();
+            CGGlyph* dstGlyphs = stackGlyphs;
+            if (runGlyphCount > 128) {
+                ownedGlyphs.reset(new CGGlyph[runGlyphCount]);
+                dstGlyphs = ownedGlyphs.get();
+            }
+            ::CTRunGetGlyphs(currentRun, CFRangeMake(0, runGlyphCount), dstGlyphs);
+            glyphs = dstGlyphs;
         }
 
-        std::unique_ptr<CGPoint[]> points(new CGPoint[runGlyphCount]);
+        CGPoint stackPoints[128];
+        std::unique_ptr<CGPoint[]> ownedPoints;
+        CGPoint* points = stackPoints;
+        if (runGlyphCount > 128) {
+            ownedPoints.reset(new CGPoint[runGlyphCount]);
+            points = ownedPoints.get();
+        }
         for (CFIndex inRun = 0; inRun < runGlyphCount; ++inRun) {
             points[inRun] = ::CGPointMake(x, y);
             x += TDUX(charWidths[i + static_cast<int>(inRun)]);
         }
-        ::CTFontDrawGlyphs((CTFontRef)m_fontForGraphics, glyphs, points.get(), runGlyphCount, m_CGContext);
+        ::CTFontDrawGlyphs((CTFontRef)m_fontForGraphics, glyphs, points, runGlyphCount, m_CGContext);
         i += static_cast<int>(runGlyphCount);
     }
 }
@@ -671,10 +695,8 @@ void GR_CocoaGraphics::drawChars(const UT_UCS4Char* pChars, int iCharOffset,
     if (!font || iLength <= 0)
         return;
 
-    NSMutableDictionary* attributes = [NSMutableDictionary dictionaryWithObject:font forKey:NSFontAttributeName];
     /* Per-character widths assume one glyph per character. */
-    if (pCharWidths)
-        [attributes setObject:@0 forKey:(__bridge NSString*)kCTLigatureAttributeName];
+    NSDictionary* attributes = pCharWidths ? m_fontAttrsNoLigatures : m_fontAttrs;
     NSString* string = [[NSString alloc]
         initWithBytes:(void*)begin
                length:(NSUInteger)iLength * sizeof(UT_UCS4Char)
@@ -719,10 +741,29 @@ void GR_CocoaGraphics::setFont(const GR_Font* pFont)
 {
     const GR_CocoaFont* pUFont = static_cast<const GR_CocoaFont*>(pFont);
     UT_ASSERT(pUFont);
+    const UT_uint32 zoom = getZoomPercentage();
+    if (m_pFont == pUFont && m_cachedFontZoom == zoom && m_fontForGraphics) {
+        return;
+    }
     m_pFont = pUFont;
+    m_cachedFontZoom = zoom;
     NSFont* font = pUFont->getNSFont();
-    m_fontForGraphics = [[NSFontManager sharedFontManager] convertFont:font
-                                                                 toSize:[font pointSize] * (getZoomPercentage() / 100.)];
+    if (zoom == 100 || !font) {
+        m_fontForGraphics = font;
+    } else {
+        m_fontForGraphics = [[NSFontManager sharedFontManager] convertFont:font
+                                                                     toSize:[font pointSize] * (zoom / 100.)];
+    }
+    if (m_fontForGraphics) {
+        m_fontAttrs = @{ NSFontAttributeName : m_fontForGraphics };
+        m_fontAttrsNoLigatures = @{
+            NSFontAttributeName : m_fontForGraphics,
+            (__bridge NSString*)kCTLigatureAttributeName : @0
+        };
+    } else {
+        m_fontAttrs = nil;
+        m_fontAttrsNoLigatures = nil;
+    }
 }
 
 UT_uint32 GR_CocoaGraphics::getFontHeight(const GR_Font* fnt)

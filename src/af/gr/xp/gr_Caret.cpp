@@ -86,7 +86,9 @@ GR_Caret::GR_Caret(GR_Graphics * pG)
 		m_iRetry(0),
 		m_bPendingBlink(false),
 		m_bR1Saved(false),
-		m_bR2Saved(false)
+		m_bR2Saved(false),
+		m_lastDrawnRectLU(0, 0, 0, 0),
+		m_hasLastDrawnRect(false)
 {
 	UT_WorkerFactory::ConstructMode outMode = UT_WorkerFactory::NONE;
 	m_worker = static_cast<UT_Timer *>(UT_WorkerFactory::static_constructor
@@ -137,7 +139,9 @@ GR_Caret::GR_Caret(GR_Graphics * pG, const std::string& sId)
 		m_iRetry(0),
 		m_bPendingBlink(false),
 		m_bR1Saved(false),
-		m_bR2Saved(false)
+		m_bR2Saved(false),
+		m_lastDrawnRectLU(0, 0, 0, 0),
+		m_hasLastDrawnRect(false)
 {
 	UT_WorkerFactory::ConstructMode outMode = UT_WorkerFactory::NONE;
 	m_worker = static_cast<UT_Timer *>(UT_WorkerFactory::static_constructor
@@ -176,10 +180,10 @@ void GR_Caret::s_work(UT_Worker * _w)
 	{
 #if defined(TOOLKIT_GTK_ALL) || defined(TOOLKIT_COCOA)
 		/* Draw the caret during the view's own paint. A direct stroke
-		 * outside that paint never reaches the bitmap AppKit presents.
+		 * outside that paint never reaches the bitmap AppKit/GTK4 presents.
 		 */
 		c->setPendingBlink();
-		c->m_pG->flush();
+		c->_queueCaretRedraw();
 #else
 		// _blink() returns immediately unless a blink is pending, then clears
 		// that flag. The timer has to request the next blink itself, otherwise
@@ -199,7 +203,7 @@ void GR_Caret::s_enable(UT_Worker * _w)
 #ifdef TOOLKIT_COCOA
 	c->m_bCursorIsOn = false;
 	c->setPendingBlink();
-	c->m_pG->flush();
+	c->_queueCaretRedraw();
 #elif defined(TOOLKIT_GTK4)
 	/* Un trait hors du snapshot est perdu, et marquerait le curseur
 	 * comme déjà affiché. On demande un dessin tant qu'il est éteint.
@@ -208,7 +212,7 @@ void GR_Caret::s_enable(UT_Worker * _w)
 	if (!c->m_bCursorIsOn)
 	{
 		c->setPendingBlink();
-		c->m_pG->flush();
+		c->_queueCaretRedraw();
 	}
 #else
 	c->_blink(true);
@@ -410,6 +414,65 @@ void GR_Caret::JustErase(UT_sint32 xPoint,UT_sint32 yPoint)
        }
 }
 
+void GR_Caret::_queueCaretRedraw()
+{
+	if (!m_pG)
+		return;
+	if (!m_bPositionSet)
+	{
+		m_pG->flush();
+		return;
+	}
+
+	const UT_sint32 padX = m_pG->tlu(6);
+	const UT_sint32 padY = m_pG->tlu(3);
+	UT_Rect rLU(m_xPoint - padX,
+	            m_yPoint - padY,
+	            padX * 2 + m_pG->tlu(3),
+	            static_cast<UT_sint32>(m_iPointHeight) + padY * 2);
+
+	if ((m_xPoint != m_xPoint2) || (m_yPoint != m_yPoint2))
+	{
+		UT_Rect r2LU(m_xPoint2 - padX,
+		             m_yPoint2 - padY,
+		             padX * 2 + m_pG->tlu(3),
+		             static_cast<UT_sint32>(m_iPointHeight2) + padY * 2);
+		rLU.unionRect(&r2LU);
+	}
+
+	if (m_hasLastDrawnRect)
+	{
+		rLU.unionRect(&m_lastDrawnRectLU);
+		if (!m_bCursorIsOn)
+		{
+			m_hasLastDrawnRect = false;
+		}
+	}
+
+#if defined(TOOLKIT_GTK_ALL)
+	UT_sint32 x0 = m_pG->tdu(rLU.left);
+	UT_sint32 y0 = m_pG->tdu(rLU.top);
+	UT_sint32 x1 = m_pG->tdu(rLU.left + rLU.width) + 1;
+	UT_sint32 y1 = m_pG->tdu(rLU.top + rLU.height) + 1;
+	if (x0 < 0) x0 = 0;
+	if (y0 < 0) y0 = 0;
+	if (x1 > x0 && y1 > y0)
+	{
+		UT_Rect rPx(x0, y0, x1 - x0, y1 - y0);
+		m_pG->queueDraw(&rPx);
+	}
+#elif defined(TOOLKIT_COCOA)
+	if (rLU.left < 0) { rLU.width += rLU.left; rLU.left = 0; }
+	if (rLU.top < 0) { rLU.height += rLU.top; rLU.top = 0; }
+	if (rLU.width > 0 && rLU.height > 0)
+	{
+		m_pG->queueDraw(&rLU);
+	}
+#else
+	m_pG->flush();
+#endif
+}
+
 void GR_Caret::_erase()
 {
 	if (m_bCursorIsOn)
@@ -603,6 +666,21 @@ void GR_Caret::_blink(bool bExplicit)
 								 x2, 
 								 m_yPoint + m_iPointHeight + m_pG->tlu(1));
 				m_bCursorIsOn = true;
+				const UT_sint32 padX = m_pG->tlu(6);
+				const UT_sint32 padY = m_pG->tlu(3);
+				m_lastDrawnRectLU.set(m_xPoint - padX,
+				                      m_yPoint - padY,
+				                      padX * 2 + m_pG->tlu(3),
+				                      static_cast<UT_sint32>(m_iPointHeight) + padY * 2);
+				if (m_bSplitCaret)
+				{
+					UT_Rect r2LU(m_xPoint2 - padX,
+					             m_yPoint2 - padY,
+					             padX * 2 + m_pG->tlu(3),
+					             static_cast<UT_sint32>(m_iPointHeight2) + padY * 2);
+					m_lastDrawnRectLU.unionRect(&r2LU);
+				}
+				m_hasLastDrawnRect = true;
 			}
 			
 			if(m_bSplitCaret)

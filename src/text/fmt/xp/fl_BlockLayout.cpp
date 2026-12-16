@@ -304,6 +304,7 @@ fl_BlockLayout::fl_BlockLayout(pf_Frag_Strux* sdh,
 	UT_ASSERT(m_pGrammarSquiggles);
 #endif
 	setUpdatableField(false);
+	setHasFieldRun(true);
 	updateEnclosingBlockIfNeeded();
 	if (hasBorders())
 	{
@@ -3790,6 +3791,7 @@ void fl_BlockLayout::format()
 	// set a bool in blocks with these sort of fields.
 	//
 	setUpdatableField(false);
+	setHasFieldRun(true);
 	//
 	// Save old line widths
 	//
@@ -9388,14 +9390,20 @@ bool fl_BlockLayout::doclistener_changeObject(const PX_ChangeRecord_ObjectChange
 
 bool fl_BlockLayout::recalculateFields(UT_uint32 iUpdateCount)
 {
+	if (!m_bHasFieldRun)
+	{
+		return false;
+	}
 	_assertRunListIntegrity();
 
 	bool bResult = false;
+	bool bSeenFieldOrHyperlink = false;
 	fp_Run* pRun = m_pFirstRun;
 	while (pRun)
 	{
 		if (pRun->getType() == FPRUN_FIELD)
 		{
+			bSeenFieldOrHyperlink = true;
 			fp_FieldRun* pFieldRun = static_cast<fp_FieldRun*>(pRun);
 			/*	TODO: Write list (fl_autonum, I think) code adding a member bool
 			 * indicating if the list structure has changed since the last field recalc
@@ -9435,6 +9443,7 @@ bool fl_BlockLayout::recalculateFields(UT_uint32 iUpdateCount)
 		//
 		if (pRun->getType() == FPRUN_HYPERLINK)
 		{
+				bSeenFieldOrHyperlink = true;
 				fp_HyperlinkRun * pHRun = pRun->getHyperlink();
 				if(pHRun && pHRun->getHyperlinkType() == HYPERLINK_ANNOTATION)
 				{
@@ -9465,6 +9474,7 @@ bool fl_BlockLayout::recalculateFields(UT_uint32 iUpdateCount)
 		pRun = pRun->getNextRun();
 	}
 
+	m_bHasFieldRun = bSeenFieldOrHyperlink;
 	_assertRunListIntegrity();
 
 	return bResult;

@@ -296,6 +296,9 @@ private:
     // our currently requested font by handle
     const GR_CocoaFont* m_pFont;
     NSFont* m_fontForGraphics;
+    UT_uint32 m_cachedFontZoom;
+    NSDictionary* m_fontAttrs;
+    NSDictionary* m_fontAttrsNoLigatures;
 
     GR_CocoaFont* m_pFontGUI;
     static UT_uint32 s_iInstanceCount;

@@ -599,23 +599,35 @@ bool GR_CairoGraphics::itemize(UT_TextIterator & text, GR_Itemization & I)
 	UT_return_val_if_fail( m_pContext, false );
  
 	// we need to convert our ucs4 data to utf8 for pango
-	UT_UTF8String utf8;
-	
 	UT_return_val_if_fail(text.getStatus() == UTIter_OK, false);
 	UT_uint32 iPosStart = text.getPosition();
 	UT_uint32 iPosEnd   = text.getUpperLimit();
 	UT_return_val_if_fail(iPosEnd < 0xffffffff && iPosEnd >= iPosStart, false);
-	
+
 	UT_uint32 iLen = iPosEnd - iPosStart + 1; // including iPosEnd
 
-	UT_uint32 i;
-	for(i = 0; i < iLen; ++i, ++text)
+	std::string utf8;
+	utf8.reserve(static_cast<size_t>(iLen) + static_cast<size_t>(iLen / 8));
+	char u8buf[8];
+	for (UT_uint32 i = 0; i < iLen; ++i, ++text)
 	{
 		UT_return_val_if_fail(text.getStatus() == UTIter_OK, false);
-		utf8 += text.getChar();
+		const UT_UCS4Char ch = text.getChar();
+		if (ch < 0x80)
+		{
+			utf8.push_back(static_cast<char>(ch));
+		}
+		else
+		{
+			const int n = g_unichar_to_utf8(static_cast<gunichar>(ch), u8buf);
+			if (n > 0)
+			{
+				utf8.append(u8buf, static_cast<size_t>(n));
+			}
+		}
 	}
 
-	UT_uint32 iByteLength = utf8.byteLength();
+	UT_uint32 iByteLength = static_cast<UT_uint32>(utf8.size());
 	
 	PangoAttrList *pAttrList = pango_attr_list_new();
 	PangoAttrIterator *pIter = pango_attr_list_get_iterator (pAttrList);
@@ -641,27 +653,21 @@ bool GR_CairoGraphics::itemize(UT_TextIterator & text, GR_Itemization & I)
 		pango_attr_list_insert(pAttrList, pAttr);		
 	}
 	
-	UT_uint32 iItemCount;
-
 	// this will result in itemization assuming base direction of 0
 	// we set the appropriate embedding level later in shape()
 	GList *gItems = pango_itemize(m_pContext,
-								  utf8.utf8_str(),
+								  utf8.c_str(),
 								  0, iByteLength,
 								  pAttrList, pIter);
 
 	pango_attr_iterator_destroy (pIter);
 	pango_attr_list_unref (pAttrList);
 	
-	iItemCount = g_list_length(gItems);
-
-	// now we process the ouptut
+	// now we process the output in O(N) instead of O(N^2) g_list_nth()
 	UT_uint32 iOffset = 0;
-	xxx_UT_DEBUGMSG(("itemize: number of items %d\n", iItemCount));
-	for(i = 0; i < iItemCount; ++i)
+	for (GList * l = gItems; l != nullptr; l = l->next)
 	{
-		xxx_UT_DEBUGMSG(("itemize: creating item %d\n", i));
-		PangoItem *pItem = (PangoItem *)g_list_nth(gItems, i)->data;
+		PangoItem *pItem = static_cast<PangoItem *>(l->data);
 		GR_CairoPangoItem * pI = new GR_CairoPangoItem(pItem);
 
 #if 0 //def DEBUG
@@ -2258,7 +2264,6 @@ void GR_CairoGraphics::drawChars(const UT_UCS4Char* pChars,
 								   0, utf8.byteLength(),
 								   nullptr, nullptr);
 	
-	int iItemCount = g_list_length(pItems);
 	PangoGlyphString * pGstring = pango_glyph_string_new();
 
 	double xoffD = _tdudX(xoff);
@@ -2270,9 +2275,9 @@ void GR_CairoGraphics::drawChars(const UT_UCS4Char* pChars,
 	bool bDoFontSubstitution = false;
 	bool bClear_pf = false;
 	
-	for(int i = 0; i < iItemCount; ++i)
+	for (GList * l = pItems; l != nullptr; )
 	{
-		PangoItem *pItem = (PangoItem *)g_list_nth(pItems, i)->data;
+		PangoItem *pItem = static_cast<PangoItem *>(l->data);
 
 		if(!pItem)
 		{
@@ -2321,7 +2326,6 @@ void GR_CairoGraphics::drawChars(const UT_UCS4Char* pChars,
 				pfs = pango_font_map_load_fontset (getFontMap(),getContext(),
 												   m_pPFont->getPangoDescription(),
 												   pItem->analysis.language);
-				i--;
 				continue;
 			}
 		}
@@ -2343,6 +2347,7 @@ void GR_CairoGraphics::drawChars(const UT_UCS4Char* pChars,
 		// now advance xoff
 		pango_glyph_string_extents(pGstring, pf, nullptr, &LR);
 		xoffD += PANGO_PIXELS(LR.width);
+		l = l->next;
 	}
 
 	if(pGstring)
@@ -3904,12 +3909,11 @@ static PangoGlyph getGlyphForChar(UT_UCS4Char g,
 								   0, utf8.byteLength(),
 								   nullptr, nullptr);
 	
-	int iItemCount = g_list_length(pItems);
 	PangoGlyphString * pGstring = pango_glyph_string_new();
 	
-	for(int i = 0; i < iItemCount; ++i)
+	for (GList * l = pItems; l != nullptr; l = l->next)
 	{
-		PangoItem *pItem = (PangoItem *)g_list_nth(pItems, i)->data;
+		PangoItem *pItem = static_cast<PangoItem *>(l->data);
 
 		if(!pItem)
 		{

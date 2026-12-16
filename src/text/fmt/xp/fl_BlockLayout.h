@@ -292,6 +292,7 @@ public:
 							eTabLeader &iLeader ) const;
 	bool    hasUpdatableField(void) const { return m_bHasUpdatableField;}
 	void    setUpdatableField(bool bValue) { m_bHasUpdatableField = bValue;}
+	void    setHasFieldRun(bool bValue) { m_bHasFieldRun = bValue; }
 	inline UT_sint32 getDefaultTabInterval(void) const { return m_iDefaultTabInterval; }
 	inline UT_sint32 getTabsCount(void) const {
 		return m_vecTabs.getItemCount();
@@ -560,6 +561,7 @@ protected:
 	const gchar *		m_szStyle;
 	bool                    m_bIsCollapsed;
 	bool                    m_bHasUpdatableField;
+	bool                    m_bHasFieldRun;
 
 	UT_BidiCharType 		m_iDomDirection;
 	UT_BidiCharType 		m_iDirOverride;
