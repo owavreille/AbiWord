@@ -908,26 +908,7 @@ bool EV_CocoaToolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 						if ((tlbrid == AP_TOOLBAR_ID_FMT_FONT) && state) {
 							if ([popupButton indexOfItemWithTitle:state] < 0)
 							{
-								NSInteger count = [popupButton numberOfItems];
-
-								NSMutableArray * fonts = [NSMutableArray arrayWithCapacity:(count + 1)];
-
-								for (int i = 0; i < count; i++) {
-									[fonts addObject:[[popupButton itemAtIndex:i] title]];
-								}
-								
-								[fonts addObject:state];
-								[fonts sortUsingSelector:@selector(compare:)];
-
-								[popupButton removeAllItems];
-								[popupButton addItemsWithTitles:fonts];
-								if (NSMenuItem * missing = [popupButton itemWithTitle:state]) {
-									NSDictionary * attr = @{
-										NSForegroundColorAttributeName: [NSColor systemRedColor],
-										NSFontAttributeName: [NSFont menuFontOfSize:0]
-									};
-									[missing setAttributedTitle:[[NSAttributedString alloc] initWithString:state attributes:attr]];
-								}
+								[popupButton insertItemWithTitle:state atIndex:0];
 							}
 						}
 						if (state) {
@@ -1065,8 +1046,12 @@ void EV_CocoaToolbar::refillFontMenu(void)
 	}
 	delete pControl;
 
-	if (current && [button indexOfItemWithTitle:current] >= 0)
+	if (current)
+	{
+		if ([button indexOfItemWithTitle:current] < 0)
+			[button insertItemWithTitle:current atIndex:0];
 		[button selectItemWithTitle:current];
+	}
 	[button setTarget:target];
 	[button setAction:action];
 	refilling = false;
