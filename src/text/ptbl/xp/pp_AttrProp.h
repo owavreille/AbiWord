@@ -22,8 +22,10 @@
 #pragma once
 
 #include <memory>
-#include <unordered_map>
+#include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "ut_types.h"
 #include "ut_vector.h"
@@ -78,8 +80,8 @@ class ABI_EXPORT PP_RevisionState
 class ABI_EXPORT PP_AttrProp
 {
 public:
-	typedef std::unordered_map<std::string, std::string> attributes_t;
-	typedef std::unordered_map<std::string, std::string> properties_t;
+	typedef std::vector<std::pair<std::string, std::string>> attributes_t;
+	typedef std::vector<std::pair<std::string, std::string>> properties_t;
 
 	PP_AttrProp();
 	virtual ~PP_AttrProp();
@@ -99,7 +101,9 @@ public:
 	bool	getNthAttribute(int ndx, const gchar *& szName, const gchar *& szValue) const;
 	bool	getNthProperty(int ndx, const gchar *& szName, const gchar *& szValue) const;
 
+	bool getAttribute(const gchar * szName, const gchar *& szValue) const;
 	bool getAttribute(const std::string & name, const gchar *& szValue) const;
+	bool getProperty(const gchar * szName, const gchar *& szValue) const;
 	bool getProperty(const std::string & name, const gchar *& szValue) const;
 
 	std::unique_ptr<PP_PropertyType> getPropertyType(const gchar * szName, tProperty_type Type) const;

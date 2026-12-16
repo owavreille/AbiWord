@@ -316,6 +316,22 @@ TFTEST_MAIN("PP_AttrProp checksum")
     attrPropsRev.setAttributes(true_attr_rev);
     attrPropsRev.markReadOnly();
     TFPASSEQ(cs, attrPropsRev.getCheckSum());
+    TFPASS(attrProps.isExactMatch(attrPropsRev));
+
+    const gchar * val = nullptr;
+    TFPASS(attrProps.getAttribute("gin", val) && strcmp(val, "tonic") == 0);
+    TFPASS(attrProps.getProperty("font-family", val) && strcmp(val, "Times New Roman") == 0);
+    TFPASS(!attrProps.getAttribute(static_cast<const gchar *>(nullptr), val));
+    TFPASS(!attrProps.getProperty(static_cast<const gchar *>(nullptr), val));
+
+    const gchar * k0 = nullptr;
+    const gchar * v0 = nullptr;
+    const gchar * k1 = nullptr;
+    const gchar * v1 = nullptr;
+    TFPASS(attrProps.getNthAttribute(0, k0, v0) && attrPropsRev.getNthAttribute(0, k1, v1));
+    TFPASS(strcmp(k0, k1) == 0 && strcmp(v0, v1) == 0);
+    TFPASS(!attrProps.getNthAttribute(-1, k0, v0));
+    TFPASS(!attrProps.getNthProperty(-1, k0, v0));
 
     PP_AttrProp attrProps2;
 
@@ -418,19 +434,6 @@ TFTEST_MAIN("PP_AttrProp - operator=")
 
     TFPASSEQ(attrProps.getPropertyCount(), attrProps2.getPropertyCount());
     TFPASSEQ(attrProps.getAttributeCount(), attrProps2.getAttributeCount());
-
-#if 0
-    printf("attrProps\n");
-    for (const auto & prop : attrProps.getAttributes()) {
-        std::cout << prop << std::endl;
-    }
-    printf("attrProps2\n");
-    for (const auto & prop : attrProps2.getAttributes()) {
-        std::cout << prop << std::endl;
-    }
-
-    // this is FAILING for now. The order is probably not the same.
     TFPASS(attrProps.getAttributes() == attrProps2.getAttributes());
     TFPASS(attrProps.getProperties() == attrProps2.getProperties());
-#endif
 }

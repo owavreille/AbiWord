@@ -21,6 +21,7 @@
  */
 
 
+#include <algorithm>
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
@@ -55,6 +56,37 @@ void ascii_strdown(char *p, size_t len)
 		c++;
 	}
 }
+
+namespace {
+
+template <typename Vec>
+typename Vec::const_iterator findEntry(const Vec & vec, std::string_view key)
+{
+	auto it = std::lower_bound(vec.cbegin(), vec.cend(), key,
+	                           [](const auto & elem, std::string_view k) {
+		                           return elem.first < k;
+	                           });
+	if (it != vec.cend() && it->first == key) {
+		return it;
+	}
+	return vec.cend();
+}
+
+template <typename Vec>
+void upsertEntry(Vec & vec, std::string && key, std::string && value)
+{
+	auto it = std::lower_bound(vec.begin(), vec.end(), key,
+	                           [](const auto & elem, const std::string & k) {
+		                           return elem.first < k;
+	                           });
+	if (it != vec.end() && it->first == key) {
+		it->second = std::move(value);
+	} else {
+		vec.emplace(it, std::move(key), std::move(value));
+	}
+}
+
+} // namespace
 
 
 /****************************************************************/
@@ -124,6 +156,9 @@ bool PP_AttrProp::setAttributes(const PP_PropertyVector & attributes)
  */
 bool PP_AttrProp::setProperties(const PP_PropertyVector & properties)
 {
+	if (!properties.empty()) {
+		m_properties.reserve(m_properties.size() + properties.size() / 2);
+	}
 	std::size_t i = 0;
 	for (auto iter = properties.cbegin(); iter != properties.cend(); ++iter, ++i) {
 		if (!(i % 2)) {
@@ -251,7 +286,7 @@ bool	PP_AttrProp::setAttribute(const gchar * szName, const gchar * szValue)
 		UT_ensureValidXML(key);
 		UT_ensureValidXML(szDupValue);
 
-		m_attributes[std::move(key)] = std::move(szDupValue);
+		upsertEntry(m_attributes, std::move(key), std::move(szDupValue));
 
 		return true;
 	}
@@ -267,13 +302,7 @@ bool	PP_AttrProp::setAttribute(const gchar * szName, const gchar * szValue)
 bool PP_AttrProp::setProperty(const std::string & name, const std::string & value)
 {
 	UT_return_val_if_fail(!name.empty(), false);
-
-	// if szValue == nullptr or *szValue == 0, indicates absent property.
-	// We have to set it empty, otherwise the code that changes
-	// properties has no way of knowing that this property is not to
-	// be present
-	//
-	//bool bRemove = (!szValue || !*szValue);
+	UT_return_val_if_fail(!m_bIsReadOnly, false);
 
 	// get rid of any chars invalid in xml
 	std::string name2 = name;
@@ -282,8 +311,7 @@ bool PP_AttrProp::setProperty(const std::string & name, const std::string & valu
 	std::string value2 = value;
 	UT_ensureValidXML(value2);
 
-	UT_return_val_if_fail (!m_bIsReadOnly, false);
-	m_properties[std::move(name2)] = std::move(value2);
+	upsertEntry(m_properties, std::move(name2), std::move(value2));
 
 	return true;
 }
@@ -300,29 +328,14 @@ bool PP_AttrProp::setProperty(const std::string & name, const std::string & valu
 */
 bool	PP_AttrProp::getNthAttribute(int ndx, const gchar *& szName, const gchar *& szValue) const
 {
-	if (m_attributes.empty())
-		return false;
-	if (static_cast<size_t>(ndx) >= m_attributes.size())
-	{
-		// UT_ASSERT_HARMLESS( UT_SHOULD_NOT_HAPPEN ); -- do not assert, some code in
-		// while loops relies on this
+	if (ndx < 0 || static_cast<size_t>(ndx) >= m_attributes.size()) {
 		return false;
 	}
 
-	int i = 0;
-	attributes_t::const_iterator iter;
-	for (iter = m_attributes.cbegin(); iter != m_attributes.cend() && i < ndx;
-		 ++iter, ++i) {
-		// XXX this loop should be eliminated
-	}
-
-	if ((i == ndx) && iter != m_attributes.cend())
-	{
-	    szName = iter->first.c_str();
-	    szValue = iter->second.c_str();
-	    return true;
-	}
-	return false;
+	const auto & entry = m_attributes[static_cast<size_t>(ndx)];
+	szName = entry.first.c_str();
+	szValue = entry.second.c_str();
+	return true;
 }
 
 /*! This method finds the Nth property where N is
@@ -337,29 +350,14 @@ bool	PP_AttrProp::getNthAttribute(int ndx, const gchar *& szName, const gchar *&
 */
 bool	PP_AttrProp::getNthProperty(int ndx, const gchar *& szName, const gchar *& szValue) const
 {
-	if (m_properties.empty()) {
+	if (ndx < 0 || static_cast<size_t>(ndx) >= m_properties.size()) {
 		return false;
 	}
 
-	if (static_cast<size_t>(ndx) >= m_properties.size()) {
-		// UT_ASSERT_HARMLESS( UT_SHOULD_NOT_HAPPEN ); -- do not assert, some code in
-		// while loops relies on this
-  		return false;
-	}
-
-	int i = 0;
-	properties_t::const_iterator iter;
-	for (iter = m_properties.cbegin(); iter != m_properties.cend() && i < ndx;
-	     ++iter, ++i) {
-		// noop
-	}
-
-	if ((i == ndx) && iter != m_properties.cend()) {
-		szName = iter->first.c_str();
-		szValue = iter->second.c_str();
-		return true;
-	}
-	return false;
+	const auto & entry = m_properties[static_cast<size_t>(ndx)];
+	szName = entry.first.c_str();
+	szValue = entry.second.c_str();
+	return true;
 }
 
 /*! This method finds the property indicated by name
@@ -372,13 +370,27 @@ bool	PP_AttrProp::getNthProperty(int ndx, const gchar *& szName, const gchar *& 
 
 	 WARNING: Be sure to check the return value before trying to work with szValue.
 */
+bool PP_AttrProp::getProperty(const gchar * szName, const gchar *& szValue) const
+{
+	if (!szName || m_properties.empty()) {
+		return false;
+	}
+	auto iter = findEntry(m_properties, szName);
+	if (iter == m_properties.cend()) {
+		return false;
+	}
+
+	szValue = iter->second.c_str();
+	return true;
+}
+
 bool PP_AttrProp::getProperty(const std::string & name, const gchar *& szValue) const
 {
 	if (m_properties.empty()) {
 		return false;
 	}
-	auto iter = m_properties.find(name);
-	if (iter == m_properties.end()) {
+	auto iter = findEntry(m_properties, name);
+	if (iter == m_properties.cend()) {
 		return false;
 	}
 
@@ -390,10 +402,10 @@ bool PP_AttrProp::getProperty(const std::string & name, const gchar *& szValue) 
 PP_PropertyVector PP_AttrProp::getAttributes () const
 {
 	PP_PropertyVector attributes;
-	for (auto iter = m_attributes.cbegin(); iter != m_attributes.cend();
-		 ++iter) {
-		attributes.push_back(iter->first);
-		attributes.push_back(iter->second);
+	attributes.reserve(m_attributes.size() * 2);
+	for (const auto & attr : m_attributes) {
+		attributes.push_back(attr.first);
+		attributes.push_back(attr.second);
 	}
 
 	return attributes;
@@ -410,10 +422,10 @@ PP_PropertyVector PP_AttrProp::getProperties () const
 		return properties;
 	}
 
-	for (auto iter = m_properties.cbegin(); iter != m_properties.cend();
-		 ++iter) {
-		properties.push_back(iter->first);
-		properties.push_back(iter->second);
+	properties.reserve(m_properties.size() * 2);
+	for (const auto & prop : m_properties) {
+		properties.push_back(prop.first);
+		properties.push_back(prop.second);
 	}
 	return properties;
 }
@@ -422,12 +434,12 @@ PP_PropertyVector PP_AttrProp::getProperties () const
 */
 std::unique_ptr<PP_PropertyType> PP_AttrProp::getPropertyType(const gchar * szName, tProperty_type Type) const
 {
-	if (m_properties.empty()) {
+	if (!szName || m_properties.empty()) {
 		return nullptr;
 	}
 
-	properties_t::const_iterator iter = m_properties.find(szName);
-	if (iter == m_properties.end()) {
+	auto iter = findEntry(m_properties, szName);
+	if (iter == m_properties.cend()) {
 		return nullptr;
 	}
 
@@ -444,13 +456,28 @@ std::unique_ptr<PP_PropertyType> PP_AttrProp::getPropertyType(const gchar * szNa
 
 	 WARNING: Be sure to check the return value before trying to work with szValue.
 */
+bool PP_AttrProp::getAttribute(const gchar * szName, const gchar *& szValue) const
+{
+	if (!szName || m_attributes.empty())
+		return false;
+
+	auto iter = findEntry(m_attributes, szName);
+	if (iter == m_attributes.cend()) {
+		return false;
+	}
+
+	szValue = iter->second.c_str();
+
+	return true;
+}
+
 bool PP_AttrProp::getAttribute(const std::string & name, const gchar *& szValue) const
 {
 	if (m_attributes.empty())
 		return false;
 
-	auto iter = m_attributes.find(name);
-	if (iter == m_attributes.end()) {
+	auto iter = findEntry(m_attributes, name);
+	if (iter == m_attributes.cend()) {
 		return false;
 	}
 
@@ -629,48 +656,19 @@ bool PP_AttrProp::isExactMatch(const PP_AttrProp & pMatch) const
 	s_PassedCheckSum++;
 #endif
 
-	UT_uint32 countMyAttrs = m_attributes.size();
-	UT_uint32 countMatchAttrs = pMatch.m_attributes.size();
-	if (countMyAttrs != countMatchAttrs) {
+	if (m_attributes != pMatch.m_attributes) {
 		return false;
 	}
 
-	UT_uint32 countMyProps = m_properties.size();
-	UT_uint32 countMatchProps = pMatch.m_properties.size();
-	if (countMyProps != countMatchProps) {
+	if (m_properties != pMatch.m_properties) {
 		return false;
 	}
 
-	if (countMyAttrs != 0) {
-		auto ca1 = m_attributes.cbegin();
-		auto ca2 = pMatch.m_attributes.cbegin();
-
-		do {
-			if (*ca1 != *ca2) {
-				return false;
-			}
-			++ca1;
-			++ca2;
-		} while(ca1 != m_attributes.cend() && ca2 != pMatch.m_attributes.cend());
-	}
-
-	if (countMyProps > 0) {
-
-		auto cp1 = m_properties.cbegin();
-		auto cp2 = pMatch.m_properties.cbegin();
-
-		do {
-			if (*cp1 != *cp2) {
-				return false;
-			}
-			++cp1;
-			++cp2;
-		} while(cp1 != m_properties.cend() && cp2 != pMatch.m_properties.cend());
-
-	#ifdef PT_TEST
+#ifdef PT_TEST
+	if (!m_properties.empty()) {
 		s_Matches++;
-	#endif
 	}
+#endif
 
 	return true;
 }
@@ -769,13 +767,10 @@ void PP_AttrProp::_clearEmptyProperties()
 	}
 	UT_return_if_fail (!m_bIsReadOnly);
 
-	for(auto iter = m_properties.begin(); iter != m_properties.end(); ) {
-		if (iter->second.empty()) {
-			iter = m_properties.erase(iter);
-		} else {
-			++iter;
-		}
-	}
+	m_properties.erase(
+		std::remove_if(m_properties.begin(), m_properties.end(),
+		               [](const auto & entry) { return entry.second.empty(); }),
+		m_properties.end());
 }
 
 /// This method clears both empty attributes and empty properties from
@@ -794,13 +789,10 @@ void PP_AttrProp::_clearEmptyAttributes()
 	}
 	UT_return_if_fail (!m_bIsReadOnly);
 
-	for (auto iter = m_attributes.begin(); iter != m_attributes.end(); ) {
-		if (iter->second.empty()) {
-			iter = m_attributes.erase(iter);
-		} else {
-			++iter;
-		}
-	}
+	m_attributes.erase(
+		std::remove_if(m_attributes.begin(), m_attributes.end(),
+		               [](const auto & entry) { return entry.second.empty(); }),
+		m_attributes.end());
 }
 
 /*! Create a new AttrProp based upon the given one, removing the items given
@@ -973,9 +965,8 @@ void PP_AttrProp::_computeCheckSum(void)
 	UT_uint32	cch = 0;
 	gchar	rgch[9] = { 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
-	// m_attributes and m_properties are std::unordered_map; combine per-entry
-	// hashes commutatively so equivalent APs produce the same checksum
-	// regardless of insertion order or stdlib hash table layout.
+	// Combine per-entry hashes commutatively so equivalent APs produce the
+	// same checksum regardless of insertion order.
 	for (const auto & attr : m_attributes) {
 
 		cch = attr.first.size();
@@ -1024,17 +1015,8 @@ PP_AttrProp & PP_AttrProp::operator=(const PP_AttrProp &other)
 		return *this;
 	}
 	UT_ASSERT(!m_bIsReadOnly);
-	m_attributes.clear();
-	m_properties.clear();
-	for (const auto & attr : other.m_attributes)
-	{
-		setAttribute(attr.first.c_str(), attr.second.c_str());
-	}
-
-	for (const auto & prop : other.m_properties)
-	{
-		setProperty(prop.first, prop.second);
-	}
+	m_attributes = other.m_attributes;
+	m_properties = other.m_properties;
 	return *this;
 }
 
@@ -1306,6 +1288,7 @@ PP_PropertyVector PP_std_setPropsToNothing(const PP_PropertyVector & props)
 	if(props.empty())
 		return props2;
 
+	props2.reserve(props.size() + (props.size() % 2));
 	std::size_t i = 0;
 	for(auto iter = props.cbegin(); iter != props.cend(); ++iter, ++i)
 	{
@@ -1358,6 +1341,7 @@ PP_PropertyVector PP_std_setPropsToValue(const PP_PropertyVector & props,
 										 const gchar * value)
 {
 	PP_PropertyVector out;
+	out.reserve(props.size());
 
 	std::string svalue = value ? value : "";
 

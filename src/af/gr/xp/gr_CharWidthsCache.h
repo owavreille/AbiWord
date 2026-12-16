@@ -21,6 +21,7 @@
 
 #include <map>
 #include <string>
+#include <unordered_map>
 
 #include "ut_types.h"
 
@@ -52,7 +53,7 @@ public:
 	}
 
 protected:
-	typedef std::map<std::string, GR_CharWidths*> FontCache;
+	typedef std::unordered_map<std::string, GR_CharWidths*> FontCache;
 
 	FontCache::iterator addFont (const GR_Font* pFont);
 	/*!

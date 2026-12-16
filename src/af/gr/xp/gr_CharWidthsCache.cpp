@@ -48,18 +48,19 @@ GR_CharWidthsCache::FontCache::iterator
 GR_CharWidthsCache::addFont (const GR_Font* pFont)
 {
 	GR_CharWidths* content = pFont->newFontWidths();
-	std::pair<FontCache::iterator, bool> insertion =
-		m_fontHash.insert(make_pair(pFont->hashKey(), content));
+	auto insertion = m_fontHash.emplace(pFont->hashKey(), content);
 
 	return insertion.first;
 }
 
 GR_CharWidths*	GR_CharWidthsCache::getWidthsForFont(const GR_Font* pFont)
 {
-	FontCache::const_iterator iter = m_fontHash.find(pFont->hashKey());
+	std::string key = pFont->hashKey();
+	FontCache::const_iterator iter = m_fontHash.find(key);
 	if (iter == m_fontHash.end()) {
-		iter = addFont(pFont);
-		UT_DEBUGMSG(("added font widths to cache for font with hashkey '%s'\n", pFont->hashKey().c_str()));
+		GR_CharWidths* content = pFont->newFontWidths();
+		UT_DEBUGMSG(("added font widths to cache for font with hashkey '%s'\n", key.c_str()));
+		iter = m_fontHash.emplace(std::move(key), content).first;
 	}
 	return iter->second;
 }
