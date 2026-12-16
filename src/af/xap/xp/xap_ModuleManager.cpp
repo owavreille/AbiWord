@@ -51,9 +51,9 @@
   #define MODULE_CLASS XAP_UnixModule
 #endif
 
-// log information about plugin loading into the <log> section of AbiWord.profile
-// (we save the prefs file after each call, so as to maximise the information we have in
-// case a plugin crashes and the crash handler does not get a chance to save it for us
+// Log plugin loading failures into the <log> section of AbiWord.profile.
+// Normal load/success events stay in debug logs only so startup does not
+// rewrite AbiWord.profile to disk twice per plugin.
 #define XAP_MODULE_MANAGER_LOAD_LOG(msg1, msg2)                                      \
 if(XAP_App::getApp() && XAP_App::getApp()->getPrefs())                               \
 {                                                                                    \
@@ -105,7 +105,7 @@ bool XAP_ModuleManager::loadModule (const char * szFilename)
 		return false;
 	if (*szFilename == 0) return false;
 
-	XAP_MODULE_MANAGER_LOAD_LOG("loading", szFilename)
+	UT_DEBUGMSG(("XAP_ModuleManager::loadModule: loading %s\n", szFilename));
 
 	// check to see if plugin is already loaded
 	
@@ -191,7 +191,7 @@ errorMsg?errorMsg:"Unknown")
 
 	/* we (somehow :^) got here. count our blessings and return
 	 */
-	XAP_MODULE_MANAGER_LOAD_LOG("success", szFilename)
+	UT_DEBUGMSG(("XAP_ModuleManager::loadModule: loaded %s\n", szFilename));
 	return true;
 }
 

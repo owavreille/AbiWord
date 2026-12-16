@@ -26,6 +26,7 @@
 #include <memory>
 #include <optional>
 #include <stack>
+#include <unordered_map>
 
 #include "xap_Features.h"
 
@@ -945,7 +946,7 @@ class ABI_EXPORT GR_Graphics
 	UT_sint32        m_iPrevXOffset;
 	GR_Transform     m_Transform;
 
-	typedef std::map<std::string, GR_Font*> FontCache;
+	typedef std::unordered_map<std::string, GR_Font*> FontCache;
 	FontCache  m_hashFontCache;
 
 	static UT_VersionInfo   s_Version;

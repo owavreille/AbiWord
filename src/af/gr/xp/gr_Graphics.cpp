@@ -295,12 +295,19 @@ GR_Font* GR_Graphics::findFont(const char* pszFontFamily,
 {
 	GR_Font * pFont = nullptr;
 
-	// NOTE: we currently favor a readable hash key to make debugging easier
-	// TODO: speed things up with a smaller key (the three AP pointers?)
-	std::string key = UT_std_string_sprintf("%s;%s;%s;%s;%s;%s",pszFontFamily, 
-											pszFontStyle, pszFontVariant, 
-											pszFontWeight, pszFontStretch, 
-											pszFontSize);
+	std::string key;
+	key.reserve(64);
+	if (pszFontFamily) key.append(pszFontFamily);
+	key.push_back(';');
+	if (pszFontStyle) key.append(pszFontStyle);
+	key.push_back(';');
+	if (pszFontVariant) key.append(pszFontVariant);
+	key.push_back(';');
+	if (pszFontWeight) key.append(pszFontWeight);
+	key.push_back(';');
+	if (pszFontStretch) key.append(pszFontStretch);
+	key.push_back(';');
+	if (pszFontSize) key.append(pszFontSize);
 
 	FontCache::const_iterator iter = m_hashFontCache.find(key);
 	if (iter == m_hashFontCache.end())
@@ -317,7 +324,7 @@ GR_Font* GR_Graphics::findFont(const char* pszFontFamily,
 		// add it to the cache
 		
 		if(pFont)
-			m_hashFontCache.insert(std::make_pair(key, pFont));
+			m_hashFontCache.emplace(std::move(key), pFont);
 	}
 	else
 	{

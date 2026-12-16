@@ -284,6 +284,20 @@ while queue:
         raise SystemExit(target + " : dépendances non embarquées : " + ", ".join(left))
 PY
 
+# Retirer les symboles locaux et de debug (en conservant les symboles exportés
+# pour dlopen/plugins) avant la signature afin de réduire la taille du .dmg.
+if command -v strip >/dev/null 2>&1; then
+	strip -x "$APP/Contents/MacOS/AbiWord"
+	while IFS= read -r bin; do
+		[[ -n "$bin" ]] || continue
+		strip -x "$bin"
+	done < <(find "$FW" -maxdepth 1 -type f -name 'libabiword-*.dylib' | sort)
+	while IFS= read -r bin; do
+		[[ -n "$bin" ]] || continue
+		strip -x "$bin"
+	done < <(find "$PLUGINS" -type f -name '*.so' | sort)
+fi
+
 # Signature durcie. CODESIGN_IDENTITY=- reste ad hoc. Sans variable, un
 # seul « Developer ID Application » dans le trousseau est utilisé ; sinon ad hoc.
 if [[ -z "${CODESIGN_IDENTITY+x}" ]]; then
@@ -329,6 +343,7 @@ hdiutil create \
 	-srcfolder "$DMGROOT" \
 	-ov \
 	-format UDZO \
+	-imagekey zlib-level=9 \
 	"$OUTFILE"
 
 if [[ "$IDENTITY" != "-" ]]; then

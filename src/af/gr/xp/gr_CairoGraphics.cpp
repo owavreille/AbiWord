@@ -26,6 +26,7 @@
 #include <cstdint>
 #include <limits>
 #include <string>
+#include <unordered_map>
 
 #include "gr_CairoGraphics.h"
 #include "gr_Painter.h"
@@ -2909,7 +2910,31 @@ const char* GR_Graphics::findNearestFont(const char* pszFontFamily,
 										 const char* pszFontSize,
 										 const char* /*pszFontLang*/)
 {
-	static UT_UTF8String s = pszFontFamily;
+	static UT_UTF8String s;
+	static std::unordered_map<std::string, std::string> s_nearestCache;
+
+	std::string cacheKey;
+	cacheKey.reserve(64);
+	if (pszFontFamily) cacheKey.append(pszFontFamily);
+	cacheKey.push_back(';');
+	if (pszFontStyle) cacheKey.append(pszFontStyle);
+	cacheKey.push_back(';');
+	if (pszFontVariant) cacheKey.append(pszFontVariant);
+	cacheKey.push_back(';');
+	if (pszFontWeight) cacheKey.append(pszFontWeight);
+	cacheKey.push_back(';');
+	if (pszFontStretch) cacheKey.append(pszFontStretch);
+	cacheKey.push_back(';');
+	if (pszFontSize) cacheKey.append(pszFontSize);
+
+	auto it = s_nearestCache.find(cacheKey);
+	if (it != s_nearestCache.end())
+	{
+		s = it->second.c_str();
+		return s.utf8_str();
+	}
+
+	s = pszFontFamily ? pszFontFamily : "";
 
 	PangoFontDescription *d = pango_font_description_new();
 	
@@ -2960,6 +2985,10 @@ const char* GR_Graphics::findNearestFont(const char* pszFontFamily,
 
 		pango_font_description_free(d);
 	}
+
+	if (s_nearestCache.size() >= 256)
+		s_nearestCache.clear();
+	s_nearestCache.emplace(std::move(cacheKey), s.utf8_str());
 
 	xxx_UT_DEBUGMSG(("@@@@ ===== Requested [%s], found [%s]\n",
 				 pszFontFamily, s.utf8_str()));
