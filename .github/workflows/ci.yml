@@ -204,7 +204,7 @@ jobs:
   test-macos:
     name: 2. Tests macOS (Cocoa arm64)
     needs: [cppcheck]
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v6
@@ -222,7 +222,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /tmp/wv-prefix
-          key: wv-1.2.9-macos15-${{ hashFiles('packaging/build-wv.sh', 'packaging/windows/wv-1.2.9-*.patch') }}
+          key: wv-1.2.9-macos26-${{ hashFiles('packaging/build-wv.sh', 'packaging/windows/wv-1.2.9-*.patch') }}
 
       - name: Compiler wv 1.2.9
         if: steps.cache-wv-macos.outputs.cache-hit != 'true'
@@ -230,16 +230,16 @@ jobs:
           BREW_PREFIX=$(brew --prefix)
           export PKG_CONFIG_PATH="$BREW_PREFIX/opt/libxml2/lib/pkgconfig:$BREW_PREFIX/opt/libxslt/lib/pkgconfig:$BREW_PREFIX/lib/pkgconfig"
           export CPPFLAGS="-I$BREW_PREFIX/include -I$BREW_PREFIX/opt/libpng/include"
-          export CFLAGS="-O2 -g -mmacosx-version-min=14.0 -w -Wno-implicit-function-declaration -Wno-implicit-int"
+          export CFLAGS="-O2 -g -mmacosx-version-min=26.0 -w -Wno-implicit-function-declaration -Wno-implicit-int"
           export LDFLAGS="-L$BREW_PREFIX/lib -L$BREW_PREFIX/opt/libpng/lib"
           PREFIX=/tmp/wv-prefix bash packaging/build-wv.sh
 
       - uses: actions/cache@v4
         with:
           path: .ccache-macos
-          key: ccache-macos15-${{ github.sha }}
+          key: ccache-macos26-${{ github.sha }}
           restore-keys: |
-            ccache-macos15-
+            ccache-macos26-
 
       - name: Configurer, compiler et tester avec Meson (Cocoa)
         env:
@@ -961,7 +961,7 @@ jobs:
   package-macos:
     name: 3. Application macOS (.dmg)
     needs: [test-linux, test-sanitizers, test-macos, test-windows]
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 30
     permissions:
       contents: write

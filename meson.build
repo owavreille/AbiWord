@@ -264,12 +264,12 @@ elif toolkit == 'win'
     '-mthreads',
   ]
 elif toolkit == 'cocoa'
-  common_c_args += ['-mmacosx-version-min=14.0']
+  common_c_args += ['-mmacosx-version-min=26.0']
   # Tous les objets, y compris les tests qui remplacent cpp_args.
-  add_project_arguments('-mmacosx-version-min=14.0', language: ['c', 'cpp', 'objcpp'])
+  add_project_arguments('-mmacosx-version-min=26.0', language: ['c', 'cpp', 'objcpp'])
   # La marge permet de rallonger les chemins Homebrew vers @executable_path
   # sans dépendre d'install_name_tool, qui refuse le __LINKEDIT de ld récent.
-  cocoa_link_args = ['-mmacosx-version-min=14.0', '-Wl,-headerpad_max_install_names']
+  cocoa_link_args = ['-mmacosx-version-min=26.0', '-Wl,-headerpad_max_install_names']
   if cxx.has_link_argument('-Wl,-no_warn_duplicate_libraries')
     cocoa_link_args += ['-Wl,-no_warn_duplicate_libraries']
   endif

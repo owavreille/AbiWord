@@ -128,7 +128,7 @@ Une image disque Apple Silicon (`AbiWord-3.1.0-macos-arm64.dmg`) et son condensa
 Un push sur `main` reconstruit cette image et réécrit sa taille, son
 condensat et son commit dans le tableau.
 
-Elle est compilée sur macOS 15 arm64. Le plancher est macOS 14.0.
+Elle est compilée sur macOS 26 arm64. Le plancher est macOS 26.0.
 L'interface est Cocoa. L'export PDF est écrit par Core Graphics, à
 72 points par pouce. Les greffons embarqués sont OpenDocument, OpenXML,
 StarOffice (`.sdw`), EPUB, collaboration TCP et l'assistant LLM (`libcurl`),
@@ -245,7 +245,7 @@ installés à ce moment-là : la suite des formats les charge depuis
 ### Application macOS (`.dmg`)
 
 C'est la branche macOS (`test-macos` puis `package-macos`) de [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
-Sur macOS 15 arm64, Darwin sélectionne le port Cocoa. Le workflow installe
+Sur macOS 26 arm64, Darwin sélectionne le port Cocoa. Le workflow installe
 les dépendances avec Homebrew, puis compile wv 1.2.9. Deux correctifs
 s'appliquent, `packaging/windows/wv-1.2.9-bounds.patch` et
 `packaging/windows/wv-1.2.9-warnings.patch`. L'installation de wv passe par
