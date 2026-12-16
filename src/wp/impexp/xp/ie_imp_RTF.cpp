@@ -111,7 +111,6 @@ inline UT_sint32 _sanitizeListLevel(UT_sint32 level)
 }
 
 static char g_dbgLastKeyword [256];
-static UT_sint32 g_dbgLastParam; 
 
 
 UT_sint32 ABI_RTF_Annotation::sAnnotationNumber = 0;
@@ -3311,7 +3310,6 @@ bool IE_Imp_RTF::ReadKeyword(unsigned char* pKeyword, UT_sint32* pParam, bool* p
 	}
 
 	g_strlcpy(g_dbgLastKeyword, (const char *)savedKeyword, sizeof(g_dbgLastKeyword));
-	g_dbgLastParam = *pParam;
 	xxx_UT_DEBUGMSG(("Valid Keyword %s Here \n",savedKeyword));
 	return true;
 }

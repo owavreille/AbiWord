@@ -34,7 +34,9 @@ class ABI_EXPORT AP_RDFLocationGTK
 {
     GtkWidget* m_mainWidget;
     GtkEntry* w_name;
+#ifdef WITH_CHAMPLAIN
     GtkWidget* w_map;
+#endif
     GtkEntry* w_dlat;
     GtkEntry* w_dlong;
     GtkEntry* w_desc;

@@ -1034,7 +1034,6 @@ static bool      s_bFirstDrawDone = false;
 static bool      s_bFreshDraw = false;
 static UT_Timer * s_pToUpdateCursor = nullptr;
 static XAP_Frame * s_pLoadingFrame = nullptr;
-static AD_Document * s_pLoadingDoc = nullptr;
 static UT_sint32 s_iLastYScrollOffset = -1;
 static UT_sint32 s_iLastXScrollOffset = -1;
 
@@ -1154,7 +1153,6 @@ static void s_StartStopLoadingCursor( bool bStartStop, XAP_Frame * pFrame)
 			return;
 		}
 		s_pLoadingFrame = pFrame;
-		s_pLoadingDoc = pFrame->getCurrentDoc();
 		if(s_pToUpdateCursor == nullptr)
 		{
 			s_pToUpdateCursor = UT_Timer::static_constructor(s_LoadingCursorCallback,nullptr);
@@ -1183,7 +1181,6 @@ static void s_StartStopLoadingCursor( bool bStartStop, XAP_Frame * pFrame)
 			}
 			s_pLoadingFrame = nullptr;
 		}
-		s_pLoadingDoc = nullptr;
 	}
 }
 

@@ -25,6 +25,8 @@
 #pragma once
 
 #include <string.h>
+#include <cstddef>
+#include <limits>
 #include <memory>
 
 #include "ut_types.h"
@@ -849,6 +851,14 @@ void UT_GenericStringMap<T>::reorg(size_t slots_to_allocate)
 	if (slots_to_allocate < 11)
 	{
 		slots_to_allocate = 11;
+	}
+
+	constexpr size_t kMaxSlots =
+		static_cast<size_t>(std::numeric_limits<std::ptrdiff_t>::max()) / sizeof(hash_slot<T>);
+	if (slots_to_allocate > kMaxSlots)
+	{
+		UT_ASSERT_NOT_REACHED();
+		return;
 	}
 
 	m_pMapping = new hash_slot<T>[slots_to_allocate];

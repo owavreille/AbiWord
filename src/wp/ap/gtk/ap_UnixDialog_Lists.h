@@ -104,7 +104,6 @@ class AP_UnixDialog_Lists
     std::vector<std::string>  m_glFonts;
 	GR_CairoGraphics *		        m_pPreviewWidget;
 
-	bool					m_bManualListStyle;
 	bool					m_bDestroy_says_stopupdating;
 	bool					m_bAutoUpdate_happening_now;
 	bool                                    m_bDontUpdate;

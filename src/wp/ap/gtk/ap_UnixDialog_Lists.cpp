@@ -55,7 +55,6 @@ AP_UnixDialog_Lists::AP_UnixDialog_Lists(XAP_DialogFactory * pDlgFactory,
 	: AP_Dialog_Lists(pDlgFactory,id)
 	, m_pPreviewWidget(nullptr)
 	, m_pAutoUpdateLists(nullptr)
-	, m_bManualListStyle(true)
     , m_bDontUpdate(false)
 	, m_bAutoUpdate_happening_now(false)
 	, m_iStyleBoxID(0)

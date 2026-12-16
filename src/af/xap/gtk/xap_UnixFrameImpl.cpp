@@ -2020,10 +2020,20 @@ gint XAP_UnixFrameImpl::_imRetrieveSurrounding_cb (GtkIMContext *context,
 	UT_UTF8String utf (text);
 	DELETEPV(text);
 
+	const gint cursorIndex = static_cast<gint>(
+		g_utf8_offset_to_pointer(utf.utf8_str(), here - begin_p) - utf.utf8_str());
+#if GTK_CHECK_VERSION(4, 2, 0)
+	gtk_im_context_set_surrounding_with_selection (context,
+												   utf.utf8_str(),
+												   utf.byteLength (),
+												   cursorIndex,
+												   cursorIndex);
+#else
 	gtk_im_context_set_surrounding (context,
 									utf.utf8_str(),
 									utf.byteLength (),
-									g_utf8_offset_to_pointer(utf.utf8_str(), here - begin_p) - utf.utf8_str());
+									cursorIndex);
+#endif
 
 	return TRUE;
 }

@@ -333,7 +333,7 @@ int XAP_EncodingManager::XAP_XML_UnknownEncodingHandler(void* /*encodingHandlerD
 #endif
 }
 
-extern "C" { char *wvLIDToCodePageConverter(unsigned short lid); }
+extern "C" { const char *wvLIDToCodePageConverter(unsigned short lid); }
 
 static void init_values(const XAP_EncodingManager* that)
 {
@@ -356,7 +356,7 @@ static void init_values(const XAP_EncodingManager* that)
 			UT_DEBUGMSG(("WARNING: UT_iconv_open(ISO-8859-1,%s) failed!\n",ucs4i));
 		}
 	
-	char* winencname = wvLIDToCodePageConverter(that->getWinLanguageCode());
+	const char* winencname = wvLIDToCodePageConverter(that->getWinLanguageCode());
 	iconv_handle_Win2U = UT_iconv_open(ucs4Internal(),winencname);
 	iconv_handle_U2Win = UT_iconv_open(winencname,ucs4Internal());
 }
@@ -1520,7 +1520,7 @@ const char* XAP_EncodingManager::CodepageFromCharset(const char *charset) const
 
 const char* XAP_EncodingManager::WindowsCharsetName() const
 {
-    char* cpname = wvLIDToCodePageConverter(getWinLanguageCode());
+    const char* cpname = wvLIDToCodePageConverter(getWinLanguageCode());
     bool is_default;
     const char* ret = search_map(MSCodepagename_to_charset_name_map,cpname,&is_default);
     return is_default ? cpname : ret;

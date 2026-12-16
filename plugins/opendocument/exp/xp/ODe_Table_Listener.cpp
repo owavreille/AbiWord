@@ -334,9 +334,13 @@ void ODe_Table_Listener::_buildTable() {
     
     UT_return_if_fail(m_numRows > 0);
     UT_return_if_fail(m_numColumns > 0);
+    const size_t numColumns = static_cast<size_t>(m_numColumns);
+    const size_t numRows = static_cast<size_t>(m_numRows);
+    UT_return_if_fail(numColumns <= 1000000);
+    UT_return_if_fail(numRows <= 1000000);
     
     // Create the columns
-    m_pColumns = new ODe_Table_Column[m_numColumns];
+    m_pColumns = new ODe_Table_Column[numColumns];
 
     for (i=0; (i<m_numColumns) && (i<columnStyleNames.getItemCount()); i++) {
         if (columnStyleNames[i]) {
@@ -346,7 +350,7 @@ void ODe_Table_Listener::_buildTable() {
 
 
     // Create the rows
-    m_pRows = new ODe_Table_Row[m_numRows];
+    m_pRows = new ODe_Table_Row[numRows];
 
 
     for (i=0; (i<m_numRows) && (i<rowStyleNames.getItemCount()); i++) {
@@ -358,7 +362,7 @@ void ODe_Table_Listener::_buildTable() {
     
     // Create the vectors that will hold the cells into its corresponding rows.
     for (i=0; i<m_numRows; i++) {
-        m_pRows[i].m_ppCells = new ODe_Table_Cell*[m_numColumns];
+        m_pRows[i].m_ppCells = new ODe_Table_Cell*[numColumns];
         m_pRows[i].m_columnCount = m_numColumns;
         
         for (j=0; j<m_numColumns; j++) {
