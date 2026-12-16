@@ -169,7 +169,7 @@ jobs:
             libgcrypt-devel valgrind valgrind-devel \
             xorg-x11-server-Xvfb
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .ccache-linux
           key: ccache-linux-fedora45-${{ github.sha }}
@@ -219,7 +219,7 @@ jobs:
 
       - name: Restaurer le cache wv 1.2.9 (macOS)
         id: cache-wv-macos
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: /tmp/wv-prefix
           key: wv-1.2.9-macos26-${{ hashFiles('packaging/build-wv.sh', 'packaging/windows/wv-1.2.9-*.patch') }}
@@ -234,7 +234,7 @@ jobs:
           export LDFLAGS="-L$BREW_PREFIX/lib -L$BREW_PREFIX/opt/libpng/lib"
           PREFIX=/tmp/wv-prefix bash packaging/build-wv.sh
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .ccache-macos
           key: ccache-macos26-${{ github.sha }}
@@ -302,7 +302,7 @@ jobs:
 
       - name: Restaurer le cache wv + Redland (MinGW)
         id: cache-mingw-deps
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: /tmp/mingw-extra-deps.tar
           key: mingw-wv-redland-fedora45-${{ hashFiles('packaging/build-wv.sh', 'packaging/windows/wv-1.2.9-*.patch', 'packaging/windows/build-redland.sh') }}
@@ -334,7 +334,7 @@ jobs:
           find . \( -type f -o -type l \) -newer /tmp/mingw-deps-marker -print0 \
             | tar --null -T - -cf /tmp/mingw-extra-deps.tar
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .ccache-win32
           key: ccache-win32-fedora45-${{ github.sha }}
@@ -415,7 +415,7 @@ jobs:
             libcurl-devel libsecret-devel redland-devel \
             libgcrypt-devel xorg-x11-server-Xvfb
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .ccache-asan
           key: ccache-asan-fedora45-${{ github.sha }}
@@ -469,7 +469,7 @@ jobs:
             libjpeg-turbo-devel libpng-devel zlib-devel pcre2-devel \
             libgcrypt-devel xorg-x11-server-Xvfb
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .ccache-fuzz
           key: ccache-fuzz-fedora45-${{ github.sha }}
@@ -542,7 +542,7 @@ jobs:
             pcre2-devel libcurl-devel libsecret-devel redland-devel \
             libgcrypt-devel
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .ccache-gtk4
           key: ccache-gtk4-fedora45-${{ github.sha }}
@@ -874,7 +874,7 @@ jobs:
             libcurl4-openssl-dev librdf0-dev libsecret-1-dev libgcrypt20-dev \
             xvfb
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .ccache-deb
           key: ccache-deb-ubuntu2404-${{ github.sha }}
