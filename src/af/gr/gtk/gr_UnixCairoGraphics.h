@@ -94,6 +94,11 @@ public:
 								 UT_sint32 w, UT_sint32 h) override;
 	virtual void queueDraw(const UT_Rect* pRect) override;
 	virtual void      flush(void) override;
+#if GTK_CHECK_VERSION(4, 0, 0)
+	cairo_surface_t * ensureBackingStore(int width, int height, int scale);
+	bool              consumeDirtyRect(int width, int height, UT_Rect & outPixelRect);
+	void              markDirtyAll(void);
+#endif
 
 	// Return the cursor name.
 	static const char* _getCursor(GR_Graphics::Cursor c);
@@ -122,6 +127,13 @@ protected:
 private:
 #if GTK_CHECK_VERSION(4, 0, 0)
 	cairo_surface_t * m_TempSurface;
+	cairo_surface_t * m_BackingStore;
+	int m_BackingWidth;
+	int m_BackingHeight;
+	int m_BackingScale;
+	bool m_DirtyAll;
+	bool m_HasDirtyRect;
+	UT_Rect m_DirtyRect;
 #else
 	GdkWindow *m_pWin;
 	GdkDrawingContext* m_context;

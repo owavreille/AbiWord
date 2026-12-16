@@ -78,6 +78,13 @@ GR_UnixCairoGraphics::GR_UnixCairoGraphics(GtkWidget * win)
 	: GR_UnixCairoGraphicsBase(),
 #if GTK_CHECK_VERSION(4, 0, 0)
 	  m_TempSurface(nullptr),
+	  m_BackingStore(nullptr),
+	  m_BackingWidth(0),
+	  m_BackingHeight(0),
+	  m_BackingScale(0),
+	  m_DirtyAll(true),
+	  m_HasDirtyRect(false),
+	  m_DirtyRect(0, 0, 0, 0),
 #else
 	  m_pWin(win ? gtk_widget_get_window(win) : nullptr),
 	  m_context(nullptr),
@@ -133,6 +140,12 @@ GR_UnixCairoGraphics::~GR_UnixCairoGraphics()
 	if (m_styleHighlight) {
 		g_object_unref(m_styleHighlight);
 	}
+#if GTK_CHECK_VERSION(4, 0, 0)
+	if (m_BackingStore) {
+		cairo_surface_destroy(m_BackingStore);
+		m_BackingStore = nullptr;
+	}
+#endif
 }
 
 
@@ -475,6 +488,7 @@ void GR_UnixCairoGraphics::scroll(UT_sint32 dx, UT_sint32 dy)
 	disableAllCarets();
 
 #if GTK_CHECK_VERSION(4, 0, 0)
+	markDirtyAll();
 	if (m_Widget) {
 		gtk_widget_queue_draw(m_Widget);
 	}
@@ -631,6 +645,7 @@ void GR_UnixCairoGraphics::_endPaint()
 
 	if (createdOutsideDraw && m_Widget)
 	{
+		markDirtyAll();
 		gtk_widget_queue_draw(m_Widget);
 	}
 #else
@@ -653,7 +668,16 @@ void GR_UnixCairoGraphics::queueDraw(const UT_Rect* clip)
 	UT_ASSERT(m_Widget);
 
 #if GTK_CHECK_VERSION(4, 0, 0)
-	(void)clip;
+	if (!clip) {
+		markDirtyAll();
+	} else if (!m_DirtyAll) {
+		if (!m_HasDirtyRect) {
+			m_DirtyRect = *clip;
+			m_HasDirtyRect = true;
+		} else {
+			m_DirtyRect.unionRect(clip);
+		}
+	}
 	gtk_widget_queue_draw(m_Widget);
 #else
 	if (!clip) {
@@ -678,7 +702,10 @@ void GR_UnixCairoGraphics::flush(void)
 	 * A throwaway context created outside the snapshot is presented by
 	 * _endPaint, so it does not need a second request here. */
 	if (m_Widget && !m_Painting && !m_CairoCreated)
+	{
+		markDirtyAll();
 		gtk_widget_queue_draw(m_Widget);
+	}
 #else
 	if (m_Widget) {
 		gtk_widget_queue_draw(m_Widget);
@@ -692,6 +719,66 @@ void GR_UnixCairoGraphics::flush(void)
 	}
 */
 }
+
+#if GTK_CHECK_VERSION(4, 0, 0)
+void GR_UnixCairoGraphics::markDirtyAll(void)
+{
+	m_DirtyAll = true;
+	m_HasDirtyRect = false;
+}
+
+cairo_surface_t * GR_UnixCairoGraphics::ensureBackingStore(int width, int height, int scale)
+{
+	if (width <= 0 || height <= 0)
+		return nullptr;
+	if (scale < 1)
+		scale = 1;
+	if (!m_BackingStore || m_BackingWidth != width || m_BackingHeight != height || m_BackingScale != scale)
+	{
+		if (m_BackingStore)
+		{
+			cairo_surface_destroy(m_BackingStore);
+			m_BackingStore = nullptr;
+		}
+		m_BackingStore = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, width * scale, height * scale);
+		if (m_BackingStore)
+			cairo_surface_set_device_scale(m_BackingStore, scale, scale);
+		m_BackingWidth = width;
+		m_BackingHeight = height;
+		m_BackingScale = scale;
+		m_DirtyAll = true;
+		m_HasDirtyRect = false;
+	}
+	return m_BackingStore;
+}
+
+bool GR_UnixCairoGraphics::consumeDirtyRect(int width, int height, UT_Rect & outPixelRect)
+{
+	if (m_DirtyAll)
+	{
+		m_DirtyAll = false;
+		m_HasDirtyRect = false;
+		outPixelRect.set(0, 0, width, height);
+		return width > 0 && height > 0;
+	}
+	if (!m_HasDirtyRect)
+		return false;
+	m_HasDirtyRect = false;
+	const UT_sint32 pad = 2;
+	UT_sint32 x0 = m_DirtyRect.left - pad;
+	UT_sint32 y0 = m_DirtyRect.top - pad;
+	UT_sint32 x1 = m_DirtyRect.left + m_DirtyRect.width + pad;
+	UT_sint32 y1 = m_DirtyRect.top + m_DirtyRect.height + pad;
+	if (x0 < 0) x0 = 0;
+	if (y0 < 0) y0 = 0;
+	if (x1 > width) x1 = width;
+	if (y1 > height) y1 = height;
+	if (x1 <= x0 || y1 <= y0)
+		return false;
+	outPixelRect.set(x0, y0, x1 - x0, y1 - y0);
+	return true;
+}
+#endif
 
 bool GR_UnixCairoGraphics::queryProperties(GR_Graphics::Properties gp) const
 {

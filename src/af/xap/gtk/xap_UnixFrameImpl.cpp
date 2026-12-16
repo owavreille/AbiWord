@@ -1283,16 +1283,32 @@ void XAP_UnixFrameImpl::_fe::draw_func(GtkDrawingArea * area, cairo_t * cr, int 
 		return;
 	FV_View * pView = static_cast<FV_View *>(pUnixFrameImpl->getFrame()->getCurrentView());
 	if (pView) {
-		GR_CairoGraphics * pGr = static_cast<GR_CairoGraphics*>(pView->getGraphics());
+		GR_UnixCairoGraphics * pGr = static_cast<GR_UnixCairoGraphics*>(pView->getGraphics());
 		if (pGr->getPaintCount() > 0) {
+			pGr->markDirtyAll();
 			gtk_widget_queue_draw(w);
 			return;
 		}
-		UT_Rect rClip(0, 0, pGr->tlu(width), pGr->tlu(height));
-		pGr->setCairo(cr);
-		pGr->setClipRect(nullptr);
-		pView->drawImmediate(&rClip);
-		pGr->setCairo(nullptr);
+		const int scale = gtk_widget_get_scale_factor(w);
+		cairo_surface_t * backing = pGr->ensureBackingStore(width, height, scale);
+		if (backing) {
+			UT_Rect dirtyPx;
+			if (pGr->consumeDirtyRect(width, height, dirtyPx)) {
+				cairo_t * bcr = cairo_create(backing);
+				cairo_rectangle(bcr, dirtyPx.left, dirtyPx.top, dirtyPx.width, dirtyPx.height);
+				cairo_clip(bcr);
+				UT_Rect rClip(pGr->tlu(dirtyPx.left), pGr->tlu(dirtyPx.top),
+				              pGr->tlu(dirtyPx.width), pGr->tlu(dirtyPx.height));
+				pGr->setCairo(bcr);
+				pGr->setClipRect(&rClip);
+				pView->drawImmediate(&rClip);
+				pGr->setClipRect(nullptr);
+				pGr->setCairo(nullptr);
+				cairo_destroy(bcr);
+			}
+			cairo_set_source_surface(cr, backing, 0, 0);
+			cairo_paint(cr);
+		}
 	}
 }
 #else
