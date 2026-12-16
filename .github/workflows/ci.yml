@@ -151,7 +151,7 @@ jobs:
     name: 2. Tests Linux (GTK / Valgrind)
     needs: [cppcheck]
     runs-on: ubuntu-latest
-    container: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
+    container: quay.io/fedora/fedora:45@sha256:0005c3654f184a2d37d45c1e9d9ab9e036b810af02b02d689aef0949bcf73b4a
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v6
@@ -277,7 +277,7 @@ jobs:
     name: 2a. Compilation croisée Win32 (MinGW)
     needs: [cppcheck]
     runs-on: ubuntu-latest
-    container: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
+    container: quay.io/fedora/fedora:45@sha256:0005c3654f184a2d37d45c1e9d9ab9e036b810af02b02d689aef0949bcf73b4a
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v6
@@ -397,7 +397,7 @@ jobs:
     name: 2. Tests Linux (ASan / UBSan)
     needs: [cppcheck]
     runs-on: ubuntu-latest
-    container: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
+    container: quay.io/fedora/fedora:45@sha256:0005c3654f184a2d37d45c1e9d9ab9e036b810af02b02d689aef0949bcf73b4a
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v6
@@ -452,7 +452,7 @@ jobs:
     name: 2. Fuzzing Linux (libFuzzer / ASan)
     needs: [cppcheck]
     runs-on: ubuntu-latest
-    container: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
+    container: quay.io/fedora/fedora:45@sha256:0005c3654f184a2d37d45c1e9d9ab9e036b810af02b02d689aef0949bcf73b4a
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
@@ -525,7 +525,7 @@ jobs:
     name: 2. Tests Linux (GTK 4)
     needs: [cppcheck]
     runs-on: ubuntu-latest
-    container: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
+    container: quay.io/fedora/fedora:45@sha256:0005c3654f184a2d37d45c1e9d9ab9e036b810af02b02d689aef0949bcf73b4a
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
