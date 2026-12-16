@@ -3449,7 +3449,8 @@ double GR_CairoGraphics::_tdudY(UT_sint32 layoutUnits) const
 void GR_CairoGraphics::setClipRect(const UT_Rect* pRect)
 {
 	if (pRect) {
-		m_pRect.reset(new UT_Rect(*pRect));
+		UT_Rect copy(*pRect);
+		m_pRect = copy;
 	} else {
 		m_pRect.reset();
 	}

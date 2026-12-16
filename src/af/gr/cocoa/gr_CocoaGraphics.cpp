@@ -1073,7 +1073,8 @@ void GR_CocoaGraphics::setClipRect(const UT_Rect* pRect)
 {
     UT_DEBUGMSG(("GR_CocoaGraphics::setClipRect()\n"));
     if (pRect) {
-        m_pRect.reset(new UT_Rect(*pRect));
+        UT_Rect copy(*pRect);
+        m_pRect = copy;
     } else {
         m_pRect.reset();
     }

@@ -1758,7 +1758,7 @@ void GR_Win32Graphics::setClipRect(const UT_Rect* pRect)
 		haveRect = true;
 	}
 	if (haveRect)
-		m_pRect.reset(new UT_Rect(copy));
+		m_pRect = copy;
 	else
 		m_pRect.reset();
 	if (haveRect)

@@ -93,6 +93,8 @@ pf_Fragments::Node::~Node(void)
 pf_Fragments::pf_Fragments()
 	: m_pLeaf(new Node(Node::black)),
 	  m_pRoot(m_pLeaf),
+	  m_pFirstNode(nullptr),
+	  m_pLastNode(nullptr),
 	  m_nSize(0),
 	  m_nDocumentSize(0)
 	  
@@ -114,6 +116,8 @@ void pf_Fragments::purgeFrags()
 		delete_and_purge_tree(m_pRoot);
 	}
 	m_pRoot = m_pLeaf;
+	m_pFirstNode = nullptr;
+	m_pLastNode = nullptr;
 	m_nSize = 0;
 	m_nDocumentSize = 0;
 }
@@ -145,31 +149,31 @@ void pf_Fragments::appendFrag(pf_Frag * pf)
 }
 
 /*
- * This function has O(log(n)) time complexity.
- */ 
+ * O(1) fast path via m_pFirstNode when the leading fragment has non-zero length;
+ * falls back to O(log(n)) find(0) when leading zero-length fragments are present.
+ */
 pf_Frag * pf_Fragments::getFirst() const
 {
-  //
-  // If tree is empty return nullptr;
-  //
-        if(m_pLeaf == m_pRoot)
-	  return nullptr;
-	return find( 0 ).value();
+	if (m_pLeaf == m_pRoot)
+		return nullptr;
+	if (m_pFirstNode && m_pFirstNode->item && m_pFirstNode->item->getLength() > 0)
+		return m_pFirstNode->item;
+	return find(0).value();
 }
 
 
 /*
- * This function has O(log(n)) time complexity.
- */ 
+ * O(1) fast path via m_pLastNode when the trailing fragment has non-zero length;
+ * falls back to O(log(n)) find(lastPos - 1) when trailing zero-length fragments exist.
+ */
 pf_Frag * pf_Fragments::getLast() const
 {
-  //
-  // If tree is empty return nullptr;
-  //
-        if(m_pLeaf == m_pRoot)
-	  return nullptr;
+	if (m_pLeaf == m_pRoot)
+		return nullptr;
+	if (m_pLastNode && m_pLastNode->item && m_pLastNode->item->getLength() > 0)
+		return m_pLastNode->item;
 	PT_DocPosition lastPos = sizeDocument();
-	return find( lastPos == 0 ? 0 : lastPos - 1 ).value();
+	return find(lastPos == 0 ? 0 : lastPos - 1).value();
 }
 
 void pf_Fragments::insertFrag(const pf_Frag * pfPlace, pf_Frag * pfNew)
@@ -435,11 +439,15 @@ pf_Fragments::insertRight(pf_Frag* new_piece, Iterator it)
 	{
 	        xxx_UT_DEBUGMSG(("Root node set to %p \n",pNewNode));
 		m_pRoot = pNewNode;
+		m_pFirstNode = pNewNode;
+		m_pLastNode = pNewNode;
 	}
 	else if (pNode->right == m_pLeaf)
 	{
 		pNode->right = pNewNode;
 		pNewNode->parent = pNode;
+		if (pNode == m_pLastNode)
+			m_pLastNode = pNewNode;
 	}
 	else
 	{
@@ -485,11 +493,15 @@ pf_Fragments::insertLeft(pf_Frag* new_piece, Iterator it)
 	{
 	        xxx_UT_DEBUGMSG(("Root node set to %p \n",pNewNode));
 		m_pRoot = pNewNode;
+		m_pFirstNode = pNewNode;
+		m_pLastNode = pNewNode;
 	}
 	else if (pNode->left == m_pLeaf)
 	{
 		pNode->left = pNewNode;
 		pNewNode->parent = pNode;
+		if (pNode == m_pFirstNode)
+			m_pFirstNode = pNewNode;
 	}
 	else
 	{
@@ -597,7 +609,13 @@ pf_Fragments::erase(Iterator it)
 		_eraseFixup(son);
 		xxx_UT_DEBUGMSG(("called eraseFixup \n"));
 	}
+	const bool erasedFirst = (y == m_pFirstNode);
+	const bool erasedLast = (y == m_pLastNode);
 	delete y;
+	if (erasedFirst)
+		m_pFirstNode = _computeFirst();
+	if (erasedLast)
+		m_pLastNode = _computeLast();
 	//	verifyDoc();
 }
 
@@ -931,8 +949,20 @@ pf_Fragments::_next(Node* pn) const
 pf_Fragments::Node*
 pf_Fragments::_first() const
 {
+	return m_pFirstNode;
+}
+
+pf_Fragments::Node*
+pf_Fragments::_last() const
+{
+	return m_pLastNode;
+}
+
+pf_Fragments::Node*
+pf_Fragments::_computeFirst() const
+{
 	Node* pn = m_pRoot;
-	
+
 	if (pn == m_pLeaf)
 		return nullptr;
 
@@ -943,10 +973,10 @@ pf_Fragments::_first() const
 }
 
 pf_Fragments::Node*
-pf_Fragments::_last() const
+pf_Fragments::_computeLast() const
 {
 	Node* pn = m_pRoot;
-	
+
 	if (pn == m_pLeaf)
 		return nullptr;
 

@@ -181,9 +181,13 @@ private:
 	Node* _prev(Node* pn) const;
 	Node* _first() const;
 	Node* _last() const;
+	Node* _computeFirst() const;
+	Node* _computeLast() const;
 
 	Node* m_pLeaf;
 	Node* m_pRoot;
+	Node* m_pFirstNode;
+	Node* m_pLastNode;
 	size_t m_nSize;
 	PT_DocPosition m_nDocumentSize;
 

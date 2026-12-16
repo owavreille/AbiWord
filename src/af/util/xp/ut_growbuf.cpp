@@ -19,6 +19,7 @@
  
 
 
+#include <algorithm>
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
@@ -48,18 +49,35 @@ UT_GrowBuf::~UT_GrowBuf()
 bool UT_GrowBuf::_growBuf(UT_uint32 spaceNeeded)
 {
 	// expand the buffer if necessary to accommodate the requested space.
-	// round up to the next multiple of the chunk size.
+	// use geometric growth rounded up to the next multiple of the chunk size.
 
 	const UT_uint32 base = (m_iSpace > m_iSize) ? m_iSpace : m_iSize;
 	if (spaceNeeded > UINT32_MAX - base)
 		return false;
 
 	const UT_uint32 required = base + spaceNeeded;
-	UT_uint32 newSize;
-	if (required > UINT32_MAX - (m_iChunk - 1))
-		newSize = required;
+	UT_uint32 target = required;
+	if (m_iSpace <= UINT32_MAX / 2)
+	{
+		target = std::max(required, m_iSpace * 2);
+	}
 	else
-		newSize = ((required + m_iChunk - 1) / m_iChunk) * m_iChunk;
+	{
+		target = UINT32_MAX;
+	}
+
+	UT_uint32 newSize;
+	if (target > UINT32_MAX - (m_iChunk - 1))
+	{
+		if (required > UINT32_MAX - (m_iChunk - 1))
+			newSize = required;
+		else
+			newSize = ((required + m_iChunk - 1) / m_iChunk) * m_iChunk;
+	}
+	else
+	{
+		newSize = ((target + m_iChunk - 1) / m_iChunk) * m_iChunk;
+	}
 
 	if (newSize == 0)
 		newSize = m_iChunk;
@@ -67,14 +85,14 @@ bool UT_GrowBuf::_growBuf(UT_uint32 spaceNeeded)
 	if (static_cast<size_t>(newSize) > SIZE_MAX / sizeof(*m_pBuf))
 		return false;
 
-	UT_GrowBufElement * pNew = static_cast<UT_GrowBufElement *>(UT_calloc(newSize,sizeof(*m_pBuf))); // Why not use g_try_realloc ? - fjf
+	UT_GrowBufElement * pNew = static_cast<UT_GrowBufElement *>(
+		g_try_realloc(m_pBuf, static_cast<size_t>(newSize) * sizeof(*m_pBuf)));
 	if (!pNew)
 		return false;
-	
-	if (m_pBuf)
+
+	if (newSize > m_iSpace)
 	{
-		memmove(pNew,m_pBuf,static_cast<size_t>(m_iSize)*sizeof(*m_pBuf));
-		g_free(m_pBuf);
+		memset(pNew + m_iSpace, 0, static_cast<size_t>(newSize - m_iSpace) * sizeof(*m_pBuf));
 	}
 
 	m_pBuf = pNew;
