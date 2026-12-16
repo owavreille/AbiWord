@@ -92,6 +92,9 @@ jobs:
             '-DEndLayout()=' \
             '-DAPF_MENU_LAYOUTS_MAIN_MENU=<stddef.h>' \
             '-DAPF_MENU_LAYOUTS_EMBEDDED_MENU=<stddef.h>' \
+            '-DUT_return_if_fail(x)=do { if (!(x)) return; } while (0)' \
+            '-DUT_return_val_if_fail(x,v)=do { if (!(x)) return (v); } while (0)' \
+            '-DUT_continue_if_fail(x)=if (!(x)) continue;' \
             --std=c++17 \
             --language=c++ \
             --inline-suppr \
@@ -133,6 +136,9 @@ jobs:
             '-DEndLayout()=' \
             '-DAPF_MENU_LAYOUTS_MAIN_MENU=<stddef.h>' \
             '-DAPF_MENU_LAYOUTS_EMBEDDED_MENU=<stddef.h>' \
+            '-DUT_return_if_fail(x)=do { if (!(x)) return; } while (0)' \
+            '-DUT_return_val_if_fail(x,v)=do { if (!(x)) return (v); } while (0)' \
+            '-DUT_continue_if_fail(x)=if (!(x)) continue;' \
             --enable=warning,performance,portability \
             --std=c++17 \
             --language=c++ \

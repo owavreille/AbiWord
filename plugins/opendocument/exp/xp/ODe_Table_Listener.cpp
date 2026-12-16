@@ -374,7 +374,7 @@ void ODe_Table_Listener::_buildTable() {
     for (i=0; i<m_cells.getItemCount(); i++) {
         pCell = m_cells.getNthItem(i);
 
-        UT_continue_if_fail(pCell)
+        UT_continue_if_fail(pCell);
         UT_continue_if_fail(pCell->m_topAttach >= 0 && pCell->m_topAttach < m_numRows);
         UT_continue_if_fail(pCell->m_leftAttach >= 0 && pCell->m_leftAttach < m_numColumns);
         
