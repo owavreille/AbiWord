@@ -239,26 +239,6 @@ bool AP_CocoaApp::initialize(void)
 {
 	static const char * suffix = "/Library/Application Support/AbiSuite";
 
-	if (UT_createDirectoryIfNecessary(suffix, true)) // let's create some system-level directories also, if we can
-		{
-			UT_UTF8String path(suffix);
-
-			path += "/dictionary";
-			UT_createDirectoryIfNecessary(path.utf8_str(), true);
-
-			path  = suffix;
-			path += "/templates";
-			UT_createDirectoryIfNecessary(path.utf8_str(), true);
-
-			path  = suffix;
-			path += "/Plug-ins";
-			UT_createDirectoryIfNecessary(path.utf8_str(), true);
-
-			path  = suffix;
-			path += "/math";
-			UT_createDirectoryIfNecessary(path.utf8_str(), true);
-		}
-
     const char * szUserPrivateDirectory = getUserPrivateDirectory();
 
     bool bVerified = false;
@@ -441,13 +421,6 @@ bool AP_CocoaApp::initialize(void)
 	if (!m_szMenuLayoutName)
 		return false;
 
-	// synthesize a menu from the info in our base class.
-
-	m_pCocoaMenu = new EV_CocoaMenuBar(m_szMenuLayoutName, m_szMenuLabelSetName);
-	UT_ASSERT(m_pCocoaMenu);
-	if (!m_pCocoaMenu)
-		return false;
-
 	abi_register_builtin_plugins();
 
 	bool bLoadPlugins = true;
@@ -458,12 +431,20 @@ bool AP_CocoaApp::initialize(void)
 	if((bLoadPlugins || !bFound) && !bVersionOnly)
 		loadAllPlugins();
 
+	// Synthesize the Cocoa menu bar once, after plugins have registered
+	// their menu items in XAP_Menu_Factory, avoiding a full rebuild on boot.
+	m_pCocoaMenu = new EV_CocoaMenuBar(m_szMenuLayoutName, m_szMenuLabelSetName);
+	UT_ASSERT(m_pCocoaMenu);
+	if (!m_pCocoaMenu)
+		return false;
+
     return true;
 }
 
 void AP_CocoaApp::rebuildMenus(void)
 {
-	// getMenuFactory()->buildMenuLabelSet(m_szMenuLabelSetName);
+	if (!m_pCocoaMenu)
+		return;
 
 	DELETEP(m_pCocoaMenu);
 	m_pCocoaMenu = new EV_CocoaMenuBar(m_szMenuLayoutName, m_szMenuLabelSetName);

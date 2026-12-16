@@ -125,7 +125,6 @@ protected:
 
 private:
 	UT_GenericVector<gchar*>	m_vecStringsXAP;
-	std::map<std::string, UT_uint32> 	m_hash;
 
 	struct
 	{

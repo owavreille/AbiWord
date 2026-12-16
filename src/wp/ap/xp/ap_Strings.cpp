@@ -20,6 +20,8 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include <string_view>
+#include <unordered_map>
 
 #include "ap_Features.h"
 
@@ -336,15 +338,20 @@ bool AP_DiskStringSet::setValue(const gchar * szId, const gchar * szString)
 {
 	if (!szId || !*szId || !szString || !*szString)
 		return true;
-	
-	UT_uint32 kLimit = G_N_ELEMENTS(s_map);
-	UT_uint32 k;
 
-	// we use predefined IDs to access the preferences, so there is no need to do
-	// case-insensitive comparison (and it is costing us lot of time).
-	for (k=0; k<kLimit; k++)
-		if (strcmp(s_map[k].szName,szId) == 0)
-			return setValue(s_map[k].id,szString);
+	// Build a one-time O(1) lookup table over the static AP string IDs.
+	static const std::unordered_map<std::string_view, XAP_String_Id> s_lookup = []() {
+		std::unordered_map<std::string_view, XAP_String_Id> map;
+		map.reserve(G_N_ELEMENTS(s_map));
+		for (UT_uint32 k = 0; k < G_N_ELEMENTS(s_map); ++k) {
+			map.emplace(s_map[k].szName, s_map[k].id);
+		}
+		return map;
+	}();
+
+	auto iter = s_lookup.find(std::string_view(szId));
+	if (iter != s_lookup.end())
+		return setValue(iter->second, szString);
 
 	// the name (szId) is not in our table, see if the base class knows about it.
 

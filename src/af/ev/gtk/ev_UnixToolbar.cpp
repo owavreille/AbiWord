@@ -1263,31 +1263,21 @@ bool EV_UnixToolbar::synthesize(void)
 													G_CALLBACK(_wd::s_combo_changed),
 													wd);
 
-				// populate it
-				if (pControl) {
+				// populate it (the font combo populates lazily on first popup open)
+				if (pControl && !ABI_IS_FONT_COMBO (combo)) {
 					pControl->populate();
 					const UT_GenericVector<const char*> * v = pControl->getContents();
 					UT_ASSERT(v);
 					gint items = v->getItemCount();
-					if (ABI_IS_FONT_COMBO (combo)) {
-						const gchar **fonts = g_new0 (const gchar *, items + 1);
-						for (gint m=0; m < items; m++) {
-							fonts[m] = v->getNthItem(m);
-						}						
-						abi_font_combo_set_fonts (combo, fonts);
-						g_free (fonts); fonts = nullptr;
-					}
-					else {
-						for (gint m=0; m < items; m++) {
-							const char * sz = v->getNthItem(m);
-							std::string sLoc;
-							if (wd->m_id == (XAP_Toolbar_Id)AP_TOOLBAR_ID_FMT_STYLE)
-							{
-								pt_PieceTable::s_getLocalisedStyleName(sz, sLoc);
-								sz = sLoc.c_str();
-							}
-							abi_gtk_combo_text_append (combo, sz);
+					for (gint m=0; m < items; m++) {
+						const char * sz = v->getNthItem(m);
+						std::string sLoc;
+						if (wd->m_id == (XAP_Toolbar_Id)AP_TOOLBAR_ID_FMT_STYLE)
+						{
+							pt_PieceTable::s_getLocalisedStyleName(sz, sLoc);
+							sz = sLoc.c_str();
 						}
+						abi_gtk_combo_text_append (combo, sz);
 					}
 				}
 

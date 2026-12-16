@@ -56,8 +56,7 @@ AP_UnixToolbar_FontCombo::AP_UnixToolbar_FontCombo(EV_Toolbar * pToolbar,
 	UT_DEBUG_ONLY_ARG(id);
 	UT_ASSERT(id == (XAP_Toolbar_Id)AP_TOOLBAR_ID_FMT_FONT);
 	m_nPixels = 150;
-
-	m_nLimit = GR_CairoGraphics::getAllFontCount();
+	m_nLimit = 32;
 }
 
 AP_UnixToolbar_FontCombo::~AP_UnixToolbar_FontCombo(void)

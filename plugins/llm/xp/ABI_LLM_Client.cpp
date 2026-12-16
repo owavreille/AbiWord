@@ -5,6 +5,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -14,6 +15,16 @@
 #include "ABI_LLM_Client.h"
 
 namespace {
+
+bool ensure_curl_global_init()
+{
+	static std::once_flag s_curlInitOnce;
+	static bool s_curlInitOk = false;
+	std::call_once(s_curlInitOnce, []() {
+		s_curlInitOk = (curl_global_init(CURL_GLOBAL_DEFAULT) == CURLE_OK);
+	});
+	return s_curlInitOk;
+}
 
 void secure_wipe(std::string & s)
 {
@@ -951,6 +962,8 @@ std::vector<ABI_LLM_LocalModel> abi_llm_detect_local_models(long timeoutMs)
 
 	auto probeGet = [timeoutMs](const char * url, std::string & out) -> bool {
 		out.clear();
+		if (!ensure_curl_global_init())
+			return false;
 		CURL * curl = curl_easy_init();
 		if (!curl)
 			return false;
@@ -1123,7 +1136,7 @@ ABI_LLM_Result abi_llm_complete(const ABI_LLM_Settings & incoming, const std::st
 	char errorBuffer[CURL_ERROR_SIZE];
 	errorBuffer[0] = '\0';
 
-	CURL * curl = curl_easy_init();
+	CURL * curl = ensure_curl_global_init() ? curl_easy_init() : nullptr;
 	if (!curl)
 	{
 		secure_wipe(settings.apiKey);
@@ -1251,7 +1264,7 @@ ABI_LLM_Result abi_llm_complete_stream_with_history(const ABI_LLM_Settings & inc
 	char errorBuffer[CURL_ERROR_SIZE];
 	errorBuffer[0] = '\0';
 
-	CURL * curl = curl_easy_init();
+	CURL * curl = ensure_curl_global_init() ? curl_easy_init() : nullptr;
 	if (!curl)
 	{
 		secure_wipe(settings.apiKey);

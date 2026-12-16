@@ -22,6 +22,8 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include <string_view>
+#include <unordered_map>
 
 #include "ut_assert.h"
 #include "ut_debugmsg.h"
@@ -319,29 +321,64 @@ static struct { const gchar * szName; XAP_String_Id id; } s_map[] =
 
 //////////////////////////////////////////////////////////////////
 
+namespace {
+
+struct AsciiCaseInsensitiveHash
+{
+	size_t operator()(std::string_view s) const noexcept
+	{
+		size_t h = 14695981039346656037ULL;
+		for (unsigned char c : s) {
+			if (c >= 'A' && c <= 'Z')
+				c = static_cast<unsigned char>(c - 'A' + 'a');
+			h ^= c;
+			h *= 1099511628211ULL;
+		}
+		return h;
+	}
+};
+
+struct AsciiCaseInsensitiveEqual
+{
+	bool operator()(std::string_view a, std::string_view b) const noexcept
+	{
+		if (a.size() != b.size())
+			return false;
+		for (size_t i = 0; i < a.size(); ++i) {
+			unsigned char ca = static_cast<unsigned char>(a[i]);
+			unsigned char cb = static_cast<unsigned char>(b[i]);
+			if (ca >= 'A' && ca <= 'Z')
+				ca = static_cast<unsigned char>(ca - 'A' + 'a');
+			if (cb >= 'A' && cb <= 'Z')
+				cb = static_cast<unsigned char>(cb - 'A' + 'a');
+			if (ca != cb)
+				return false;
+		}
+		return true;
+	}
+};
+
+} // namespace
+
 bool XAP_DiskStringSet::setValue(const gchar * szId, const gchar * szString)
 {
 	if (!szId || !*szId || !szString || !*szString)
 		return true;
 
-	gchar *id;
-	// Build a hash table the first time that the function is called
- 	if (m_hash.size() == 0) {
- 		UT_uint32 k, kLimit = G_N_ELEMENTS(s_map);
+	static const std::unordered_map<std::string_view, XAP_String_Id,
+		AsciiCaseInsensitiveHash, AsciiCaseInsensitiveEqual> s_lookup = []() {
+		std::unordered_map<std::string_view, XAP_String_Id,
+			AsciiCaseInsensitiveHash, AsciiCaseInsensitiveEqual> map;
+		map.reserve(G_N_ELEMENTS(s_map));
+		for (UT_uint32 k = 0; k < G_N_ELEMENTS(s_map); ++k) {
+			map.emplace(s_map[k].szName, s_map[k].id);
+		}
+		return map;
+	}();
 
-		for (k=0; k<kLimit; k++) {
- 			id = g_ascii_strdown (s_map[k].szName, -1);
- 			m_hash[ std::string(id) ] = k + 1;
- 			FREEP(id);
- 		}
-	}
-
- 	id = g_ascii_strdown (szId, -1); 	
-	std::map<std::string, UT_uint32>::iterator  iter = m_hash.find( id );
- 	FREEP(id);
-
-	if (iter != m_hash.end())
-		return setValue(s_map[iter->second - 1].id, szString);	
+	auto iter = s_lookup.find(std::string_view(szId));
+	if (iter != s_lookup.end())
+		return setValue(iter->second, szString);
 
 	// TODO should we promote this message to a message box ??
 	UT_DEBUGMSG(("Unknown ID in string file [%s=\"%s\"]\n",szId,szString));

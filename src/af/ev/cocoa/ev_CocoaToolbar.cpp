@@ -630,7 +630,7 @@ bool EV_CocoaToolbar::synthesize(void)
 
 					[comboBox setNumberOfVisibleItems:9];
 				}
-				else if (pControl)
+				else if (pControl && tlbrID != AP_TOOLBAR_ID_FMT_FONT)
 				{
 					pControl->populate();
 

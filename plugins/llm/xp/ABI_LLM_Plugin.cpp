@@ -2036,8 +2036,6 @@ int abi_plugin_register(XAP_ModuleInfo * info)
 	info->version = ABI_VERSION_STRING;
 	info->author = "AbiWord";
 	info->usage = "Outils > Assistant LLM pour la configuration, bouton de la barre standard pour envoyer une demande.";
-	if (curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK)
-		return 0;
 	add_to_menus();
 	return 1;
 }

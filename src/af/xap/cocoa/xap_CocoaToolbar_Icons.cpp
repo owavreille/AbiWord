@@ -426,14 +426,19 @@ static NSImage *abiNeutralLiftedCopy(NSImage *source, NSSize pointSize)
 static NSImage *abiToolbarImageForAppearances(NSImage *source)
 {
 	NSSize size = [source size];
-	NSImage *dark = abiNeutralLiftedCopy(source, size);
+	__block NSImage *dark = nil;
 	NSImage *image = [NSImage imageWithSize:size flipped:NO drawingHandler:^BOOL(NSRect destination) {
 		NSAppearance *appearance = [NSAppearance currentDrawingAppearance];
 		if (!appearance)
 			appearance = [NSApp effectiveAppearance];
 		NSAppearanceName match = [appearance bestMatchFromAppearancesWithNames:@[
 			NSAppearanceNameAqua, NSAppearanceNameDarkAqua]];
-		NSImage *chosen = [match isEqualToString:NSAppearanceNameDarkAqua] ? dark : source;
+		NSImage *chosen = source;
+		if ([match isEqualToString:NSAppearanceNameDarkAqua]) {
+			if (!dark)
+				dark = abiNeutralLiftedCopy(source, size);
+			chosen = dark ? dark : source;
+		}
 		[chosen drawInRect:destination fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1.0];
 		return YES;
 	}];
@@ -450,6 +455,17 @@ static NSImage *abiToolbarImageForAppearances(NSImage *source)
 NSImage * XAP_CocoaToolbar_Icons::getPixmapForIcon(const char * szIconID)
 {
 	UT_ASSERT(szIconID && *szIconID);
+
+	static NSMutableDictionary<NSString *, NSImage *> * s_iconCache = nil;
+	if (!s_iconCache)
+		s_iconCache = [[NSMutableDictionary alloc] initWithCapacity:128];
+
+	NSString * cacheKey = [NSString stringWithUTF8String:szIconID];
+	if (cacheKey) {
+		NSImage * cached = [s_iconCache objectForKey:cacheKey];
+		if (cached)
+			return cached;
+	}
 
 	NSImage * pixmap = nil;
 
@@ -477,6 +493,8 @@ NSImage * XAP_CocoaToolbar_Icons::getPixmapForIcon(const char * szIconID)
 	{
 		UT_ASSERT_NOT_REACHED();
 	}
+	if (cacheKey && pixmap)
+		[s_iconCache setObject:pixmap forKey:cacheKey];
 	return pixmap;
 }
 

@@ -1176,9 +1176,9 @@ bool EV_Win32Toolbar::synthesize(void)
 
 							if (id == AP_TOOLBAR_ID_FMT_FONT)
 							{
+								// Populated lazily in prepareFontDropdown() on first CBN_DROPDOWN.
 								delete m_pFontCtrl;
 								m_pFontCtrl = static_cast<AP_Win32Toolbar_FontCombo *>(pControl);
-								refillFontCombo(hwndCombo);
 							}
 							else
 							{

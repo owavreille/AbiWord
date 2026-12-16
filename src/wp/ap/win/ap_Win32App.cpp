@@ -264,16 +264,7 @@ bool AP_Win32App::initialize(void)
 	//////////////////////////////////////////////////////////////////
 	IE_ImpExp_RegisterXP ();
 
-	//////////////////////////////////////////////////////////////////
-	// initializes the spell checker.
-	//////////////////////////////////////////////////////////////////
-	
-	{
-#if ENABLE_SPELL
-		SpellManager::instance();
-#endif
-	}
-	
+	// SpellManager is initialized lazily on first dictionary request (same as Unix/Cocoa).
 	
 	// Now we have the strings loaded we can populate the field names correctly
 	int i;
