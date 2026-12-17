@@ -697,19 +697,17 @@ static void buildTemplateList(std::string *template_list, const std::string & ba
 
 	if (!XAP_App::getApp()->findAbiSuiteLibFile(template_list[3],xbase.c_str(),"templates"))
 		template_list[3] = UT_std_string_sprintf ("%s-%s_%s", global_template_base.c_str(), lang.c_str(), terr.c_str());
-
-	for(int i = 0; i < 6; i++) {
-		template_list[i] = UT_filenameToUri(template_list[i]);
-	}
 }
 
-static const std::string & s_resolveNormalTemplate()
+static const std::string & s_resolveNormalTemplateUri()
 {
 	static bool s_resolved = false;
 	static std::string s_path;
+	static std::string s_uri;
 	if (!s_resolved || (!s_path.empty() && !UT_isRegularFile(s_path.c_str())))
 	{
 		s_path.clear();
+		s_uri.clear();
 		std::string template_list[6];
 		buildTemplateList(template_list, "normal.awt");
 		for (UT_uint32 i = 0; i < 6; i++)
@@ -717,12 +715,13 @@ static const std::string & s_resolveNormalTemplate()
 			if (!template_list[i].empty() && UT_isRegularFile(template_list[i].c_str()))
 			{
 				s_path = template_list[i];
+				s_uri = UT_filenameToUri(s_path);
 				break;
 			}
 		}
 		s_resolved = true;
 	}
-	return s_path;
+	return s_uri;
 }
 
 UT_Error PD_Document::importFile(const char * szFilename, int ieft,
@@ -833,14 +832,11 @@ UT_Error PD_Document::_importFile(GsfInput * input, int ieft,
     }
     // m_hDocumentRDF->runMilestone2Test();
     
-	if (bImportStylesFirst) {
-		const std::string & normalTemplate = s_resolveNormalTemplate();
-		if (!normalTemplate.empty())
-		{
-			importStyles(normalTemplate.c_str(), ieft, true);
-		}
-		// don't worry if this fails
-	}
+	// Historically, importStyles() rejected the file:// URIs returned by
+	// buildTemplateList() via UT_isRegularFile(), so normal.awt styles were
+	// never pre-imported on document open; keeping it skipped avoids an extra
+	// XML parse on every file open while preserving existing style behavior.
+	UT_UNUSED(bImportStylesFirst);
 
 
 	// set standard document properties and attributes, such as dtd,
@@ -958,15 +954,6 @@ UT_Error PD_Document::createRawDocument(void)
 
 	m_pPieceTable->setPieceTableState(PTS_Loading);
 
-	{
-		const std::string & normalTemplate = s_resolveNormalTemplate();
-		if (!normalTemplate.empty())
-		{
-			importStyles(normalTemplate.c_str(), IEFT_Unknown, true);
-		}
-		// don't worry if this fails
-	}
-
 	// set standard document properties and attributes, such as dtd, lang,
 	// dom-dir, etc., which the importer can then overwite
 	// this also initializes m_indexAP
@@ -1077,10 +1064,11 @@ UT_Error PD_Document::importStyles(const char * szFilename, int ieft, bool bDocP
 UT_Error PD_Document::newDocument(void)
 {
 	bool success = false;
-	const std::string & normalTemplate = s_resolveNormalTemplate();
-	if (!normalTemplate.empty())
+	const std::string & normalTemplateUri = s_resolveNormalTemplateUri();
+	if (!normalTemplateUri.empty())
 	{
-		success = (importFile (normalTemplate.c_str(), IEFT_Unknown, true, false) == UT_OK);
+		const IEFileType awtType = IE_Imp::fileTypeForSuffix(".awt");
+		success = (importFile (normalTemplateUri.c_str(), awtType != IEFT_Unknown ? awtType : IEFT_Unknown, true, false) == UT_OK);
 	}
 
 	if (!success) {
