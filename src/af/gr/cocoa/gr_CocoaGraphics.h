@@ -157,6 +157,7 @@ public:
         LineStyle inLineStyle) override;
 
     virtual bool queryProperties(GR_Graphics::Properties gp) const override;
+    virtual bool canQuickPrint(void) const override { return queryProperties(GR_Graphics::DGP_PAPER); }
     virtual bool startPrint(void) override;
     virtual bool startPage(const char* szPageLabel, UT_uint32 pageNumber,
         bool bPortrait, UT_uint32 iWidth, UT_uint32 iHeight) override;

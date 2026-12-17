@@ -24,17 +24,19 @@
 #include "xap_PrintingDelegate.h"
 
 class FV_View;
+class GR_Graphics;
 
 class AP_PrintingDelegate
 	: public XAP_PrintingDelegate
 {
 public:
-	AP_PrintingDelegate(FV_View* pView);
+	AP_PrintingDelegate(FV_View* pView, GR_Graphics* pGraphics = nullptr);
 	virtual int getPageCount(void) override;
 	virtual void printPage(int pageNum) override;
 
 private:
 	FV_View* m_pView;
+	GR_Graphics* m_pGraphics;
 };
 
 #endif

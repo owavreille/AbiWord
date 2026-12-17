@@ -203,9 +203,24 @@ void XAP_CocoaDialog_Print::runModal(XAP_Frame * pFrame)
 	if (!graphics)
 		return;
 	PD_Document * doc = screen->getLayout()->getDocument();
-	FL_DocLayout * layout = new FL_DocLayout(doc, graphics);
-	FV_View * printView = new FV_View(XAP_App::getApp(), nullptr, layout);
-	printView->getLayout()->fillLayouts();
+	FL_DocLayout * layout = nullptr;
+	FV_View * printView = nullptr;
+	bool bQuickPrint = false;
+	bool bHideFmtMarks = false;
+	if (graphics->canQuickPrint() && screen->getViewMode() == VIEW_PRINT) {
+		layout = screen->getLayout();
+		printView = screen;
+		layout->setQuickPrint(graphics);
+		bQuickPrint = true;
+		if (screen->getShowPara()) {
+			screen->setShowPara(false);
+			bHideFmtMarks = true;
+		}
+	} else {
+		layout = new FL_DocLayout(doc, graphics);
+		printView = new FV_View(XAP_App::getApp(), nullptr, layout);
+		printView->getLayout()->fillLayouts();
+	}
 
 	GR_CocoaGraphics * cocoaGraphics = static_cast<GR_CocoaGraphics *>(graphics);
 	XAP_PrintingNSView * printingView = (XAP_PrintingNSView *)cocoaGraphics->_getView();
@@ -214,7 +229,7 @@ void XAP_CocoaDialog_Print::runModal(XAP_Frame * pFrame)
 	const CGFloat pageHeight = static_cast<CGFloat>(ps.Height(DIM_PT));
 	cocoaGraphics->setPortrait(ps.isPortrait());
 	[printingView setFrame:NSMakeRect(0, 0, pageWidth > 1 ? pageWidth : 612, pageHeight > 1 ? pageHeight : 792)];
-	[printingView setPrintingDelegate:(new AP_PrintingDelegate(printView))];
+	[printingView setPrintingDelegate:(new AP_PrintingDelegate(printView, graphics))];
 
 	NSInteger pages = printView->getLayout()->countPages();
 	if (pages < 1)
@@ -229,8 +244,14 @@ void XAP_CocoaDialog_Print::runModal(XAP_Frame * pFrame)
 	[printingView setPreviewPage:0];
 	[printingView setPrintingDelegate:nullptr];
 	[printingView removeFromSuperview];
-	delete printView;
-	delete layout;
+	if (bQuickPrint) {
+		if (bHideFmtMarks)
+			screen->setShowPara(true);
+		layout->setQuickPrint(nullptr);
+	} else {
+		delete printView;
+		delete layout;
+	}
 }
 
 
@@ -269,7 +290,7 @@ void XAP_CocoaDialog_Print::runPrint(XAP_Frame * /*pFrame*/, FV_View * pPrintVie
 {
 	UT_ASSERT(m_pPrintGraphics);
 	XAP_PrintingNSView* printingView = (XAP_PrintingNSView*)m_pPrintGraphics->_getView();
-	[printingView setPrintingDelegate:(new AP_PrintingDelegate(pPrintView))];
+	[printingView setPrintingDelegate:(new AP_PrintingDelegate(pPrintView, m_pPrintGraphics))];
 	fp_PageSize ps = pPrintView->getPageSize();
 	const CGFloat pageWidth = static_cast<CGFloat>(ps.Width(DIM_PT));
 	const CGFloat pageHeight = static_cast<CGFloat>(ps.Height(DIM_PT));
@@ -371,9 +392,24 @@ bool s_doPrint(FV_View * pView, bool bTryToSuppressDialog,bool bPrintDirectly)
 	GR_Graphics * pGraphics = dynamic_cast<XAP_CocoaDialog_Print*>(pDialog)->getPrinterGraphicsContext();
 	UT_ASSERT(pGraphics->queryProperties(GR_Graphics::DGP_PAPER));
 
-	FL_DocLayout * pDocLayout = new FL_DocLayout(doc,pGraphics);
-	FV_View * pPrintView = new FV_View(XAP_App::getApp(), nullptr, pDocLayout);
-	pPrintView->getLayout()->fillLayouts();
+	FL_DocLayout * pDocLayout = nullptr;
+	FV_View * pPrintView = nullptr;
+	bool bQuickPrint = false;
+	bool bHideFmtMarks = false;
+	if (pGraphics->canQuickPrint() && pView->getViewMode() == VIEW_PRINT) {
+		pDocLayout = pView->getLayout();
+		pPrintView = pView;
+		pDocLayout->setQuickPrint(pGraphics);
+		bQuickPrint = true;
+		if (pView->getShowPara()) {
+			pView->setShowPara(false);
+			bHideFmtMarks = true;
+		}
+	} else {
+		pDocLayout = new FL_DocLayout(doc,pGraphics);
+		pPrintView = new FV_View(XAP_App::getApp(), nullptr, pDocLayout);
+		pPrintView->getLayout()->fillLayouts();
+	}
 
 
 //	const char *pDocName = ((doc->getFilename()) ? doc->getFilename() : pFrame->getNonDecoratedTitle());
@@ -382,12 +418,19 @@ bool s_doPrint(FV_View * pView, bool bTryToSuppressDialog,bool bPrintDirectly)
 	XAP_PrintingNSView * printingView = (XAP_PrintingNSView *)cocoaGraphics->_getView();
 	[printingView setSelectionPagesFrom:selectionFirst to:selectionLast];
 	dynamic_cast<XAP_CocoaDialog_Print*>(pDialog)->runPrint(pFrame, pPrintView, 0, 0);
+	[printingView setPrintingDelegate:nullptr];
 
 //	s_actuallyPrint(doc, pGraphics, pPrintView, pDocName, nCopies, bCollate,
 //			iWidth,  iHeight, nToPage, nFromPage);
 
-	delete pDocLayout;
-	delete pPrintView;
+	if (bQuickPrint) {
+		if (bHideFmtMarks)
+			pView->setShowPara(true);
+		pDocLayout->setQuickPrint(nullptr);
+	} else {
+		delete pDocLayout;
+		delete pPrintView;
+	}
 
 	pDialog->releasePrinterGraphicsContext(pGraphics);
 

@@ -47,9 +47,10 @@ void s_printPage(PD_Document */*doc*/,  GR_Graphics *pGraphics,
 	pPrintView->drawPage(nPage-1, &da);
 }
 
-AP_PrintingDelegate::AP_PrintingDelegate(FV_View* pView)
+AP_PrintingDelegate::AP_PrintingDelegate(FV_View* pView, GR_Graphics* pGraphics)
 	: XAP_PrintingDelegate(),
-		m_pView(pView)
+		m_pView(pView),
+		m_pGraphics(pGraphics)
 {
 	
 }
@@ -64,7 +65,8 @@ int AP_PrintingDelegate::getPageCount()
 
 void AP_PrintingDelegate::printPage(int pageNum)
 {
-	s_printPage(m_pView->getLayout()->getDocument(), m_pView->getLayout()->getGraphics(), m_pView, 
+	GR_Graphics* pG = m_pGraphics ? m_pGraphics : m_pView->getLayout()->getGraphics();
+	s_printPage(m_pView->getLayout()->getDocument(), pG, m_pView, 
 			"", 0, 0, pageNum);
 }
 
