@@ -26,6 +26,8 @@
 // AbiWord includes
 #include "ut_types.h"
 
+#include <cstring>
+
 
 OXMLi_ListenerState::OXMLi_ListenerState() : 
 	m_pListener(nullptr)
@@ -44,22 +46,28 @@ bool OXMLi_ListenerState::contextMatches(const std::string & name, const char* n
 
 bool OXMLi_ListenerState::nameMatches(const std::string & name, const char* ns, const char* tag)
 {
-	std::string str(ns);
-	str += ":";
-	str += tag;
-
-	return str.compare(name) == 0;
+	const size_t nsLen = strlen(ns);
+	const size_t tagLen = strlen(tag);
+	return name.size() == nsLen + 1 + tagLen
+		&& name[nsLen] == ':'
+		&& memcmp(name.data(), ns, nsLen) == 0
+		&& memcmp(name.data() + nsLen + 1, tag, tagLen) == 0;
 }
 
 const char* OXMLi_ListenerState::attrMatches(const char* ns, const gchar* attr, std::map<std::string, std::string>* atts)
 {
-	UT_return_val_if_fail( ns && attr, nullptr );
+	UT_return_val_if_fail( ns && attr && atts, nullptr );
 
-	std::string str(ns);
-	str += ":";
-	str += attr;
+	if (atts->empty())
+		return nullptr;
 
-	std::map<std::string, std::string>::iterator iter = atts->find(str);
+	thread_local std::string str;
+	str.clear();
+	str.append(ns);
+	str.push_back(':');
+	str.append(attr);
+
+	auto iter = atts->find(str);
 
 	if(iter == atts->end())
 		return nullptr;

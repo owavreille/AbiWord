@@ -250,7 +250,7 @@ void OXMLi_StreamListener::startElement (const gchar* pName, const gchar** ppAtt
 		}
 	} while ( this->getStatus() == UT_OK && it!=m_states.end() && !rqst.handled);
 
-	m_context->push_back(name);
+	m_context->push_back(std::move(name));
 }
 
 void OXMLi_StreamListener::endElement (const gchar* pName)

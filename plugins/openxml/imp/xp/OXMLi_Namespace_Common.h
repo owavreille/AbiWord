@@ -29,6 +29,10 @@
 //abiword includes
 #include "ut_hash.h"
 
+#include <functional>
+#include <map>
+#include <string>
+
 
 //defines
 #define NS_R_URI "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -78,8 +82,9 @@ public:
 
 
 private:
-	std::map<std::string, std::string> m_nsToURI;
-	std::map<std::string, std::string> m_uriToKey;
+	std::map<std::string, std::string, std::less<>> m_nsToURI;
+	std::map<std::string, std::string, std::less<>> m_uriToKey;
+	std::map<std::string, std::string, std::less<>> m_nsToKey;
 	std::map<std::string, std::string> m_attsMap;
 
 };

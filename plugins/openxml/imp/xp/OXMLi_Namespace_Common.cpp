@@ -26,6 +26,9 @@
 // Internal includes
 #include <OXMLi_Types.h>
 
+#include <cstring>
+#include <string_view>
+
 OXMLi_Namespace_Common::OXMLi_Namespace_Common()
 {
 	reset();
@@ -40,40 +43,36 @@ void OXMLi_Namespace_Common::reset()
 {
 	m_nsToURI.clear();
 	m_uriToKey.clear();
+	m_nsToKey.clear();
 	m_attsMap.clear();
 
-	//add known URIs here
-	m_nsToURI.insert(std::make_pair(NS_R_KEY, NS_R_URI));
-	m_nsToURI.insert(std::make_pair(NS_V_KEY, NS_V_URI));
-	m_nsToURI.insert(std::make_pair(NS_WX_KEY, NS_WX_URI));
-	m_nsToURI.insert(std::make_pair(NS_WP_KEY, NS_WP_URI));
-	m_nsToURI.insert(std::make_pair(NS_A_KEY, NS_A_URI));
-	m_nsToURI.insert(std::make_pair(NS_W_KEY, NS_W_URI));
-	m_nsToURI.insert(std::make_pair(NS_VE_KEY, NS_VE_URI));
-	m_nsToURI.insert(std::make_pair(NS_O_KEY, NS_O_URI));
-	m_nsToURI.insert(std::make_pair(NS_M_KEY, NS_M_URI));
-	m_nsToURI.insert(std::make_pair(NS_W10_KEY, NS_W10_URI));
-	m_nsToURI.insert(std::make_pair(NS_WNE_KEY, NS_WNE_URI));
-	m_nsToURI.insert(std::make_pair(NS_PIC_KEY, NS_PIC_URI));
-	m_nsToURI.insert(std::make_pair(NS_XML_KEY, NS_XML_URI));
-	m_nsToURI.insert(std::make_pair(NS_W14_KEY, NS_W14_URI));
-	m_nsToURI.insert(std::make_pair(NS_W15_KEY, NS_W15_URI));
-	
-	m_uriToKey.insert(std::make_pair(NS_R_URI, NS_R_KEY));
-	m_uriToKey.insert(std::make_pair(NS_V_URI, NS_V_KEY));
-	m_uriToKey.insert(std::make_pair(NS_WX_URI, NS_WX_KEY));
-	m_uriToKey.insert(std::make_pair(NS_WP_URI, NS_WP_KEY));
-	m_uriToKey.insert(std::make_pair(NS_A_URI, NS_A_KEY));
-	m_uriToKey.insert(std::make_pair(NS_W_URI, NS_W_KEY));
-	m_uriToKey.insert(std::make_pair(NS_VE_URI, NS_VE_KEY));
-	m_uriToKey.insert(std::make_pair(NS_O_URI, NS_O_KEY));
-	m_uriToKey.insert(std::make_pair(NS_M_URI, NS_M_KEY));
-	m_uriToKey.insert(std::make_pair(NS_W10_URI, NS_W10_KEY));
-	m_uriToKey.insert(std::make_pair(NS_WNE_URI, NS_WNE_KEY));
-	m_uriToKey.insert(std::make_pair(NS_PIC_URI, NS_PIC_KEY));
-	m_uriToKey.insert(std::make_pair(NS_XML_URI, NS_XML_KEY));
-	m_uriToKey.insert(std::make_pair(NS_W14_URI, NS_W14_KEY));
-	m_uriToKey.insert(std::make_pair(NS_W15_URI, NS_W15_KEY));
+	static constexpr struct {
+		const char* key;
+		const char* uri;
+	} kBuiltins[] = {
+		{ NS_R_KEY, NS_R_URI },
+		{ NS_V_KEY, NS_V_URI },
+		{ NS_WX_KEY, NS_WX_URI },
+		{ NS_WP_KEY, NS_WP_URI },
+		{ NS_A_KEY, NS_A_URI },
+		{ NS_W_KEY, NS_W_URI },
+		{ NS_VE_KEY, NS_VE_URI },
+		{ NS_O_KEY, NS_O_URI },
+		{ NS_M_KEY, NS_M_URI },
+		{ NS_W10_KEY, NS_W10_URI },
+		{ NS_WNE_KEY, NS_WNE_URI },
+		{ NS_PIC_KEY, NS_PIC_URI },
+		{ NS_XML_KEY, NS_XML_URI },
+		{ NS_W14_KEY, NS_W14_URI },
+		{ NS_W15_KEY, NS_W15_URI },
+	};
+
+	for (const auto& entry : kBuiltins)
+	{
+		m_nsToURI.emplace(entry.key, entry.uri);
+		m_uriToKey.emplace(entry.uri, entry.key);
+		m_nsToKey.emplace(entry.key, entry.key);
+	}
 }
 
 void OXMLi_Namespace_Common::addNamespace(const char* ns, char* uri)
@@ -84,109 +83,111 @@ void OXMLi_Namespace_Common::addNamespace(const char* ns, char* uri)
 		return;
 	}
 
-	std::string szName(ns);
-	std::string szValue(uri);
-	m_nsToURI.insert(std::make_pair(szName, szValue));
+	auto res = m_nsToURI.emplace(ns, uri);
+	if (res.second)
+	{
+		auto keyIt = m_uriToKey.find(std::string_view(uri));
+		if (keyIt != m_uriToKey.end())
+		{
+			m_nsToKey.emplace(res.first->first, keyIt->second);
+		}
+	}
 }
 
 std::string OXMLi_Namespace_Common::processName(const char* name)
 {
-	std::string name_str(name);	    
-  	size_t colon_index = name_str.find(':');
-
-	if ((colon_index != std::string::npos) && (colon_index < name_str.length()-1))
+	const char* colon = strchr(name, ':');
+	if (colon && colon[1] != '\0')
 	{
-		std::string name_space = name_str.substr(0, colon_index);
-		std::string tag_name = name_str.substr(colon_index+1);
-
-		std::map<std::string, std::string>::iterator iter = m_nsToURI.find(name_space);
-		if(iter == m_nsToURI.end())
+		std::string_view ns(name, static_cast<size_t>(colon - name));
+		auto iter = m_nsToKey.find(ns);
+		if (iter != m_nsToKey.end())
 		{
-			UT_DEBUGMSG(("FRT:OpenXML importer unhandled URI for namespace:%s\n", name_space.c_str()));
-			return name_str;
+			const char* tag = colon + 1;
+			const size_t tagLen = strlen(tag);
+			std::string pName;
+			pName.reserve(iter->second.size() + 1 + tagLen);
+			pName.append(iter->second);
+			pName.push_back(':');
+			pName.append(tag, tagLen);
+			return pName;
 		}
-		std::string uri = iter->second;
-
-		iter = m_uriToKey.find(uri);
-		if(iter == m_uriToKey.end())
-		{
-			UT_DEBUGMSG(("FRT:OpenXML importer unhandled namespace key for uri:%s\n", uri.c_str()));
-			return name_str;
-		}
-		
-		std::string pName = iter->second;		
-		pName += ":";
-		pName += tag_name;
-		return pName;
+		UT_DEBUGMSG(("FRT:OpenXML importer unhandled namespace:%.*s\n", static_cast<int>(ns.size()), ns.data()));
 	}
-	return name_str;
+	return std::string(name);
 }
 
 std::map<std::string, std::string>* OXMLi_Namespace_Common::processAttributes(const char* tag, const char** atts)
 {
-	const char ** pp = atts;  
 	m_attsMap.clear();
+	if (!atts || !*atts)
+		return &m_attsMap;
 
-	std::string name_space("");
-	std::string tag_name("");
+	bool tagNsResolved = false;
+	std::string_view tagNs;
 
-	while (*pp)
+	for (const char ** pp = atts; *pp; pp += 2)
 	{
-		std::string name_str(pp[0]);	    
-	  	size_t colon_index = name_str.find(':');
+		const char* rawName = pp[0];
+		const char* colon = strchr(rawName, ':');
+		std::string_view ns;
+		std::string_view attrName;
 
-		if (!((colon_index != std::string::npos) && (colon_index < name_str.length()-1)))
+		if (!colon || colon[1] == '\0')
 		{
 			//attribute doesn't have a namespace prefix
 			//try to use tag's namespace
-			std::string tag_str(tag);
-			colon_index = tag_str.find(':');
-			if (!((colon_index != std::string::npos) && (colon_index < tag_str.length()-1)))
+			if (!tagNsResolved)
+			{
+				tagNsResolved = true;
+				const char* tagColon = tag ? strchr(tag, ':') : nullptr;
+				if (tagColon && tagColon[1] != '\0')
+					tagNs = std::string_view(tag, static_cast<size_t>(tagColon - tag));
+			}
+			if (tagNs.empty())
 			{
 				//well, tag also doesn't have a namespace prefix, let's skip this attribute
-				UT_DEBUGMSG(("FRT:OpenXML importer unhandled attribute:%s\n", name_str.c_str()));
-				pp += 2;
+				UT_DEBUGMSG(("FRT:OpenXML importer unhandled attribute:%s\n", rawName));
 				continue;
 			}
-			name_space = tag_str.substr(0, colon_index);
-			tag_name = name_str;
+			ns = tagNs;
+			attrName = rawName;
 		}
 		else
 		{
 			//attribute has a namespace prefix, let's extract it
-			name_space = name_str.substr(0, colon_index);
-			tag_name = name_str.substr(colon_index+1);
+			ns = std::string_view(rawName, static_cast<size_t>(colon - rawName));
+			attrName = colon + 1;
 		}
-			
-		if(name_space.compare("xmlns") == 0)
+
+		if (ns == "xmlns")
 		{
-			m_nsToURI.insert(std::make_pair(tag_name,pp[1])); 
+			auto res = m_nsToURI.emplace(std::string(attrName), pp[1]);
+			if (res.second)
+			{
+				auto keyIt = m_uriToKey.find(std::string_view(pp[1]));
+				if (keyIt != m_uriToKey.end())
+				{
+					m_nsToKey.emplace(res.first->first, keyIt->second);
+				}
+			}
 		}
 		else
-		{	
-			std::map<std::string, std::string>::iterator iter = m_nsToURI.find(name_space);
-			if(iter == m_nsToURI.end())
+		{
+			auto iter = m_nsToKey.find(ns);
+			if (iter == m_nsToKey.end())
 			{
-				UT_DEBUGMSG(("FRT:OpenXML importer unhandled URI for namespace:%s\n", name_space.c_str()));
-				pp += 2;
-				continue;
-			}
-			std::string uri = iter->second;
-			iter = m_uriToKey.find(uri);
-			if(iter == m_uriToKey.end())
-			{
-				UT_DEBUGMSG(("FRT:OpenXML importer unhandled namespace key for uri:%s\n", uri.c_str()));
-				pp += 2;
+				UT_DEBUGMSG(("FRT:OpenXML importer unhandled namespace:%.*s\n", static_cast<int>(ns.size()), ns.data()));
 				continue;
 			}
 
-			std::string pName = iter->second;		
-			pName += ":";
-			pName += tag_name;
-			std::string pVal(pp[1]);
-			m_attsMap.insert(std::make_pair(pName, pVal));
+			std::string pName;
+			pName.reserve(iter->second.size() + 1 + attrName.size());
+			pName.append(iter->second);
+			pName.push_back(':');
+			pName.append(attrName.data(), attrName.size());
+			m_attsMap.emplace(std::move(pName), pp[1]);
 		}
-		pp += 2;
 	}
 
 	return &m_attsMap;
