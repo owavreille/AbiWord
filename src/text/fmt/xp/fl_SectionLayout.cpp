@@ -1809,6 +1809,17 @@ void fl_DocSectionLayout::format(void)
 					break;
 				}
 			}
+			// On a fresh document, the first column is created lazily by the
+			// first block's format(); enable staging immediately afterwards.
+			if (bWasFilling && !pStagedCol)
+			{
+				fp_Column * pColNow = static_cast<fp_Column *>(getFirstContainer());
+				if (pColNow)
+				{
+					pStagedCol = pColNow;
+					pStagedCol->setDeferContentsForFill(true);
+				}
+			}
 		}
 
 		pBL = pBL->getNext();

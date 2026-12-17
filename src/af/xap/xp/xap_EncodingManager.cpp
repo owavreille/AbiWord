@@ -1669,6 +1669,20 @@ static int s_compare_unichar_cats(const void * pC, const void *puc)
 }
 
 static EUniCat categoriseUniChar(UT_UCS4Char c) {
+	if (c < 128) {
+		static bool s_asciiInit = false;
+		static EUniCat s_asciiCats[128];
+		if (!s_asciiInit) {
+			for (UT_UCS4Char i = 0; i < 128; ++i) {
+				SCatRange * pUC = (SCatRange*)bsearch(&i, UniCharCats, G_N_ELEMENTS(UniCharCats), sizeof(SCatRange),
+													  s_compare_unichar_cats);
+				s_asciiCats[i] = pUC ? pUC->cat : NONATOMIC;
+			}
+			s_asciiInit = true;
+		}
+		return s_asciiCats[c];
+	}
+
 	EUniCat cat=UNKNOWN;
 
 	// use linear search for the bottom (western part of the table, and bsearch for the
