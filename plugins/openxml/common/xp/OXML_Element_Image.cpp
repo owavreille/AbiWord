@@ -32,7 +32,8 @@
 #include <cstring>
 
 OXML_Element_Image::OXML_Element_Image(const std::string & id) : 
-	OXML_Element(id, IMG_TAG, IMAGE)
+	OXML_Element(id, IMG_TAG, IMAGE),
+	m_forceInline(false)
 {
 }
 
@@ -145,21 +146,43 @@ UT_Error OXML_Element_Image::addToPT(PD_Document * pDocument)
 	OXML_SharedImage sImage = doc->getImageById(getId());
 	if(!sImage)
 	{
+		if(!getChildren().empty())
+			return this->addChildrenToPT(pDocument);
 		UT_DEBUGMSG(("SERHAT: Skipping image element in import, since fail occurred in import of image data previously\n"));
 		return UT_OK;
 	}
 
 	UT_Error ret = UT_OK;
-	bool bInline = false;
+	bool bInline = m_forceInline;
 	const gchar* szValue = nullptr;
 
-	ret = getProperty("height", szValue);
-	if(ret == UT_OK && szValue)
+	if(!bInline)
 	{
-		bInline = true;
+		ret = getProperty("height", szValue);
+		if(ret == UT_OK && szValue && *szValue)
+		{
+			bInline = true;
+		}
 	}
 
-	if(!bInline)
+	if(bInline)
+	{
+		const gchar* szWidth = nullptr;
+		if(getProperty("width", szWidth) != UT_OK || !szWidth || !*szWidth)
+		{
+			const gchar* szFrameWidth = nullptr;
+			if(getProperty("frame-width", szFrameWidth) == UT_OK && szFrameWidth && *szFrameWidth)
+				setProperty("width", szFrameWidth);
+		}
+		const gchar* szHeight = nullptr;
+		if(getProperty("height", szHeight) != UT_OK || !szHeight || !*szHeight)
+		{
+			const gchar* szFrameHeight = nullptr;
+			if(getProperty("frame-height", szFrameHeight) == UT_OK && szFrameHeight && *szFrameHeight)
+				setProperty("height", szFrameHeight);
+		}
+	}
+	else
 	{
 		ret = setProperty("frame-type", "image");
 		if(ret != UT_OK)
@@ -168,6 +191,8 @@ UT_Error OXML_Element_Image::addToPT(PD_Document * pDocument)
 
 	if(getId().empty())
 	{
+		if(!getChildren().empty())
+			return this->addChildrenToPT(pDocument);
 		return UT_OK;
 	}
 
@@ -190,6 +215,8 @@ UT_Error OXML_Element_Image::addToPT(PD_Document * pDocument)
 	{
 		if(!pDocument->appendObject(PTO_Image, atts))
 			return UT_ERROR;
+		if(!getChildren().empty())
+			return this->addChildrenToPT(pDocument);
 	}
 	else
 	{

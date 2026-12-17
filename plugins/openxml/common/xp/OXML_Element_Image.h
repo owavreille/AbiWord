@@ -38,8 +38,14 @@ public:
 	OXML_Element_Image(const std::string & id);
 	virtual ~OXML_Element_Image();
 
+	void setForceInline(bool forceInline) { m_forceInline = forceInline; }
+	bool isForceInline() const { return m_forceInline; }
+
 	virtual UT_Error serialize(IE_Exp_OpenXML* exporter) override;
 	virtual UT_Error addToPT(PD_Document * pDocument) override;
+
+private:
+	bool m_forceInline;
 };
 
 #endif //_OXML_ELEMENT_IMAGE_H_

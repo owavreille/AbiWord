@@ -36,6 +36,8 @@
 #include "ut_debugmsg.h"
 #include "ut_xml.h"
 
+#include <vector>
+
 OXMLi_PackageManager* OXMLi_PackageManager::s_pInst = nullptr;
 
 OXMLi_PackageManager* OXMLi_PackageManager::getNewInstance()
@@ -341,6 +343,66 @@ UT_Error OXMLi_PackageManager::_parseStream( GsfInput * stream, OXMLi_StreamList
 	return ret == UT_OK ? pListener->getStatus() : ret;
 }
 
+std::string OXMLi_PackageManager::getActivePartName() const
+{
+	if (!m_pActivePart)
+		return std::string();
+	const char * name = gsf_input_name(m_pActivePart);
+	return name ? std::string(name) : std::string();
+}
+
+GsfInput * OXMLi_PackageManager::_openPackagePath(const std::string & path) const
+{
+	if (!m_pPkg || path.empty())
+		return nullptr;
+
+	// Normalize separators and collapse '.' / '..' segments.
+	std::vector<std::string> segments;
+	size_t pos = 0;
+	while (pos < path.size())
+	{
+		size_t sep = path.find_first_of("/\\", pos);
+		std::string seg = (sep == std::string::npos) ? path.substr(pos) : path.substr(pos, sep - pos);
+		pos = (sep == std::string::npos) ? path.size() : sep + 1;
+		if (seg.empty() || seg == ".")
+			continue;
+		if (seg == "..")
+		{
+			if (!segments.empty())
+				segments.pop_back();
+			continue;
+		}
+		segments.push_back(seg);
+	}
+	if (segments.empty())
+		return nullptr;
+
+	GsfInfile * dir = m_pPkg;
+	std::vector<GsfInput *> opened;
+	GsfInput * result = nullptr;
+	for (size_t i = 0; i < segments.size(); ++i)
+	{
+		GsfInput * child = gsf_infile_child_by_name(dir, segments[i].c_str());
+		if (!child)
+			break;
+		if (i + 1 == segments.size())
+		{
+			result = child;
+			break;
+		}
+		if (!GSF_IS_INFILE(child))
+		{
+			g_object_unref(G_OBJECT(child));
+			break;
+		}
+		opened.push_back(child);
+		dir = GSF_INFILE(child);
+	}
+	for (GsfInput * p : opened)
+		g_object_unref(G_OBJECT(p));
+	return result;
+}
+
 /**
  * Parses the image stream and returns the image data
  */
@@ -350,7 +412,34 @@ UT_ConstByteBufPtr OXMLi_PackageManager::parseImageStream(const char * id)
 		return UT_ConstByteBufPtr();
 	GsfInput * stream = nullptr;
 	if (m_pActivePart)
+	{
 		stream = getChildById(m_pActivePart, id);
+		if (!stream)
+		{
+			GsfOpenPkgRel const * rel = gsf_open_pkg_lookup_rel_by_id(m_pActivePart, id);
+			const char * target = rel ? gsf_open_pkg_rel_get_target(rel) : nullptr;
+			if (target && *target)
+			{
+				std::string norm(target);
+				for (char & c : norm)
+				{
+					if (c == '\\')
+						c = '/';
+				}
+				if (!norm.empty() && norm[0] == '/')
+				{
+					stream = _openPackagePath(norm);
+				}
+				else
+				{
+					// Header/footer/document parts live inside word/.
+					stream = _openPackagePath(std::string("word/") + norm);
+					if (!stream)
+						stream = _openPackagePath(norm);
+				}
+			}
+		}
+	}
 	if (!stream)
 	{
 		GsfInput * parent = _getDocumentStream();

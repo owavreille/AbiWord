@@ -36,9 +36,76 @@
 #include "fg_GraphicRaster.h"
 
 // External includes
+#include <cctype>
 #include <cstring>
 #include <map>
 #include <string>
+
+static std::string abi_trim_ws(const std::string & s)
+{
+	size_t start = 0;
+	while (start < s.size() && std::isspace(static_cast<unsigned char>(s[start])))
+		++start;
+	size_t end = s.size();
+	while (end > start && std::isspace(static_cast<unsigned char>(s[end - 1])))
+		--end;
+	return s.substr(start, end - start);
+}
+
+static std::string abi_qualify_image_id(const std::string & rawId)
+{
+	OXMLi_PackageManager * mgr = OXMLi_PackageManager::getInstance();
+	std::string part = mgr ? mgr->getActivePartName() : std::string();
+	if (part.empty() || part == "document.xml" ||
+		(part.size() > 13 && part.compare(part.size() - 13, 13, "/document.xml") == 0))
+	{
+		return rawId;
+	}
+	std::string prefix;
+	prefix.reserve(part.size());
+	for (char c : part)
+	{
+		if (std::isalnum(static_cast<unsigned char>(c)) || c == '_')
+			prefix += c;
+		else
+			prefix += '_';
+	}
+	while (!prefix.empty() && prefix[0] == '_')
+		prefix.erase(prefix.begin());
+	if (prefix.empty())
+		return rawId;
+	return prefix + "_" + rawId;
+}
+
+static void abi_apply_vml_style(const OXML_SharedElement & imgElem, const std::string & style)
+{
+	if (!imgElem || style.empty())
+		return;
+	size_t attrStart = 0;
+	while (attrStart < style.length())
+	{
+		size_t attrEnd = style.find(';', attrStart);
+		if (attrEnd == std::string::npos)
+			attrEnd = style.length();
+		std::string pair = style.substr(attrStart, attrEnd - attrStart);
+		size_t sep = pair.find(':');
+		if (sep != std::string::npos)
+		{
+			std::string attrName = abi_trim_ws(pair.substr(0, sep));
+			for (char & c : attrName)
+				c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+			std::string attrValue = abi_trim_ws(pair.substr(sep + 1));
+			if (!attrValue.empty())
+			{
+				if (attrName == "width")
+					imgElem->setProperty("width", attrValue);
+				else if (attrName == "height")
+					imgElem->setProperty("height", attrValue);
+			}
+		}
+		attrStart = attrEnd + 1;
+	}
+}
 
 static std::string abi_xml_local_name(const std::string& name)
 {
@@ -98,10 +165,13 @@ static void abi_append_drawing_note(OXMLi_ElementStack* stck, const std::string&
 	parent->appendElement(OXML_SharedElement(new OXML_Element_Text(note.c_str(), static_cast<int>(note.size()))));
 }
 
-OXMLi_ListenerState_Image::OXMLi_ListenerState_Image()
+OXMLi_ListenerState_Image::OXMLi_ListenerState_Image(bool forceInline)
   : OXMLi_ListenerState(),
 	m_style(""),
-	m_isInlineImage(false)
+	m_isInlineImage(false),
+	m_forceInline(forceInline),
+	m_vmlImagedataPushed(false),
+	m_vmlFillPushed(false)
 {
 
 }
@@ -115,7 +185,10 @@ void OXMLi_ListenerState_Image::startElement (OXMLi_StartElementRequest * rqst)
 
 	if(nameMatches(rqst->pName, NS_W_KEY, "drawing"))
 	{
-		OXML_SharedElement imgElem(new OXML_Element_Image(""));
+		OXML_Element_Image * rawImg = new OXML_Element_Image("");
+		if(m_forceInline)
+			rawImg->setForceInline(true);
+		OXML_SharedElement imgElem(rawImg);
 		rqst->stck->push(imgElem);
 		rqst->handled = true;
 	}
@@ -155,7 +228,7 @@ void OXMLi_ListenerState_Image::startElement (OXMLi_StartElementRequest * rqst)
 		int drawing = contextMatches(contextTag, NS_W_KEY, "drawing");
 		if(drawing)
 		{
-			m_isInlineImage = false;
+			m_isInlineImage = m_forceInline;
 			rqst->handled = true;
 		}
 	}
@@ -235,7 +308,7 @@ void OXMLi_ListenerState_Image::startElement (OXMLi_StartElementRequest * rqst)
 			return;
 
 		const gchar * cx = attrMatches(NS_WP_KEY, "cx", rqst->ppAtts); //width
-		if(cx)
+		if(cx && UT_convertDimensionless(cx) > 0.0)
 		{
 			std::string width(_EmusToInches(cx));
 			width += "in";
@@ -256,7 +329,7 @@ void OXMLi_ListenerState_Image::startElement (OXMLi_StartElementRequest * rqst)
 		}
 
 		const gchar * cy = attrMatches(NS_WP_KEY, "cy", rqst->ppAtts); //height
-		if(cy)
+		if(cy && UT_convertDimensionless(cy) > 0.0)
 		{
 			std::string height(_EmusToInches(cy));
 			height += "in";
@@ -328,18 +401,34 @@ void OXMLi_ListenerState_Image::startElement (OXMLi_StartElementRequest * rqst)
 		}
 
 		OXML_SharedElement imgElem = rqst->stck->top();
-		if(!imgElem)
+		if(!imgElem || imgElem->getTag() != IMG_TAG)
 			return;
 
 		const gchar * id = attrMatches(NS_R_KEY, "embed", rqst->ppAtts);
-		if(id)
+		if(!id)
+			id = attrMatches(NS_R_KEY, "link", rqst->ppAtts);
+		if(id && *id)
 		{
-			std::string imageId(id);
-			imgElem->setId(id);
-			rqst->handled = addImage(imageId);
+			std::string rawId(id);
+			std::string storedId = abi_qualify_image_id(rawId);
+			if(imgElem->getId().empty())
+			{
+				imgElem->setId(storedId);
+				rqst->handled = addImage(rawId, storedId);
+			}
+			else if(addImage(rawId, storedId))
+			{
+				OXML_Element_Image * extra = new OXML_Element_Image(storedId);
+				extra->setForceInline(true);
+				imgElem->appendElement(OXML_SharedElement(extra));
+				rqst->handled = true;
+			}
 		}
 	}	
-	else if(nameMatches(rqst->pName, NS_V_KEY, "shape"))
+	else if(nameMatches(rqst->pName, NS_V_KEY, "shape") ||
+			nameMatches(rqst->pName, NS_V_KEY, "rect") ||
+			nameMatches(rqst->pName, NS_V_KEY, "roundrect") ||
+			nameMatches(rqst->pName, NS_V_KEY, "oval"))
 	{
 		const gchar* style = attrMatches(NS_V_KEY, "style", rqst->ppAtts);
 		if(style)
@@ -348,54 +437,31 @@ void OXMLi_ListenerState_Image::startElement (OXMLi_StartElementRequest * rqst)
 		}
 		//don't handle the request here in case shape contains some other structure, ex: textbox
 	}
-	else if(nameMatches(rqst->pName, NS_V_KEY, "imagedata"))
+	else if(nameMatches(rqst->pName, NS_V_KEY, "imagedata") ||
+			nameMatches(rqst->pName, NS_V_KEY, "fill"))
 	{
+		const bool isFill = nameMatches(rqst->pName, NS_V_KEY, "fill");
 		const gchar* id = attrMatches(NS_R_KEY, "id", rqst->ppAtts);
-		if(id)
+		if(!id)
+			id = attrMatches(NS_O_KEY, "relid", rqst->ppAtts);
+		if(!id)
+			id = attrMatches(NS_R_KEY, "embed", rqst->ppAtts);
+		if(id && *id)
 		{
-			std::string imageId(id);
-			OXML_SharedElement imgElem(new OXML_Element_Image(imageId));
+			std::string rawId(id);
+			std::string storedId = abi_qualify_image_id(rawId);
+			OXML_Element_Image * rawImg = new OXML_Element_Image(storedId);
+			rawImg->setForceInline(true);
+			OXML_SharedElement imgElem(rawImg);
 			rqst->stck->push(imgElem);
+			if(isFill)
+				m_vmlFillPushed = true;
+			else
+				m_vmlImagedataPushed = true;
 
-			if(!addImage(imageId))
-				return;
-
-			if(m_style.compare(""))
+			if(addImage(rawId, storedId))
 			{
-				//parse and apply style here
-				std::string attrName("");
-				std::string attrValue("");
-				size_t attrStart = 0;
-				size_t attrEnd = 0;
-				while(attrStart < m_style.length())
-				{
-					attrEnd = m_style.find(';', attrStart);
-					if(attrEnd == std::string::npos)
-					{
-						//this should be the last attribute
-						attrEnd = m_style.length(); 
-					}
-					std::string attrNameValPair = m_style.substr(attrStart, attrEnd-attrStart);
-					size_t seperator = attrNameValPair.find(':');
-					if(seperator != std::string::npos)
-					{
-						attrName = attrNameValPair.substr(0, seperator);
-						attrValue = attrNameValPair.substr(seperator+1);
-
-						//convert and apply attributes here
-						if(!attrName.compare("width"))
-						{
-							imgElem->setProperty("width", attrValue);
-						}
-						else if(!attrName.compare("height"))
-						{
-							imgElem->setProperty("height", attrValue);
-						}
-						//TODO: more attributes coming
-					}	
-					//finally update the start point for the next attribute
-					attrStart = attrEnd+1;
-				}
+				abi_apply_vml_style(imgElem, m_style);
 			}
 			rqst->handled = true;
 		}
@@ -446,11 +512,26 @@ void OXMLi_ListenerState_Image::endElement (OXMLi_EndElementRequest * rqst)
 		return;
 	}
 
-	if(nameMatches(rqst->pName, NS_W_KEY, "drawing") || 
-		nameMatches(rqst->pName, NS_V_KEY, "imagedata"))
+	if(nameMatches(rqst->pName, NS_W_KEY, "drawing"))
 	{
 		//image is done
 		rqst->handled = (_flushTopLevel(rqst->stck, rqst->sect_stck) == UT_OK);
+	}
+	else if(nameMatches(rqst->pName, NS_V_KEY, "imagedata"))
+	{
+		if(m_vmlImagedataPushed)
+		{
+			m_vmlImagedataPushed = false;
+			rqst->handled = (_flushTopLevel(rqst->stck, rqst->sect_stck) == UT_OK);
+		}
+	}
+	else if(nameMatches(rqst->pName, NS_V_KEY, "fill"))
+	{
+		if(m_vmlFillPushed)
+		{
+			m_vmlFillPushed = false;
+			rqst->handled = (_flushTopLevel(rqst->stck, rqst->sect_stck) == UT_OK);
+		}
 	}
 	else if(nameMatches(rqst->pName, NS_A_KEY, "blip") ||
 			nameMatches(rqst->pName, NS_WP_KEY, "extent") ||
@@ -463,7 +544,7 @@ void OXMLi_ListenerState_Image::endElement (OXMLi_EndElementRequest * rqst)
 	}
 	else if(nameMatches(rqst->pName, NS_WP_KEY, "anchor"))
 	{
-		if(rqst->stck && !rqst->stck->empty())
+		if(!m_forceInline && rqst->stck && !rqst->stck->empty())
 			placeAnchoredImage(rqst->stck->top());
 		m_hFrom.clear();
 		m_vFrom.clear();
@@ -477,7 +558,10 @@ void OXMLi_ListenerState_Image::endElement (OXMLi_EndElementRequest * rqst)
 		m_isInlineImage = false;
 		rqst->handled = true;
 	}
-	else if(nameMatches(rqst->pName, NS_V_KEY, "shape"))
+	else if(nameMatches(rqst->pName, NS_V_KEY, "shape") ||
+			nameMatches(rqst->pName, NS_V_KEY, "rect") ||
+			nameMatches(rqst->pName, NS_V_KEY, "roundrect") ||
+			nameMatches(rqst->pName, NS_V_KEY, "oval"))
 	{
 		m_style = "";
 	}
@@ -486,15 +570,15 @@ void OXMLi_ListenerState_Image::endElement (OXMLi_EndElementRequest * rqst)
 
 void OXMLi_ListenerState_Image::charData (OXMLi_CharDataRequest * rqst)
 {
-	if(rqst->stck->empty())
-	{
-		rqst->handled = false;
-		rqst->valid = false;
-		return;
-	}
 	if(!rqst)
 	{
 		UT_DEBUGMSG(("SERHAT: OpenXML importer invalid NULL request in OXMLi_ListenerState_Image.charData\n"));
+		return;
+	}
+	if(!rqst->stck || rqst->stck->empty())
+	{
+		rqst->handled = false;
+		rqst->valid = false;
 		return;
 	}
 
@@ -565,13 +649,13 @@ void OXMLi_ListenerState_Image::placeAnchoredImage(OXML_SharedElement img)
 }
 
 //helper functions
-bool OXMLi_ListenerState_Image::addImage(const std::string & id)
+bool OXMLi_ListenerState_Image::addImage(const std::string & rawId, const std::string & storedId)
 {
 	UT_Error err = UT_OK;
 	FG_ConstGraphicPtr pFG;
 		
 	OXMLi_PackageManager * mgr = OXMLi_PackageManager::getInstance();
-	UT_ConstByteBufPtr imageData = mgr->parseImageStream(id.c_str());
+	UT_ConstByteBufPtr imageData = mgr ? mgr->parseImageStream(rawId.c_str()) : UT_ConstByteBufPtr();
 
 	if (!imageData)
 		return false;
@@ -579,7 +663,7 @@ bool OXMLi_ListenerState_Image::addImage(const std::string & id)
 	err = IE_ImpGraphic::loadGraphic(imageData, IEGFT_Unknown, pFG);
 	if ((err != UT_OK) || !pFG)
 	{
-		UT_DEBUGMSG(("FRT:OpenXML importer can't import the picture with id:%s\n", id.c_str()));
+		UT_DEBUGMSG(("FRT:OpenXML importer can't import the picture with id:%s\n", rawId.c_str()));
 		return false;
 	}
 
@@ -588,7 +672,7 @@ bool OXMLi_ListenerState_Image::addImage(const std::string & id)
 		return false;
 
 	OXML_Image* img = new OXML_Image();
-	img->setId(id.c_str());
+	img->setId(storedId.c_str());
 	img->setGraphic(std::move(pFG));
 
 	OXML_SharedImage shrImg(img);

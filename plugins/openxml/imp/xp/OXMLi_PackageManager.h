@@ -99,6 +99,7 @@ public:
 	UT_Error parseDocumentCommentsExtended();
 
 	UT_ConstByteBufPtr parseImageStream(const char * id);
+	std::string getActivePartName() const;
 	std::string getPartName(const char * id);
 	std::string readPartText(const char * id);
 
@@ -113,6 +114,7 @@ private:
 
 	const char * _getFullType( OXML_PartType type );
 	GsfInput * _getDocumentStream();
+	GsfInput * _openPackagePath( const std::string & path ) const;
 	UT_Error _parseStream( GsfInput * stream, OXMLi_StreamListener * pListener );
 
 	static OXMLi_PackageManager * s_pInst;

@@ -5862,6 +5862,15 @@ bool fl_ShadowListener::populateStrux(pf_Frag_Strux* sdh,
 	}
 	break;
 
+	case PTX_SectionFrame:
+	case PTX_EndFrame:
+	{
+		// Positioned frames are not supported inside header/footer shadows;
+		// ignore the wrapper strux so the rest of the header still populates.
+		*psfh = m_pShadow;
+	}
+	break;
+
 	default:
 		UT_ASSERT(0);
 		return false;

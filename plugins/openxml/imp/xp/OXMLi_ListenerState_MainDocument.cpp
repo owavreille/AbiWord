@@ -85,6 +85,8 @@ void OXMLi_ListenerState_MainDocument::startElement (OXMLi_StartElementRequest *
 		const gchar* l = attrMatches(NS_W_KEY, "left", rqst->ppAtts);
 		const gchar* r = attrMatches(NS_W_KEY, "right", rqst->ppAtts);
 		const gchar* b = attrMatches(NS_W_KEY, "bottom", rqst->ppAtts);
+		const gchar* hdr = attrMatches(NS_W_KEY, "header", rqst->ppAtts);
+		const gchar* ftr = attrMatches(NS_W_KEY, "footer", rqst->ppAtts);
 
 		OXML_Document* doc = OXML_Document::getInstance();
 
@@ -111,6 +113,22 @@ void OXMLi_ListenerState_MainDocument::startElement (OXMLi_StartElementRequest *
 		bottom += "in";
 		
 		doc->setPageMargins(top, left, right, bottom);
+
+		std::string headerMargin;
+		if (hdr && *hdr)
+		{
+			headerMargin = _TwipsToInches(hdr);
+			headerMargin += "in";
+		}
+		std::string footerMargin;
+		if (ftr && *ftr)
+		{
+			footerMargin = _TwipsToInches(ftr);
+			footerMargin += "in";
+		}
+		if (!headerMargin.empty() || !footerMargin.empty())
+			doc->setHdrFtrMargins(headerMargin, footerMargin);
+
 		rqst->handled = true;
 	}
 }

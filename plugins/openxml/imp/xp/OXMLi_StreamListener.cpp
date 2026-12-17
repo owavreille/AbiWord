@@ -127,7 +127,7 @@ void OXMLi_StreamListener::setupStates(OXML_PartType type, const char * partId)
 		this->pushState(state);
 		state = new OXMLi_ListenerState_Table();
 		this->pushState(state);
-		state = new OXMLi_ListenerState_Image();
+		state = new OXMLi_ListenerState_Image(true);
 		this->pushState(state);
 		break;
 	case FOOTNOTES_PART: 
@@ -135,17 +135,23 @@ void OXMLi_StreamListener::setupStates(OXML_PartType type, const char * partId)
 		this->pushState(state);
 		state = new OXMLi_ListenerState_Common();
 		this->pushState(state);
+		state = new OXMLi_ListenerState_Image(true);
+		this->pushState(state);
 		break;	
 	case ENDNOTES_PART: 
 		state = new OXMLi_ListenerState_Endnote();
 		this->pushState(state);
 		state = new OXMLi_ListenerState_Common();
 		this->pushState(state);
+		state = new OXMLi_ListenerState_Image(true);
+		this->pushState(state);
 		break;
 	case COMMENTS_PART:
 		state = new OXMLi_ListenerState_Comment();
 		this->pushState(state);
 		state = new OXMLi_ListenerState_Common();
+		this->pushState(state);
+		state = new OXMLi_ListenerState_Image(true);
 		this->pushState(state);
 		break;
 	case COMMENTSEX_PART:

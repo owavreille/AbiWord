@@ -35,18 +35,21 @@
 class OXMLi_ListenerState_Image : public OXMLi_ListenerState
 {
 public:
-	OXMLi_ListenerState_Image();
+	explicit OXMLi_ListenerState_Image(bool forceInline = false);
 	virtual void startElement (OXMLi_StartElementRequest * rqst) override;
 	virtual void endElement (OXMLi_EndElementRequest * rqst) override;
 	virtual void charData (OXMLi_CharDataRequest * rqst) override;
 
 private:
-	bool addImage(const std::string & id);
+	bool addImage(const std::string & rawId, const std::string & storedId);
 	void placeAnchoredImage(OXML_SharedElement img);
 	std::string m_style;
 	std::string m_hFrom;
 	std::string m_vFrom;
 	bool m_isInlineImage;
+	bool m_forceInline;
+	bool m_vmlImagedataPushed;
+	bool m_vmlFillPushed;
 };
 
 #endif //_OXMLI_LISTENERSTATE_IMAGE_H_

@@ -79,6 +79,11 @@ void GR_CocoaImage::setFromImageRep(NSImageRep* imageRep)
 
 GR_Image* GR_CocoaImage::createImageSegment(GR_Graphics* pG, const UT_Rect& rec)
 {
+    UT_sint32 dH = getDisplayHeight();
+    UT_sint32 dW = getDisplayWidth();
+    if (!m_image || dW <= 0 || dH <= 0) {
+        return nullptr;
+    }
     UT_sint32 x = pG->tdu(rec.left);
     UT_sint32 y = pG->tdu(rec.top);
     if (x < 0) {
@@ -87,10 +92,14 @@ GR_Image* GR_CocoaImage::createImageSegment(GR_Graphics* pG, const UT_Rect& rec)
     if (y < 0) {
         y = 0;
     }
+    if (x >= dW) {
+        x = dW - 1;
+    }
+    if (y >= dH) {
+        y = dH - 1;
+    }
     UT_sint32 width = pG->tdu(rec.width);
     UT_sint32 height = pG->tdu(rec.height);
-    UT_sint32 dH = getDisplayHeight();
-    UT_sint32 dW = getDisplayWidth();
     if (height > dH) {
         height = dH;
     }
@@ -103,11 +112,11 @@ GR_Image* GR_CocoaImage::createImageSegment(GR_Graphics* pG, const UT_Rect& rec)
     if (y + height > dH) {
         height = dH - y;
     }
-    if (width < 0) {
+    if (width <= 0) {
         x = dW - 1;
         width = 1;
     }
-    if (height < 0) {
+    if (height <= 0) {
         y = dH - 1;
         height = 1;
     }
@@ -116,14 +125,29 @@ GR_Image* GR_CocoaImage::createImageSegment(GR_Graphics* pG, const UT_Rect& rec)
     std::string sSub = UT_std_string_sprintf("_segemnt_%d_%d_%d_%d", x, y, width, height);
     sName += sSub;
 
-    GR_CocoaImage* image = new GR_CocoaImage(sName.c_str());
     NSImage* srcImage = m_image;
-    NSRect srcRect = NSMakeRect(x, y, width, height);
-    NSImage* segImage = [NSImage imageWithSize:NSMakeSize(width, height) flipped:YES drawingHandler:^BOOL(NSRect dstRect) {
+    NSSize srcSize = [srcImage size];
+    if (srcSize.width <= 0.0 || srcSize.height <= 0.0) {
+        return nullptr;
+    }
+    CGFloat scaleX = srcSize.width / static_cast<CGFloat>(dW);
+    CGFloat scaleY = srcSize.height / static_cast<CGFloat>(dH);
+    CGFloat sx = static_cast<CGFloat>(x) * scaleX;
+    CGFloat sw = static_cast<CGFloat>(width) * scaleX;
+    CGFloat sh = static_cast<CGFloat>(height) * scaleY;
+    CGFloat sy = srcSize.height - (static_cast<CGFloat>(y + height) * scaleY);
+    if (sy < 0.0) {
+        sy = 0.0;
+    }
+    NSRect srcRect = NSMakeRect(sx, sy, sw, sh);
+
+    GR_CocoaImage* image = new GR_CocoaImage(sName.c_str());
+    NSImage* segImage = [NSImage imageWithSize:NSMakeSize(width, height) flipped:NO drawingHandler:^BOOL(NSRect dstRect) {
         [srcImage drawInRect:dstRect fromRect:srcRect operation:NSCompositingOperationCopy fraction:1.0];
         return YES;
     }];
     image->m_image = segImage;
+    image->setDisplaySize(width, height);
     return image;
 }
 

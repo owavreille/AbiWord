@@ -3271,3 +3271,235 @@ TFTEST_MAIN("Word 97 export preserves TOC as a real field and writes margin note
 	TFPASS(text.find("Chapitre Un") != std::string::npos);
 	TFPASS(text.find("Note en marge") != std::string::npos);
 }
+
+TFTEST_MAIN("DOCX import renders anchored and VML header images inline without rId collision")
+{
+	ensure_plugin(".docx", "openxml");
+	if (!TFPASS(exporter_known(".docx")))
+		return;
+
+	const UT_ConstByteBufPtr png = tiny_png();
+	if (!TFPASS(png && png->getLength() > 0))
+		return;
+	const std::string pngBytes(reinterpret_cast<const char *>(png->getPointer(0)), png->getLength());
+
+	const std::string path = UT_createTmpFile("fmthdrimg", ".docx");
+	if (!TFPASS(!path.empty()))
+		return;
+
+	GError * error = nullptr;
+	GsfOutput * sink = gsf_output_stdio_new(path.c_str(), &error);
+	if (error)
+	{
+		g_error_free(error);
+		error = nullptr;
+	}
+	GsfOutfile * zip = sink ? gsf_outfile_zip_new(sink, &error) : nullptr;
+	if (error)
+	{
+		g_error_free(error);
+		error = nullptr;
+	}
+	if (!TFPASS(zip != nullptr))
+	{
+		if (sink)
+			g_object_unref(sink);
+		std::remove(path.c_str());
+		return;
+	}
+
+	const std::string contentTypes =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+		"<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
+		"<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+		"<Default Extension=\"png\" ContentType=\"image/png\"/>"
+		"<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>"
+		"<Override PartName=\"/word/header1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml\"/>"
+		"</Types>";
+	const std::string rootRels =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+		"<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/>"
+		"</Relationships>";
+	const std::string docRels =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+		"<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/body.png\"/>"
+		"<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/header\" Target=\"header1.xml\"/>"
+		"</Relationships>";
+	const std::string hdrRels =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+		"<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/hdr_anchor.png\"/>"
+		"<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/hdr_vml.png\"/>"
+		"</Relationships>";
+	const std::string documentXml =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" "
+		"xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" "
+		"xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" "
+		"xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" "
+		"xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">"
+		"<w:body>"
+		"<w:p><w:r><w:t>Body</w:t></w:r><w:r><w:drawing>"
+		"<wp:inline><wp:extent cx=\"914400\" cy=\"457200\"/>"
+		"<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">"
+		"<pic:pic><pic:blipFill><a:blip r:embed=\"rId1\"/></pic:blipFill></pic:pic>"
+		"</a:graphicData></a:graphic></wp:inline>"
+		"</w:drawing></w:r></w:p>"
+		"<w:sectPr><w:headerReference w:type=\"default\" r:id=\"rId2\"/>"
+		"<w:pgSz w:w=\"12240\" w:h=\"15840\"/>"
+		"<w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"720\" w:footer=\"720\"/>"
+		"</w:sectPr>"
+		"</w:body></w:document>";
+	const std::string headerXml =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<w:hdr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" "
+		"xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" "
+		"xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" "
+		"xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" "
+		"xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\" "
+		"xmlns:v=\"urn:schemas-microsoft-com:vml\">"
+		"<w:p><w:r><w:drawing>"
+		"<wp:anchor simplePos=\"0\" relativeHeight=\"0\" behindDoc=\"0\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\">"
+		"<wp:positionH relativeFrom=\"column\"><wp:posOffset>0</wp:posOffset></wp:positionH>"
+		"<wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>0</wp:posOffset></wp:positionV>"
+		"<wp:extent cx=\"1828800\" cy=\"914400\"/>"
+		"<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">"
+		"<pic:pic><pic:blipFill><a:blip r:embed=\"rId1\"/></pic:blipFill></pic:pic>"
+		"</a:graphicData></a:graphic></wp:anchor>"
+		"</w:drawing></w:r>"
+		"<w:r><w:pict><v:shape style=\" width: 60pt; height: 24pt\"><v:imagedata r:id=\"rId2\"/></v:shape></w:pict></w:r>"
+		"</w:p></w:hdr>";
+
+	bool ok = zip_store(zip, "[Content_Types].xml", contentTypes);
+	if (GsfOutfile * reldir = ok ? zip_dir(zip, "_rels") : nullptr)
+	{
+		ok = zip_store(reldir, ".rels", rootRels) && ok;
+		ok = gsf_output_close(GSF_OUTPUT(reldir)) && ok;
+		g_object_unref(reldir);
+	}
+	else
+		ok = false;
+
+	if (GsfOutfile * word = ok ? zip_dir(zip, "word") : nullptr)
+	{
+		ok = zip_store(word, "document.xml", documentXml) && ok;
+		ok = zip_store(word, "header1.xml", headerXml) && ok;
+		if (GsfOutfile * wreldir = ok ? zip_dir(word, "_rels") : nullptr)
+		{
+			ok = zip_store(wreldir, "document.xml.rels", docRels) && ok;
+			ok = zip_store(wreldir, "header1.xml.rels", hdrRels) && ok;
+			ok = gsf_output_close(GSF_OUTPUT(wreldir)) && ok;
+			g_object_unref(wreldir);
+		}
+		else
+			ok = false;
+		if (GsfOutfile * media = ok ? zip_dir(word, "media") : nullptr)
+		{
+			ok = zip_store(media, "body.png", pngBytes) && ok;
+			ok = zip_store(media, "hdr_anchor.png", pngBytes) && ok;
+			ok = zip_store(media, "hdr_vml.png", pngBytes) && ok;
+			ok = gsf_output_close(GSF_OUTPUT(media)) && ok;
+			g_object_unref(media);
+		}
+		else
+			ok = false;
+		ok = gsf_output_close(GSF_OUTPUT(word)) && ok;
+		g_object_unref(word);
+	}
+	else
+		ok = false;
+
+	ok = gsf_output_close(GSF_OUTPUT(zip)) && ok;
+	g_object_unref(zip);
+	g_object_unref(sink);
+	if (!TFPASS(ok))
+	{
+		std::remove(path.c_str());
+		return;
+	}
+
+	PD_Document * loaded = new PD_Document();
+	const UT_Error loadErr = loaded->readFromFile(path.c_str(), IEFT_Unknown);
+	std::remove(path.c_str());
+	if (!TFPASS(loadErr == UT_OK))
+	{
+		loaded->unref();
+		return;
+	}
+
+	bool inHdrFtr = false;
+	int hdrFrames = 0;
+	int hdrImages = 0;
+	int bodyImages = 0;
+	std::string bodyDataId;
+	std::vector<std::string> hdrDataIds;
+	bool allHaveSizeAndData = true;
+
+	pt_PieceTable * table = loaded->getPieceTable();
+	for (pf_Frag * frag = table ? table->getFragments().getFirst() : nullptr; frag; frag = frag->getNext())
+	{
+		if (frag->getType() == pf_Frag::PFT_Strux)
+		{
+			const PTStruxType st = static_cast<pf_Frag_Strux *>(frag)->getStruxType();
+			if (st == PTX_SectionHdrFtr)
+				inHdrFtr = true;
+			else if (st == PTX_Section)
+				inHdrFtr = false;
+			else if (inHdrFtr && st == PTX_SectionFrame)
+				++hdrFrames;
+		}
+		else if (frag->getType() == pf_Frag::PFT_Object)
+		{
+			pf_Frag_Object * obj = static_cast<pf_Frag_Object *>(frag);
+			if (obj->getObjectType() != PTO_Image)
+				continue;
+			const PP_AttrProp * ap = nullptr;
+			const gchar * dataId = nullptr;
+			const gchar * w = nullptr;
+			const gchar * h = nullptr;
+			if (!loaded->getAttrProp(obj->getIndexAP(), &ap) || !ap ||
+				!ap->getAttribute("dataid", dataId) || !dataId || !*dataId)
+			{
+				allHaveSizeAndData = false;
+				continue;
+			}
+			ap->getProperty("width", w);
+			ap->getProperty("height", h);
+			UT_ConstByteBufPtr data;
+			if (!w || !*w || !h || !*h ||
+				!loaded->getDataItemDataByName(dataId, data, nullptr, nullptr) ||
+				!data || data->getLength() == 0)
+			{
+				allHaveSizeAndData = false;
+			}
+			if (inHdrFtr)
+			{
+				++hdrImages;
+				hdrDataIds.push_back(dataId);
+			}
+			else
+			{
+				++bodyImages;
+				bodyDataId = dataId;
+			}
+		}
+	}
+
+	loaded->unref();
+
+	TFPASS(hdrFrames == 0);
+	TFPASS(bodyImages == 1);
+	TFPASS(hdrImages == 2);
+	TFPASS(allHaveSizeAndData);
+	TFPASS(!bodyDataId.empty());
+	TFPASS(hdrDataIds.size() == 2);
+	if (hdrDataIds.size() == 2)
+	{
+		TFPASS(hdrDataIds[0] != bodyDataId);
+		TFPASS(hdrDataIds[1] != bodyDataId);
+		TFPASS(hdrDataIds[0] != hdrDataIds[1]);
+	}
+}

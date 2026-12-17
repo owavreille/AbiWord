@@ -659,6 +659,16 @@ UT_Error OXML_Document::addToPT(PD_Document * pDocument)
 		ret = (*it2)->setPageMargins(m_pageMarginTop, m_pageMarginLeft, m_pageMarginRight, m_pageMarginBottom);
 		if (ret != UT_OK)
 			return ret;
+		if (!m_pageMarginHeader.empty()) {
+			ret = (*it2)->setProperty("page-margin-header", m_pageMarginHeader);
+			if (ret != UT_OK)
+				return ret;
+		}
+		if (!m_pageMarginFooter.empty()) {
+			ret = (*it2)->setProperty("page-margin-footer", m_pageMarginFooter);
+			if (ret != UT_OK)
+				return ret;
+		}
 		ret = (*it2)->addToPT(pDocument);
 		if (ret != UT_OK)
 			return ret;
@@ -807,6 +817,12 @@ void OXML_Document::setPageMargins(const std::string & top, const std::string & 
 	m_pageMarginLeft = left;
 	m_pageMarginRight = right;
 	m_pageMarginBottom = bottom;
+}
+
+void OXML_Document::setHdrFtrMargins(const std::string & header, const std::string & footer)
+{
+	m_pageMarginHeader = header;
+	m_pageMarginFooter = footer;
 }
 
 void OXML_Document::setColumns(const std::string & colNum, const std::string & colSep)
