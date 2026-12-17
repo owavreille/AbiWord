@@ -8979,7 +8979,6 @@ UT_return_val_if_fail(pDialog, false);
 				pDocLayout = new FL_DocLayout(doc,pGraphics);
 				pPrintView = new FV_View(XAP_App::getApp(), nullptr, pDocLayout);
 				pPrintView->getLayout()->fillLayouts();
-				pPrintView->getLayout()->formatAll();
 				pPrintView->getLayout()->recalculateTOCFields();
 		}
 		else
@@ -9116,7 +9115,6 @@ static bool s_doPrintPreview(FV_View * pView)
 			pPrintView = new FV_View(XAP_App::getApp(), nullptr, pDocLayout);
 			pPrintView->setViewMode(VIEW_PRINT);
 			pPrintView->getLayout()->fillLayouts();
-			pPrintView->getLayout()->formatAll();
 			pPrintView->getLayout()->recalculateTOCFields();
 	}
 	else

@@ -206,7 +206,6 @@ void XAP_CocoaDialog_Print::runModal(XAP_Frame * pFrame)
 	FL_DocLayout * layout = new FL_DocLayout(doc, graphics);
 	FV_View * printView = new FV_View(XAP_App::getApp(), nullptr, layout);
 	printView->getLayout()->fillLayouts();
-	printView->getLayout()->formatAll();
 
 	GR_CocoaGraphics * cocoaGraphics = static_cast<GR_CocoaGraphics *>(graphics);
 	XAP_PrintingNSView * printingView = (XAP_PrintingNSView *)cocoaGraphics->_getView();
@@ -375,7 +374,6 @@ bool s_doPrint(FV_View * pView, bool bTryToSuppressDialog,bool bPrintDirectly)
 	FL_DocLayout * pDocLayout = new FL_DocLayout(doc,pGraphics);
 	FV_View * pPrintView = new FV_View(XAP_App::getApp(), nullptr, pDocLayout);
 	pPrintView->getLayout()->fillLayouts();
-	pPrintView->getLayout()->formatAll();
 
 
 //	const char *pDocName = ((doc->getFilename()) ? doc->getFilename() : pFrame->getNonDecoratedTitle());
