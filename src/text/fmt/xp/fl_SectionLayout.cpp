@@ -972,7 +972,7 @@ fl_DocSectionLayout::fl_DocSectionLayout(FL_DocLayout* pLayout, pf_Frag_Strux* s
 	  m_iNewFtrHeight(0),
 	  m_pHdrFtrChangeTimer(nullptr),
 	  m_bDoingCollapse(false),
-	  m_bSkipFullUpdateOnce(false)
+	  m_bUseQueueForFullUpdateOnce(false)
 {
 	UT_ASSERT(iType == FL_SECTION_DOC);
 
@@ -1773,12 +1773,9 @@ void fl_DocSectionLayout::format(void)
 	bool bShowHidden = pView && pView->getShowPara();
 	FPVisibility eHidden;
 	bool bHidden;
-	bool bAllBlocks = true;
 
 	while (pBL)
 	{
-		if (pBL->getContainerType() != FL_CONTAINER_BLOCK)
-			bAllBlocks = false;
 		eHidden  = pBL->isHidden();
 		bHidden = ((eHidden == FP_HIDDEN_TEXT && !bShowHidden)
 		              || eHidden == FP_HIDDEN_REVISION
@@ -1829,9 +1826,26 @@ void fl_DocSectionLayout::format(void)
 	m_ColumnBreaker.breakSection();
 	m_bNeedsFormat = false;
 	releaseLoadedBlocks(this);
-	m_bSkipFullUpdateOnce = bWasFilling && bAllBlocks
-		&& (m_vecFormatLayout.getItemCount() == 0)
-		&& !m_bNeedsSectionBreak && !needsRebuild();
+	if (bWasFilling)
+	{
+		// Queue only containers that genuinely still need a pass (non-blocks
+		// like tables/frames/TOCs/notes, or blocks still marked needsReformat
+		// such as tabbed blocks), so the post-fill updateLayout(true) skips
+		// walking all clean paragraphs in O(dirty) instead of O(N).
+		for (fl_ContainerLayout * child = getFirstLayout(); child; child = child->getNext())
+		{
+			if (child->getContainerType() != FL_CONTAINER_BLOCK || child->needsReformat())
+			{
+				if (m_vecFormatLayout.findItem(child) < 0)
+					m_vecFormatLayout.addItem(child);
+			}
+		}
+		m_bUseQueueForFullUpdateOnce = true;
+	}
+	else
+	{
+		m_bUseQueueForFullUpdateOnce = false;
+	}
 }
 
 void fl_DocSectionLayout::markAllRunsDirty(void)
@@ -1884,8 +1898,9 @@ void fl_DocSectionLayout::updateLayout(bool bDoFull)
 	FPVisibility eHidden;
 	bool bHidden;
 	xxx_UT_DEBUGMSG(("Doing DocSection Update layout (section %p)\n",this));
-	if (!bDoFull)
+	if (!bDoFull || m_bUseQueueForFullUpdateOnce)
 	{
+		m_bUseQueueForFullUpdateOnce = false;
 		UT_GenericVector<fl_ContainerLayout *> vecLocal;
 		const UT_sint32 count = m_vecFormatLayout.getItemCount();
 		for (UT_sint32 i = 0; i < count; i++)
@@ -1935,16 +1950,8 @@ void fl_DocSectionLayout::updateLayout(bool bDoFull)
 			}
 		}
 	}
-	else if (m_bSkipFullUpdateOnce
-		&& m_vecFormatLayout.getItemCount() == 0
-		&& !m_bNeedsSectionBreak
-		&& !needsRebuild())
-	{
-		m_bSkipFullUpdateOnce = false;
-	}
 	else
 	{
-		m_bSkipFullUpdateOnce = false;
 		while (pBL)
 		{
 			eHidden = pBL->isHidden();

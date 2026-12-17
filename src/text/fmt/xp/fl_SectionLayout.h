@@ -387,7 +387,7 @@ private:
 	UT_Worker *         m_pHdrFtrChangeTimer;
 	std::string         m_sHdrFtrChangeProps;
 	bool                m_bDoingCollapse;
-	bool                m_bSkipFullUpdateOnce;
+	bool                m_bUseQueueForFullUpdateOnce;
 };
 
 class _PageHdrFtrShadowPair;
