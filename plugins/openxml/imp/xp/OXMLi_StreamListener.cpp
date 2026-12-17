@@ -55,8 +55,7 @@ OXMLi_StreamListener::OXMLi_StreamListener() :
 	m_context(new OXMLi_ContextVector()),
 	m_parseStatus(UT_OK),
 	m_namespaces(new OXMLi_Namespace_Common()),
-	m_fallbackDepth(0),
-	m_useFallback(false)
+	m_fallbackDepth(0)
 {
 	clearStates();
 }
@@ -204,24 +203,33 @@ void OXMLi_StreamListener::startElement (const gchar* pName, const gchar** ppAtt
 		m_fallbackDepth++;
 		return;
 	}
+	bool altContent = name == "VE:AlternateContent" || (name.size() >= 17 && name.compare(name.size() - 17, 17, ":AlternateContent") == 0);
+	if (altContent)
+	{
+		m_fallbackStack.push_back(false);
+	}
 	bool choice = name == "VE:Choice" || (name.size() >= 7 && name.compare(name.size() - 7, 7, ":Choice") == 0);
 	if (choice)
 	{
 		auto req = atts->find("VE:Requires");
-		if (req != atts->end() && req->second.find("wps") != std::string::npos)
+		bool skipChoice = (req != atts->end() && req->second.find("wps") != std::string::npos);
+		if (m_fallbackStack.empty())
+			m_fallbackStack.push_back(skipChoice);
+		else
+			m_fallbackStack.back() = skipChoice;
+		if (skipChoice)
 		{
-			m_useFallback = true;
 			m_fallbackDepth = 1;
 			return;
 		}
-		m_useFallback = false;
 	}
 	bool fallback = name == "VE:Fallback" || (name.size() >= 9 && name.compare(name.size() - 9, 9, ":Fallback") == 0);
 	if (fallback)
 	{
-		if (m_useFallback)
+		bool useFallback = !m_fallbackStack.empty() && m_fallbackStack.back();
+		if (useFallback)
 		{
-			m_useFallback = false;
+			m_fallbackStack.back() = false;
 		}
 		else
 		{
@@ -257,6 +265,11 @@ void OXMLi_StreamListener::endElement (const gchar* pName)
 
 	m_context->pop_back();
 	std::string name = m_namespaces->processName(pName);
+	bool altContent = name == "VE:AlternateContent" || (name.size() >= 17 && name.compare(name.size() - 17, 17, ":AlternateContent") == 0);
+	if (altContent && !m_fallbackStack.empty())
+	{
+		m_fallbackStack.pop_back();
+	}
 
 	OXMLi_EndElementRequest rqst = { name, m_pElemStack, m_pSectStack, m_context, false, false };
 	std::list<OXMLi_ListenerState*>::iterator it=m_states.begin();

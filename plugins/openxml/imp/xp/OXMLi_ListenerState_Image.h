@@ -46,10 +46,14 @@ private:
 	std::string m_style;
 	std::string m_hFrom;
 	std::string m_vFrom;
+	std::string m_pendingExtW;
+	std::string m_pendingExtH;
+	OXML_SharedElement m_activePicElem;
 	bool m_isInlineImage;
 	bool m_forceInline;
 	bool m_vmlImagedataPushed;
 	bool m_vmlFillPushed;
+	bool m_vmlImagePushed;
 };
 
 #endif //_OXMLI_LISTENERSTATE_IMAGE_H_

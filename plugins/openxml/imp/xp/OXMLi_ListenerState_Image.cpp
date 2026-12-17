@@ -171,7 +171,8 @@ OXMLi_ListenerState_Image::OXMLi_ListenerState_Image(bool forceInline)
 	m_isInlineImage(false),
 	m_forceInline(forceInline),
 	m_vmlImagedataPushed(false),
-	m_vmlFillPushed(false)
+	m_vmlFillPushed(false),
+	m_vmlImagePushed(false)
 {
 
 }
@@ -185,12 +186,59 @@ void OXMLi_ListenerState_Image::startElement (OXMLi_StartElementRequest * rqst)
 
 	if(nameMatches(rqst->pName, NS_W_KEY, "drawing"))
 	{
+		m_activePicElem.reset();
+		m_pendingExtW.clear();
+		m_pendingExtH.clear();
 		OXML_Element_Image * rawImg = new OXML_Element_Image("");
 		if(m_forceInline)
 			rawImg->setForceInline(true);
 		OXML_SharedElement imgElem(rawImg);
 		rqst->stck->push(imgElem);
 		rqst->handled = true;
+	}
+	else if(nameMatches(rqst->pName, NS_PIC_KEY, "pic"))
+	{
+		m_activePicElem.reset();
+		m_pendingExtW.clear();
+		m_pendingExtH.clear();
+		rqst->handled = true;
+	}
+	else if(nameMatches(rqst->pName, NS_A_KEY, "ext"))
+	{
+		std::string contextTag = !rqst->context->empty() ? rqst->context->back() : "";
+		if(contextMatches(contextTag, NS_A_KEY, "xfrm"))
+		{
+			const gchar * cx = attrMatches(NS_A_KEY, "cx", rqst->ppAtts);
+			const gchar * cy = attrMatches(NS_A_KEY, "cy", rqst->ppAtts);
+			std::string w, h;
+			if(cx && UT_convertDimensionless(cx) > 0.0)
+			{
+				w = _EmusToInches(cx);
+				w += "in";
+			}
+			if(cy && UT_convertDimensionless(cy) > 0.0)
+			{
+				h = _EmusToInches(cy);
+				h += "in";
+			}
+			if(m_activePicElem)
+			{
+				const bool isExtra = (!rqst->stck || rqst->stck->empty() || m_activePicElem != rqst->stck->top());
+				const bool inlineProp = m_isInlineImage || m_forceInline || isExtra;
+				if(!w.empty())
+					m_activePicElem->setProperty(inlineProp ? "width" : "frame-width", w);
+				if(!h.empty())
+					m_activePicElem->setProperty(inlineProp ? "height" : "frame-height", h);
+			}
+			else
+			{
+				if(!w.empty())
+					m_pendingExtW = w;
+				if(!h.empty())
+					m_pendingExtH = h;
+			}
+			rqst->handled = true;
+		}
 	}
 	else if(nameMatches(rqst->pName, NS_WP_KEY, "inline"))
 	{
@@ -415,12 +463,31 @@ void OXMLi_ListenerState_Image::startElement (OXMLi_StartElementRequest * rqst)
 			{
 				imgElem->setId(storedId);
 				rqst->handled = addImage(rawId, storedId);
+				if(rqst->handled)
+				{
+					m_activePicElem = imgElem;
+					const bool inlineProp = m_isInlineImage || m_forceInline;
+					if(!m_pendingExtW.empty())
+						imgElem->setProperty(inlineProp ? "width" : "frame-width", m_pendingExtW);
+					if(!m_pendingExtH.empty())
+						imgElem->setProperty(inlineProp ? "height" : "frame-height", m_pendingExtH);
+					m_pendingExtW.clear();
+					m_pendingExtH.clear();
+				}
 			}
 			else if(addImage(rawId, storedId))
 			{
 				OXML_Element_Image * extra = new OXML_Element_Image(storedId);
 				extra->setForceInline(true);
-				imgElem->appendElement(OXML_SharedElement(extra));
+				OXML_SharedElement extraElem(extra);
+				if(!m_pendingExtW.empty())
+					extraElem->setProperty("width", m_pendingExtW);
+				if(!m_pendingExtH.empty())
+					extraElem->setProperty("height", m_pendingExtH);
+				m_pendingExtW.clear();
+				m_pendingExtH.clear();
+				imgElem->appendElement(extraElem);
+				m_activePicElem = extraElem;
 				rqst->handled = true;
 			}
 		}
@@ -438,9 +505,11 @@ void OXMLi_ListenerState_Image::startElement (OXMLi_StartElementRequest * rqst)
 		//don't handle the request here in case shape contains some other structure, ex: textbox
 	}
 	else if(nameMatches(rqst->pName, NS_V_KEY, "imagedata") ||
-			nameMatches(rqst->pName, NS_V_KEY, "fill"))
+			nameMatches(rqst->pName, NS_V_KEY, "fill") ||
+			nameMatches(rqst->pName, NS_V_KEY, "image"))
 	{
 		const bool isFill = nameMatches(rqst->pName, NS_V_KEY, "fill");
+		const bool isVmlImage = nameMatches(rqst->pName, NS_V_KEY, "image");
 		const gchar* id = attrMatches(NS_R_KEY, "id", rqst->ppAtts);
 		if(!id)
 			id = attrMatches(NS_O_KEY, "relid", rqst->ppAtts);
@@ -456,12 +525,15 @@ void OXMLi_ListenerState_Image::startElement (OXMLi_StartElementRequest * rqst)
 			rqst->stck->push(imgElem);
 			if(isFill)
 				m_vmlFillPushed = true;
+			else if(isVmlImage)
+				m_vmlImagePushed = true;
 			else
 				m_vmlImagedataPushed = true;
 
 			if(addImage(rawId, storedId))
 			{
-				abi_apply_vml_style(imgElem, m_style);
+				const gchar* ownStyle = isVmlImage ? attrMatches(NS_V_KEY, "style", rqst->ppAtts) : nullptr;
+				abi_apply_vml_style(imgElem, (ownStyle && *ownStyle) ? std::string(ownStyle) : m_style);
 			}
 			rqst->handled = true;
 		}
@@ -515,7 +587,17 @@ void OXMLi_ListenerState_Image::endElement (OXMLi_EndElementRequest * rqst)
 	if(nameMatches(rqst->pName, NS_W_KEY, "drawing"))
 	{
 		//image is done
+		m_activePicElem.reset();
+		m_pendingExtW.clear();
+		m_pendingExtH.clear();
 		rqst->handled = (_flushTopLevel(rqst->stck, rqst->sect_stck) == UT_OK);
+	}
+	else if(nameMatches(rqst->pName, NS_PIC_KEY, "pic"))
+	{
+		m_activePicElem.reset();
+		m_pendingExtW.clear();
+		m_pendingExtH.clear();
+		rqst->handled = true;
 	}
 	else if(nameMatches(rqst->pName, NS_V_KEY, "imagedata"))
 	{
@@ -530,6 +612,14 @@ void OXMLi_ListenerState_Image::endElement (OXMLi_EndElementRequest * rqst)
 		if(m_vmlFillPushed)
 		{
 			m_vmlFillPushed = false;
+			rqst->handled = (_flushTopLevel(rqst->stck, rqst->sect_stck) == UT_OK);
+		}
+	}
+	else if(nameMatches(rqst->pName, NS_V_KEY, "image"))
+	{
+		if(m_vmlImagePushed)
+		{
+			m_vmlImagePushed = false;
 			rqst->handled = (_flushTopLevel(rqst->stck, rqst->sect_stck) == UT_OK);
 		}
 	}

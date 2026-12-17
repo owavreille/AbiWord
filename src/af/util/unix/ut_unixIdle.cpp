@@ -24,7 +24,10 @@
 #include "ut_unixIdle.h"
 #include "ut_assert.h"
 
-#ifndef TOOLKIT_COCOA
+#ifdef TOOLKIT_COCOA
+#include "xap_CocoaTimer.h"
+#endif
+
 //
 // timer procedure callback
 //
@@ -37,7 +40,6 @@ static gint _Timer_Proc(void *p)
 
   return true;
 }
-#endif
 
 /*!
  * Returns a new UT_Idle
@@ -60,7 +62,7 @@ UT_UnixIdle::UT_UnixIdle ( UT_WorkerCallback cb, void * data )
  */
 UT_UnixIdle::~UT_UnixIdle ()
 {
-  if ( m_id > 0 )
+  if ( m_id >= 0 )
     stop ();
 }
 
@@ -78,10 +80,14 @@ void UT_UnixIdle::start ()
 #ifndef TOOLKIT_COCOA
 	        m_id = g_idle_add_full(G_PRIORITY_LOW,_Timer_Proc, this,nullptr);
 #else
-		m_id = -1;
+		m_id = static_cast<UT_sint32>(XAP_newCocoaTimer(10, _Timer_Proc, this));
 #endif
 	}
+#ifndef TOOLKIT_COCOA
 	UT_ASSERT(m_id > 0);
+#else
+	UT_ASSERT(m_id >= 0);
+#endif
 }
 
 /*!
@@ -92,14 +98,14 @@ void UT_UnixIdle::stop ()
 //
 // Sevior: Once again we have to ignore this if the idle is already stopped.
 //    UT_ASSERT(m_id > 0);
-	if(m_id > 0)
+	if(m_id >= 0)
 	{
 #ifndef TOOLKIT_COCOA
 		gboolean b = g_idle_remove_by_data(this);
 		UT_UNUSED(b);
 		UT_ASSERT(TRUE == b);
 #else
-		UT_ASSERT (UT_NOT_IMPLEMENTED);
+		XAP_stopCocoaTimer(static_cast<UT_uint32>(m_id));
 #endif
 	}
 	m_id = -1;

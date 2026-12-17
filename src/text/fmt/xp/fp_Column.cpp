@@ -2207,8 +2207,7 @@ void fp_ShadowContainer::layout(bool /*bForceLayout*/)
 			iContainerHeight = pTOC->getHeight();
 		}
 		UT_sint32 iContainerMarginAfter = pContainer->getMarginAfter();
-		UT_sint32 sum = iContainerHeight + iContainerMarginAfter;
-		if(((iY + sum) <= (getMaxHeight())) && doLayout)
+		if(doLayout)
 		{
 			pContainer->setY(iY);
 		}

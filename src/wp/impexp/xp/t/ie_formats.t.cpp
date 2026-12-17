@@ -3333,6 +3333,8 @@ TFTEST_MAIN("DOCX import renders anchored and VML header images inline without r
 		"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
 		"<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/hdr_anchor.png\"/>"
 		"<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/hdr_vml.png\"/>"
+		"<Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/hdr_grp1.png\"/>"
+		"<Relationship Id=\"rId4\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/hdr_grp2.png\"/>"
 		"</Relationships>";
 	const std::string documentXml =
 		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
@@ -3371,7 +3373,18 @@ TFTEST_MAIN("DOCX import renders anchored and VML header images inline without r
 		"</a:graphicData></a:graphic></wp:anchor>"
 		"</w:drawing></w:r>"
 		"<w:r><w:pict><v:shape style=\" width: 60pt; height: 24pt\"><v:imagedata r:id=\"rId2\"/></v:shape></w:pict></w:r>"
-		"</w:p></w:hdr>";
+		"</w:p>"
+		"<w:p><w:r><w:drawing>"
+		"<wp:anchor simplePos=\"0\" relativeHeight=\"1\" behindDoc=\"0\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\">"
+		"<wp:extent cx=\"3657600\" cy=\"914400\"/>"
+		"<a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\">"
+		"<wpg:wgp xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\">"
+		"<pic:pic><pic:blipFill><a:blip r:embed=\"rId3\"/></pic:blipFill>"
+		"<pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"914400\" cy=\"457200\"/></a:xfrm></pic:spPr></pic:pic>"
+		"<pic:pic><pic:blipFill><a:blip r:embed=\"rId4\"/></pic:blipFill>"
+		"<pic:spPr><a:xfrm><a:off x=\"914400\" y=\"0\"/><a:ext cx=\"1371600\" cy=\"457200\"/></a:xfrm></pic:spPr></pic:pic>"
+		"</wpg:wgp></a:graphicData></a:graphic></wp:anchor>"
+		"</w:drawing></w:r></w:p></w:hdr>";
 
 	bool ok = zip_store(zip, "[Content_Types].xml", contentTypes);
 	if (GsfOutfile * reldir = ok ? zip_dir(zip, "_rels") : nullptr)
@@ -3401,6 +3414,8 @@ TFTEST_MAIN("DOCX import renders anchored and VML header images inline without r
 			ok = zip_store(media, "body.png", pngBytes) && ok;
 			ok = zip_store(media, "hdr_anchor.png", pngBytes) && ok;
 			ok = zip_store(media, "hdr_vml.png", pngBytes) && ok;
+			ok = zip_store(media, "hdr_grp1.png", pngBytes) && ok;
+			ok = zip_store(media, "hdr_grp2.png", pngBytes) && ok;
 			ok = gsf_output_close(GSF_OUTPUT(media)) && ok;
 			g_object_unref(media);
 		}
@@ -3492,14 +3507,14 @@ TFTEST_MAIN("DOCX import renders anchored and VML header images inline without r
 
 	TFPASS(hdrFrames == 0);
 	TFPASS(bodyImages == 1);
-	TFPASS(hdrImages == 2);
+	TFPASS(hdrImages == 4);
 	TFPASS(allHaveSizeAndData);
 	TFPASS(!bodyDataId.empty());
-	TFPASS(hdrDataIds.size() == 2);
-	if (hdrDataIds.size() == 2)
+	TFPASS(hdrDataIds.size() == 4);
+	for (size_t i = 0; i < hdrDataIds.size(); ++i)
 	{
-		TFPASS(hdrDataIds[0] != bodyDataId);
-		TFPASS(hdrDataIds[1] != bodyDataId);
-		TFPASS(hdrDataIds[0] != hdrDataIds[1]);
+		TFPASS(hdrDataIds[i] != bodyDataId);
+		for (size_t j = i + 1; j < hdrDataIds.size(); ++j)
+			TFPASS(hdrDataIds[i] != hdrDataIds[j]);
 	}
 }

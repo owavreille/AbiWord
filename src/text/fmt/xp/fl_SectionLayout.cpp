@@ -1260,13 +1260,8 @@ void fl_DocSectionLayout::_HdrFtrChangeCallback(UT_Worker * pWorker)
 	}
 	if(pDSL->m_pLayout->isLayoutFilling())
 	{
-// FIXME:
-// Don't resize on load for now. Put this back laters when I can workout
-// how to avoid horrible slowdowns and crashes.
-//
-		pDSL->m_sHdrFtrChangeProps.clear();
-		pDSL->m_pHdrFtrChangeTimer->stop();
-		DELETEP(pDSL->m_pHdrFtrChangeTimer);
+		// Wait until initial layout filling completes instead of cancelling
+		// the resize permanently (otherwise multi-image headers stay clipped).
 		return;
 	}
 	// Don't do anything while a redrawupdate is happening either...
@@ -1465,7 +1460,7 @@ bool fl_DocSectionLayout::setHdrFtrHeightChange(bool bHdrFtr, UT_sint32 newHeigh
 //
 	if(m_pHdrFtrChangeTimer == nullptr)
 	{
-	    int inMode = UT_WorkerFactory::IDLE | UT_WorkerFactory::TIMER;
+	    int inMode = UT_WorkerFactory::TIMER;
 	    UT_WorkerFactory::ConstructMode outMode = UT_WorkerFactory::NONE;
 
 	    m_pHdrFtrChangeTimer = UT_WorkerFactory::static_constructor (_HdrFtrChangeCallback, this, inMode, outMode);
@@ -1478,7 +1473,7 @@ bool fl_DocSectionLayout::setHdrFtrHeightChange(bool bHdrFtr, UT_sint32 newHeigh
 	    if ( UT_WorkerFactory::TIMER == outMode )
 		{
 			// this is really a timer, so it's safe to static_cast it
-			static_cast<UT_Timer*>(m_pHdrFtrChangeTimer)->set(100);
+			static_cast<UT_Timer*>(m_pHdrFtrChangeTimer)->set(50);
 		}
 	    m_pHdrFtrChangeTimer->start();
 	}

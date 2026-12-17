@@ -34,6 +34,7 @@
 
 // External includes
 #include <list>
+#include <vector>
 
 // Forward declarations
 class OXMLi_ListenerState;
@@ -68,7 +69,7 @@ private:
 	UT_Error m_parseStatus;
 	OXMLi_Namespace_Common* m_namespaces;
 	int m_fallbackDepth;
-	bool m_useFallback;
+	std::vector<bool> m_fallbackStack;
 
 	void pushState(OXMLi_ListenerState * s);
 	void popState();
