@@ -1774,6 +1774,18 @@ void fl_DocSectionLayout::format(void)
 	bool bShowHidden = pView && pView->getShowPara();
 	FPVisibility eHidden;
 	bool bHidden;
+	const bool bWasFilling = m_pLayout && m_pLayout->isLayoutFilling();
+	fp_Column * pStagedCol = bWasFilling ? static_cast<fp_Column *>(getFirstContainer()) : nullptr;
+	if (pStagedCol && pStagedCol->countCons() == 0)
+	{
+		// Avoid stuffing every formatted line into the first column's vector
+		// only to immediately empty it with removeAll() before breakSection().
+		pStagedCol->setDeferContentsForFill(true);
+	}
+	else
+	{
+		pStagedCol = nullptr;
+	}
 
 	while (pBL)
 	{
@@ -1801,6 +1813,10 @@ void fl_DocSectionLayout::format(void)
 
 		pBL = pBL->getNext();
 	}
+	if (pStagedCol)
+	{
+		pStagedCol->setDeferContentsForFill(false);
+	}
 	fp_Column * pCol = static_cast<fp_Column *>(getFirstContainer());
 	if(pCol == nullptr)
 	{
@@ -1808,22 +1824,14 @@ void fl_DocSectionLayout::format(void)
 		return;
 	}
 	//
-	// When the document is first loaded, all the lines
-	// in the section have been stuffed into the first column. 
-	// When we do a break section, the lines that don't
-	// fit in the first column are shuffled into the
-	// second, then the ones that don't fit are shuffled
-	// into the third etc. This leads to a N^2 slow down
-	// in Breaksection. So instead we empty this column
-	// and let BreakSection fill each empty column as 
-	// needed.
-	// 
-      	if(pCol && m_pLayout->isLayoutFilling())
+	// If any containers were inserted directly into the first column (e.g.
+	// tables or when staging was not active), empty it before breakSection().
+	//
+	if(pCol && bWasFilling && pCol->countCons() > 0)
 	{
 	      pCol->removeAll();
 	}
 
-	const bool bWasFilling = m_pLayout && m_pLayout->isLayoutFilling();
 	m_ColumnBreaker.breakSection();
 	m_bNeedsFormat = false;
 	releaseLoadedBlocks(this);

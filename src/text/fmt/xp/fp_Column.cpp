@@ -51,6 +51,7 @@ fp_VerticalContainer::fp_VerticalContainer(FP_ContainerType iType, fl_SectionLay
 	fp_Container(iType, pSectionLayout),
 	m_iRedrawHeight(-1),
 	m_iWidth(0),
+	m_bDeferContentsForFill(false),
 	m_iHeight(0),
 	m_iMaxHeight(0),
 	m_iX(0),
@@ -837,7 +838,10 @@ bool fp_VerticalContainer::addContainer(fp_Container* pNewContainer)
 		pNewContainer->clearScreen();
 	}
 	xxx_UT_DEBUGMSG(("Add  Container after CS %x in column %x \n",pNewContainer,this));
-	addCon(pNewContainer);
+	if (!m_bDeferContentsForFill)
+	{
+		addCon(pNewContainer);
+	}
 	pNewContainer->setContainer(this);
 	pNewContainer->recalcMaxWidth(true);
 	return true;
@@ -858,6 +862,20 @@ bool fp_VerticalContainer::insertContainerAfter(fp_Container*	pNewContainer, fp_
 	UT_return_val_if_fail(pNewContainer, false);
 	UT_return_val_if_fail((pNewContainer->getContainerType() == FP_CONTAINER_ENDNOTE) || (pNewContainer->getDocSectionLayout() == getDocSectionLayout()),false);
 	UT_ASSERT(pNewContainer->getContainerType() != FP_CONTAINER_ANNOTATION);
+
+	if (m_bDeferContentsForFill)
+	{
+		pNewContainer->setContainer(this);
+		if (pNewContainer->getContainerType() == FP_CONTAINER_LINE)
+		{
+			if (static_cast<fp_Line *>(pNewContainer)->isWrapped())
+			{
+				return true;
+			}
+		}
+		pNewContainer->recalcMaxWidth(true);
+		return true;
+	}
 
 	UT_sint32 count = countCons();
 	UT_sint32 ndx = (count > 0 && getNthCon(count - 1) == pAfterContainer)

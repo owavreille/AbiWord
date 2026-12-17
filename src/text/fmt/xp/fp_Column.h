@@ -110,7 +110,9 @@ public:
 	bool				insertContainer(fp_Container*);
 	bool				addContainer(fp_Container*);
 	void				removeContainer(fp_Container* pContainer, bool bClear = false);
-        void                            removeAll(void);
+	void				removeAll(void);
+	void				setDeferContentsForFill(bool b) { m_bDeferContentsForFill = b; }
+	bool				isDeferringContentsForFill(void) const { return m_bDeferContentsForFill; }
 	virtual UT_uint32 	distanceFromPoint(UT_sint32 x, UT_sint32 y) override;
 
 	virtual void		mapXYToPosition(UT_sint32 xPos,
@@ -181,6 +183,7 @@ private:
 	  Width of the container
 	*/
 	UT_sint32 				m_iWidth;
+	bool					m_bDeferContentsForFill;
 
 	/*!
 	  Height of the container

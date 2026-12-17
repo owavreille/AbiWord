@@ -850,6 +850,16 @@ UT_sint32 fb_ColumnBreaker::_breakSection(fp_Page * pStartPage)
 				&& (pCurColumn->getNthCon(conPos) == pCurContainer);
 			if (!bAlreadyAtConPos && (pCurContainer->getContainer() != pCurColumn || (pCurColumn->findCon(pCurContainer) < 0)))
 			{
+				if (pCurContainer->getContainer() == pCurColumn
+					&& pCurContainer->getContainerType() != FP_CONTAINER_FRAME
+					&& pCurContainer->getDocSectionLayout() == pCurColumn->getDocSectionLayout())
+				{
+					// Container was staged on this column during initial fill
+					// (already formatted for its width); attach directly in O(1).
+					pCurColumn->addCon(pCurContainer);
+				}
+				else
+				{
 //
 // Endnotes don't get placed in columns until here
 //
@@ -897,7 +907,7 @@ UT_sint32 fb_ColumnBreaker::_breakSection(fp_Page * pStartPage)
 						}
 					}
 				}
-				
+				}
 			}
 //
 // Now make sure footnotes and annotations are on the same page as the reference.
