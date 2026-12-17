@@ -3791,7 +3791,7 @@ void fl_BlockLayout::format()
 	// set a bool in blocks with these sort of fields.
 	//
 	setUpdatableField(false);
-	setHasFieldRun(true);
+	setHasFieldRun(false);
 	//
 	// Save old line widths
 	//
@@ -3862,10 +3862,12 @@ void fl_BlockLayout::format()
 		// sevior. Kludge very expensive,
 		// proper fix required. Tomas
 
+		bool bBlockHasFieldOrHyperlink = false;
 		while (pRun)
 		{
 			if(pRun->getType() == FPRUN_FIELD)
 			{
+				bBlockHasFieldOrHyperlink = true;
 				fp_FieldRun * pFRun = static_cast<fp_FieldRun *>( pRun);
 				if(pFRun->needsFrequentUpdates())
 				{
@@ -3874,6 +3876,7 @@ void fl_BlockLayout::format()
 			}
 			if(pRun->getType() == FPRUN_HYPERLINK)
 			{
+				bBlockHasFieldOrHyperlink = true;
 				auto pHRun = static_cast<const fp_HyperlinkRun *>(pRun);
 				if(pHRun->getHyperlinkType() == HYPERLINK_ANNOTATION)
 				{
@@ -3906,7 +3909,11 @@ void fl_BlockLayout::format()
 			fp_Line * pLine = static_cast<fp_Line *>(getFirstContainer());
 			pLine->resetJustification(true);
 		}
-		recalculateFields(0);
+		setHasFieldRun(bBlockHasFieldOrHyperlink);
+		if (bBlockHasFieldOrHyperlink)
+		{
+			recalculateFields(0);
+		}
 
 		// Reformat paragraph
 		m_Breaker.breakParagraph(this, nullptr,nullptr);

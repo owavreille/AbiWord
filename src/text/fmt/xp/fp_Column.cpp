@@ -860,7 +860,9 @@ bool fp_VerticalContainer::insertContainerAfter(fp_Container*	pNewContainer, fp_
 	UT_ASSERT(pNewContainer->getContainerType() != FP_CONTAINER_ANNOTATION);
 
 	UT_sint32 count = countCons();
-	UT_sint32 ndx = findCon(pAfterContainer);
+	UT_sint32 ndx = (count > 0 && getNthCon(count - 1) == pAfterContainer)
+		? (count - 1)
+		: findCon(pAfterContainer);
 	UT_ASSERT( (count > 0) || (ndx == -1) );
 
 	/*

@@ -845,7 +845,10 @@ UT_sint32 fb_ColumnBreaker::_breakSection(fp_Page * pStartPage)
 			{
 			    break;
 			}
-			if (pCurContainer->getContainer() != pCurColumn || (pCurColumn->findCon(pCurContainer) < 0) )
+			const bool bAlreadyAtConPos = (pCurContainer->getContainer() == pCurColumn)
+				&& (conPos < pCurColumn->countCons())
+				&& (pCurColumn->getNthCon(conPos) == pCurContainer);
+			if (!bAlreadyAtConPos && (pCurContainer->getContainer() != pCurColumn || (pCurColumn->findCon(pCurContainer) < 0)))
 			{
 //
 // Endnotes don't get placed in columns until here
@@ -1055,15 +1058,19 @@ UT_sint32 fb_ColumnBreaker::_breakSection(fp_Page * pStartPage)
 // Code to fix order in the column
 // 
 #if 1
-			if((pCurColumn->findCon(pCurContainer) >= 0) && (pCurColumn->findCon(pCurContainer)  != conPos))
+			if (!(conPos < pCurColumn->countCons() && pCurColumn->getNthCon(conPos) == pCurContainer))
 			{
-				xxx_UT_DEBUGMSG(("fb_ColumnBreaker:Container out of order. Should be at %d is at %d \n",conPos,pCurColumn->findCon(pCurContainer)));
-				xxx_UT_DEBUGMSG(("fb_ColumnBreak: Fixing this now orig num cons %d \n",pCurColumn->countCons()));
-				static_cast<fp_VerticalContainer *>(pCurContainer->getContainer())->removeContainer(pCurContainer);
-				pCurColumn->insertConAt(pCurContainer,conPos);
-				pCurContainer->setContainer(pCurColumn);
-				xxx_UT_DEBUGMSG(("fb_ColumnBreak: Insert at %d now num cons \n",conPos,pCurColumn->countCons()));
-//				UT_ASSERT(UT_SHOULD_NOT_HAPPEN);
+				const UT_sint32 curNdx = pCurColumn->findCon(pCurContainer);
+				if ((curNdx >= 0) && (curNdx != conPos))
+				{
+					xxx_UT_DEBUGMSG(("fb_ColumnBreaker:Container out of order. Should be at %d is at %d \n",conPos,curNdx));
+					xxx_UT_DEBUGMSG(("fb_ColumnBreak: Fixing this now orig num cons %d \n",pCurColumn->countCons()));
+					static_cast<fp_VerticalContainer *>(pCurContainer->getContainer())->removeContainer(pCurContainer);
+					pCurColumn->insertConAt(pCurContainer,conPos);
+					pCurContainer->setContainer(pCurColumn);
+					xxx_UT_DEBUGMSG(("fb_ColumnBreak: Insert at %d now num cons \n",conPos,pCurColumn->countCons()));
+//					UT_ASSERT(UT_SHOULD_NOT_HAPPEN);
+				}
 			}
 #endif
 			conPos++;
