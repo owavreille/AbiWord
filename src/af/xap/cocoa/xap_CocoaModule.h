@@ -46,7 +46,7 @@ public:
 	virtual bool	getModuleName (char ** dest) const override;
 	virtual bool	getErrorMsg (char ** dest) const override;
 
-	static void		loadAllPlugins (bool bSkipGuiOnly = false); // called on start-up, and *only* then
+	static void		loadAllPlugins (bool bSkipGuiOnly = false, bool bDeferFormatPlugins = false); // called on start-up, and *only* then
 
 	/* used by CocoaAppController to auto-load plugins selected through the Finder
 	 */

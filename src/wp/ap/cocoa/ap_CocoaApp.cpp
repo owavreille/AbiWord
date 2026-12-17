@@ -1197,7 +1197,8 @@ void AP_CocoaApp::loadAllPlugins()
 {
 	const bool bSkipGuiOnly = (AP_Args::m_sPluginArgs == nullptr)
 		&& (AP_Args::m_sToFormat != nullptr || AP_Args::m_sPrintTo != nullptr || AP_Args::m_iToThumb != 0);
-	XAP_CocoaModule::loadAllPlugins(bSkipGuiOnly);
+	const bool bDeferFormat = !bSkipGuiOnly && (AP_Args::m_sPluginArgs == nullptr);
+	XAP_CocoaModule::loadAllPlugins(bSkipGuiOnly, bDeferFormat);
 }
 
 bool AP_CocoaApp::doWindowlessArgs(const AP_Args *Args, bool & bSuccess)

@@ -38,6 +38,7 @@
 #include "ut_debugmsg.h"
 
 #include "ie_exp.h"
+#include "xap_ModuleManager.h"
 #include "ie_exp_AbiWord_1.h"
 
 #include <gsf/gsf-output-memory.h>
@@ -515,6 +516,12 @@ IEFileType IE_Exp::fileTypeForSuffix(const char * szSuffix)
 		}
 	}
 
+	if (XAP_ModuleManager::instance().hasDeferredModules())
+	{
+		XAP_ModuleManager::instance().loadDeferredModules();
+		return IE_Exp::fileTypeForSuffix(szSuffix);
+	}
+
 	// bug 9548 -- returning type IEFT_Unknown causes Save to fail and brings up Save As dlg
 	// return IE_Exp::fileTypeForSuffix(".abw");
 	return IEFT_Unknown;
@@ -771,6 +778,8 @@ bool IE_Exp::enumerateDlgLabels(UT_uint32 ndx,
 								const char ** pszSuffixList,
 								IEFileType * ft)
 {
+	if (ndx == 0 && XAP_ModuleManager::instance().hasDeferredModules())
+		XAP_ModuleManager::instance().loadDeferredModules();
 
 	if (ndx < getExporterCount())
 	{

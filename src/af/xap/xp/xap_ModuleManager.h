@@ -26,11 +26,15 @@
 
 #include <string>
 #include <unordered_set>
+#include <vector>
 
 #include "ut_types.h"
 #include "ut_vector.h"
 
 #include "xap_Module.h"
+
+class UT_Timer;
+class UT_Worker;
 
 
 class ABI_EXPORT XAP_ModuleManager
@@ -45,8 +49,12 @@ public:
 
 	static XAP_ModuleManager & instance ();
 	static bool  isGuiOnlyPlugin (const char * szFilename);
+	static bool  isFormatPlugin (const char * szFilename);
 
 	bool         loadModule (const char * szFilename);
+	void         deferModule (const char * szFilename);
+	bool         hasDeferredModules () const { return !m_deferredModules.empty(); }
+	void         loadDeferredModules ();
 
 	bool         loadPreloaded (XAP_Plugin_Registration fnRegister,
 								XAP_Plugin_Registration fnDeregister,
@@ -66,4 +74,7 @@ private:
 
 	UT_GenericVector<XAP_Module*> * m_modules;
 	std::unordered_set<std::string> m_loadedBasenames;
+	std::vector<std::string> m_deferredModules;
+	UT_Timer * m_pDeferredTimer;
+	static void s_deferredTimerCb (UT_Worker * pWorker);
 };

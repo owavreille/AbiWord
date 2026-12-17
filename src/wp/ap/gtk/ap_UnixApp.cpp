@@ -867,6 +867,7 @@ void AP_UnixApp::loadAllPlugins ()
 
 	const bool bSkipGuiOnly = (AP_Args::m_sPluginArgs == nullptr)
 		&& (AP_Args::m_sToFormat != nullptr || AP_Args::m_sPrintTo != nullptr || AP_Args::m_iToThumb != 0);
+	const bool bDeferFormat = !bSkipGuiOnly && (AP_Args::m_sPluginArgs == nullptr);
 
 	const char *name;
 	while (nullptr != (name = g_dir_read_name (dir))) {
@@ -876,6 +877,11 @@ void AP_UnixApp::loadAllPlugins ()
 				continue;
 			}
 			UT_String plugin (path + name);
+			if (bDeferFormat && XAP_ModuleManager::isFormatPlugin(name)) {
+				UT_DEBUGMSG(("Deferring format plugin until after first paint: %s\n", name));
+				XAP_ModuleManager::instance().deferModule(plugin.c_str());
+				continue;
+			}
 			UT_DEBUGMSG(("DOM: loading plugin %s\n", plugin.c_str()));
 
 			if (XAP_ModuleManager::instance().loadModule (plugin.c_str())) {

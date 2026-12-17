@@ -148,7 +148,7 @@ static bool s_dir_exists (const char *dirname)
  * "/Library/Application Support" or in the user's home equivalent - I'm choosing
  * to make the plug-in directory "/Library/Application Support/AbiWord/PlugIns".
  */
-void XAP_CocoaModule::loadAllPlugins (bool bSkipGuiOnly)
+void XAP_CocoaModule::loadAllPlugins (bool bSkipGuiOnly, bool bDeferFormatPlugins)
 {
     int support_dir_count = 0;
 
@@ -208,7 +208,14 @@ void XAP_CocoaModule::loadAllPlugins (bool bSkipGuiOnly)
             if (!bSkipGuiOnly || !XAP_ModuleManager::isGuiOnlyPlugin(namelist[n]->d_name))
             {
                 plugin_path  = support_dir[i] + "/" + namelist[n]->d_name;
-                XAP_CocoaModule::loadPlugin(plugin_path);
+                if (bDeferFormatPlugins && XAP_ModuleManager::isFormatPlugin(namelist[n]->d_name))
+                {
+                    XAP_ModuleManager::instance().deferModule(plugin_path.c_str());
+                }
+                else
+                {
+                    XAP_CocoaModule::loadPlugin(plugin_path);
+                }
             }
             free (namelist[n]);
         }

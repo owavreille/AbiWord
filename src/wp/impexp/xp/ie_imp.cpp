@@ -29,6 +29,7 @@
 #include "ut_misc.h"
 
 #include "ie_imp.h"
+#include "xap_ModuleManager.h"
 #include "ie_imp_AbiWord_1.h"
 #include "ie_imp_GraphicAsDocument.h"
 #include "pd_Document.h"
@@ -494,6 +495,12 @@ IEFileType IE_Imp::fileTypeForSuffix(const char * szSuffix)
 		}
 	}
 
+	if (best == IEFT_Unknown && XAP_ModuleManager::instance().hasDeferredModules())
+	{
+		XAP_ModuleManager::instance().loadDeferredModules();
+		return IE_Imp::fileTypeForSuffix(szSuffix);
+	}
+
 	return best;	
 }
 
@@ -551,6 +558,12 @@ IEFileType IE_Imp::fileTypeForMimetype(const char * szMimetype)
 				}
 			}
 		}
+	}
+
+	if (best == IEFT_Unknown && XAP_ModuleManager::instance().hasDeferredModules())
+	{
+		XAP_ModuleManager::instance().loadDeferredModules();
+		return IE_Imp::fileTypeForMimetype(szMimetype);
 	}
 
 	return best;	
@@ -866,6 +879,39 @@ UT_Error IE_Imp::constructImporter(PD_Document * pDocument,
 			}
 		}
 
+		// If no built-in sniffer matched by suffix+content, load deferred format
+		// plugins (openxml, opendocument, epub) on demand and probe them first.
+		if (!shortCircuited && XAP_ModuleManager::instance().hasDeferredModules()) {
+			const UT_uint32 prevCount = nrElements;
+			XAP_ModuleManager::instance().loadDeferredModules();
+			nrElements = getImporterCount();
+			probed.resize(nrElements, false);
+			if (filename) {
+				for (UT_uint32 k = prevCount; k < nrElements; k++) {
+					IE_ImpSniffer * s = IE_IMP_Sniffers.getNthItem(k);
+					UT_Confidence_t suffix_confidence = computeSuffixConfidence(s);
+					if (suffix_confidence != UT_CONFIDENCE_PERFECT)
+						continue;
+					probed[k] = true;
+					UT_Confidence_t content_confidence = UT_CONFIDENCE_ZILCH;
+					{
+						GsfInputMarker marker(input);
+						content_confidence = s->recognizeContents(input);
+					}
+					UT_Confidence_t confidence = s_confidence_heuristic(content_confidence, suffix_confidence);
+					if (confidence > CONFIDENCE_THRESHOLD && confidence >= best_confidence) {
+						best_sniffer = s;
+						best_confidence = confidence;
+						ieft = (IEFileType)(k + 1);
+						if (content_confidence == UT_CONFIDENCE_PERFECT) {
+							shortCircuited = true;
+							break;
+						}
+					}
+				}
+			}
+		}
+
 		for (UT_uint32 k = 0; !shortCircuited && k < nrElements; k++)
 		  {
 		    if (probed[k])
@@ -969,6 +1015,8 @@ bool IE_Imp::enumerateDlgLabels(UT_uint32 ndx,
 				const char ** pszSuffixList,
 				IEFileType * ft)
 {
+	if (ndx == 0 && XAP_ModuleManager::instance().hasDeferredModules())
+		XAP_ModuleManager::instance().loadDeferredModules();
 	UT_uint32 nrElements = getImporterCount();
 	if (ndx < nrElements)
 	{

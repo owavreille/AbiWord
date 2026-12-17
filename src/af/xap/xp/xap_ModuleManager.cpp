@@ -34,6 +34,7 @@
 #include "xap_Prefs.h"
 #include "ut_string_class.h"
 #include "ut_path.h"
+#include "ut_timer.h"
 
 // the loader manages instances of one of these target classes
 
@@ -68,6 +69,7 @@ if(XAP_App::getApp() && XAP_App::getApp()->getPrefs())                          
  * Protected destructor creates an instance of this module class
  */
 XAP_ModuleManager::XAP_ModuleManager ()
+	: m_pDeferredTimer (nullptr)
 {
 	m_modules = new UT_GenericVector<XAP_Module*> (11);
 }
@@ -77,6 +79,12 @@ XAP_ModuleManager::XAP_ModuleManager ()
  */
 XAP_ModuleManager::~XAP_ModuleManager ()
 {
+	if (m_pDeferredTimer)
+	{
+		m_pDeferredTimer->stop();
+		DELETEP(m_pDeferredTimer);
+	}
+	m_deferredModules.clear();
 	UT_VECTOR_PURGEALL (MODULE_CLASS *, (*m_modules));
 	delete m_modules;
 }
@@ -101,6 +109,61 @@ bool XAP_ModuleManager::isGuiOnlyPlugin (const char * szFilename)
 		|| g_ascii_strcasecmp(base, "collab.dll") == 0
 		|| g_ascii_strcasecmp(base, "llm.so") == 0
 		|| g_ascii_strcasecmp(base, "llm.dll") == 0;
+}
+
+bool XAP_ModuleManager::isFormatPlugin (const char * szFilename)
+{
+	if (!szFilename || !*szFilename)
+		return false;
+	const char * base = UT_basename(szFilename);
+	if (!base || !*base)
+		return false;
+	return g_ascii_strcasecmp(base, "openxml.so") == 0
+		|| g_ascii_strcasecmp(base, "openxml.dll") == 0
+		|| g_ascii_strcasecmp(base, "opendocument.so") == 0
+		|| g_ascii_strcasecmp(base, "opendocument.dll") == 0
+		|| g_ascii_strcasecmp(base, "epub.so") == 0
+		|| g_ascii_strcasecmp(base, "epub.dll") == 0;
+}
+
+void XAP_ModuleManager::s_deferredTimerCb (UT_Worker * pWorker)
+{
+	if (pWorker)
+		pWorker->stop();
+	XAP_ModuleManager::instance().loadDeferredModules();
+}
+
+void XAP_ModuleManager::deferModule (const char * szFilename)
+{
+	if (!szFilename || !*szFilename)
+		return;
+	m_deferredModules.emplace_back(szFilename);
+	if (!m_pDeferredTimer)
+	{
+		m_pDeferredTimer = UT_Timer::static_constructor(s_deferredTimerCb, nullptr);
+		if (m_pDeferredTimer)
+		{
+			m_pDeferredTimer->set(100);
+			m_pDeferredTimer->start();
+		}
+	}
+}
+
+void XAP_ModuleManager::loadDeferredModules ()
+{
+	if (m_pDeferredTimer)
+	{
+		m_pDeferredTimer->stop();
+		DELETEP(m_pDeferredTimer);
+	}
+	if (m_deferredModules.empty())
+		return;
+	std::vector<std::string> pending;
+	pending.swap(m_deferredModules);
+	for (const std::string & path : pending)
+	{
+		loadModule(path.c_str());
+	}
 }
 
 /*!
@@ -333,6 +396,12 @@ const UT_GenericVector<XAP_Module*> * XAP_ModuleManager::enumModules () const
  */
 void XAP_ModuleManager::unloadAllPlugins ()
 {
+	if (m_pDeferredTimer)
+	{
+		m_pDeferredTimer->stop();
+		DELETEP(m_pDeferredTimer);
+	}
+	m_deferredModules.clear();
 	UT_return_if_fail(m_modules != nullptr);
 
 	/* make sure all the plugins are unloaded (reverse order loaded)
