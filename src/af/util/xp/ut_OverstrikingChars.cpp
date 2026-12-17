@@ -115,6 +115,9 @@ static UT_sint32 s_compare(const void * a, const void * b)
 
 UT_uint32 UT_isOverstrikingChar(UT_UCS4Char c)
 {
+	if (c < overstr_lut[0].min)
+		return UT_NOT_OVERSTRIKING;
+
 	char_bounds * e;
 	if((e = static_cast<char_bounds *>(bsearch(&c, overstr_lut, G_N_ELEMENTS(overstr_lut), sizeof(char_bounds), s_compare))))
 	{

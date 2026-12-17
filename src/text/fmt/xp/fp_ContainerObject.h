@@ -235,6 +235,10 @@ public:
 	{ m_iRef--;}
 	UT_sint32           getRefCount(void)
 	{ return m_iRef;}
+	bool                isStagedInFill(void) const
+	{ return m_bStagedInFill;}
+	void                setStagedInFill(bool b)
+	{ m_bStagedInFill = b;}
 private:
 	/*!
 	  Container type
@@ -248,6 +252,7 @@ private:
 	UT_sint32               m_iBreakTick;
 	UT_sint32               m_iRef;
 	bool                    m_bCanDelete;
+	bool                    m_bStagedInFill;
 };
 
 

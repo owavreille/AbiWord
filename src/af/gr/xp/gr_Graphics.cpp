@@ -1270,21 +1270,40 @@ void GR_Graphics::measureRenderedCharWidths(GR_RenderInfo & ri)
 	
 	//bool bReverse = (RI.m_iVisDir == UT_BIDI_RTL);
 
-	UT_sint32 i;
-
-	for (i = 0; i < RI.m_iLength; i++)
+	bool hasLigature = false;
+	for (UT_sint32 j = 1; j < RI.m_iLength; ++j)
 	{
-		if(i > 0 && *(RI.m_pChars + i) == UCS_LIGATURE_PLACEHOLDER)
+		if (RI.m_pChars[j] == UCS_LIGATURE_PLACEHOLDER)
 		{
-			RI.m_pWidths[i]   = RI.m_pWidths[i - 1]/2;
-			UT_uint32 mod     = RI.m_pWidths[i-1]%2;
-			RI.m_pWidths[i-1] = RI.m_pWidths[i] + mod;
+			hasLigature = true;
+			break;
 		}
-		else
-		{
+	}
 
-			measureString(RI.m_pChars + i, 0, 1,
-					 static_cast<UT_GrowBufElement*>(RI.m_pWidths) + i);
+	if (!hasLigature)
+	{
+		if (RI.m_iLength > 0)
+		{
+			measureString(RI.m_pChars, 0, RI.m_iLength,
+					 static_cast<UT_GrowBufElement*>(RI.m_pWidths));
+		}
+	}
+	else
+	{
+		for (UT_sint32 i = 0; i < RI.m_iLength; i++)
+		{
+			if(i > 0 && *(RI.m_pChars + i) == UCS_LIGATURE_PLACEHOLDER)
+			{
+				RI.m_pWidths[i]   = RI.m_pWidths[i - 1]/2;
+				UT_uint32 mod     = RI.m_pWidths[i-1]%2;
+				RI.m_pWidths[i-1] = RI.m_pWidths[i] + mod;
+			}
+			else
+			{
+
+				measureString(RI.m_pChars + i, 0, 1,
+						 static_cast<UT_GrowBufElement*>(RI.m_pWidths) + i);
+			}
 		}
 	}
 

@@ -845,6 +845,24 @@ UT_sint32 fb_ColumnBreaker::_breakSection(fp_Page * pStartPage)
 			{
 			    break;
 			}
+			if (pCurContainer->isStagedInFill()
+				&& pCurContainer->getContainerType() != FP_CONTAINER_FRAME
+				&& pCurContainer->getDocSectionLayout() == pCurColumn->getDocSectionLayout())
+			{
+				// Container was staged during initial fill and is not in any
+				// column vector yet: skip all findCon() scans in O(1).
+				if (pCurContainer->getContainer() == pCurColumn)
+				{
+					pCurColumn->addCon(pCurContainer);
+				}
+				else
+				{
+					pCurContainer->setStagedInFill(false);
+					pCurColumn->addContainer(pCurContainer);
+				}
+			}
+			else
+			{
 			const bool bAlreadyAtConPos = (pCurContainer->getContainer() == pCurColumn)
 				&& (conPos < pCurColumn->countCons())
 				&& (pCurColumn->getNthCon(conPos) == pCurContainer);
@@ -908,6 +926,7 @@ UT_sint32 fb_ColumnBreaker::_breakSection(fp_Page * pStartPage)
 					}
 				}
 				}
+			}
 			}
 //
 // Now make sure footnotes and annotations are on the same page as the reference.

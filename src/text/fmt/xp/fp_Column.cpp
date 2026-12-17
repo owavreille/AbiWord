@@ -842,6 +842,10 @@ bool fp_VerticalContainer::addContainer(fp_Container* pNewContainer)
 	{
 		addCon(pNewContainer);
 	}
+	else
+	{
+		pNewContainer->setStagedInFill(true);
+	}
 	pNewContainer->setContainer(this);
 	pNewContainer->recalcMaxWidth(true);
 	return true;
@@ -865,6 +869,7 @@ bool fp_VerticalContainer::insertContainerAfter(fp_Container*	pNewContainer, fp_
 
 	if (m_bDeferContentsForFill)
 	{
+		pNewContainer->setStagedInFill(true);
 		pNewContainer->setContainer(this);
 		if (pNewContainer->getContainerType() == FP_CONTAINER_LINE)
 		{

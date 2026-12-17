@@ -1701,6 +1701,18 @@ const char* std_size_string(float f)
 UT_BidiCharType UT_bidiGetCharType(UT_UCS4Char c)
 {
 #ifndef NO_BIDI_SUPPORT
+	if (c < 128)
+	{
+		static bool s_asciiInit = false;
+		static UT_BidiCharType s_asciiBidi[128];
+		if (!s_asciiInit)
+		{
+			for (UT_UCS4Char i = 0; i < 128; ++i)
+				s_asciiBidi[i] = fribidi_get_type(i);
+			s_asciiInit = true;
+		}
+		return s_asciiBidi[c];
+	}
 	return fribidi_get_type(c);
 #else
 	return UT_BIDI_LTR;

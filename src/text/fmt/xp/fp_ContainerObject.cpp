@@ -51,7 +51,8 @@ fp_ContainerObject::fp_ContainerObject(FP_ContainerType iType, fl_SectionLayout*
 			m_iDirection(UT_BIDI_UNSET),
 		m_iBreakTick(0),
 		m_iRef(0),
-		m_bCanDelete(true)
+		m_bCanDelete(true),
+		m_bStagedInFill(false)
 {
 	UT_ASSERT(pSectionLayout);
 }
@@ -415,6 +416,7 @@ void fp_Container::insertConAt(fp_ContainerObject * pCon, UT_sint32 i)
 	}
 #endif
         UT_ASSERT(pCon != this);
+	pCon->setStagedInFill(false);
 	m_vecContainers.insertItemAt(pCon,i);
 	pCon->ref();
 }
@@ -440,6 +442,7 @@ void fp_Container::addCon(fp_ContainerObject * pCon)
 	}
 #endif
         UT_ASSERT(pCon != this);
+	pCon->setStagedInFill(false);
 	m_vecContainers.addItem(pCon);
 	pCon->ref();
 }
