@@ -115,6 +115,7 @@ static void s_scheduleDeferredPrefsSave()
 #include "ap_FrameData.h"
 
 #include "ut_go_file.h"
+#include <gsf/gsf-input-memory.h>
 #include "ut_std_string.h"
 
 /*! 
@@ -699,29 +700,43 @@ static void buildTemplateList(std::string *template_list, const std::string & ba
 		template_list[3] = UT_std_string_sprintf ("%s-%s_%s", global_template_base.c_str(), lang.c_str(), terr.c_str());
 }
 
-static const std::string & s_resolveNormalTemplateUri()
+struct NormalTemplateCache
+{
+	std::string path;
+	std::string uri;
+	std::string bytes;
+};
+
+static const NormalTemplateCache & s_resolveNormalTemplate()
 {
 	static bool s_resolved = false;
-	static std::string s_path;
-	static std::string s_uri;
-	if (!s_resolved || (!s_path.empty() && !UT_isRegularFile(s_path.c_str())))
+	static NormalTemplateCache s_cache;
+	if (!s_resolved || (!s_cache.path.empty() && !UT_isRegularFile(s_cache.path.c_str())))
 	{
-		s_path.clear();
-		s_uri.clear();
+		s_cache.path.clear();
+		s_cache.uri.clear();
+		s_cache.bytes.clear();
 		std::string template_list[6];
 		buildTemplateList(template_list, "normal.awt");
 		for (UT_uint32 i = 0; i < 6; i++)
 		{
 			if (!template_list[i].empty() && UT_isRegularFile(template_list[i].c_str()))
 			{
-				s_path = template_list[i];
-				s_uri = UT_filenameToUri(s_path);
+				s_cache.path = template_list[i];
+				s_cache.uri = UT_filenameToUri(s_cache.path);
+				gchar * contents = nullptr;
+				gsize len = 0;
+				if (g_file_get_contents(s_cache.path.c_str(), &contents, &len, nullptr) && contents)
+				{
+					s_cache.bytes.assign(contents, len);
+					g_free(contents);
+				}
 				break;
 			}
 		}
 		s_resolved = true;
 	}
-	return s_uri;
+	return s_cache;
 }
 
 UT_Error PD_Document::importFile(const char * szFilename, int ieft,
@@ -761,25 +776,29 @@ UT_Error PD_Document::_importFile(const char * szFilename, int ieft,
 void PD_Document::updateStatus(void)
 {
 	m_iStruxCount++;
-	UT_sint32 updateRate =100;
-	UT_sint32 iStruxDiv = m_iStruxCount/updateRate;
-	if(iStruxDiv*updateRate == m_iStruxCount)
+	if ((m_iStruxCount % 100) != 0)
+		return;
+
+	// Throttle GUI event-loop pumping during import to at most once every 100 ms.
+	static gint64 s_lastStatusUs = 0;
+	const gint64 nowUs = g_get_monotonic_time();
+	if (nowUs - s_lastStatusUs < 100000)
+		return;
+	s_lastStatusUs = nowUs;
+
+	xxx_UT_DEBUGMSG(("UpdateStatus StruxCount %d \n",m_iStruxCount));
+	XAP_Frame * pFrame = XAP_App::getApp()->getLastFocussedFrame();
+	AP_StatusBar * pBar = pFrame ? getStatusBar() : nullptr;
+	if (pFrame && pBar)
 	{
-		xxx_UT_DEBUGMSG(("UpdateStatus StruxCount %d \n",m_iStruxCount));
-		XAP_Frame * pFrame = XAP_App::getApp()->getLastFocussedFrame();
-		if(pFrame)
-			pFrame->nullUpdate();
-		AP_StatusBar * pBar = getStatusBar();
-		if(pFrame && pBar)
-		{
-			const XAP_StringSet * pSS = XAP_App::getApp()->getStringSet();
-			UT_UTF8String msg (pSS->getValue(XAP_STRING_ID_MSG_ParagraphsImported));
-			UT_UTF8String msg2;
-			UT_UTF8String_sprintf(msg2," %d",m_iStruxCount);
-			msg += msg2;
-			pBar->setStatusMessage(static_cast<const gchar *>(msg.utf8_str()));
-			pBar->setStatusProgressValue(m_iStruxCount);
-		}
+		pFrame->nullUpdate();
+		const XAP_StringSet * pSS = XAP_App::getApp()->getStringSet();
+		UT_UTF8String msg (pSS->getValue(XAP_STRING_ID_MSG_ParagraphsImported));
+		UT_UTF8String msg2;
+		UT_UTF8String_sprintf(msg2," %d",m_iStruxCount);
+		msg += msg2;
+		pBar->setStatusMessage(static_cast<const gchar *>(msg.utf8_str()));
+		pBar->setStatusProgressValue(m_iStruxCount);
 	}
 }
 
@@ -1064,11 +1083,24 @@ UT_Error PD_Document::importStyles(const char * szFilename, int ieft, bool bDocP
 UT_Error PD_Document::newDocument(void)
 {
 	bool success = false;
-	const std::string & normalTemplateUri = s_resolveNormalTemplateUri();
-	if (!normalTemplateUri.empty())
+	const NormalTemplateCache & tpl = s_resolveNormalTemplate();
+	const IEFileType awtType = IE_Imp::fileTypeForSuffix(".awt");
+	const int ieft = (awtType != IEFT_Unknown) ? static_cast<int>(awtType) : static_cast<int>(IEFT_Unknown);
+	if (!tpl.bytes.empty())
 	{
-		const IEFileType awtType = IE_Imp::fileTypeForSuffix(".awt");
-		success = (importFile (normalTemplateUri.c_str(), awtType != IEFT_Unknown ? awtType : IEFT_Unknown, true, false) == UT_OK);
+		GsfInput * mem = gsf_input_memory_new(
+			reinterpret_cast<const guint8 *>(tpl.bytes.data()),
+			static_cast<gsf_off_t>(tpl.bytes.size()),
+			FALSE);
+		if (mem)
+		{
+			success = (_importFile(mem, ieft, true, false, true, nullptr) == UT_OK);
+			g_object_unref(G_OBJECT(mem));
+		}
+	}
+	else if (!tpl.uri.empty())
+	{
+		success = (importFile (tpl.uri.c_str(), ieft, true, false) == UT_OK);
 	}
 
 	if (!success) {

@@ -25,6 +25,7 @@
 #endif
 
 #include <string>
+#include <unordered_set>
 
 enum SectionType: uint8_t
 {
@@ -209,6 +210,7 @@ protected:
 	UT_sint32           m_iDocImageWidth;
 	UT_sint32           m_iDocImageHeight;
 	UT_GenericVector<fl_ContainerLayout *> m_vecFormatLayout;
+	std::unordered_set<fl_ContainerLayout *> m_setFormatLayout;
 };
 
 class ABI_EXPORT fl_DocSectionLayout : public fl_SectionLayout

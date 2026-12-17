@@ -154,11 +154,12 @@ void fl_SectionLayout::_purgeLayout()
 void fl_SectionLayout::_clearFormatLayout(void)
 {
 	m_vecFormatLayout.clear();
+	m_setFormatLayout.clear();
 }
 
 void fl_SectionLayout::removeFromUpdate(fl_ContainerLayout * pCL)
 {
-	if (!pCL)
+	if (!pCL || m_setFormatLayout.erase(pCL) == 0)
 		return;
 	UT_sint32 i = m_vecFormatLayout.findItem(pCL);
 	while (i >= 0)
@@ -171,7 +172,7 @@ void fl_SectionLayout::removeFromUpdate(fl_ContainerLayout * pCL)
 
 void fl_SectionLayout::clearNeedsReformat(fl_ContainerLayout * pCL)
 {
-	if (pCL)
+	if (pCL && m_setFormatLayout.erase(pCL) > 0)
 	{
 		UT_sint32 i = m_vecFormatLayout.findItem(pCL);
 		if (i >= 0)
@@ -187,7 +188,7 @@ void fl_SectionLayout::clearNeedsReformat(fl_ContainerLayout * pCL)
 
 void fl_SectionLayout::setNeedsReformat(fl_ContainerLayout * pCL, UT_uint32 /*offset*/)
 {
-	if (pCL && m_vecFormatLayout.findItem(pCL) < 0)
+	if (pCL && m_setFormatLayout.insert(pCL).second)
 	{
 		m_vecFormatLayout.addItem(pCL);
 	}
@@ -1836,7 +1837,7 @@ void fl_DocSectionLayout::format(void)
 		{
 			if (child->getContainerType() != FL_CONTAINER_BLOCK || child->needsReformat())
 			{
-				if (m_vecFormatLayout.findItem(child) < 0)
+				if (m_setFormatLayout.insert(child).second)
 					m_vecFormatLayout.addItem(child);
 			}
 		}
@@ -1912,6 +1913,7 @@ void fl_DocSectionLayout::updateLayout(bool bDoFull)
 			}
 		}
 		m_vecFormatLayout.clear();
+		m_setFormatLayout.clear();
 
 		const UT_sint32 localCount = vecLocal.getItemCount();
 		for (UT_sint32 i = 0; i < localCount; i++)
@@ -1943,7 +1945,7 @@ void fl_DocSectionLayout::updateLayout(bool bDoFull)
 				{
 					pBL->updateLayout(false);
 				}
-				if ((bSkipped || pBL->needsReformat()) && m_vecFormatLayout.findItem(pBL) < 0)
+				if ((bSkipped || pBL->needsReformat()) && m_setFormatLayout.insert(pBL).second)
 				{
 					m_vecFormatLayout.addItem(pBL);
 				}

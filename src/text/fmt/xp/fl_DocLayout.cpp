@@ -2260,8 +2260,44 @@ const GR_Font* FL_DocLayout::findFont(const PP_AttrProp * pSpanAP,
 				      GR_Graphics * pG,
 				      bool isField) const
 {
+	GR_Graphics * effG = (pG == nullptr) ? m_pG : pG;
+	if (m_bisLayoutFilling)
+	{
+		const FillFontKey key{pSpanAP, pBlockAP, pSectionAP, effG, isField};
+		auto it = m_fillFontCache.find(key);
+		if (it != m_fillFontCache.end())
+		{
+			return it->second;
+		}
+		const char* pszFamily   = PP_evalProperty("font-family",pSpanAP,pBlockAP,pSectionAP, m_pDoc, true);
+		const char* pszField    = isField ? PP_evalProperty("field-font",nullptr,pBlockAP,nullptr, m_pDoc, true) : nullptr;
+		const char* pszStyle    = PP_evalProperty("font-style",pSpanAP,pBlockAP,pSectionAP, m_pDoc, true);
+		const char* pszVariant  = PP_evalProperty("font-variant",pSpanAP,pBlockAP,pSectionAP, m_pDoc, true);
+		const char* pszWeight   = PP_evalProperty("font-weight",pSpanAP,pBlockAP,pSectionAP, m_pDoc, true);
+		const char* pszStretch  = PP_evalProperty("font-stretch",pSpanAP,pBlockAP,pSectionAP, m_pDoc, true);
+		const char* pszSize     = PP_evalProperty("font-size",pSpanAP,pBlockAP,pSectionAP, m_pDoc, true);
+		const char* pszPosition = PP_evalProperty("text-position",pSpanAP,pBlockAP,pSectionAP, m_pDoc, true);
+		const char* pszLang     = PP_evalProperty("lang",pSpanAP,pBlockAP,pSectionAP, m_pDoc, true);
+
+		if ((pszField != nullptr) && (strcmp(pszField, "NULL") != 0))
+			pszFamily = pszField;
+
+		if ((0 == strcmp(pszPosition, "superscript")) ||
+			(0 == strcmp(pszPosition, "subscript")))
+		{
+			double newSize = UT_convertToPoints(pszSize) * 2.0 / 3.0;
+			pszSize = UT_formatDimensionedValue(newSize,"pt",".0");
+		}
+		const GR_Font * pFont = effG->findFont(pszFamily, pszStyle,
+						  pszVariant, pszWeight,
+						  pszStretch, pszSize,
+						  pszLang);
+		m_fillFontCache.emplace(key, pFont);
+		return pFont;
+	}
+
 	const char* pszFamily	= PP_evalProperty("font-family",pSpanAP,pBlockAP,pSectionAP, m_pDoc, true);
-	const char* pszField	= PP_evalProperty("field-font",nullptr,pBlockAP,nullptr, m_pDoc, true);
+	const char* pszField	= isField ? PP_evalProperty("field-font",nullptr,pBlockAP,nullptr, m_pDoc, true) : nullptr;
 	const char* pszStyle	= PP_evalProperty("font-style",pSpanAP,pBlockAP,pSectionAP, m_pDoc, true);
 	const char* pszVariant	= PP_evalProperty("font-variant",pSpanAP,pBlockAP,pSectionAP, m_pDoc, true);
 	const char* pszWeight	= PP_evalProperty("font-weight",pSpanAP,pBlockAP,pSectionAP, m_pDoc, true);
@@ -2271,7 +2307,7 @@ const GR_Font* FL_DocLayout::findFont(const PP_AttrProp * pSpanAP,
 	const char* pszLang     = PP_evalProperty("lang",pSpanAP,pBlockAP,pSectionAP, m_pDoc, true);
 
 	xxx_UT_DEBUGMSG(("findFont::field-font is %s isField %d \n",pszField,isField));
-	if ((pszField != nullptr) && isField && (strcmp(pszField, "NULL") != 0))
+	if ((pszField != nullptr) && (strcmp(pszField, "NULL") != 0))
 		pszFamily = pszField;
 
 	xxx_UT_DEBUGMSG(("findFont::pszFamily is %s \n",pszFamily));
@@ -2282,21 +2318,10 @@ const GR_Font* FL_DocLayout::findFont(const PP_AttrProp * pSpanAP,
 		double newSize = UT_convertToPoints(pszSize) * 2.0 / 3.0;
 		pszSize = UT_formatDimensionedValue(newSize,"pt",".0");
 	}
-	if(pG==nullptr)
-	{
-	    return m_pG->findFont(pszFamily, pszStyle,
+	return effG->findFont(pszFamily, pszStyle,
 						  pszVariant, pszWeight,
 						  pszStretch, pszSize,
 						  pszLang);
-	}
-	else
-	{
-	    
-	    return pG->findFont(pszFamily, pszStyle,
-			      pszVariant, pszWeight,
-			      pszStretch, pszSize,
-			      pszLang);
-	}
 }
 
 /*!
@@ -2348,30 +2373,7 @@ const GR_Font* FL_DocLayout::findFont(const PP_AttrProp * pSpanAP,
 				      const PP_AttrProp * pSectionAP,
 				      bool isField) const
 {
-	const char* pszFamily	= PP_evalProperty("font-family",pSpanAP,pBlockAP,pSectionAP, m_pDoc, true);
-	const char* pszField	= PP_evalProperty("field-font",nullptr,pBlockAP,nullptr, m_pDoc, true);
-	const char* pszStyle	= PP_evalProperty("font-style",pSpanAP,pBlockAP,pSectionAP, m_pDoc, true);
-	const char* pszVariant	= PP_evalProperty("font-variant",pSpanAP,pBlockAP,pSectionAP, m_pDoc, true);
-	const char* pszWeight	= PP_evalProperty("font-weight",pSpanAP,pBlockAP,pSectionAP, m_pDoc, true);
-	const char* pszStretch	= PP_evalProperty("font-stretch",pSpanAP,pBlockAP,pSectionAP, m_pDoc, true);
-	const char* pszSize		= PP_evalProperty("font-size",pSpanAP,pBlockAP,pSectionAP, m_pDoc, true);
-	const char* pszPosition = PP_evalProperty("text-position",pSpanAP,pBlockAP,pSectionAP, m_pDoc, true);
-	const char* pszLang     = PP_evalProperty("lang",pSpanAP,pBlockAP,pSectionAP, m_pDoc, true);
-
-	if (pszField != nullptr && isField && strcmp(pszField, "NULL"))
-		pszFamily = pszField;
-
-	// for superscripts and subscripts, we'll automatically shrink the font size
-	if ((0 == strcmp(pszPosition, "superscript")) ||
-		(0 == strcmp(pszPosition, "subscript")))
-	{
-		double newSize = UT_convertToPoints(pszSize) * 2.0 / 3.0;
-		pszSize = UT_formatDimensionedValue(newSize,"pt",".0");
-	}
-	return m_pG->findFont(pszFamily, pszStyle,
-			      pszVariant, pszWeight,
-			      pszStretch, pszSize,
-			      pszLang);
+	return findFont(pSpanAP, pBlockAP, pSectionAP, m_pG, isField);
 }
 
 void FL_DocLayout::changeDocSections(const PX_ChangeRecord_StruxChange * pcrx, fl_DocSectionLayout * pDSL)

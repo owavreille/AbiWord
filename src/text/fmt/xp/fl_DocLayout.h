@@ -24,7 +24,9 @@
 #endif
 
 #include <atomic>
+#include <cstdint>
 #include <mutex>
+#include <unordered_map>
 #include <stdio.h>
 #include "ut_types.h"
 #include "ut_vector.h"
@@ -182,7 +184,12 @@ public:
 		{ return m_iFilled;}
 	void         setPercentFilled(UT_sint32 iFill)
 		{ m_iFilled = iFill;}
-	void        setLayoutIsFilling(bool bisFill) { m_bisLayoutFilling = bisFill;}
+	void        setLayoutIsFilling(bool bisFill)
+		{
+			m_bisLayoutFilling = bisFill;
+			if (!bisFill)
+				m_fillFontCache.clear();
+		}
 	bool        isLayoutFilling(void) const { return m_bisLayoutFilling;}
 	fl_BlockLayout*	findBlockAtPosition(PT_DocPosition pos, bool bLookOnlyBefore = false) const;
     fl_BlockLayout*	findBlockAtPositionReverse(PT_DocPosition pos) const;
@@ -445,6 +452,31 @@ private:
 	UT_uint32           m_iSkipUpdates;
 	bool                m_bDeletingLayout;
 	bool                m_bisLayoutFilling;
+	struct FillFontKey
+	{
+		const PP_AttrProp * pSpanAP;
+		const PP_AttrProp * pBlockAP;
+		const PP_AttrProp * pSectionAP;
+		const GR_Graphics * pG;
+		bool                isField;
+		bool operator==(const FillFontKey & o) const
+		{
+			return pSpanAP == o.pSpanAP && pBlockAP == o.pBlockAP
+				&& pSectionAP == o.pSectionAP && pG == o.pG && isField == o.isField;
+		}
+	};
+	struct FillFontKeyHash
+	{
+		size_t operator()(const FillFontKey & k) const noexcept
+		{
+			size_t h = reinterpret_cast<uintptr_t>(k.pSpanAP);
+			h = (h * 1315423911u) ^ reinterpret_cast<uintptr_t>(k.pBlockAP);
+			h = (h * 1315423911u) ^ reinterpret_cast<uintptr_t>(k.pSectionAP);
+			h = (h * 1315423911u) ^ reinterpret_cast<uintptr_t>(k.pG);
+			return h ^ static_cast<size_t>(k.isField);
+		}
+	};
+	mutable std::unordered_map<FillFontKey, const GR_Font *, FillFontKeyHash> m_fillFontCache;
 	UT_uint32           m_iRedrawCount;
 	UT_sint32           m_iPageWidth;
 	UT_sint32           m_iPageHeight;
