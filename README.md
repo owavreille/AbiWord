@@ -63,10 +63,10 @@ size, digest, signature, and commit in this table.
 | | |
 | --- | --- |
 | File | `AbiWord-3.1-windows-x64-setup.exe` |
-| Size | 31 957 160 bytes |
-| SHA-256 | `72238b47b4284997d5b6f2cbe69e30fd7680df46b93cc3bc57e0ba2e201bcc50` |
+| Size | 31 955 689 bytes |
+| SHA-256 | `325caada62e051b3b02a1a780d8c964d34bfd751a1939da2212d6f7d0292fef5` |
 | Signature | unsigned |
-| Source commit | `6f61b2027ea89ff4750e670daabc878ebe457907` |
+| Source commit | `60f191ff090b51d545285505a37c0ef973646adb` |
 
 The same digest is attached to the release in `AbiWord-3.1-windows-x64-setup.exe.sha256`.
 
