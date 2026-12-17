@@ -1021,15 +1021,26 @@ void fp_Line::setContainer(fp_Container* pContainer)
 	{
 		return;
 	}
-	if(getMaxWidth()  == 0 || (pContainer->getWidth() < getMaxWidth()))
+	const bool bWidthChanged = (getMaxWidth() == 0 || (pContainer->getWidth() < getMaxWidth()));
+	if (bWidthChanged)
 	{
 		setMaxWidth(pContainer->getWidth());
 	}
-	if (getBlock() && getBlock()->hasBorders())
+	const bool bHasBorders = getBlock() && getBlock()->hasBorders();
+	if (bHasBorders)
 	{
 	    calcBorderThickness();
 	}
-	recalcHeight();
+	// During initial fill, breakSection() moves already-formatted lines from
+	// the emptied first column into their target columns of identical width;
+	// skip redundant per-run recalcHeight() when height is already computed.
+	const bool bFillingReuse = !bWidthChanged && !bHasBorders && !isSameYAsPrevious()
+		&& (m_iHeight > 0)
+		&& m_pBlock && m_pBlock->getDocLayout() && m_pBlock->getDocLayout()->isLayoutFilling();
+	if (!bFillingReuse)
+	{
+		recalcHeight();
+	}
 }
 
 UT_sint32 fp_Line::getWidthToRun(fp_Run * pLastRun)

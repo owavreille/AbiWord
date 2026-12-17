@@ -3792,6 +3792,7 @@ void fl_BlockLayout::format()
 	//
 	setUpdatableField(false);
 	setHasFieldRun(false);
+	const bool bFreshFill = m_pLayout && m_pLayout->isLayoutFilling() && (getFirstContainer() == nullptr);
 	//
 	// Save old line widths
 	//
@@ -3819,34 +3820,37 @@ void fl_BlockLayout::format()
 		//
 		fp_Run* pRun = m_pFirstRun;
 		//
-		// Save old X position and width
+		// Save old X position and width (unneeded on fresh initial fill when no lines exist yet)
 		//
-		fp_Line * pOldLine = nullptr;
-		while(pRun)
+		if (!bFreshFill)
 		{
-			if(pOldLine != pRun->getLine())
+			fp_Line * pOldLine = nullptr;
+			while(pRun)
 			{
-				pOldLine = pRun->getLine();
-				if(pOldLine)
+				if(pOldLine != pRun->getLine())
 				{
-					vecOldLineWidths.addItem(pOldLine->getWidth());
+					pOldLine = pRun->getLine();
+					if(pOldLine)
+					{
+						vecOldLineWidths.addItem(pOldLine->getWidth());
+					}
 				}
+				if(pRun->getLine())
+				{
+					pRun->setTmpX(pRun->getX());
+					pRun->setTmpY(pRun->getY());
+					pRun->setTmpWidth(pRun->getWidth());
+					pRun->setTmpLine(pRun->getLine());
+				}
+				else
+				{
+					pRun->setTmpX(0);
+					pRun->setTmpY(0);
+					pRun->setTmpWidth(0);
+					pRun->setTmpLine(nullptr);
+				}
+				pRun = pRun->getNextRun();
 			}
-			if(pRun->getLine())
-			{
-				pRun->setTmpX(pRun->getX());
-				pRun->setTmpY(pRun->getY());
-				pRun->setTmpWidth(pRun->getWidth());
-				pRun->setTmpLine(pRun->getLine());
-			}
-			else
-			{
-				pRun->setTmpX(0);
-				pRun->setTmpY(0);
-				pRun->setTmpWidth(0);
-				pRun->setTmpLine(nullptr);
-			}
-			pRun = pRun->getNextRun();
 		}
 
 		fp_Line* pLine2 = static_cast<fp_Line *>(getFirstContainer());
@@ -3967,14 +3971,17 @@ void fl_BlockLayout::format()
 			pLastLine->layout();
 		}
 	}
-	fp_Run * pRun = m_pFirstRun;
-	//
-	// Compare old positions and width. Clear those that don't match.
-	//
-	while(pRun)
+	if (!bFreshFill)
 	{
-		pRun->clearIfNeeded();
-		pRun = pRun->getNextRun();
+		fp_Run * pRun = m_pFirstRun;
+		//
+		// Compare old positions and width. Clear those that don't match.
+		//
+		while(pRun)
+		{
+			pRun->clearIfNeeded();
+			pRun = pRun->getNextRun();
+		}
 	}
 
 #if 0
@@ -4002,35 +4009,44 @@ void fl_BlockLayout::format()
 	xxx_UT_DEBUGMSG(("Block Uncollapsed in format \n"));
 	//
 	// Only break section if the height of the block changes.
+	// On fresh initial fill of a DocSection, fl_DocSectionLayout::format()
+	// unconditionally runs breakSection() right after formatting all blocks.
 	//
-	UT_sint32 iNewHeight = 0;
-	if (!m_bForceSectionBreak)
-	{
-		iNewHeight = getHeightOfBlock();
-	}
-	xxx_UT_DEBUGMSG(("New height of block %d \n",iNewHeight));
-	if((m_bForceSectionBreak) || (iOldHeight != iNewHeight))
+	if (bFreshFill && getSectionLayout()->getContainerType() == FL_CONTAINER_DOCSECTION)
 	{
 		m_bForceSectionBreak = false;
-		if(getSectionLayout()->getContainerType() != FL_CONTAINER_DOCSECTION)
+	}
+	else
+	{
+		UT_sint32 iNewHeight = 0;
+		if (!m_bForceSectionBreak)
 		{
-			getSectionLayout()->setNeedsReformat(this);
-			if(getSectionLayout()->getContainerType() == FL_CONTAINER_CELL)
+			iNewHeight = getHeightOfBlock();
+		}
+		xxx_UT_DEBUGMSG(("New height of block %d \n",iNewHeight));
+		if((m_bForceSectionBreak) || (iOldHeight != iNewHeight))
+		{
+			m_bForceSectionBreak = false;
+			if(getSectionLayout()->getContainerType() != FL_CONTAINER_DOCSECTION)
 			{
-				//
-				// Can speed up things by doing an immediate format on the
-				// the cell.
-				//
-				auto pCL = static_cast<const fl_CellLayout *>(getSectionLayout());
-				if(!pCL->isDoingFormat())
+				getSectionLayout()->setNeedsReformat(this);
+				if(getSectionLayout()->getContainerType() == FL_CONTAINER_CELL)
 				{
-					getSectionLayout()->format();
+					//
+					// Can speed up things by doing an immediate format on the
+					// the cell.
+					//
+					auto pCL = static_cast<const fl_CellLayout *>(getSectionLayout());
+					if(!pCL->isDoingFormat())
+					{
+						getSectionLayout()->format();
+					}
 				}
 			}
-		}
-		if(!isInShadow &&  (getSectionLayout()->getContainerType() != FL_CONTAINER_FRAME))
-		{
-			getDocSectionLayout()->setNeedsSectionBreak(true,pPrevP);
+			if(!isInShadow &&  (getSectionLayout()->getContainerType() != FL_CONTAINER_FRAME))
+			{
+				getDocSectionLayout()->setNeedsSectionBreak(true,pPrevP);
+			}
 		}
 	}
 
