@@ -911,6 +911,7 @@ private:
 	UT_GenericVector<ImagePage *> m_pPendingImagePage;
 	UT_GenericVector<TextboxPage *> m_pPendingTextboxPage;
 	UT_sint32               m_iStruxCount;
+	bool                    m_bHasFields;
 	std::string             m_sUserName;
 public:
 	const std::string &getUserName() const { return m_sUserName; }

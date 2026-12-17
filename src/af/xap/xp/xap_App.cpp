@@ -318,7 +318,7 @@ bool XAP_App::initialize(const char * szKeyBindingsKey, const char * szKeyBindin
 	m_pDict = new XAP_Dictionary(szPathname);
 	FREEP(szPathname);
 	UT_return_val_if_fail(m_pDict,false);
-	m_pDict->load();
+	// Loaded lazily on first spellcheck / custom dictionary access.
 	clearIdTable();
 //
 // Set Smooth Scrolling

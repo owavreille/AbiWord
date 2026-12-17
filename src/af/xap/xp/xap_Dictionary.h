@@ -46,6 +46,7 @@ public:
 	bool				isWord(const UT_UCS4Char * pWord, UT_uint32 len) const;
 
 protected:
+	void				_ensureLoaded(void) const;
 	bool				_openFile(const char * mode);
 	UT_uint32			_writeBytes(const UT_Byte * pBytes, UT_uint32 length);
 	bool				_writeBytes(const UT_Byte * sz);
@@ -57,6 +58,7 @@ protected:
 
 	char *		m_szFilename;
 
+	mutable bool		m_bLoaded;
 	bool				m_bDirty;
 	UT_GenericStringMap<UT_UCS4Char *>	    m_hashWords;
 

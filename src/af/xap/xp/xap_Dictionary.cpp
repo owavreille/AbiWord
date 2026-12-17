@@ -45,13 +45,13 @@
 /*****************************************************************/
 
 XAP_Dictionary::XAP_Dictionary(const char * szFilename)
-	: m_hashWords(29)
+	: m_bLoaded(false),
+	  m_bDirty(false),
+	  m_hashWords(29),
+	  m_fp(nullptr)
 {
 	UT_ASSERT(szFilename && *szFilename);
 	m_szFilename = g_strdup(szFilename);
-
-	m_fp = nullptr;
-	m_bDirty = false;
 }
 
 XAP_Dictionary::~XAP_Dictionary()
@@ -131,8 +131,20 @@ void XAP_Dictionary::_abortFile(void)
 //////////////////////////////////////////////////////////////////
 //////////////////////////////////////////////////////////////////
 
+void XAP_Dictionary::_ensureLoaded(void) const
+{
+	if (!m_bLoaded)
+	{
+		const_cast<XAP_Dictionary *>(this)->load();
+	}
+}
+
 bool XAP_Dictionary::load(void)
 {
+	if (m_bLoaded)
+		return true;
+	m_bLoaded = true;
+
 	UT_ASSERT(m_hashWords.size() == 0);
 
 	if (!_openFile("r"))
@@ -143,12 +155,12 @@ bool XAP_Dictionary::load(void)
 	else
 		_closeFile();
 
-	m_bDirty = false;
 //
 // Hardwire in some words that should be in the English Language :-)
 //
 	addWord("AbiWord");
 	addWord("AbiSource");
+	m_bDirty = false;
 	return true;
 }
 
@@ -266,6 +278,7 @@ void XAP_Dictionary::_outputUTF8(const UT_UCS4Char * data, UT_uint32 length)
 
 bool XAP_Dictionary::addWord(const UT_UCS4Char * pWord, UT_uint32 len)
 {
+	_ensureLoaded();
 	char * key = static_cast<char *>(UT_calloc(len+1, sizeof(char)));
 	UT_UCS4Char * copy = static_cast<UT_UCS4Char *>(UT_calloc(len+1, sizeof(UT_UCS4Char)));
     if (!key || !copy)
@@ -319,6 +332,7 @@ bool XAP_Dictionary::addWord(const UT_UCS4Char * pWord, UT_uint32 len)
 
 bool XAP_Dictionary::addWord(const char * word)
 {
+	_ensureLoaded();
 	UT_sint32 len = strlen(word);
 	if(len <=0)
 	{
@@ -341,6 +355,7 @@ The returner is responsible for deleting these words.
 */
 void XAP_Dictionary::suggestWord(UT_GenericVector<UT_UCS4Char *> * pVecSuggestions, const UT_UCS4Char * pWord, UT_uint32 len)
 {
+  _ensureLoaded();
   //
   // Get the words in the local dictionary
   //
@@ -406,6 +421,7 @@ UT_uint32 XAP_Dictionary::countCommonChars( UT_UCS4Char *pszHaystack,UT_UCS4Char
 
 bool XAP_Dictionary::isWord(const UT_UCS4Char * pWord, UT_uint32 len) const
 {
+	_ensureLoaded();
 	char * key = static_cast<char*>(UT_calloc(len+1, sizeof(char)));
 	if (!key)
 	{

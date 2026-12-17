@@ -45,8 +45,6 @@
 
 #include <sys/stat.h>
 
-#include <fontconfig/fontconfig.h>
-
 #include "ut_debugmsg.h"
 #include "ut_path.h"
 #include "ut_string.h"
@@ -76,10 +74,6 @@ XAP_UnixApp::XAP_UnixApp(const char * szAppName, const char* app_id)
 	  // XXX maybe we need better flags as we handle command line
 	  m_gtkApp(gtk_application_new(app_id, G_APPLICATION_DEFAULT_FLAGS))
 {
-	int fc_inited = FcInit();
-	UT_UNUSED(fc_inited); // TODO actually deal with the error here
-	UT_ASSERT(fc_inited);
-
 	_setAbiSuiteLibDir();
 
 	memset(&m_geometry, 0, sizeof(m_geometry));

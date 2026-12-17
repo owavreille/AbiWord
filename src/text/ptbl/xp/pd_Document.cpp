@@ -239,7 +239,8 @@ PD_Document::PD_Document()
 	  m_bExportAuthorAtts(false), //should be false by default. Set true to test
 	  m_iMyAuthorInt(-1),
 	  m_iLastAuthorInt(-1),
-	  m_iStruxCount(0)
+	  m_iStruxCount(0),
+	  m_bHasFields(false)
 {
 	XAP_App::getApp()->getPrefs()->getPrefsValueBool(AP_PREF_KEY_LockStyles, m_bLockedStyles);
 	UT_ASSERT(isOrigUUID());
@@ -702,6 +703,28 @@ static void buildTemplateList(std::string *template_list, const std::string & ba
 	}
 }
 
+static const std::string & s_resolveNormalTemplate()
+{
+	static bool s_resolved = false;
+	static std::string s_path;
+	if (!s_resolved || (!s_path.empty() && !UT_isRegularFile(s_path.c_str())))
+	{
+		s_path.clear();
+		std::string template_list[6];
+		buildTemplateList(template_list, "normal.awt");
+		for (UT_uint32 i = 0; i < 6; i++)
+		{
+			if (!template_list[i].empty() && UT_isRegularFile(template_list[i].c_str()))
+			{
+				s_path = template_list[i];
+				break;
+			}
+		}
+		s_resolved = true;
+	}
+	return s_path;
+}
+
 UT_Error PD_Document::importFile(const char * szFilename, int ieft,
 								 bool markClean, bool bImportStylesFirst,
 								 const char* impProps)
@@ -790,6 +813,7 @@ UT_Error PD_Document::_importFile(GsfInput * input, int ieft,
 	}	
 
 	m_pPieceTable = new pt_PieceTable(this);
+	m_bHasFields = false;
 	if (!m_pPieceTable)
 	{
 		UT_DEBUGMSG(("PD_Document::importFile -- could not construct piece table\n"));
@@ -810,18 +834,11 @@ UT_Error PD_Document::_importFile(GsfInput * input, int ieft,
     // m_hDocumentRDF->runMilestone2Test();
     
 	if (bImportStylesFirst) {
-		std::string template_list[6];
-
-		buildTemplateList (template_list, "normal.awt");
-
-		bool success = false;
-		for (UT_uint32 i = 0; i < 6 && !success; i++)
+		const std::string & normalTemplate = s_resolveNormalTemplate();
+		if (!normalTemplate.empty())
 		{
-			if (!UT_isRegularFile(template_list[i].c_str()))
-				continue;
-			success = (importStyles(template_list[i].c_str(), ieft, true) == UT_OK);
+			importStyles(normalTemplate.c_str(), ieft, true);
 		}
-
 		// don't worry if this fails
 	}
 
@@ -932,6 +949,7 @@ AP_StatusBar *  PD_Document::getStatusBar(void) const
 UT_Error PD_Document::createRawDocument(void)
 {
 	m_pPieceTable = new pt_PieceTable(this);
+	m_bHasFields = false;
 	if (!m_pPieceTable)
 	{
 		UT_DEBUGMSG(("PD_Document::readFromFile -- could not construct piece table\n"));
@@ -941,19 +959,11 @@ UT_Error PD_Document::createRawDocument(void)
 	m_pPieceTable->setPieceTableState(PTS_Loading);
 
 	{
-		std::string template_list[6];
-		
-		buildTemplateList (template_list, "normal.awt");
-
-		bool success = false;
-		int ieft = IEFT_Unknown;
-		for (UT_uint32 i = 0; i < 6 && !success; i++)
+		const std::string & normalTemplate = s_resolveNormalTemplate();
+		if (!normalTemplate.empty())
 		{
-			if (!UT_isRegularFile(template_list[i].c_str()))
-				continue;
-			success = (importStyles(template_list[i].c_str(), ieft, true) == UT_OK);
+			importStyles(normalTemplate.c_str(), IEFT_Unknown, true);
 		}
-
 		// don't worry if this fails
 	}
 
@@ -1066,21 +1076,16 @@ UT_Error PD_Document::importStyles(const char * szFilename, int ieft, bool bDocP
 
 UT_Error PD_Document::newDocument(void)
 {
-	std::string template_list[6];
-
-	buildTemplateList(template_list, "normal.awt");
-
 	bool success = false;
-
-	for (UT_uint32 i = 0; i < 6 && !success; i++)
+	const std::string & normalTemplate = s_resolveNormalTemplate();
+	if (!normalTemplate.empty())
 	{
-		if (!UT_isRegularFile(template_list[i].c_str()))
-			continue;
-		success = (importFile (template_list[i].c_str(), IEFT_Unknown, true, false) == UT_OK);
+		success = (importFile (normalTemplate.c_str(), IEFT_Unknown, true, false) == UT_OK);
 	}
 
 	if (!success) {
 			m_pPieceTable = new pt_PieceTable(this);
+			m_bHasFields = false;
 			if (!m_pPieceTable)
 				return UT_NOPIECETABLE;
 
@@ -1319,6 +1324,8 @@ bool	PD_Document::insertObject(PT_DocPosition dpos,
 	{
 		return false;
 	}
+	if (pto == PTO_Field)
+		m_bHasFields = true;
 	PP_PropertyVector newattrs(attributes);
 	addAuthorAttributeIfBlank(newattrs);
 	if (pField) {
@@ -2251,6 +2258,9 @@ bool PD_Document::appendObject(PTObjectType pto, const PP_PropertyVector & attri
 {
 	UT_return_val_if_fail (m_pPieceTable, false);
 	checkForSuspect();
+
+	if (pto == PTO_Field)
+		m_bHasFields = true;
 
 	// can only be used while loading the document
 
@@ -5849,6 +5859,9 @@ void PD_Document::clearIfAtFmtMark (PT_DocPosition dpos)
 
 bool PD_Document::updateFields(void)
 {
+	if (!m_bHasFields)
+		return true;
+
 	//
 	// Turn off Insertion point motion during this general update
 	//
@@ -6796,6 +6809,9 @@ bool PD_Document::insertObjectBeforeFrag(const pf_Frag * pF, PTObjectType pto,
 			m_vecSuspectFrags.addItem(const_cast<pf_Frag*>(pF));
 		}
 	}
+
+	if (pto == PTO_Field)
+		m_bHasFields = true;
 
 	// can only be used while loading the document
 
