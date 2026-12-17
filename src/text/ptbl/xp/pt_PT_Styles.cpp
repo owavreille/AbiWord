@@ -333,7 +333,11 @@ bool pt_PieceTable::_createBuiltinStyle(const char * szName, bool bDisplayed, co
 
 	pStyle = new PD_BuiltinStyle(this, indexAP, szName, bDisplayed);
 	if (pStyle)
+	{
 		m_hashStyles.insert(std::make_pair(szName, pStyle));
+		if (szName && szName[0] == 'N' && strcmp(szName, "Normal") == 0)
+			m_pNormalStyle = pStyle;
+	}
 
 	return true;
 }
@@ -381,6 +385,8 @@ bool pt_PieceTable::appendStyle(const PP_PropertyVector & attributes)
 
 		if (pStyle) {
 			m_hashStyles.insert(std::make_pair(name, pStyle));
+			if (name == "Normal")
+				m_pNormalStyle = pStyle;
         }
 
 		return true;
@@ -402,6 +408,8 @@ bool pt_PieceTable::removeStyle (const gchar * szName)
 			return false; // can't destroy a builtin style
 
 		m_hashStyles.erase(szName);
+		if (pStyle == m_pNormalStyle)
+			m_pNormalStyle = nullptr;
 
 		for (auto & entry : m_hashStyles)
 		{
@@ -419,6 +427,12 @@ bool pt_PieceTable::removeStyle (const gchar * szName)
 bool pt_PieceTable::getStyle(const char * szName, PD_Style ** ppStyle) const
 {
 	//UT_ASSERT(szName && *szName);
+	if (szName && szName[0] == 'N' && strcmp(szName, "Normal") == 0 && m_pNormalStyle)
+	{
+		if (ppStyle)
+			*ppStyle = m_pNormalStyle;
+		return true;
+	}
 
 	StyleMap::const_iterator iter = m_hashStyles.find(szName);
 	if(iter == m_hashStyles.end()) {

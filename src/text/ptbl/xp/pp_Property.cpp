@@ -23,6 +23,8 @@
 
 #include <string.h>
 #include <stdlib.h>
+#include <string_view>
+#include <unordered_map>
 
 #include "ut_types.h"
 #include "ut_assert.h"
@@ -281,26 +283,24 @@ static PP_Property _props[] =
 	{ "ypos",                  "0.0in",           false, PP_LEVEL_FRAME}
 };
 
-static int s_compare (const void * a, const void * b)
-{
-  const PP_Property * prop;
-  const char * name;
-
-  name = static_cast<const char *>(a);
-  prop = static_cast<const PP_Property *>(b);
-
-  return strcmp (name, prop->getName());
-}
-
-/*****************************************************************/
-
 const PP_Property * PP_lookupProperty(const gchar * name)
 {
-	PP_Property * prop = nullptr;
+	if (!name || !*name)
+		return nullptr;
 
-	prop = static_cast<PP_Property *>(bsearch (name, _props, G_N_ELEMENTS(_props), sizeof (_props[0]), s_compare));
+	static const std::unordered_map<std::string_view, const PP_Property *> s_propMap = []() {
+		std::unordered_map<std::string_view, const PP_Property *> m;
+		const size_t count = G_N_ELEMENTS(_props);
+		m.reserve(count * 2);
+		for (size_t i = 0; i < count; ++i)
+		{
+			m.emplace(_props[i].getName(), &_props[i]);
+		}
+		return m;
+	}();
 
-	return prop;
+	auto it = s_propMap.find(std::string_view(name));
+	return (it != s_propMap.end()) ? it->second : nullptr;
 }
 
 //allows us to reset the default value for the direction settings;
@@ -337,13 +337,16 @@ void PP_setDefaultFontFamily(const char* pszFamily)
 {
 	static std::string family;
 	family = pszFamily ? pszFamily : "";
-	PP_Property* prop = static_cast<PP_Property*>(bsearch ("font-family", _props, G_N_ELEMENTS(_props), sizeof(_props[0]), s_compare));
+	PP_Property* prop = const_cast<PP_Property*>(PP_lookupProperty("font-family"));
 	UT_nonnull_or_return(prop, );
 	prop->m_pszInitial = family.c_str();
 }
 
 static PD_Style * _getStyle(const PP_AttrProp * pAttrProp, const PD_Document * pDoc)
 {
+	if (!pAttrProp || pAttrProp->getAttributeCount() == 0)
+		return nullptr;
+
 	PD_Style * pStyle = nullptr;
 
 	const gchar * szValue = nullptr;
@@ -465,8 +468,7 @@ const gchar * PP_evalProperty (const gchar *  pszName,
 	{
 		szValue = s_evalProperty (pProp, pSpanAttrProp, pDoc, bExpandStyles);
 
-		if (szValue)
-			if (strcmp (szValue, "inherit") == 0)
+		if (szValue && szValue[0] == 'i' && strcmp (szValue, "inherit") == 0)
 			{
 				szValue = nullptr;
 				bInherit = true;
@@ -512,8 +514,7 @@ const gchar * PP_evalProperty (const gchar *  pszName,
 	{
 		szValue = s_evalProperty (pProp, pBlockAttrProp, pDoc, bExpandStyles);
 
-		if (szValue)
-			if (strcmp (szValue, "inherit") == 0)
+		if (szValue && szValue[0] == 'i' && strcmp (szValue, "inherit") == 0)
 			{
 				szValue = nullptr;
 				bInherit = true;
@@ -543,8 +544,7 @@ const gchar * PP_evalProperty (const gchar *  pszName,
 	{
 		szValue = s_evalProperty (pProp, pSectionAttrProp, pDoc, bExpandStyles);
 
-		if (szValue)
-			if (strcmp (szValue, "inherit") == 0)
+		if (szValue && szValue[0] == 'i' && strcmp (szValue, "inherit") == 0)
 			{
 				szValue = nullptr;
 				bInherit = true;

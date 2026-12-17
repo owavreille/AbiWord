@@ -62,6 +62,17 @@ namespace {
 template <typename Vec>
 typename Vec::const_iterator findEntry(const Vec & vec, std::string_view key)
 {
+	const size_t n = vec.size();
+	if (n <= 8) {
+		const size_t klen = key.size();
+		const char k0 = klen ? key[0] : '\0';
+		for (auto it = vec.cbegin(); it != vec.cend(); ++it) {
+			if (it->first.size() == klen && (klen == 0 || (it->first[0] == k0 && memcmp(it->first.data(), key.data(), klen) == 0))) {
+				return it;
+			}
+		}
+		return vec.cend();
+	}
 	auto it = std::lower_bound(vec.cbegin(), vec.cend(), key,
 	                           [](const auto & elem, std::string_view k) {
 		                           return elem.first < k;

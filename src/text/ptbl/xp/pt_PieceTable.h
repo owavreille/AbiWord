@@ -654,6 +654,7 @@ protected:
 	pf_Fragments			m_fragments;
 	typedef std::map<std::string, PD_Style *> StyleMap;
 	StyleMap m_hashStyles;
+	PD_Style * m_pNormalStyle;
 
 	struct {
 		PT_AttrPropIndex	m_indexCurrentInlineAP;

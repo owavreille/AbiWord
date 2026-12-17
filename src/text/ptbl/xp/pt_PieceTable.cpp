@@ -56,7 +56,8 @@ pt_PieceTable::pt_PieceTable(PD_Document * pDocument)
 	m_bDoingTheDo(false),
 	m_bDoNotTweakPosition(false),
 	m_iXID(0),
-	m_iCurCRNumber(0)
+	m_iCurCRNumber(0),
+	m_pNormalStyle(nullptr)
 {
 
 	setPieceTableState(PTS_Create);
