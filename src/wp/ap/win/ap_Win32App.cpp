@@ -384,7 +384,7 @@ bool AP_Win32App::initialize(void)
 			&& appendLimited(szPluginDir, PATH_MAX, dirTail);
 		const bool bSkipGuiOnly = (AP_Args::m_sPluginArgs == nullptr)
 			&& (AP_Args::m_sToFormat != nullptr || AP_Args::m_sPrintTo != nullptr || AP_Args::m_iToThumb != 0);
-		const bool bDeferFormat = !bSkipGuiOnly && (AP_Args::m_sPluginArgs == nullptr);
+		const bool bDeferPlugins = !bSkipGuiOnly && (AP_Args::m_sPluginArgs == nullptr);
 
 		WIN32_FIND_DATAW cfile;
 		HANDLE findtag = INVALID_HANDLE_VALUE;
@@ -401,7 +401,7 @@ bool AP_Win32App::initialize(void)
 				const char * utf8Plugin = getUTF8String(szPlugin);
 				if (bSkipGuiOnly && XAP_ModuleManager::isGuiOnlyPlugin(utf8Plugin))
 					continue;
-				if (bDeferFormat && XAP_ModuleManager::isFormatPlugin(utf8Plugin))
+				if (bDeferPlugins)
 				{
 					XAP_ModuleManager::instance().deferModule(utf8Plugin);
 					continue;

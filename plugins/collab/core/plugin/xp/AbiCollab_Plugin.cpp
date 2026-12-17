@@ -623,8 +623,16 @@ void s_abicollab_add_menus()
     {
         // Get the current frame that we're iterating through.
 		XAP_Frame* pFrame = pApp->getFrame(i);
+#ifndef TOOLKIT_COCOA
 		pFrame->rebuildMenus();
+#else
+		UT_UNUSED(pFrame);
+#endif
     }
+#ifdef TOOLKIT_COCOA
+    if (frameCount > 0)
+        pApp->rebuildMenus();
+#endif
 }
 
 /*!

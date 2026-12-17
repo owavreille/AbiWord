@@ -208,7 +208,7 @@ void XAP_CocoaModule::loadAllPlugins (bool bSkipGuiOnly, bool bDeferFormatPlugin
             if (!bSkipGuiOnly || !XAP_ModuleManager::isGuiOnlyPlugin(namelist[n]->d_name))
             {
                 plugin_path  = support_dir[i] + "/" + namelist[n]->d_name;
-                if (bDeferFormatPlugins && XAP_ModuleManager::isFormatPlugin(namelist[n]->d_name))
+                if (bDeferFormatPlugins)
                 {
                     XAP_ModuleManager::instance().deferModule(plugin_path.c_str());
                 }
