@@ -99,20 +99,41 @@ static UT_Dimension s_parseUnit(const char * p, UT_Dimension fallback)
 		while (*p && isspace(static_cast<unsigned char>(*p)))
 			p++;
 
-		if (g_ascii_strcasecmp(p, "in") == 0 || g_ascii_strcasecmp(p, "inch") == 0)
-			return DIM_IN;
-		else if (g_ascii_strcasecmp(p, "cm") == 0)
-			return DIM_CM;
-		else if (g_ascii_strcasecmp(p, "mm") == 0)
-			return DIM_MM;
-		else if (g_ascii_strcasecmp(p, "pi") == 0 || g_ascii_strcasecmp(p, "pc") == 0)
-			return DIM_PI;
-		else if (g_ascii_strcasecmp(p, "pt") == 0)
-			return DIM_PT;
-		else if (g_ascii_strcasecmp(p, "px") == 0)
-			return DIM_PX;
-		else if (g_ascii_strcasecmp(p, "%") == 0)
-			return DIM_PERCENT;
+		switch (p[0])
+		{
+		case 'i':
+		case 'I':
+			if (g_ascii_strcasecmp(p, "in") == 0 || g_ascii_strcasecmp(p, "inch") == 0)
+				return DIM_IN;
+			break;
+		case 'c':
+		case 'C':
+			if (g_ascii_strcasecmp(p, "cm") == 0)
+				return DIM_CM;
+			break;
+		case 'm':
+		case 'M':
+			if (g_ascii_strcasecmp(p, "mm") == 0)
+				return DIM_MM;
+			break;
+		case 'p':
+		case 'P':
+			if (g_ascii_strcasecmp(p, "pt") == 0)
+				return DIM_PT;
+			if (g_ascii_strcasecmp(p, "px") == 0)
+				return DIM_PX;
+			if (g_ascii_strcasecmp(p, "pi") == 0 || g_ascii_strcasecmp(p, "pc") == 0)
+				return DIM_PI;
+			break;
+		case '%':
+			if (p[1] == '\0')
+				return DIM_PERCENT;
+			break;
+		case '\0':
+			return fallback;
+		default:
+			break;
+		}
 
 		UT_DEBUGMSG(("ut_units - unknown unit presented '%s' \n", p));
 		UT_ASSERT_NOT_REACHED();

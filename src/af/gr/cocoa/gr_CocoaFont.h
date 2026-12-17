@@ -83,10 +83,24 @@ public:
         return m_rfRemap ? remapChar(charCode, m_rfRemap) : charCode;
     }
 
+    double getCachedLatin1Advance(UT_UCS4Char c) const
+    {
+        return (c < 256) ? m_latin1Advances[c] : -1.0;
+    }
+    void setCachedLatin1Advance(UT_UCS4Char c, double advance) const
+    {
+        if (c < 256) {
+            m_latin1Advances[c] = advance;
+        }
+    }
+
 private:
     RemapFont m_rfRemap;
 
     NSFont* m_font;
+    CGFloat m_size;
+    CGFloat m_ascent;
+    CGFloat m_descent;
 
     void _resetMetricsCache();
     static void _initMetricsLayouts(void);
@@ -94,6 +108,7 @@ private:
     /* metrics cache */
     mutable UT_NumberVector* _m_coverage;
     mutable unichar _m_text[2]; /**< buffer for the text layout */
+    mutable double m_latin1Advances[256];
 };
 
 @interface GR_CocoaFontFamilyHelper : NSObject {

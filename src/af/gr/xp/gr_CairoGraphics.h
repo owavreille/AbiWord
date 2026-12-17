@@ -129,6 +129,16 @@ class ABI_EXPORT GR_PangoFont : public GR_Font
 	PangoCoverage *   getPangoCoverage() const;
 	PangoLanguage *   getPangoLanguage() const {return m_pPLang;}
 	void              setLanguage(const char * pLang);
+
+	UT_sint32         getCachedAsciiWidth(UT_UCS4Char c) const
+	{
+		return (c < 128) ? m_asciiWidths[c] : -1;
+	}
+	void              setCachedAsciiWidth(UT_UCS4Char c, UT_sint32 w) const
+	{
+		if (c < 128)
+			m_asciiWidths[c] = w;
+	}
   private:
 	UT_String              m_sDesc;
 	UT_String              m_sLayoutDesc;
@@ -144,6 +154,7 @@ class ABI_EXPORT GR_PangoFont : public GR_Font
 	UT_uint32              m_iAscent;
 	UT_uint32              m_iDescent;
 	PangoFont *            m_pLayoutF;
+	mutable UT_sint32      m_asciiWidths[128];
 };
 
 class GR_PangoRenderInfo;

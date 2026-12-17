@@ -948,6 +948,7 @@ class ABI_EXPORT GR_Graphics
 
 	typedef std::unordered_map<std::string, GR_Font*> FontCache;
 	FontCache  m_hashFontCache;
+	mutable std::string m_sFontKeyScratch;
 
 	static UT_VersionInfo   s_Version;
 	static UT_uint32        s_iInstanceCount;

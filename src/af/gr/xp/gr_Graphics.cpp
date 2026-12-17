@@ -295,21 +295,22 @@ GR_Font* GR_Graphics::findFont(const char* pszFontFamily,
 {
 	GR_Font * pFont = nullptr;
 
-	std::string key;
-	key.reserve(64);
-	if (pszFontFamily) key.append(pszFontFamily);
-	key.push_back(';');
-	if (pszFontStyle) key.append(pszFontStyle);
-	key.push_back(';');
-	if (pszFontVariant) key.append(pszFontVariant);
-	key.push_back(';');
-	if (pszFontWeight) key.append(pszFontWeight);
-	key.push_back(';');
-	if (pszFontStretch) key.append(pszFontStretch);
-	key.push_back(';');
-	if (pszFontSize) key.append(pszFontSize);
+	m_sFontKeyScratch.clear();
+	if (m_sFontKeyScratch.capacity() < 64)
+		m_sFontKeyScratch.reserve(64);
+	if (pszFontFamily) m_sFontKeyScratch.append(pszFontFamily);
+	m_sFontKeyScratch.push_back(';');
+	if (pszFontStyle) m_sFontKeyScratch.append(pszFontStyle);
+	m_sFontKeyScratch.push_back(';');
+	if (pszFontVariant) m_sFontKeyScratch.append(pszFontVariant);
+	m_sFontKeyScratch.push_back(';');
+	if (pszFontWeight) m_sFontKeyScratch.append(pszFontWeight);
+	m_sFontKeyScratch.push_back(';');
+	if (pszFontStretch) m_sFontKeyScratch.append(pszFontStretch);
+	m_sFontKeyScratch.push_back(';');
+	if (pszFontSize) m_sFontKeyScratch.append(pszFontSize);
 
-	FontCache::const_iterator iter = m_hashFontCache.find(key);
+	FontCache::const_iterator iter = m_hashFontCache.find(m_sFontKeyScratch);
 	if (iter == m_hashFontCache.end())
 	{
 		// TODO -- note that we currently assume font-family to be a single name,
@@ -324,7 +325,7 @@ GR_Font* GR_Graphics::findFont(const char* pszFontFamily,
 		// add it to the cache
 		
 		if(pFont)
-			m_hashFontCache.emplace(std::move(key), pFont);
+			m_hashFontCache.emplace(m_sFontKeyScratch, pFont);
 	}
 	else
 	{

@@ -584,8 +584,18 @@ UT_uint32 GR_CairoGraphics::getDeviceResolution(void) const
 
 UT_sint32 GR_CairoGraphics::measureUnRemappedChar(const UT_UCS4Char c, UT_uint32 * height)
 {
-        if (height) { 
+	if (height) {
 		*height = 0;
+	}
+	else if (m_pPFont && c < 128 && !isSymbol() && !isDingbat())
+	{
+		const UT_sint32 cached = m_pPFont->getCachedAsciiWidth(c);
+		if (cached >= 0)
+			return cached;
+		const UT_sint32 w = measureString(&c, 0, 1, nullptr, nullptr);
+		if (w >= 0)
+			m_pPFont->setCachedAsciiWidth(c, w);
+		return w;
 	}
 	UT_sint32 w = measureString(&c, 0, 1, nullptr, height);
 	return w;
@@ -3732,6 +3742,8 @@ GR_PangoFont::GR_PangoFont(const char * pDesc, double dSize,
 	m_iDescent(0),
 	m_pLayoutF(nullptr)
 {
+	for (int i = 0; i < 128; ++i)
+		m_asciiWidths[i] = -1;
 	m_eType = GR_FONT_UNIX_PANGO;
 	UT_return_if_fail( pDesc && pG && pLang);
 
@@ -3780,6 +3792,8 @@ void GR_PangoFont::reloadFont(GR_CairoGraphics * pG)
 		return;
 	
 	m_iZoom = iZoom;
+	for (int i = 0; i < 128; ++i)
+		m_asciiWidths[i] = -1;
 
 	UT_DEBUGMSG(("GR_PangoFont::reloadFont() zoom %% %d\n", iZoom));
 	

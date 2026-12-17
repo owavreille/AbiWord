@@ -819,6 +819,21 @@ UT_sint32 GR_CocoaGraphics::measureUnRemappedChar(const UT_UCS4Char c, UT_uint32
     NSFont* font = m_pFont->getNSFont();
     if (!font)
         return 0;
+    if (c < 256) {
+        const double cached = m_pFont->getCachedLatin1Advance(c);
+        if (cached >= 0.0) {
+            return static_cast<UT_sint32>(lrint(ftluD(cached)));
+        }
+        UniChar ch = static_cast<UniChar>(c);
+        CGGlyph glyph = 0;
+        ::CTFontGetGlyphsForCharacters((CTFontRef)font, &ch, &glyph, 1);
+        CGSize size;
+        double advance = ::CTFontGetAdvancesForGlyphs((CTFontRef)font, kCTFontOrientationDefault, &glyph, &size, 1);
+        if (advance >= 0.0) {
+            m_pFont->setCachedLatin1Advance(c, advance);
+        }
+        return static_cast<UT_sint32>(lrint(ftluD(advance)));
+    }
     /* CTFont maps one UTF-16 unit. Above U+FFFF that is a surrogate, not the character. */
     if (c > 0xFFFF)
         return static_cast<UT_uint32>(lrint(ftluD(m_pFont->advanceOfCharacter(c))));

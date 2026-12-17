@@ -71,7 +71,7 @@ GR_CocoaFont::~GR_CocoaFont()
 
 CGFloat GR_CocoaFont::getSize(void) const
 {
-    return [m_font pointSize];
+    return m_size;
 }
 
 const char* GR_CocoaFont::getName(void) const
@@ -95,22 +95,33 @@ void GR_CocoaFont::_resetMetricsCache()
     DELETEP(_m_coverage);
     _m_coverage = nullptr;
     memset(_m_text, 0, sizeof(_m_text));
+    for (int i = 0; i < 256; ++i) {
+        m_latin1Advances[i] = -1.0;
+    }
+    if (m_font) {
+        m_size = [m_font pointSize];
+        m_ascent = [m_font ascender];
+        m_descent = -[m_font descender];
+    } else {
+        m_size = 0.0;
+        m_ascent = 0.0;
+        m_descent = 0.0;
+    }
 }
 
 CGFloat GR_CocoaFont::getAscent() const
 {
-    return [m_font ascender];
+    return m_ascent;
 }
 
 CGFloat GR_CocoaFont::getDescent() const
 {
-    return -[m_font descender];
+    return m_descent;
 }
 
 CGFloat GR_CocoaFont::getHeight() const
 {
-    return getAscent() + getDescent();
-    ;
+    return m_ascent + m_descent;
 }
 
 void GR_CocoaFont::getCoverage(UT_NumberVector& coverage) const

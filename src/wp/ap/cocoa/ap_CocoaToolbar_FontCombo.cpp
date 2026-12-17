@@ -59,23 +59,30 @@ AP_CocoaToolbar_FontCombo::~AP_CocoaToolbar_FontCombo(void)
 {
 }
 
+static const std::vector<std::string> & s_getInstalledFontFamilies()
+{
+    static std::vector<std::string> installed;
+    static bool initialized = false;
+    if (!initialized) {
+        NSArray *list = [[NSFontManager sharedFontManager] availableFontFamilies];
+        installed.reserve([list count]);
+        for (NSString *item in list) {
+            const char *fName = [item UTF8String];
+            if (fName && *fName)
+                installed.push_back(fName);
+        }
+        initialized = true;
+    }
+    return installed;
+}
+
 bool AP_CocoaToolbar_FontCombo::populate(void)
 {
     UT_ASSERT(m_pToolbar);
 
-    NSArray *list = [[NSFontManager sharedFontManager] availableFontFamilies];
-    std::vector<std::string> installed;
-    NSEnumerator* e = [list objectEnumerator];
-    while(NSString *item = [e nextObject])
-    {
-        const char *fName = [item UTF8String];
-        if (fName && *fName)
-            installed.push_back(fName);
-    }
-
     EV_CocoaToolbar * toolbar = static_cast<EV_CocoaToolbar *>(m_pToolbar);
     PD_Document * doc = AP_documentFromFrame(toolbar ? toolbar->getFrame() : nullptr);
-    AP_buildFontMenu(doc, installed, m_menuOrder);
+    AP_buildFontMenu(doc, s_getInstalledFontFamilies(), m_menuOrder);
 
     m_vecContents.clear();
     for (const std::string & name : m_menuOrder)
