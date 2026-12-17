@@ -231,9 +231,72 @@ void OXMLi_ListenerState_Common::startElement (OXMLi_StartElementRequest * rqst)
 		if(fill && strcmp(fill, "auto")) 
 		{
 			UT_Error err = UT_OK;
-			err = elem->setProperty("bgcolor", fill);
+			if(contextMatches(contextTag, NS_W_KEY, "pPr"))
+			{
+				err = elem->setProperty("shading-pattern", "1");
+				if(err == UT_OK)
+					err = elem->setProperty("shading-foreground-color", fill);
+				if(err == UT_OK)
+					err = elem->setProperty("shading-background-color", fill);
+			}
+			else
+			{
+				err = elem->setProperty("bgcolor", fill);
+			}
 			if(err != UT_OK) {
 				UT_DEBUGMSG(("FRT:OpenXML importer can't set background-color:%s\n", fill));	
+			}
+		}
+		rqst->handled = true;
+
+	} else if(nameMatches(rqst->pName, NS_W_KEY, "pBdr")) {
+		std::string contextTag = !rqst->context->empty() ? rqst->context->back() : "";
+		if(contextMatches(contextTag, NS_W_KEY, "pPr"))
+		{
+			rqst->handled = true;
+		}
+	} else if(!rqst->context->empty() &&
+			  contextMatches(rqst->context->back(), NS_W_KEY, "pBdr") &&
+			  (nameMatches(rqst->pName, NS_W_KEY, "top") ||
+			   nameMatches(rqst->pName, NS_W_KEY, "bottom") ||
+			   nameMatches(rqst->pName, NS_W_KEY, "left") ||
+			   nameMatches(rqst->pName, NS_W_KEY, "right"))) {
+		if(!rqst->stck->empty())
+		{
+			OXML_SharedElement elem = rqst->stck->top();
+			std::string side = rqst->pName.substr(strlen(NS_W_KEY) + 1);
+			if(side == "bottom")
+				side = "bot";
+			const gchar* val = attrMatches(NS_W_KEY, "val", rqst->ppAtts);
+			const gchar* color = attrMatches(NS_W_KEY, "color", rqst->ppAtts);
+			const gchar* sz = attrMatches(NS_W_KEY, "sz", rqst->ppAtts);
+			const gchar* space = attrMatches(NS_W_KEY, "space", rqst->ppAtts);
+
+			std::string styleVal = "solid";
+			if(val)
+			{
+				if(!strcmp(val, "none") || !strcmp(val, "nil"))
+					styleVal = "none";
+				else if(!strcmp(val, "dotted"))
+					styleVal = "dotted";
+				else if(!strcmp(val, "dashed") || !strcmp(val, "dashSmallGap") ||
+						!strcmp(val, "dotDash") || !strcmp(val, "dotDotDash"))
+					styleVal = "dashed";
+			}
+			elem->setProperty(side + "-style", styleVal);
+			if(color && strcmp(color, "auto"))
+				elem->setProperty(side + "-color", color);
+			if(sz && *sz)
+			{
+				std::string thick(_EighthPointsToPoints(sz));
+				thick += "pt";
+				elem->setProperty(side + "-thickness", thick);
+			}
+			if(space && *space)
+			{
+				std::string sp(space);
+				sp += "pt";
+				elem->setProperty(side + "-space", sp);
 			}
 		}
 		rqst->handled = true;
@@ -1072,6 +1135,16 @@ void OXMLi_ListenerState_Common::endElement (OXMLi_EndElementRequest * rqst)
 	} else if (nameMatches(rqst->pName, NS_W_KEY, "shd")) {
 		std::string contextTag = rqst->context->back();
 		rqst->handled = contextMatches(contextTag, NS_W_KEY, "pPr") || contextMatches(contextTag, NS_W_KEY, "rPr");
+	} else if (nameMatches(rqst->pName, NS_W_KEY, "pBdr")) {
+		std::string contextTag = !rqst->context->empty() ? rqst->context->back() : "";
+		rqst->handled = contextMatches(contextTag, NS_W_KEY, "pPr");
+	} else if (!rqst->context->empty() &&
+			   contextMatches(rqst->context->back(), NS_W_KEY, "pBdr") &&
+			   (nameMatches(rqst->pName, NS_W_KEY, "top") ||
+				nameMatches(rqst->pName, NS_W_KEY, "bottom") ||
+				nameMatches(rqst->pName, NS_W_KEY, "left") ||
+				nameMatches(rqst->pName, NS_W_KEY, "right"))) {
+		rqst->handled = true;
 	}
 }
 
@@ -1106,15 +1179,22 @@ void OXMLi_ListenerState_Common::charData (OXMLi_CharDataRequest * rqst)
 		size_t isUnderline = v.find(underline);
 		size_t isEQ = v.find(eq);
 		size_t isPageNumber = std::string::npos;
-		for (size_t pos = v.find("PAGE"); pos != std::string::npos; pos = v.find("PAGE", pos + 4))
+		const char* const pageTokens[] = { "NUMPAGES", "PAGE" };
+		for (const char* tok : pageTokens)
 		{
-			bool beforeOk = (pos == 0 || v[pos - 1] == ' ' || v[pos - 1] == '\t');
-			bool afterOk = (pos + 4 == v.size() || v[pos + 4] == ' ' || v[pos + 4] == '\t' || v[pos + 4] == '\\');
-			if (beforeOk && afterOk)
+			const size_t tokLen = strlen(tok);
+			for (size_t pos = v.find(tok); pos != std::string::npos; pos = v.find(tok, pos + tokLen))
 			{
-				isPageNumber = pos;
-				break;
+				bool beforeOk = (pos == 0 || v[pos - 1] == ' ' || v[pos - 1] == '\t');
+				bool afterOk = (pos + tokLen == v.size() || v[pos + tokLen] == ' ' || v[pos + tokLen] == '\t' || v[pos + tokLen] == '\\');
+				if (beforeOk && afterOk)
+				{
+					isPageNumber = pos;
+					break;
+				}
 			}
+			if (isPageNumber != std::string::npos)
+				break;
 		}
 		size_t openingParenthesis;
 		size_t closingParenthesis;

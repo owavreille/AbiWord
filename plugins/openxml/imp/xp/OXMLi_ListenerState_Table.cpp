@@ -216,8 +216,45 @@ void OXMLi_ListenerState_Table::startElement (OXMLi_StartElementRequest * rqst)
 	else if(nameMatches(rqst->pName, NS_W_KEY, "left") ||
 			nameMatches(rqst->pName, NS_W_KEY, "right") ||
 			nameMatches(rqst->pName, NS_W_KEY, "top") ||
-			nameMatches(rqst->pName, NS_W_KEY, "bottom"))
+			nameMatches(rqst->pName, NS_W_KEY, "bottom") ||
+			nameMatches(rqst->pName, NS_W_KEY, "insideH") ||
+			nameMatches(rqst->pName, NS_W_KEY, "insideV"))
 	{
+		if(rqst->context->empty())
+		{
+			rqst->handled = false;
+			rqst->valid = false;
+			return;
+		}
+
+		if(contextMatches(rqst->context->back(), NS_W_KEY, "tblCellMar"))
+		{
+			auto table = m_tableStack.empty() ? OXML_SharedElement() : m_tableStack.top();
+			const gchar* w = attrMatches(NS_W_KEY, "w", rqst->ppAtts);
+			if(table && w && *w)
+			{
+				std::string side = rqst->pName.substr(strlen(NS_W_KEY) + 1);
+				std::string val(_TwipsToInches(w));
+				val += "in";
+				table->setProperty("cell-margin-" + side, val);
+			}
+			rqst->handled = true;
+			return;
+		}
+
+		OXML_SharedElement element;
+		if(contextMatches(rqst->context->back(), NS_W_KEY, "tcBorders"))
+			element = m_cellStack.empty() ? OXML_SharedElement() : m_cellStack.top();
+		else if(contextMatches(rqst->context->back(), NS_W_KEY, "tblBorders"))
+			element = m_tableStack.empty() ? OXML_SharedElement() : m_tableStack.top();
+
+		if(!element)
+		{
+			rqst->handled = false;
+			rqst->valid = false;
+			return;
+		}
+
 		rqst->handled = true;
 		const gchar* color = attrMatches(NS_W_KEY, "color", rqst->ppAtts);
 		const gchar* sz = attrMatches(NS_W_KEY, "sz", rqst->ppAtts);
@@ -233,27 +270,6 @@ void OXMLi_ListenerState_Table::startElement (OXMLi_StartElementRequest * rqst)
 		std::string borderStyle = borderName + "-style";
 		std::string borderColor = borderName + "-color";
 		std::string borderThickness = borderName + "-thickness";
-
-		OXML_SharedElement element;
-
-		if(rqst->context->empty())
-		{
-			rqst->handled = false;
-			rqst->valid = false;
-			return;
-		}
-
-		if(contextMatches(rqst->context->back(), NS_W_KEY, "tcBorders"))
-			element = m_cellStack.empty() ? OXML_SharedElement() : m_cellStack.top();
-		else if(contextMatches(rqst->context->back(), NS_W_KEY, "tblBorders"))
-			element = m_tableStack.empty() ? OXML_SharedElement() : m_tableStack.top();
-
-		if(!element)
-		{
-			rqst->handled = false;
-			rqst->valid = false;
-			return;
-		}
 
 		if(color && strcmp(color, "auto")) 
 		{

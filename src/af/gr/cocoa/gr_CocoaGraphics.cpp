@@ -714,6 +714,10 @@ void GR_CocoaGraphics::drawChars(const UT_UCS4Char* pChars, int iCharOffset,
 
     GR_CGStateSave state(m_CGContext);
     ::CGContextSetShouldAntialias(m_CGContext, true);
+    if (m_currentColor) {
+        ::CGContextSetFillColorWithColor(m_CGContext, m_currentColor.CGColor);
+        ::CGContextSetStrokeColorWithColor(m_CGContext, m_currentColor.CGColor);
+    }
 
     // This is needed to set the text transformation matrix to sensible
     // value
@@ -755,10 +759,14 @@ void GR_CocoaGraphics::setFont(const GR_Font* pFont)
                                                                      toSize:[font pointSize] * (zoom / 100.)];
     }
     if (m_fontForGraphics) {
-        m_fontAttrs = @{ NSFontAttributeName : m_fontForGraphics };
+        m_fontAttrs = @{
+            NSFontAttributeName : m_fontForGraphics,
+            (__bridge NSString*)kCTForegroundColorFromContextAttributeName : @YES
+        };
         m_fontAttrsNoLigatures = @{
             NSFontAttributeName : m_fontForGraphics,
-            (__bridge NSString*)kCTLigatureAttributeName : @0
+            (__bridge NSString*)kCTLigatureAttributeName : @0,
+            (__bridge NSString*)kCTForegroundColorFromContextAttributeName : @YES
         };
     } else {
         m_fontAttrs = nil;
@@ -964,13 +972,28 @@ GR_Font* GR_CocoaGraphics::_findFont(const char* pszFontFamily,
         }
         if (!nsfont) // this is bad; the wrong font name ends up in the font popups - FIXME please!
         {
-            /* Oops!  We don't have that font here.
-			 * first try "Times New Roman", which should be sensible, and should
-			 * be there unless the user fidled with the installation
-			 */
             NSLog(@"Unable to find font \"%s\".", pszFontFamily);
 
-            nsfont = [[NSFontManager sharedFontManager] fontWithFamily:@"Times" traits:s weight:5 size:size];
+            NSString* fallbackFamily = @"Times";
+            if (pszFontFamily) {
+                NSString* lower = [[NSString stringWithUTF8String:pszFontFamily] lowercaseString];
+                if ([lower containsString:@"mono"] || [lower containsString:@"courier"] ||
+                    [lower containsString:@"consolas"] || [lower containsString:@"inconsolata"] ||
+                    [lower containsString:@"menlo"]) {
+                    fallbackFamily = @"Menlo";
+                } else if ([lower containsString:@"sans"] || [lower containsString:@"calibri"] ||
+                           [lower containsString:@"carlito"] || [lower containsString:@"arial"] ||
+                           [lower containsString:@"helvetica"] || [lower containsString:@"segoe"] ||
+                           [lower containsString:@"roboto"] || [lower containsString:@"ubuntu"] ||
+                           [lower containsString:@"lato"] || [lower containsString:@"inter"] ||
+                           [lower containsString:@"cantarell"] || [lower containsString:@"aptos"] ||
+                           [lower containsString:@"candara"] || [lower containsString:@"corbel"] ||
+                           [lower containsString:@"tahoma"] || [lower containsString:@"verdana"] ||
+                           [lower containsString:@"trebuchet"]) {
+                    fallbackFamily = @"Helvetica";
+                }
+            }
+            nsfont = [[NSFontManager sharedFontManager] fontWithFamily:fallbackFamily traits:s weight:5 size:size];
         }
         if (!nsfont)
             nsfont = [NSFont userFontOfSize:size];

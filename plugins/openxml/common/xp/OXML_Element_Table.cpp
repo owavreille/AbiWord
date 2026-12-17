@@ -323,6 +323,80 @@ UT_Error OXML_Element_Table::addToPT(PD_Document * pDocument)
 		}
 	}
 
+	// Apply Word-like default cell padding if tblCellMar was not specified.
+	const gchar* szMargin = nullptr;
+	if(getProperty("cell-margin-left", szMargin) != UT_OK || !szMargin)
+		setProperty("cell-margin-left", "0.08in");
+	if(getProperty("cell-margin-right", szMargin) != UT_OK || !szMargin)
+		setProperty("cell-margin-right", "0.08in");
+	if(getProperty("cell-margin-top", szMargin) != UT_OK || !szMargin)
+		setProperty("cell-margin-top", "0.03in");
+	if(getProperty("cell-margin-bottom", szMargin) != UT_OK || !szMargin)
+		setProperty("cell-margin-bottom", "0.03in");
+
+	// Propagate insideH / insideV borders to interior cell edges.
+	const gchar * inHStyle = nullptr, * inHColor = nullptr, * inHThick = nullptr;
+	const gchar * inVStyle = nullptr, * inVColor = nullptr, * inVThick = nullptr;
+	getProperty("insideH-style", inHStyle);
+	getProperty("insideH-color", inHColor);
+	getProperty("insideH-thickness", inHThick);
+	getProperty("insideV-style", inVStyle);
+	getProperty("insideV-color", inVColor);
+	getProperty("insideV-thickness", inVThick);
+
+	const UT_sint32 numRows = static_cast<UT_sint32>(m_rows.size());
+	UT_sint32 numCols = static_cast<UT_sint32>(columnWidth.size());
+	if(inHStyle || inHColor || inHThick || inVStyle || inVColor || inVThick)
+	{
+		for(OXML_Element_Row * pRow : m_rows)
+		{
+			if(!pRow)
+				continue;
+			for(const OXML_SharedElement & child : pRow->getChildren())
+			{
+				if(!child || child->getTag() != TC_TAG)
+					continue;
+				OXML_Element_Cell * pCell = static_cast<OXML_Element_Cell *>(child.get());
+				if(pCell->getRight() > numCols)
+					numCols = pCell->getRight();
+			}
+		}
+		auto applyBorder = [](OXML_Element_Cell * cell, const std::string & side,
+							  const gchar * style, const gchar * color, const gchar * thick) {
+			if(style)
+				cell->setProperty(side + "-style", style);
+			if(color)
+				cell->setProperty(side + "-color", color);
+			if(thick)
+				cell->setProperty(side + "-thickness", thick);
+		};
+		for(OXML_Element_Row * pRow : m_rows)
+		{
+			if(!pRow)
+				continue;
+			for(const OXML_SharedElement & child : pRow->getChildren())
+			{
+				if(!child || child->getTag() != TC_TAG)
+					continue;
+				OXML_Element_Cell * pCell = static_cast<OXML_Element_Cell *>(child.get());
+				if(inHStyle || inHColor || inHThick)
+				{
+					if(pCell->getTop() > 0)
+						applyBorder(pCell, "top", inHStyle, inHColor, inHThick);
+					if(pCell->getBottom() < numRows)
+						applyBorder(pCell, "bot", inHStyle, inHColor, inHThick);
+				}
+				if(inVStyle || inVColor || inVThick)
+				{
+					if(pCell->getLeft() > 0)
+						applyBorder(pCell, "left", inVStyle, inVColor, inVThick);
+					if(pCell->getRight() < numCols)
+						applyBorder(pCell, "right", inVStyle, inVColor, inVThick);
+				}
+			}
+		}
+	}
+
 	const PP_PropertyVector atts = getAttributesWithProps();
 	if(!pDocument->appendStrux(PTX_SectionTable, atts))
 		return UT_ERROR;

@@ -2234,8 +2234,15 @@ void fp_ShadowContainer::layout(bool /*bForceLayout*/)
 		{
 			iNewHeight = getPage()->getHeight()/3;
 		}
-		pDSL->setHdrFtrHeightChange(bHdrFtr,iNewHeight+getGraphics()->tlu(3));
-		setHeight(getMaxHeight());
+		if(getGraphics() && getGraphics()->queryProperties(GR_Graphics::DGP_PAPER))
+		{
+			setHeight(iNewHeight);
+		}
+		else
+		{
+			pDSL->setHdrFtrHeightChange(bHdrFtr,iNewHeight+getGraphics()->tlu(3));
+			setHeight(getMaxHeight());
+		}
 	}
 }
 
@@ -2313,7 +2320,8 @@ void fp_ShadowContainer::draw(dg_DrawArgs* pDA)
 //
 // Clip to keep inside header/footer container
 //
-		if(iY > getMaxHeight())
+		const UT_sint32 iClipHeight = UT_MAX(getMaxHeight(), getHeight());
+		if(i > 0 && iY > iClipHeight)
 			break;
 		pContainer->draw(&da);
 	}

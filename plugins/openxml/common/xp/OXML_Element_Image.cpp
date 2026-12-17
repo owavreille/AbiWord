@@ -187,6 +187,20 @@ UT_Error OXML_Element_Image::addToPT(PD_Document * pDocument)
 		ret = setProperty("frame-type", "image");
 		if(ret != UT_OK)
 			return ret;
+		// Positioned DOCX images have no border unless explicitly styled.
+		const gchar* szExisting = nullptr;
+		if(getProperty("top-style", szExisting) != UT_OK || !szExisting)
+			setProperty("top-style", "none");
+		if(getProperty("bot-style", szExisting) != UT_OK || !szExisting)
+			setProperty("bot-style", "none");
+		if(getProperty("left-style", szExisting) != UT_OK || !szExisting)
+			setProperty("left-style", "none");
+		if(getProperty("right-style", szExisting) != UT_OK || !szExisting)
+			setProperty("right-style", "none");
+		if(getProperty("xpad", szExisting) != UT_OK || !szExisting)
+			setProperty("xpad", "0in");
+		if(getProperty("ypad", szExisting) != UT_OK || !szExisting)
+			setProperty("ypad", "0in");
 	}
 
 	if(getId().empty())

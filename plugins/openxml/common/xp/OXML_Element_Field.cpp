@@ -702,17 +702,17 @@ void OXML_Element_Field::setFieldType(const std::string & typ)
 		fieldType = fd_Field::FD_DateTime_Custom;
 
 	//application fields
-	else if(!type.compare("FILENAME \\* MERGEFORMAT"))
+	else if(type == "FILENAME" || type.compare(0, 9, "FILENAME ") == 0)
 		fieldType = fd_Field::FD_FileName;
-	else if(!type.compare("NAMEOFAPPLICATION \\* MERGEFORMAT"))
+	else if(type == "NAMEOFAPPLICATION" || type.compare(0, 18, "NAMEOFAPPLICATION ") == 0)
 		fieldType = fd_Field::FD_App_ID;
 
 	//number fields
-	else if(!type.compare("PAGE \\* MERGEFORMAT"))
+	else if(type == "PAGE" || type.compare(0, 5, "PAGE ") == 0)
 		fieldType = fd_Field::FD_PageNumber;
-	else if(!type.compare("NUMPAGES \\* MERGEFORMAT"))
+	else if(type == "NUMPAGES" || type.compare(0, 9, "NUMPAGES ") == 0)
 		fieldType = fd_Field::FD_PageCount;
-	else if(!type.compare("NUMWORDS \\* MERGEFORMAT"))
+	else if(type == "NUMWORDS" || type.compare(0, 9, "NUMWORDS ") == 0)
 		fieldType = fd_Field::FD_Doc_WordCount;
 	else if(!type.compare("DOCPROPERTY CHARACTERSWITHSPACES \\* MERGEFORMAT"))
 		fieldType = fd_Field::FD_Doc_CharCount;
@@ -720,23 +720,23 @@ void OXML_Element_Field::setFieldType(const std::string & typ)
 		fieldType = fd_Field::FD_Doc_LineCount;
 	else if(!type.compare("DOCPROPERTY PARAGRAPHS \\* MERGEFORMAT"))
 		fieldType = fd_Field::FD_Doc_ParaCount;
-	else if(!type.compare("NUMCHARS \\* MERGEFORMAT"))
+	else if(type == "NUMCHARS" || type.compare(0, 9, "NUMCHARS ") == 0)
 		fieldType = fd_Field::FD_Doc_NbspCount;
 
 	//meta fields
-	else if(!type.compare("TITLE \\* MERGEFORMAT"))
+	else if(type == "TITLE" || type.compare(0, 6, "TITLE ") == 0)
 		fieldType = fd_Field::FD_Meta_Title;
-	else if(!type.compare("AUTHOR \\* MERGEFORMAT"))
+	else if(type == "AUTHOR" || type.compare(0, 7, "AUTHOR ") == 0)
 		fieldType = fd_Field::FD_Meta_Creator;
-	else if(!type.compare("SUBJECT \\* MERGEFORMAT"))
+	else if(type == "SUBJECT" || type.compare(0, 8, "SUBJECT ") == 0)
 		fieldType = fd_Field::FD_Meta_Subject;
-	else if(!type.compare("LASTSAVEDBY \\* MERGEFORMAT"))
+	else if(type == "LASTSAVEDBY" || type.compare(0, 12, "LASTSAVEDBY ") == 0)
 		fieldType = fd_Field::FD_Meta_Publisher;
 	else if(!type.compare("SAVEDATE \\@ \"HH:mm:ss am/pm\""))
 		fieldType = fd_Field::FD_Meta_Date;
-	else if(!type.compare("KEYWORDS \\* MERGEFORMAT"))
+	else if(type == "KEYWORDS" || type.compare(0, 9, "KEYWORDS ") == 0)
 		fieldType = fd_Field::FD_Meta_Keywords;
-	else if(!type.compare("COMMENTS \\* MERGEFORMAT"))
+	else if(type == "COMMENTS" || type.compare(0, 9, "COMMENTS ") == 0)
 		fieldType = fd_Field::FD_Meta_Description;
 
 	//mail merge fields
