@@ -32,6 +32,7 @@
 #include <string>
 
 #include "xap_Module.h"
+#include "ut_timer.h"
 #include "xap_App.h"
 #include "xap_Frame.h"
 // needed for menu's
@@ -76,6 +77,23 @@ static void s_cleanup_old_sessions();
 
 ABI_PLUGIN_DECLARE(AbiCollab)
   
+static UT_Timer * s_pCollabProfileTimer = nullptr;
+static bool s_bCollabProfileLoaded = false;
+
+static void s_deferredLoadProfile(UT_Worker * pWorker)
+{
+	if (pWorker)
+	{
+		pWorker->stop();
+	}
+	DELETEP(s_pCollabProfileTimer);
+	if (!s_bCollabProfileLoaded)
+	{
+		s_bCollabProfileLoaded = true;
+		AbiCollabSessionManager::getManager()->loadProfile();
+	}
+}
+
 ABI_FAR_CALL
 int abi_plugin_register (XAP_ModuleInfo * mi)
 {
@@ -98,8 +116,19 @@ int abi_plugin_register (XAP_ModuleInfo * mi)
 	// finally, register all dialogs we'll use as well    
    	AbiCollabSessionManager::getManager()->registerDialogs();
    	
-   	// load the settings from the profile
-   	AbiCollabSessionManager::getManager()->loadProfile();
+   	// defer profile disk I/O and network account startup until after first paint
+   	s_bCollabProfileLoaded = false;
+   	s_pCollabProfileTimer = UT_Timer::static_constructor(s_deferredLoadProfile, nullptr);
+   	if (s_pCollabProfileTimer)
+   	{
+   		s_pCollabProfileTimer->set(150);
+   		s_pCollabProfileTimer->start();
+   	}
+   	else
+   	{
+   		s_bCollabProfileLoaded = true;
+   		AbiCollabSessionManager::getManager()->loadProfile();
+   	}
 	
 	// remove old sessions
 #if defined(ABICOLLAB_RECORD_ALWAYS) && defined(DEBUG)
@@ -118,14 +147,23 @@ int abi_plugin_unregister (XAP_ModuleInfo * mi)
 	mi->version = nullptr;
 	mi->author = nullptr;
 	mi->usage = nullptr;
+
+	if (s_pCollabProfileTimer)
+	{
+		s_pCollabProfileTimer->stop();
+		DELETEP(s_pCollabProfileTimer);
+	}
 	
 	s_abicollab_remove_menus();
 	
 	// kill all active sessions
 	AbiCollabSessionManager::getManager()->disconnectSessions();
 	
-	// store the settings to the profile
-	AbiCollabSessionManager::getManager()->storeProfile();
+	// store the settings to the profile only if it was actually loaded
+	if (s_bCollabProfileLoaded)
+	{
+		AbiCollabSessionManager::getManager()->storeProfile();
+	}
 
 	// stop all active accounts
 	AbiCollabSessionManager::getManager()->destroyAccounts();

@@ -299,6 +299,9 @@ private:
     UT_uint32 m_cachedFontZoom;
     NSDictionary* m_fontAttrs;
     NSDictionary* m_fontAttrsNoLigatures;
+    std::unordered_map<std::string, CTLineRef> m_ctLineCache;
+    std::string m_ctLineKeyScratch;
+    void _clearCTLineCache();
 
     GR_CocoaFont* m_pFontGUI;
     static UT_uint32 s_iInstanceCount;

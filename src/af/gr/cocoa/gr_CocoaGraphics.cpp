@@ -407,8 +407,20 @@ GR_CocoaGraphics::GR_CocoaGraphics(XAP_CocoaNSView* view, bool ownView)
     setCursor(GR_CURSOR_DEFAULT);
 }
 
+void GR_CocoaGraphics::_clearCTLineCache()
+{
+    for (auto& kv : m_ctLineCache) {
+        if (kv.second) {
+            ::CFRelease(kv.second);
+        }
+    }
+    m_ctLineCache.clear();
+}
+
 GR_CocoaGraphics::~GR_CocoaGraphics()
 {
+    _clearCTLineCache();
+
     DELETEP(m_pFontGUI);
 
     _destroyFonts();
@@ -696,21 +708,56 @@ void GR_CocoaGraphics::drawChars(const UT_UCS4Char* pChars, int iCharOffset,
         return;
 
     /* Per-character widths assume one glyph per character. */
-    NSDictionary* attributes = pCharWidths ? m_fontAttrsNoLigatures : m_fontAttrs;
-    NSString* string = [[NSString alloc]
-        initWithBytes:(void*)begin
-               length:(NSUInteger)iLength * sizeof(UT_UCS4Char)
-             encoding:NSUTF32LittleEndianStringEncoding];
-    if (!string)
-        return;
-    // NSLog(@"drawChars string=%@ font=%@", string, font);
-    NSAttributedString* attrString = [[NSAttributedString alloc]
-        initWithString:string
-            attributes:attributes];
+    const bool noLigatures = (pCharWidths != nullptr);
+    NSDictionary* attributes = noLigatures ? m_fontAttrsNoLigatures : m_fontAttrs;
+    CTLineRef ctLine = nullptr;
+    bool ownedLine = true;
 
-    CTLineRef ctLine = ::CTLineCreateWithAttributedString((CFAttributedStringRef)attrString);
-    if (!ctLine)
-        return;
+    if (iLength <= 256) {
+        const size_t byteLen = static_cast<size_t>(iLength) * sizeof(UT_UCS4Char);
+        const void* fontPtr = (__bridge const void*)font;
+        m_ctLineKeyScratch.resize(sizeof(fontPtr) + 1 + byteLen);
+        memcpy(&m_ctLineKeyScratch[0], &fontPtr, sizeof(fontPtr));
+        m_ctLineKeyScratch[sizeof(fontPtr)] = noLigatures ? 1 : 0;
+        memcpy(&m_ctLineKeyScratch[sizeof(fontPtr) + 1], begin, byteLen);
+
+        auto it = m_ctLineCache.find(m_ctLineKeyScratch);
+        if (it != m_ctLineCache.end()) {
+            ctLine = it->second;
+            ownedLine = false;
+        } else {
+            NSString* string = [[NSString alloc]
+                initWithBytes:(void*)begin
+                       length:byteLen
+                     encoding:NSUTF32LittleEndianStringEncoding];
+            if (!string)
+                return;
+            NSAttributedString* attrString = [[NSAttributedString alloc]
+                initWithString:string
+                    attributes:attributes];
+            ctLine = ::CTLineCreateWithAttributedString((CFAttributedStringRef)attrString);
+            if (!ctLine)
+                return;
+            if (m_ctLineCache.size() >= 256) {
+                _clearCTLineCache();
+            }
+            m_ctLineCache.emplace(m_ctLineKeyScratch, ctLine);
+            ownedLine = false;
+        }
+    } else {
+        NSString* string = [[NSString alloc]
+            initWithBytes:(void*)begin
+                   length:(NSUInteger)iLength * sizeof(UT_UCS4Char)
+                 encoding:NSUTF32LittleEndianStringEncoding];
+        if (!string)
+            return;
+        NSAttributedString* attrString = [[NSAttributedString alloc]
+            initWithString:string
+                attributes:attributes];
+        ctLine = ::CTLineCreateWithAttributedString((CFAttributedStringRef)attrString);
+        if (!ctLine)
+            return;
+    }
 
     GR_CGStateSave state(m_CGContext);
     ::CGContextSetShouldAntialias(m_CGContext, true);
@@ -738,7 +785,9 @@ void GR_CocoaGraphics::drawChars(const UT_UCS4Char* pChars, int iCharOffset,
     }
     ::CGContextSetShouldAntialias(m_CGContext, true);
     ::CGContextSetAllowsFontSmoothing(m_CGContext, true);
-    ::CFRelease(ctLine);
+    if (ownedLine) {
+        ::CFRelease(ctLine);
+    }
 }
 
 void GR_CocoaGraphics::setFont(const GR_Font* pFont)
@@ -748,6 +797,9 @@ void GR_CocoaGraphics::setFont(const GR_Font* pFont)
     const UT_uint32 zoom = getZoomPercentage();
     if (m_pFont == pUFont && m_cachedFontZoom == zoom && m_fontForGraphics) {
         return;
+    }
+    if (m_cachedFontZoom != zoom) {
+        _clearCTLineCache();
     }
     m_pFont = pUFont;
     m_cachedFontZoom = zoom;

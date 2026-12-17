@@ -971,7 +971,8 @@ fl_DocSectionLayout::fl_DocSectionLayout(FL_DocLayout* pLayout, pf_Frag_Strux* s
 	  m_iNewHdrHeight(0),
 	  m_iNewFtrHeight(0),
 	  m_pHdrFtrChangeTimer(nullptr),
-	  m_bDoingCollapse(false)
+	  m_bDoingCollapse(false),
+	  m_bSkipFullUpdateOnce(false)
 {
 	UT_ASSERT(iType == FL_SECTION_DOC);
 
@@ -1772,9 +1773,12 @@ void fl_DocSectionLayout::format(void)
 	bool bShowHidden = pView && pView->getShowPara();
 	FPVisibility eHidden;
 	bool bHidden;
+	bool bAllBlocks = true;
 
 	while (pBL)
 	{
+		if (pBL->getContainerType() != FL_CONTAINER_BLOCK)
+			bAllBlocks = false;
 		eHidden  = pBL->isHidden();
 		bHidden = ((eHidden == FP_HIDDEN_TEXT && !bShowHidden)
 		              || eHidden == FP_HIDDEN_REVISION
@@ -1821,9 +1825,13 @@ void fl_DocSectionLayout::format(void)
 	      pCol->removeAll();
 	}
 
+	const bool bWasFilling = m_pLayout && m_pLayout->isLayoutFilling();
 	m_ColumnBreaker.breakSection();
 	m_bNeedsFormat = false;
 	releaseLoadedBlocks(this);
+	m_bSkipFullUpdateOnce = bWasFilling && bAllBlocks
+		&& (m_vecFormatLayout.getItemCount() == 0)
+		&& !m_bNeedsSectionBreak && !needsRebuild();
 }
 
 void fl_DocSectionLayout::markAllRunsDirty(void)
@@ -1927,8 +1935,16 @@ void fl_DocSectionLayout::updateLayout(bool bDoFull)
 			}
 		}
 	}
+	else if (m_bSkipFullUpdateOnce
+		&& m_vecFormatLayout.getItemCount() == 0
+		&& !m_bNeedsSectionBreak
+		&& !needsRebuild())
+	{
+		m_bSkipFullUpdateOnce = false;
+	}
 	else
 	{
+		m_bSkipFullUpdateOnce = false;
 		while (pBL)
 		{
 			eHidden = pBL->isHidden();
