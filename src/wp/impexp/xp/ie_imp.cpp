@@ -815,30 +815,70 @@ UT_Error IE_Imp::constructImporter(PD_Document * pDocument,
 		const char * input_name = gsf_input_name (input);
 		gchar *filename = input_name ? g_ascii_strdown(input_name, -1) : nullptr;
 
-		for (UT_uint32 k=0; k < nrElements; k++)
+		auto computeSuffixConfidence = [filename](IE_ImpSniffer * s) -> UT_Confidence_t {
+			UT_Confidence_t suffix_confidence = UT_CONFIDENCE_ZILCH;
+			if (!filename)
+				return suffix_confidence;
+			const IE_SuffixConfidence * sc = s->getSuffixConfidence();
+			while (sc && !sc->suffix.empty() && suffix_confidence != UT_CONFIDENCE_PERFECT) {
+				/* suffixes do not have a leading '.' */
+				// we use g_str_has_suffix like this to make sure we properly autodetect the extensions
+				// of files that have dots in their names, like foo.bar.abw
+				std::string suffix = std::string(".") + sc->suffix;
+				if (g_str_has_suffix(filename, suffix.c_str()) &&
+					sc->confidence > suffix_confidence) {
+					suffix_confidence = sc->confidence;
+				}
+				sc++;
+			}
+			return suffix_confidence;
+		};
+
+		std::vector<bool> probed(nrElements, false);
+		bool shortCircuited = false;
+
+		// Fast path: probe sniffers with a perfect filename suffix match first
+		// so ZIP-based formats (.docx, .odt, .epub) and native formats (.abw,
+		// .rtf, .doc) do not trigger redundant 4 KB reads / ZIP opens on every
+		// other sniffer before reaching their own importer.
+		if (filename) {
+			for (UT_uint32 k = 0; k < nrElements; k++) {
+				IE_ImpSniffer * s = IE_IMP_Sniffers.getNthItem(k);
+				UT_Confidence_t suffix_confidence = computeSuffixConfidence(s);
+				if (suffix_confidence != UT_CONFIDENCE_PERFECT)
+					continue;
+				probed[k] = true;
+				UT_Confidence_t content_confidence = UT_CONFIDENCE_ZILCH;
+				{
+					GsfInputMarker marker(input);
+					content_confidence = s->recognizeContents(input);
+				}
+				UT_Confidence_t confidence = s_confidence_heuristic(content_confidence, suffix_confidence);
+				if (confidence > CONFIDENCE_THRESHOLD && confidence >= best_confidence) {
+					best_sniffer = s;
+					best_confidence = confidence;
+					ieft = (IEFileType)(k + 1);
+					if (content_confidence == UT_CONFIDENCE_PERFECT) {
+						shortCircuited = true;
+						break;
+					}
+				}
+			}
+		}
+
+		for (UT_uint32 k = 0; !shortCircuited && k < nrElements; k++)
 		  {
+		    if (probed[k])
+		      continue;
+
 		    IE_ImpSniffer * s = IE_IMP_Sniffers.getNthItem (k);
 
 		    UT_Confidence_t content_confidence = UT_CONFIDENCE_ZILCH;
-		    UT_Confidence_t suffix_confidence = UT_CONFIDENCE_ZILCH;
+		    UT_Confidence_t suffix_confidence = computeSuffixConfidence(s);
 
 			{
 				GsfInputMarker marker(input);
 				content_confidence = s->recognizeContents(input);
-			}
-			if (filename) {
-				const IE_SuffixConfidence * sc = s->getSuffixConfidence();
-				while (sc && !sc->suffix.empty() && suffix_confidence != UT_CONFIDENCE_PERFECT) {
-					/* suffixes do not have a leading '.' */
-					// we use g_str_has_suffix like this to make sure we properly autodetect the extensions
-					// of files that have dots in their names, like foo.bar.abw
-					std::string suffix = std::string(".") + sc->suffix;
-					if (g_str_has_suffix(filename, suffix.c_str()) && 
-						sc->confidence > suffix_confidence) {
-						suffix_confidence = sc->confidence;
-					}
-					sc++;
-				}
 			}
 
 			UT_Confidence_t confidence = s_confidence_heuristic ( content_confidence, 

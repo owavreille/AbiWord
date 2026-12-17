@@ -68,6 +68,40 @@
 #include "ut_string_class.h"
 #include "ut_sleep.h"
 #include "ut_path.h"
+#include "ut_timer.h"
+
+static UT_Timer * s_pDeferredPrefsSaveTimer = nullptr;
+
+static void s_deferredPrefsSaveCallback(UT_Worker * pWorker)
+{
+	if (pWorker)
+		pWorker->stop();
+	if (XAP_App * app = XAP_App::getApp())
+	{
+		if (XAP_Prefs * prefs = app->getPrefs())
+			prefs->savePrefsFile();
+	}
+	if (s_pDeferredPrefsSaveTimer == pWorker)
+		s_pDeferredPrefsSaveTimer = nullptr;
+	DELETEP(pWorker);
+}
+
+static void s_scheduleDeferredPrefsSave()
+{
+	if (s_pDeferredPrefsSaveTimer)
+		return;
+	s_pDeferredPrefsSaveTimer = UT_Timer::static_constructor(s_deferredPrefsSaveCallback, nullptr);
+	if (s_pDeferredPrefsSaveTimer)
+	{
+		s_pDeferredPrefsSaveTimer->set(1000);
+		s_pDeferredPrefsSaveTimer->start();
+	}
+	else if (XAP_App * app = XAP_App::getApp())
+	{
+		if (XAP_Prefs * prefs = app->getPrefs())
+			prefs->savePrefsFile();
+	}
+}
 #include "ut_locale.h"
 #include "pp_Author.h"
 
@@ -782,7 +816,11 @@ UT_Error PD_Document::_importFile(GsfInput * input, int ieft,
 
 		bool success = false;
 		for (UT_uint32 i = 0; i < 6 && !success; i++)
+		{
+			if (!UT_isRegularFile(template_list[i].c_str()))
+				continue;
 			success = (importStyles(template_list[i].c_str(), ieft, true) == UT_OK);
+		}
 
 		// don't worry if this fails
 	}
@@ -860,7 +898,7 @@ UT_Error PD_Document::_importFile(GsfInput * input, int ieft,
 	if (pFrame && szFilename && (strstr(szFilename, "normal.awt") == nullptr)) {
 		auto prefs = XAP_App::getApp()->getPrefs();
 		prefs->addRecent(szFilename);
-		prefs->savePrefsFile();
+		s_scheduleDeferredPrefsSave();
 	}
 
 	if(pFrame && bHidden)
@@ -910,7 +948,11 @@ UT_Error PD_Document::createRawDocument(void)
 		bool success = false;
 		int ieft = IEFT_Unknown;
 		for (UT_uint32 i = 0; i < 6 && !success; i++)
+		{
+			if (!UT_isRegularFile(template_list[i].c_str()))
+				continue;
 			success = (importStyles(template_list[i].c_str(), ieft, true) == UT_OK);
+		}
 
 		// don't worry if this fails
 	}
@@ -1030,8 +1072,12 @@ UT_Error PD_Document::newDocument(void)
 
 	bool success = false;
 
-	for (UT_uint32 i = 0; i < 6 && !success; i++) 
+	for (UT_uint32 i = 0; i < 6 && !success; i++)
+	{
+		if (!UT_isRegularFile(template_list[i].c_str()))
+			continue;
 		success = (importFile (template_list[i].c_str(), IEFT_Unknown, true, false) == UT_OK);
+	}
 
 	if (!success) {
 			m_pPieceTable = new pt_PieceTable(this);

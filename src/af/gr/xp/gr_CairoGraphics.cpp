@@ -3159,14 +3159,14 @@ const std::vector<std::string> & GR_CairoGraphics::getAllFontNames(void)
 
 	UT_DEBUGMSG(("@@@@ ===== Loading system fonts =====\n"));
 	PangoFontMap *fontmap = pango_cairo_font_map_get_default();
-	PangoContext *context = pango_font_map_create_context(PANGO_FONT_MAP(fontmap));
-	if (fontmap && context)
+	if (fontmap)
 	{
 		PangoFontFamily **font_families;
 		int n_families;
 		pango_font_map_list_families(fontmap, &font_families, &n_families);
 
 		UT_DEBUGMSG(("@@@@ ===== Loading system fonts n_families: %d =====\n", n_families));
+		Vec.reserve(static_cast<size_t>(n_families));
 		for(UT_sint32 i = 0; i < n_families; ++i)
 		{
 			const char *family = pango_font_family_get_name(font_families[i]);
@@ -3182,22 +3182,24 @@ const std::vector<std::string> & GR_CairoGraphics::getAllFontNames(void)
 				}
 			}
 
-			PangoFontFace ** faces;
-			int n_faces;
+			// Checking the first face is sufficient to distinguish scalable
+			// outline families from fixed-size bitmap families without
+			// querying every weight/slant variant.
+			PangoFontFace ** faces = nullptr;
+			int n_faces = 0;
 			bool is_scalable = true;
 			pango_font_family_list_faces(font_families[i], &faces, &n_faces);
-			for(int j = 0; j < n_faces; j++) 
+			if(n_faces > 0 && faces)
 			{
 				int * sizes = nullptr;
 				int n_sizes = 0;
-				pango_font_face_list_sizes(faces[j], &sizes, &n_sizes);
-				if(sizes) 
+				pango_font_face_list_sizes(faces[0], &sizes, &n_sizes);
+				if(sizes)
 				{
 					g_free(sizes);
 					is_scalable = false;
 					UT_DEBUGMSG(("@@@@ ===== Excluding NON scalable font [%s] =====\n",
 								 family));
-					break;
 				}
 			}
 			g_free(faces);
@@ -3207,11 +3209,6 @@ const std::vector<std::string> & GR_CairoGraphics::getAllFontNames(void)
 			}
 		}
 		g_free(font_families);
-	}
-	if(context)
-	{
-		g_object_unref (G_OBJECT (context));
-		context = nullptr;
 	}
     std::sort(Vec.begin(), Vec.end());
 
