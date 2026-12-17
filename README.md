@@ -1,187 +1,181 @@
-# AbiWord 3.1 pour Windows, Linux et Macos
+# AbiWord 3.1 for Windows, Linux, and macOS
 
-Portage non officiel d'AbiWord pour Windows 64 bits, y compris Windows 11, linux et MacOS.
-Le programme reste sous licence GPL-2.0-or-later. Le nom AbiWord appartient
-au projet d'origine, dont le site est [abisource.com](https://www.abisource.com/).
+Unofficial port of AbiWord for 64-bit Windows (including Windows 11), Linux, and macOS.
+The program remains licensed under GPL-2.0-or-later. The AbiWord name belongs
+to the original project at [abisource.com](https://www.abisource.com/).
 
-Installateur Windows : [AbiWord 3.1 pour Windows](https://github.com/owavreille/AbiWord/releases/tag/v3.1-windows)
+Windows installer: [AbiWord 3.1 for Windows](https://github.com/owavreille/AbiWord/releases/tag/v3.1-windows)
 
-Paquet Linux (`.deb` amd64) : [AbiWord 3.1 pour Linux](https://github.com/owavreille/AbiWord/releases/tag/v3.1-linux)
+Linux package (`.deb` amd64): [AbiWord 3.1 for Linux](https://github.com/owavreille/AbiWord/releases/tag/v3.1-linux)
 
-Fichier Macos (`.dmg` arm64) : [AbiWord 3.1 pour Macos](https://github.com/owavreille/AbiWord/releases/tag/v3.1-macos)
+macOS disk image (`.dmg` arm64): [AbiWord 3.1 for macOS](https://github.com/owavreille/AbiWord/releases/tag/v3.1-macos)
 
-## Signature de l'exécutable
+## Executable Signing
 
-La signature Authenticode de l'exécutable et de l'installateur Windows est
-appliquée par le job `package-windows` lorsque deux secrets d'Actions du
-dépôt sont définis. Sans eux, la construction continue et la ligne Signature
-du tableau de la version actuelle reste « non signée ».
+Authenticode signing for the Windows executable and installer is applied by
+the `package-windows` job when two repository Actions secrets are configured.
+Without them, the build still succeeds and the `Signature` row in the current
+release table remains "unsigned".
 
-Pour certifier les exécutables au prochain push sur `main` :
+To sign the binaries on the next push to `main`:
 
-1. Exporter le certificat de signature de code au format PKCS#12 (`.pfx`),
-   protégé par un mot de passe. Ce fichier et ce mot de passe restent hors
-   du dépôt.
-2. Encoder le PKCS#12 en base64. Les retours à la ligne sont acceptés :
+1. Export the code-signing certificate in PKCS#12 (`.pfx`) format, protected
+   by a password. Keep both the file and the password outside the repository.
+2. Encode the PKCS#12 file in base64 (line breaks are accepted):
 
    ```sh
-   base64 < certificat.pfx
+   base64 < certificate.pfx
    ```
 
-3. Ouvrir le dépôt sur GitHub, puis **Settings**, **Secrets and variables**,
-   **Actions**, **New repository secret**. Créer ces deux secrets au niveau
-   du dépôt :
+3. Open the repository on GitHub, then go to **Settings**, **Secrets and variables**,
+   **Actions**, **New repository secret**. Create these two repository secrets:
 
-   | Nom | Valeur |
+   | Name | Value |
    | --- | --- |
-   | `WINDOWS_CERT_BASE64` | le PKCS#12 encodé en base64 |
-   | `WINDOWS_CERT_PASSWORD` | le mot de passe du PKCS#12 |
+   | `WINDOWS_CERT_BASE64` | the base64-encoded PKCS#12 certificate |
+   | `WINDOWS_CERT_PASSWORD` | the PKCS#12 password |
 
-4. Pousser sur `main`, ou relancer le workflow
-   [CI / Builds multiplateformes](.github/workflows/ci.yml). Le job signe
-   lors d'un push ou d'une publication. Pendant une pull request, il laisse
-   les binaires tels quels.
+4. Push to `main`, or re-run the
+   [CI / Builds multiplateformes](.github/workflows/ci.yml) workflow. The job
+   signs on pushes and releases. On pull requests, it leaves binaries unsigned.
 
-`packaging/windows/sign-windows.sh` décode le certificat dans un fichier
-temporaire, signe `abiword.exe` et les DLL du dossier de distribution, puis
-l'installateur NSIS. La signature est Authenticode SHA-256, horodatée, puis
-vérifiée. Quand elle est acceptée, la publication réécrit la ligne Signature
-en « Authenticode SHA-256, horodatée ».
+`packaging/windows/sign-windows.sh` decodes the certificate into a temporary
+file, signs `abiword.exe` and the DLLs in the distribution folder, and then
+signs the NSIS installer. The signature uses timestamped Authenticode SHA-256
+and is verified afterwards. When accepted, the publish script updates the
+`Signature` row to "Authenticode SHA-256, timestamped".
 
-## Version actuelle
+## Current Release
 
-Le code de cette série est la **3.1**. `meson.build` fixe la version à
-3.1.0. Le paquet et la bibliothèque portent le nom
-de la série, `abiword-3.1` et `libabiword-3.1`. Le manifeste Windows annonce
-`3.1.0.0`, en 64 bits, avec le niveau d'exécution `asInvoker`.
+This series is **3.1**. `meson.build` sets the version to 3.1.0. The package
+and shared library carry the series name, `abiword-3.1` and `libabiword-3.1`.
+The Windows manifest declares `3.1.0.0`, 64-bit, with execution level `asInvoker`.
 
-La dernière publication du projet AbiWord est la **3.0.5**. Ses sources et
-ses paquets visent surtout Linux. Ce dépôt continue la série 3.1. Il en
-produit l'installateur Windows x64, le paquet Debian et l'application
-Cocoa pour macOS arm64.
+The last upstream AbiWord release was **3.0.5**, whose sources and packages
+mainly targeted Linux. This repository continues the 3.1 series and builds
+the Windows x64 installer, the Debian package, and the Cocoa application for
+macOS arm64.
 
-L'installateur publié aujourd'hui est construit à partir du commit indiqué
-ci-dessous. Un push sur `main` le remplace : le fichier, la taille, le
-condensat, la signature et le commit sont alors réécrits dans ce tableau.
+The currently published Windows installer was built from the commit listed
+below. A push to `main` replaces it and automatically updates the file name,
+size, digest, signature, and commit in this table.
 
 | | |
 | --- | --- |
-| Fichier | `AbiWord-3.1-windows-x64-setup.exe` |
-| Taille | 31 935 926 octets |
+| File | `AbiWord-3.1-windows-x64-setup.exe` |
+| Size | 31 935 926 bytes |
 | SHA-256 | `7667deed48faece24d157340235ba911cb67ffa49af079b9b8b2f833187b54a1` |
-| Signature | non signée |
-| Code source de ce binaire | `0d06ece5cd4af50fbf9d91b1c472ec38197d18b0` |
+| Signature | unsigned |
+| Source commit | `0d06ece5cd4af50fbf9d91b1c472ec38197d18b0` |
 
-Le même condensat est joint à la release dans `AbiWord-3.1-windows-x64-setup.exe.sha256`.
+The same digest is attached to the release in `AbiWord-3.1-windows-x64-setup.exe.sha256`.
 
-Pour le vérifier après le téléchargement :
+To verify it after downloading:
 
 ```text
 certutil -hashfile AbiWord-3.1-windows-x64-setup.exe SHA256
 ```
 
-Le résultat doit être exactement le SHA-256 ci-dessus.
+The output must match the SHA-256 hash above.
 
-Ce binaire contient le programme, l'export PDF par Cairo, les greffons
-OpenDocument, OpenXML, StarOffice (`.sdw`), EPUB, collaboration TCP et assistant
-LLM (`libcurl`), les images clipart, la correction Enchant/Hunspell et les dictionnaires
-embarqués. L'enregistrement
-`.doc` écrit un document Word 97 (flux OLE `WordDocument` et `1Table`).
-L'import `.doc` lit ces documents par wv 1.2.9. Le plancher d'API reste celui de Windows
-2000 : le programme n'exige pas une API réservée à Windows 11. L'installateur
-demande les droits d'administrateur parce qu'il copie les fichiers dans
-`Program Files`.
+This binary bundles the application, Cairo PDF export, the OpenDocument,
+OpenXML, StarOffice (`.sdw`), EPUB, TCP collaboration, and LLM assistant
+(`libcurl`) plugins, clipart images, Enchant/Hunspell spell checking, and
+embedded dictionaries. Saving as `.doc` writes a Word 97 document (OLE streams
+`WordDocument` and `1Table`). Importing `.doc` reads those documents through
+wv 1.2.9. The API floor remains Windows 2000: the program does not require
+Windows 11-only APIs. The installer requests administrator privileges because
+it copies files into `Program Files`.
 
-L'installateur Windows est construit depuis ce dépôt par le workflow
-public [CI / Builds multiplateformes](.github/workflows/ci.yml),
-sur des machines hébergées par GitHub. Les bibliothèques tierces voyagent dans
-l'installateur avec la signature de leur propre projet, lorsqu'elles en
-ont une. `abiword.exe` porte le nom de produit AbiWord et la version 3.1.0.
+The Windows installer is built from this repository by the public
+[CI / Builds multiplateformes](.github/workflows/ci.yml) workflow on
+GitHub-hosted runners. Third-party libraries ship inside the installer with
+their own project signatures when available. `abiword.exe` carries product
+name AbiWord and version 3.1.0.
 
-L'assistant de langage et la collaboration TCP n'ouvrent une connexion que lorsque l'utilisateur les lance.
+The LLM assistant and TCP collaboration only open network connections when
+explicitly invoked by the user.
 
-### Paquet Linux (`.deb`)
+### Linux Package (`.deb`)
 
-Un paquet Debian/Ubuntu 64 bits (`abiword_3.1.0-1_amd64.deb`) et son condensat
-`abiword_3.1.0-1_amd64.deb.sha256` sont publiés sur la release
+A 64-bit Debian/Ubuntu package (`abiword_3.1.0-1_amd64.deb`) and its digest
+`abiword_3.1.0-1_amd64.deb.sha256` are published on the
 [v3.1-linux](https://github.com/owavreille/AbiWord/releases/tag/v3.1-linux)
-(et joints aux publications GitHub Releases). Un push sur `main` reconstruit
-et met à jour automatiquement ce paquet.
+release (and attached to GitHub Releases). A push to `main` automatically
+rebuilds and updates this package.
 
-Il est compilé sur Ubuntu 24.04 LTS (`amd64`) avec les mêmes fonctionnalités
-que la version Windows : interface GTK 3, export PDF, greffons OpenDocument,
-OpenXML, StarOffice (`.sdw`), collaboration TCP, assistant LLM (`libcurl`),
-Redland et correction Enchant/Hunspell.
+It is compiled on Ubuntu 24.04 LTS (`amd64`) with the same feature set as the
+Windows build: GTK 4 interface, PDF export, OpenDocument, OpenXML, StarOffice
+(`.sdw`), EPUB, TCP collaboration, LLM assistant (`libcurl`), Redland, and
+Enchant/Hunspell spell checking.
 
-Vérification du condensat et installation :
+Checksum verification and installation:
 
 ```sh
 sha256sum -c abiword_3.1.0-1_amd64.deb.sha256
 sudo apt install ./abiword_3.1.0-1_amd64.deb
 ```
 
-### Image disque macOS (`.dmg`)
+### macOS Disk Image (`.dmg`)
 
-Une image disque Apple Silicon (`AbiWord-3.1.0-macos-arm64.dmg`) et son condensat
-`AbiWord-3.1.0-macos-arm64.dmg.sha256` sont publiés sur la release
-[v3.1-macos](https://github.com/owavreille/AbiWord/releases/tag/v3.1-macos).
-Un push sur `main` reconstruit cette image et réécrit sa taille, son
-condensat et son commit dans le tableau.
+An Apple Silicon disk image (`AbiWord-3.1.0-macos-arm64.dmg`) and its digest
+`AbiWord-3.1.0-macos-arm64.dmg.sha256` are published on the
+[v3.1-macos](https://github.com/owavreille/AbiWord/releases/tag/v3.1-macos)
+release. A push to `main` rebuilds this image and automatically updates its
+size, digest, and commit in the table below.
 
-Elle est compilée sur macOS 26 arm64. Le plancher est macOS 26.0.
-L'interface est Cocoa. L'export PDF est écrit par Core Graphics, à
-72 points par pouce. Les greffons embarqués sont OpenDocument, OpenXML,
-StarOffice (`.sdw`), EPUB, collaboration TCP et l'assistant LLM (`libcurl`),
-avec Redland pour le RDF et SPARQL.
+It is compiled on macOS 26 arm64 with a macOS 26.0 deployment target. The
+interface is native Cocoa. PDF export is rendered via Core Graphics at 72 DPI.
+Bundled plugins include OpenDocument, OpenXML, StarOffice (`.sdw`), EPUB, TCP
+collaboration, and the LLM assistant (`libcurl`), along with Redland for RDF
+and SPARQL.
 
 | | |
 | --- | --- |
-| Fichier macOS | `AbiWord-3.1.0-macos-arm64.dmg` |
-| Taille de l'image | 15 537 076 octets |
-| SHA-256 de l'image | `966a6cf504c363aa43ba0dea4217357ac425e1c317d7681500b30866252f9a26` |
-| Code source de l'image | `0d06ece5cd4af50fbf9d91b1c472ec38197d18b0` |
+| macOS file | `AbiWord-3.1.0-macos-arm64.dmg` |
+| Image size | 15 537 076 bytes |
+| Image SHA-256 | `966a6cf504c363aa43ba0dea4217357ac425e1c317d7681500b30866252f9a26` |
+| Image source commit | `0d06ece5cd4af50fbf9d91b1c472ec38197d18b0` |
 
-Le même condensat est joint à la release dans `AbiWord-3.1.0-macos-arm64.dmg.sha256`.
+The same digest is attached to the release in `AbiWord-3.1.0-macos-arm64.dmg.sha256`.
 
-Pour le vérifier après le téléchargement :
+To verify it after downloading:
 
 ```sh
 shasum -a 256 -c AbiWord-3.1.0-macos-arm64.dmg.sha256
 ```
 
-Le résultat doit être exactement le SHA-256 ci-dessus. L'installation
-consiste à ouvrir l'image disque et à glisser `AbiWord.app` dans `Applications`.
+The output must match the SHA-256 hash above. To install, open the disk image
+and drag `AbiWord.app` into `Applications`.
 
-## Objectifs
+## Goals
 
-Ce portage a quatre buts.
+This port has four goals:
 
-1. **Livrer un AbiWord 3.1 installable sur Windows 64 bits**, y compris Windows 11, sans dépendre des anciens paquets 32 bits du projet.
-2. **Ouvrir et enregistrer les documents courants** : ABW, RTF, DOC, DOCX et ODT, et produire un PDF. La lecture et l'écriture se rapprochent des documents Word et LibreOffice. L'export `.doc` produit un fichier Word 97, le format binaire lu par l'import.
-3. **Garder le programme utilisable en français et en anglais**, avec les dictionnaires, les icônes et une collaboration directe entre deux AbiWord, en TCP seulement.
-4. **Empêcher les régressions de format.** Chaque changement lancé sur l'intégration compile la suite native et l'installateur. La suite `core.wp.impexp.formats` vérifie les fichiers de référence ABW, RTF et DOC, puis un aller-retour de texte en ABW, RTF, DOC, DOCX et ODT.
+1. **Deliver an installable AbiWord 3.1 for 64-bit Windows**, including Windows 11, without relying on the project's legacy 32-bit packages.
+2. **Open and save common document formats**: ABW, RTF, DOC, DOCX, and ODT, and export PDF. Reading and writing aim to stay close to Microsoft Word and LibreOffice. `.doc` export produces a Word 97 file, the same binary format read by the importer.
+3. **Keep the application usable in both French and English**, with dictionaries, icons, and direct TCP-only collaboration between two AbiWord instances.
+4. **Prevent format regressions.** Every CI run compiles the native test suite and the installer. The `core.wp.impexp.formats` suite checks reference ABW, RTF, and DOC files, plus text round-trips across ABW, RTF, DOC, DOCX, and ODT.
 
-Ce n'est pas une publication AbiSource. WordPerfect, Psion et les anciens
-backends de collaboration autres que TCP ne font pas partie de
-l'installateur.
+This is not an official AbiSource release. WordPerfect, Psion, and legacy
+non-TCP collaboration backends are not included in the installer.
 
-## Compilation
+## Building
 
-Le fichier [README](README) d'origine décrit l'arbre des sources et le
-flatpak. AbiWord se compile avec Meson. wv et Redland, construits à part
-pour Windows et macOS, gardent leur script `configure`.
+The original [README](README) describes the source tree and Flatpak setup.
+AbiWord builds with Meson. wv and Redland, built separately for Windows and
+macOS, keep their `configure` scripts.
 
-### Installateur Windows
+### Windows Installer
 
-C'est le chemin de [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
-(pipeline en 3 étapes : `cppcheck` → tests Linux, ASan/UBSan, macOS et Windows → construction et publication des livrables `.exe`, `.deb` et `.dmg`).
-Une pull request et un push sur `main` le lancent. Seul un push sur `main`
-remplace la release `v3.1-windows`.
+This follows [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
+(a 3-stage pipeline: `cppcheck` -> Linux, ASan/UBSan, macOS, and Windows tests -> building and publishing `.exe`, `.deb`, and `.dmg` deliverables).
+Pull requests and pushes to `main` trigger the pipeline. Only pushes to `main`
+replace the `v3.1-windows` release.
 
-La compilation croisée tourne dans un conteneur Fedora 45, avec
-MinGW-w64. Elle construit d'abord wv 1.2.9, corrigé par
-`packaging/windows/wv-1.2.9-bounds.patch`, puis Redland pour le RDF et
-SPARQL. AbiWord est ensuite configuré ainsi :
+Cross-compilation runs in a Fedora 45 container using MinGW-w64. It first
+builds wv 1.2.9 (patched with `packaging/windows/wv-1.2.9-bounds.patch`), then
+Redland for RDF and SPARQL. AbiWord is then configured as follows:
 
 ```sh
 meson setup build \
@@ -192,44 +186,43 @@ meson setup build \
 meson compile -C build
 ```
 
-`packaging/windows/stage-dist.sh` rassemble `abiword.exe`,
-`libabiword-3.1.dll`, les greffons, les images clipart, les dictionnaires Hunspell et
-les bibliothèques MinGW. L'installateur est produit sur Ubuntu par NSIS
-3.13 (`packaging/windows/abiword.nsi`). Ses pages sont en français et en
-anglais. La licence des icônes Colibre (CC0) et des dessins originaux est
-affichée à part de la GPL.
+`packaging/windows/stage-dist.sh` collects `abiword.exe`, `libabiword-3.1.dll`,
+the plugins, clipart images, Hunspell dictionaries, and MinGW runtime
+libraries. The installer is built on Ubuntu with NSIS 3.13
+(`packaging/windows/abiword.nsi`). Its wizard pages are available in French
+and English. The license for the Colibre icons (CC0) and original artwork is
+displayed separately from the GPL.
 
-Le pipeline exécute d'abord l'analyse statique `cppcheck` sur le diff C/C++,
-puis en parallèle la suite native Fedora, la suite sous ASan et UBSan, la
-suite Cocoa macOS et les tests Win32 de l'exécutable croisé (unitaires et
-conversions docx, odt, rtf, html), avant de construire l'installateur NSIS,
-le paquet Debian et l'image disque macOS.
+The pipeline first runs `cppcheck` static analysis on the C/C++ diff, then
+runs in parallel the native Fedora test suite, the ASan/UBSan suite, the macOS
+Cocoa suite, and the Win32 tests on the cross-compiled executable (unit tests
+and DOCX, ODT, RTF, and HTML conversions), before building the NSIS installer,
+the Debian package, and the macOS disk image.
 
-Les compilations Fedora, Ubuntu et MinGW activent notamment
-`-Wformat-truncation=2`, `-Wsign-compare` et `-Wmisleading-indentation`.
-Le port Cocoa, compilé par Apple Clang, active en plus
-`-Wsuggest-override` et `-Wzero-as-null-pointer-constant`, et signale
-les API AppKit dépréciées. Ces diagnostics doivent rester absents du
-journal de compilation d'AbiWord. wv 1.2.9 est compilé à part sur macOS,
-avec `-w`, pour que ses propres avertissements n'apparaissent pas.
+The Fedora, Ubuntu, and MinGW builds enable `-Wformat-truncation=2`,
+`-Wsign-compare`, and `-Wmisleading-indentation`. The Cocoa port, compiled
+with Apple Clang, additionally enables `-Wsuggest-override` and
+`-Wzero-as-null-pointer-constant`, and reports deprecated AppKit APIs. These
+diagnostics are kept clean in the AbiWord build log. wv 1.2.9 is compiled
+separately on macOS with `-w` so its own legacy warnings do not clutter the
+output.
 
-### Paquet Linux (`.deb`)
+### Linux Package (`.deb`)
 
-C'est le job `package-linux` de [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
-Il compile AbiWord sur Ubuntu 24.04 (`--prefix=/usr` avec les greffons
-`opendocument`, `openxml`, `sdw`, `collab` TCP, `epub` et `llm`, les
-images clipart, plus Redland), lance
-la suite `meson test` sous Xvfb, assemble le paquet via
-`packaging/linux/build-deb.sh` puis vérifie son installation (`apt-get install`)
-et la conversion CLI en DOCX/ODT. Un push sur `main` publie le `.deb` et son
-`.sha256` sur la release `v3.1-linux`.
+This is handled by the `package-linux` job in [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+It compiles AbiWord on Ubuntu 24.04 (`--prefix=/usr` with the `opendocument`,
+`openxml`, `sdw`, `collab` TCP, `epub`, and `llm` plugins, clipart images, and
+Redland), runs `meson test` under Xvfb, packages the `.deb` via
+`packaging/linux/build-deb.sh`, and verifies installation (`apt-get install`)
+as well as CLI conversion to DOCX/ODT. A push to `main` publishes the `.deb`
+and its `.sha256` to the `v3.1-linux` release.
 
-### Suite native
+### Native Suite
 
-Le même workflow compile AbiWord en natif, dans Fedora 45, puis lance
-`meson test` sous Xvfb. GTK 3.24 est requis (`gtk+-3.0 >= 3.24`,
-`librsvg-2.0 >= 2.52`, `pango >= 1.44`), avec GLib, libgsf, wv, libxml2,
-Cairo, Enchant et les bibliothèques d'image habituelles.
+The same workflow builds AbiWord natively in Fedora 45 and runs `meson test`
+under Xvfb. GTK 4 (`gtk4 >= 4.10`, or GTK 3 with `-Dgtk4=false`),
+`librsvg-2.0 >= 2.52`, and `pango >= 1.44` are required, together with GLib,
+libgsf, wv, libxml2, Cairo, Enchant, and the standard image libraries.
 
 ```sh
 meson setup build --prefix=/usr --buildtype=debugoptimized \
@@ -238,38 +231,36 @@ meson compile -C build
 xvfb-run -a meson test -C build --print-errorlogs
 ```
 
-`meson test` lance `AbiWord-test`. Les greffons DOCX et ODT ne sont pas
-installés à ce moment-là : la suite des formats les charge depuis
-`build/plugins`. Le journal d'un échec est affiché par `--print-errorlogs`.
+`meson test` runs `AbiWord-test`. The DOCX and ODT plugins are not installed
+yet at this stage: the format test suite loads them directly from
+`build/plugins`. Failure logs are printed via `--print-errorlogs`.
 
-### Application macOS (`.dmg`)
+### macOS Application (`.dmg`)
 
-C'est la branche macOS (`test-macos` puis `package-macos`) de [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
-Sur macOS 26 arm64, Darwin sélectionne le port Cocoa. Le workflow installe
-les dépendances avec Homebrew, puis compile wv 1.2.9. Deux correctifs
-s'appliquent, `packaging/windows/wv-1.2.9-bounds.patch` et
-`packaging/windows/wv-1.2.9-warnings.patch`. L'installation de wv passe par
-`mkdir -p` et `/usr/bin/install`, parce que le `install-sh` de wv transmet
-une option que le `cp` de macOS refuse.
+This is handled by the macOS branch (`test-macos`, then `package-macos`) of
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml). On macOS 26 arm64,
+Darwin selects the Cocoa port. The workflow installs dependencies via
+Homebrew, then compiles wv 1.2.9 with two patches
+(`packaging/windows/wv-1.2.9-bounds.patch` and
+`packaging/windows/wv-1.2.9-warnings.patch`). Installing wv uses `mkdir -p`
+and `/usr/bin/install`, because wv's `install-sh` passes a flag rejected by
+macOS `cp`.
 
-AbiWord est ensuite configuré avec Meson, préfixe `/`, avec les greffons
-`opendocument`, `openxml`, `sdw`, `collab`, `epub` et `llm`, ainsi que
-Redland pour le RDF et SPARQL. La
-collaboration est le backend TCP, les images clipart sont installées, et
-l'export EPUB ouvre son dialogue d'options. L'export PDF est écrit par Core Graphics, dans un
-contexte à 72 points par pouce, et non par Cairo. Avant l'image disque,
-`meson test` lance la même suite XP que Linux et Windows, via
-`AP_CocoaApp`, y compris les tests
-PDF. `meson install` produit `AbiWord.app`. `packaging/macos/build-dmg.sh`
-assemble `AbiWord.app` et `AbiWord-3.1.0-macos-arm64.dmg`. Un push sur
-`main` publie cette image sur la release `v3.1-macos` dès que la
-compilation et la suite ont réussi.
+AbiWord is then configured with Meson (prefix `/`) with the `opendocument`,
+`openxml`, `sdw`, `collab`, `epub`, and `llm` plugins, plus Redland for RDF
+and SPARQL. Collaboration uses the TCP backend, clipart images are installed,
+and EPUB export opens its options dialog. PDF export is written via Core
+Graphics in a 72 DPI context rather than Cairo. Before building the disk
+image, `meson test` runs the same cross-platform test suite as Linux and
+Windows via `AP_CocoaApp`, including PDF tests. `meson install` produces
+`AbiWord.app`. `packaging/macos/build-dmg.sh` packages `AbiWord.app` into
+`AbiWord-3.1.0-macos-arm64.dmg`. A push to `main` publishes this image to the
+`v3.1-macos` release once the build and test suite succeed.
 
-### Compilation GTK locale
+### Local GTK Build
 
-Sur une machine où ces dépendances sont déjà installées, les mêmes
-commandes produisent un `abiword` Unix. Pour retrouver le
-périmètre de l'installateur :
+On a machine where those dependencies are already installed, the same commands
+produce a Unix `abiword` binary. To match the installer feature set:
 
 ```sh
 meson setup build --prefix=/usr --buildtype=debugoptimized \
@@ -277,10 +268,10 @@ meson setup build --prefix=/usr --buildtype=debugoptimized \
 meson compile -C build
 ```
 
-Le manifeste `flatpak/com.abisource.AbiWord.json` suit le guide actuel :
-runtime GNOME 51, propriété `id`, permissions Wayland et GVFS d'une
-application GTK, et les sources de cet arbre. Le dépôt Flathub s'ajoute
-une fois. La construction s'installe pour l'utilisateur :
+The `flatpak/com.abisource.AbiWord.json` manifest follows current guidelines:
+GNOME 51 runtime, `id` property, Wayland and GVFS permissions for a GTK
+application, and sources from this tree. Add Flathub once, then build and
+install for the current user:
 
 ```sh
 flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo

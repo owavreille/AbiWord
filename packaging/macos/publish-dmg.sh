@@ -45,16 +45,16 @@ size = os.environ["SIZE"]
 sha = os.environ["SOURCE_SHA"]
 readme = open("README.md", encoding="utf-8").read()
 readme, a = re.subn(
-    r"\| Taille de l'image \| [^|\n]*octets \|",
-    f"| Taille de l'image | {size} octets |", readme, count=1)
+    r"\| Image size \| [^|\n]*bytes \|",
+    f"| Image size | {size} bytes |", readme, count=1)
 readme, b = re.subn(
-    r"\| SHA-256 de l'image \| `[^`]+` \|",
-    f"| SHA-256 de l'image | `{digest}` |", readme, count=1)
+    r"\| Image SHA-256 \| `[^`]+` \|",
+    f"| Image SHA-256 | `{digest}` |", readme, count=1)
 readme, c = re.subn(
-    r"\| Code source de l'image \| `[^`]+` \|",
-    f"| Code source de l'image | `{sha}` |", readme, count=1)
+    r"\| Image source commit \| `[^`]+` \|",
+    f"| Image source commit | `{sha}` |", readme, count=1)
 if a != 1 or b != 1 or c != 1:
-    raise SystemExit("README : lignes de l'image disque introuvables")
+    raise SystemExit("README: disk image rows not found")
 open("README.md", "w", encoding="utf-8").write(readme)
 PY
 	git add README.md

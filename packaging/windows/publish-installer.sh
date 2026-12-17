@@ -66,21 +66,21 @@ size = os.environ["SIZE"]
 sha = os.environ["SOURCE_SHA"]
 readme = open("README.md", encoding="utf-8").read()
 readme, a = re.subn(
-    r"\| Taille \| [^|\n]*octets \|",
-    f"| Taille | {size} octets |", readme, count=1)
+    r"\| Size \| [^|\n]*bytes \|",
+    f"| Size | {size} bytes |", readme, count=1)
 readme, b = re.subn(
     r"\| SHA-256 \| `[^`]+` \|",
     f"| SHA-256 | `{digest}` |", readme, count=1)
 readme, c = re.subn(
-    r"\| Code source de ce binaire \| `[^`]+` \|",
-    f"| Code source de ce binaire | `{sha}` |", readme, count=1)
+    r"\| Source commit \| `[^`]+` \|",
+    f"| Source commit | `{sha}` |", readme, count=1)
 signed = os.environ.get("INSTALLER_SIGNED") == "yes"
-signature = "Authenticode SHA-256, horodatée" if signed else "non signée"
+signature = "Authenticode SHA-256, timestamped" if signed else "unsigned"
 readme, d = re.subn(
     r"\| Signature \| [^|\n]* \|",
     f"| Signature | {signature} |", readme, count=1)
 if a != 1 or b != 1 or c != 1 or d != 1:
-    raise SystemExit("README : lignes de l'installateur introuvables")
+    raise SystemExit("README: installer rows not found")
 open("README.md", "w", encoding="utf-8").write(readme)
 PY
 git add README.md
