@@ -64,16 +64,33 @@ AP_Win32Toolbar_FontCombo::~AP_Win32Toolbar_FontCombo(void)
 
 /*****************************************************************/
 
-#include <set>
-static std::set<std::string> seenFonts;
+#include <unordered_set>
+
+namespace {
+struct Win32InstalledFontCache
+{
+	std::vector<std::string> names;
+	std::vector<BYTE> charsets;
+	std::unordered_set<std::string> seen;
+	bool populated = false;
+};
+
+Win32InstalledFontCache & installedFontCache()
+{
+	static Win32InstalledFontCache cache;
+	return cache;
+}
+} // namespace
 
 bool AP_Win32Toolbar_FontCombo::populate(void)
 {
 	m_usedCount = 0;
-	if (m_installed.empty())
+	Win32InstalledFontCache & cache = installedFontCache();
+	if (!cache.populated)
 	{
-		m_vecFontCharSet.clear();
-		seenFonts.clear();
+		cache.names.clear();
+		cache.charsets.clear();
+		cache.seen.clear();
 
 		// GetDC(NULL) is the screen DC. A failed call must not be released.
 		HDC hdc = GetDC(nullptr);
@@ -84,7 +101,18 @@ bool AP_Win32Toolbar_FontCombo::populate(void)
 		lf.lfCharSet = DEFAULT_CHARSET;
 		EnumFontFamiliesExW(hdc, &lf, (FONTENUMPROCW) AP_Win32Toolbar_FontCombo::_EnumFontsProc, (LONG_PTR) this, 0);
 		ReleaseDC(nullptr, hdc);
-		seenFonts.clear();
+		cache.seen.clear();
+		cache.populated = !cache.names.empty();
+	}
+
+	if (m_installed.empty() && !cache.names.empty())
+	{
+		m_installed = cache.names;
+		m_vecFontCharSet.clear();
+		for (BYTE cs : cache.charsets)
+		{
+			m_vecFontCharSet.addItem(reinterpret_cast<void *>(static_cast<UINT_PTR>(cs)));
+		}
 	}
 
 	EV_Win32Toolbar * toolbar = static_cast<EV_Win32Toolbar *>(m_pToolbar);
@@ -133,13 +161,12 @@ int CALLBACK AP_Win32Toolbar_FontCombo::_EnumFontsProc(LPLOGFONTW lplf,
 	UT_Win32LocaleString str;
 	str.fromLocale (lplf->lfFaceName);
 	const std::string face = str.utf8_str().utf8_str();
-	if (face.empty() || seenFonts.find(face) != seenFonts.end())
+	Win32InstalledFontCache & cache = installedFontCache();
+	if (face.empty() || !cache.seen.insert(face).second)
 		return 1;
 
-	ctl->m_installed.push_back(face);
-	ctl->m_vecFontCharSet.addItem(reinterpret_cast<void *>(static_cast<UINT_PTR>(lplf->lfCharSet)));
-
-	seenFonts.insert(face);
+	cache.names.push_back(face);
+	cache.charsets.push_back(lplf->lfCharSet);
 
 	return 1;
 }

@@ -42,6 +42,7 @@ class ABI_EXPORT GR_Win32USPFont : public GR_Win32Font
 	virtual ~GR_Win32USPFont();
 
 	SCRIPT_CACHE * getScriptCache() {return &m_sc;}
+	SCRIPT_CACHE * getScreenScriptCache(UT_uint32 zoom);
 	HDC            getPrintDC() const {return m_printHDC;}
 	void           setPrintDC(HDC dc) {m_printHDC = dc;}
 
@@ -56,6 +57,8 @@ class ABI_EXPORT GR_Win32USPFont : public GR_Win32Font
 
   private:
 	SCRIPT_CACHE m_sc;
+	SCRIPT_CACHE m_screenSc;
+	UT_uint32    m_screenScZoom;
 	HDC          m_printHDC;
 	UT_sint32    m_iScreenAscent;
 };

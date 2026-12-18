@@ -382,53 +382,6 @@ bool GR_Win32USPGraphics::_constructorCommonCode()
 			LOG_USP_EXCPT("could not load usp10.dll")
 			return false;
 		}
-		
-#if 1 //def DEBUG
-		wchar_t FileName[250];
-		const DWORD nameChars = GetModuleFileNameW(s_hUniscribe, FileName, 250);
-		if (nameChars > 0 && nameChars < 250)
-		{
-			DWORD dummy = 0;
-			DWORD iSize = GetFileVersionInfoSizeW(FileName,&dummy);
-
-			if(iSize)
-			{
-				char * pBuff = (char*)g_try_malloc(iSize);
-				if (pBuff && GetFileVersionInfoW(FileName, 0, iSize, pBuff))
-				{
-					LPVOID buff2 = nullptr;
-					UINT   buff2size = 0;
-					
-					if(VerQueryValueW(pBuff,L"\\",
-									 &buff2,
-									 &buff2size)
-					   && buff2
-					   && buff2size >= sizeof(VS_FIXEDFILEINFO))
-					{
-						VS_FIXEDFILEINFO * pFix = (VS_FIXEDFILEINFO *) buff2;
-						UT_uint32 iV1 = (pFix->dwFileVersionMS & 0xffff0000) >> 16;
-						UT_uint32 iV2 = pFix->dwFileVersionMS & 0x0000ffff;
-						UT_uint32 iV3 = (pFix->dwFileVersionLS & 0xffff0000) >> 16;
-						UT_uint32 iV4 = pFix->dwFileVersionLS & 0x0000ffff;
-							
-						UT_DEBUGMSG(("GR_Win32USPGraphics: Uniscribe version %d.%d.%d.%d\n",
-									 iV1, iV2, iV3, iV4));
-
-						UT_String s;
-						UT_String_sprintf(s, "usp10.dll: %d.%d.%d.%d", iV1, iV2, iV3, iV4);
-
-						if(XAP_App::getApp()->getPrefs())
-						{
-							XAP_App::getApp()->getPrefs()->log("gr_Win32USPGraphics", s.c_str()); 
-						}
-
-						s_sUSPVersion = s.c_str();
-					}
-				}
-				g_free(pBuff);
-			}
-		}
-#endif
 
 		// now we load the functions we need
 		loadUSPFunction(ScriptItemize);
@@ -501,6 +454,40 @@ const char *    GR_Win32USPGraphics::graphicsDescriptor()
 
 const char *    GR_Win32USPGraphics::getUSPVersion()
 {
+	if (s_sUSPVersion.empty() && s_hUniscribe)
+	{
+		wchar_t FileName[250];
+		const DWORD nameChars = GetModuleFileNameW(s_hUniscribe, FileName, 250);
+		if (nameChars > 0 && nameChars < 250)
+		{
+			DWORD dummy = 0;
+			DWORD iSize = GetFileVersionInfoSizeW(FileName, &dummy);
+			if (iSize)
+			{
+				char * pBuff = (char*)g_try_malloc(iSize);
+				if (pBuff && GetFileVersionInfoW(FileName, 0, iSize, pBuff))
+				{
+					LPVOID buff2 = nullptr;
+					UINT   buff2size = 0;
+					if (VerQueryValueW(pBuff, L"\\", &buff2, &buff2size)
+						&& buff2
+						&& buff2size >= sizeof(VS_FIXEDFILEINFO))
+					{
+						VS_FIXEDFILEINFO * pFix = (VS_FIXEDFILEINFO *)buff2;
+						UT_uint32 iV1 = (pFix->dwFileVersionMS & 0xffff0000) >> 16;
+						UT_uint32 iV2 = pFix->dwFileVersionMS & 0x0000ffff;
+						UT_uint32 iV3 = (pFix->dwFileVersionLS & 0xffff0000) >> 16;
+						UT_uint32 iV4 = pFix->dwFileVersionLS & 0x0000ffff;
+
+						UT_String s;
+						UT_String_sprintf(s, "usp10.dll: %d.%d.%d.%d", iV1, iV2, iV3, iV4);
+						s_sUSPVersion = s.c_str();
+					}
+				}
+				g_free(pBuff);
+			}
+		}
+	}
 	return s_sUSPVersion.utf8_str();
 }
 
@@ -628,6 +615,11 @@ void GR_Win32USPGraphics::_prepareFontYMetrics()
 		return;
 	}
 
+	const UT_uint32 expect = (UT_uint32)(m_pFont->getPointSize() * (double)getResolution() / 72.0 + 0.5);
+	const LONG height = m_pFont->getTextMetric().tmHeight;
+	if (m_pFont->getYHDC() == m_hdc && !(expect > 0 && height > static_cast<LONG>(expect) * 2))
+		return;
+
 	const UT_uint32 pixels = m_pFont->getUnscaledHeight();
 	HFONT hFont = m_pFont->getFontFromCache(pixels, false, 100);
 	if (!hFont)
@@ -648,8 +640,6 @@ void GR_Win32USPGraphics::_prepareFontYMetrics()
 			m_pFont->setYHDC(nullptr);
 	}
 
-	const UT_uint32 expect = (UT_uint32)(m_pFont->getPointSize() * (double)getResolution() / 72.0 + 0.5);
-	const LONG height = m_pFont->getTextMetric().tmHeight;
 	if (expect > 0 && m_pFont->getYHDC() && height > static_cast<LONG>(expect) * 2)
 		m_pFont->setYHDC(nullptr);
 }
@@ -1579,10 +1569,6 @@ void GR_Win32USPGraphics::renderChars(GR_RenderInfo & ri)
 		RI.m_bInvalidateFontCache = false;
 	}
 
-	// need to make sure that the HDC has the correct font set
-	// we scale this font
-	_setupFontOnDC(pFont, true);
-
 	// Now deal with y offset: RI.m_yoff is the top of the run, based on the ascent of the
 	// font; if we are drawing on screen and using printer metrics to do the layout, the
 	// ascent of the screen font can be smaller/greater and so we need to adjust the yoff
@@ -1591,15 +1577,21 @@ void GR_Win32USPGraphics::renderChars(GR_RenderInfo & ri)
 
 	if(m_bPrint)
 	{
+		_setupFontOnDC(pFont, true);
 		yoff = _tduY(RI.m_yoff);
 	}
 	else
 	{
-		// Layout ascent must not come from the GR_WIN32_USP_FONT_SCALING
-		// face that width measurement may have left selected.
-		_prepareFontYMetrics();
+		// Only refresh layout Y-metrics if the font's cached Y-metrics DC does not match,
+		// avoiding redundant GDI SelectObject thrashing on every drawn run.
+		HDC expectedYDC = getPrintDC() ? getPrintDC() : m_hdc;
+		if (pFont->getYHDC() != expectedYDC)
+		{
+			_prepareFontYMetrics();
+		}
 		UT_sint32 iAscentPrint = (UT_sint32)pFont->getAscent(m_hdc, getPrintDC());
-		// Drawing and screen-ascent sampling use the zoomed face.
+
+		// Select the zoomed display font once for screen-ascent sampling (if needed) and ScriptTextOut.
 		_setupFontOnDC(pFont, true);
 
 		UT_sint32 iAscentScreen = pFont->getScreenAscent();
@@ -1853,11 +1845,7 @@ void GR_Win32USPGraphics::measureRenderedCharWidths(GR_RenderInfo & ri)
 		// This is a trick to avoid unseemly gaps between letters on screen due to
 		// discrepancies between font metrics of screen and printer. We measure the font
 		// also on screen and distribute the difference to the left and right of each
-		// character by adjusting each character's m_pGoffsets.du. This improves things,
-		// but does not completely remove the problem; whether it is worth the extra
-		// is to be seen. Tomas, Apr 9, 2005
-		_setupFontOnDC(pFont, true);
-		
+		// character by adjusting each character's m_pGoffsets.du.
 		if(iCount <= RI.m_iIndicesCount)
 		{
 			iCount = RI.m_iIndicesCount + 1;
@@ -1866,11 +1854,25 @@ void GR_Win32USPGraphics::measureRenderedCharWidths(GR_RenderInfo & ri)
 			pAdvances = pHeapAdvances;
 			pGoffsets = pHeapGoffsets;
 		}
-		
-		
-		SCRIPT_CACHE sc = nullptr;
-		HRESULT hResFSP = fScriptPlace(m_hdc, &sc, RI.m_pIndices, RI.m_iIndicesCount, RI.m_pVisAttr,
-									& pItem->m_si.a, pAdvances, pGoffsets, & stABC);
+
+		// Reuse a persistent per-font screen SCRIPT_CACHE instead of creating and
+		// freeing one on every single text run (which forced Uniscribe to re-parse
+		// OpenType font tables from GDI on every run).
+		SCRIPT_CACHE * pScreenSc = pFont->getScreenScriptCache(iZoom);
+		HDC screenHdc = nullptr;
+		if (*pScreenSc == nullptr)
+		{
+			_setupFontOnDC(pFont, true);
+			screenHdc = m_hdc;
+		}
+		HRESULT hResFSP = fScriptPlace(screenHdc, pScreenSc, RI.m_pIndices, RI.m_iIndicesCount, RI.m_pVisAttr,
+									   & pItem->m_si.a, pAdvances, pGoffsets, & stABC);
+		if (hResFSP == E_PENDING)
+		{
+			_setupFontOnDC(pFont, true);
+			hResFSP = fScriptPlace(m_hdc, pScreenSc, RI.m_pIndices, RI.m_iIndicesCount, RI.m_pVisAttr,
+								   & pItem->m_si.a, pAdvances, pGoffsets, & stABC);
+		}
 
 		UT_ASSERT_HARMLESS( !hResFSP );
 		if(!hResFSP)
@@ -1882,9 +1884,6 @@ void GR_Win32USPGraphics::measureRenderedCharWidths(GR_RenderInfo & ri)
 			UT_ASSERT_HARMLESS( UT_SHOULD_NOT_HAPPEN );
 			LOG_USP_EXCPT_X("fScriptPlace failed", hResFSP)
 		}
-
-		if(sc)
-			fScriptFreeCache(&sc);			
 	}
 #endif
 	
@@ -2955,9 +2954,22 @@ GR_Win32USPFont *  GR_Win32USPFont::newFont(LOGFONTW &lf, double fPoints, HDC hd
 GR_Win32USPFont::GR_Win32USPFont(LOGFONTW & lf, double fPoints, HDC hdc, HDC printHDC)
 	: GR_Win32Font(lf, fPoints, hdc, printHDC),
 	  m_sc(nullptr),
+	  m_screenSc(nullptr),
+	  m_screenScZoom(0),
 	  m_printHDC(nullptr),
 	  m_iScreenAscent(0)
 {
+}
+
+SCRIPT_CACHE * GR_Win32USPFont::getScreenScriptCache(UT_uint32 zoom)
+{
+	if (m_screenSc && m_screenScZoom != zoom)
+	{
+		GR_Win32USPGraphics::fScriptFreeCache(&m_screenSc);
+		m_screenSc = nullptr;
+	}
+	m_screenScZoom = zoom;
+	return &m_screenSc;
 }
 
 void GR_Win32USPFont::_clearAnyCachedInfo()
@@ -2967,11 +2979,19 @@ void GR_Win32USPFont::_clearAnyCachedInfo()
 		GR_Win32USPGraphics::fScriptFreeCache(&m_sc);
 		m_sc = nullptr;
 	}
+	if(m_screenSc != nullptr)
+	{
+		GR_Win32USPGraphics::fScriptFreeCache(&m_screenSc);
+		m_screenSc = nullptr;
+		m_screenScZoom = 0;
+	}
 }
 
 GR_Win32USPFont::~GR_Win32USPFont()
 {
 	GR_Win32USPGraphics::fScriptFreeCache(&m_sc);
+	if (m_screenSc)
+		GR_Win32USPGraphics::fScriptFreeCache(&m_screenSc);
 }
 
 

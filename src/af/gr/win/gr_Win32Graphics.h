@@ -140,7 +140,6 @@ private:
 	HDC				m_xhdc;
 	HDC				m_yhdc;
 
-	UT_uint32				m_defaultCharWidth;
 	HFONT                   m_layoutFont;
 	TEXTMETRICW				m_tm;
 	UT_uint32		        m_iHeight; // unscaled height
@@ -412,9 +411,12 @@ protected:
 private:
 	void 					_constructorCommonCode(HDC);
 	void					_showPrintAbort(void);
+	HPEN					_getOrCreatePen(int penStyle, int iLineWidth, DWORD dwColour, bool & bCached);
 	UT_uint16*				_remapGlyphs(const UT_UCS4Char* pChars, int iCharOffset, int &iLength);
 	virtual bool            _setTransform(const GR_Transform & tr) override;
 
+	HDC						m_hdcTextColor;
+	DWORD					m_clrTextColorSet;
 	DWORD					m_clrXorPen;
 	HPEN					m_hXorPen;
 

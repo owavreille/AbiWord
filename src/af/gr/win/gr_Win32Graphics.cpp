@@ -33,6 +33,7 @@
 #include <cwchar>
 #include <map>
 #include <string>
+#include <unordered_map>
 
 #include "gr_Win32Graphics.h"
 #include "gr_Win32Image.h"
@@ -152,6 +153,8 @@ void GR_Win32Graphics::_constructorCommonCode(HDC hdc)
 
 	m_clrXorPen = 0;
 	m_hXorPen = nullptr;
+	m_hdcTextColor = nullptr;
+	m_clrTextColorSet = CLR_INVALID;
 
 	setCursor(GR_CURSOR_DEFAULT);
 
@@ -264,7 +267,10 @@ HDC GR_Win32Graphics::swapDC(HDC hdc)
 {
 	HDC previous = m_hdc;
 	if (hdc)
+	{
 		m_hdc = hdc;
+		m_hdcTextColor = nullptr;
+	}
 	return previous;
 }
 
@@ -315,6 +321,7 @@ void GR_Win32Graphics::setWindow(HWND hwnd)
 		ReleaseDC(m_hwnd, m_hdc);
 	m_hwnd = hwnd;
 	m_hdc = hdc;
+	m_hdcTextColor = nullptr;
 	int logY = GetDeviceCaps(m_hdc, LOGPIXELSY);
 	int logX = GetDeviceCaps(m_hdc, LOGPIXELSX);
 	if (logY)
@@ -570,16 +577,35 @@ GR_Font* GR_Win32Graphics::_findFont(const char* pszFontFamily,
 		        LF_FACESIZE);
 	}
 
-	// Get character set value from the font itself
-	LOGFONTW enumlf;
-	memset(&enumlf, 0, sizeof(enumlf));
-
-	enumlf.lfCharSet = DEFAULT_CHARSET;
-	wcsncpy(enumlf.lfFaceName, lf.lfFaceName, LF_FACESIZE - 1); enumlf.lfFaceName[LF_FACESIZE - 1] = L'\0';
-	win32FontCharset charset = { DEFAULT_CHARSET, 0 };
-	EnumFontFamiliesExW(m_hdc, &enumlf,
-		(FONTENUMPROCW)win32Internal_fontEnumProcedure, (LPARAM)&charset, 0);
-	lf.lfCharSet = charset.rank ? charset.value : DEFAULT_CHARSET;
+	// Get character set value from the font itself (cached per face name to avoid
+	// repeating EnumFontFamiliesExW for every size/weight/italic variant).
+	if (lf.lfFaceName[0] != L'\0')
+	{
+		static std::unordered_map<std::wstring, BYTE> s_charsetCache;
+		const std::wstring faceKey(lf.lfFaceName);
+		auto it = s_charsetCache.find(faceKey);
+		if (it != s_charsetCache.end())
+		{
+			lf.lfCharSet = it->second;
+		}
+		else
+		{
+			LOGFONTW enumlf;
+			memset(&enumlf, 0, sizeof(enumlf));
+			enumlf.lfCharSet = DEFAULT_CHARSET;
+			wcsncpy(enumlf.lfFaceName, lf.lfFaceName, LF_FACESIZE - 1);
+			enumlf.lfFaceName[LF_FACESIZE - 1] = L'\0';
+			win32FontCharset charset = { DEFAULT_CHARSET, 0 };
+			EnumFontFamiliesExW(m_hdc, &enumlf,
+				(FONTENUMPROCW)win32Internal_fontEnumProcedure, (LPARAM)&charset, 0);
+			lf.lfCharSet = charset.rank ? charset.value : DEFAULT_CHARSET;
+			s_charsetCache.emplace(faceKey, lf.lfCharSet);
+		}
+	}
+	else
+	{
+		lf.lfCharSet = DEFAULT_CHARSET;
+	}
 
 	lf.lfOutPrecision = OUT_TT_ONLY_PRECIS;		// Choose only True Type fonts.
 	lf.lfQuality = PROOF_QUALITY;
@@ -825,6 +851,8 @@ void GR_Win32Graphics::setFont(const GR_Font* pFont)
 
 UT_uint32 GR_Win32Graphics::getFontHeight(const GR_Font * fnt)
 {
+	if (fnt == m_pFont)
+		return getFontHeight();
 	private_FontReverter janitor_(*this, m_pFont);
 
 	setFont(fnt);
@@ -841,6 +869,8 @@ UT_uint32 GR_Win32Graphics::getFontHeight()
 
 UT_uint32 GR_Win32Graphics::getFontAscent(const GR_Font* fnt)
 {
+	if (fnt == m_pFont)
+		return getFontAscent();
 	private_FontReverter janitor_(*this, m_pFont);
 
 	setFont(fnt);
@@ -856,6 +886,8 @@ UT_uint32 GR_Win32Graphics::getFontAscent()
 
 UT_uint32 GR_Win32Graphics::getFontDescent(const GR_Font* fnt)
 {
+	if (fnt == m_pFont)
+		return getFontDescent();
 	private_FontReverter janitor_(*this, m_pFont);
 
 	setFont(fnt);
@@ -915,13 +947,57 @@ void GR_Win32Graphics::getColor(UT_RGBColor& clr)
 void GR_Win32Graphics::_setColor(DWORD dwColor)
 {
 	m_clrCurrent = dwColor;
+	if (m_hdc == m_hdcTextColor && m_clrTextColorSet == dwColor)
+		return;
 	SetTextColor(m_hdc, m_clrCurrent);
+	m_hdcTextColor = m_hdc;
+	m_clrTextColorSet = dwColor;
 }
 
 #ifdef GR_GRAPHICS_DEBUG
-static nCacheHit = 0;
-static nCacheFailed = 0;
+static int nCacheHit = 0;
+static int nCacheFailed = 0;
 #endif
+
+HPEN GR_Win32Graphics::_getOrCreatePen(int penStyle, int iLineWidth, DWORD dwColour, bool & bCached)
+{
+	bCached = false;
+	CACHE_PEN * pArPens = m_pArPens;
+	for (int n = 0; n < m_nArPenPos; n++, pArPens++)
+	{
+		if (pArPens->nStyle == penStyle &&
+			pArPens->nWidth == iLineWidth &&
+			pArPens->dwColour == dwColour)
+		{
+			bCached = true;
+#ifdef GR_GRAPHICS_DEBUG
+			nCacheHit++;
+#endif
+			return pArPens->hPen;
+		}
+	}
+
+	// CreatePen returns NULL when GDI has no pen. Selecting that
+	// leaves the previous pen in the DC and still draws.
+	HPEN hPen = CreatePen(penStyle, iLineWidth, dwColour);
+	if (!hPen)
+		return nullptr;
+
+	if (m_nArPenPos < _MAX_CACHE_PENS)
+	{
+		pArPens = m_pArPens + m_nArPenPos;
+		pArPens->nStyle = penStyle;
+		pArPens->nWidth = iLineWidth;
+		pArPens->dwColour = dwColour;
+		pArPens->hPen = hPen;
+		bCached = true;
+		m_nArPenPos++;
+#ifdef GR_GRAPHICS_DEBUG
+		nCacheFailed++;
+#endif
+	}
+	return hPen;
+}
 
 void GR_Win32Graphics::drawLine(UT_sint32 x1, UT_sint32 y1, UT_sint32 x2, UT_sint32 y2)
 {	
@@ -935,7 +1011,6 @@ void GR_Win32Graphics::drawLine(UT_sint32 x1, UT_sint32 y1, UT_sint32 x2, UT_sin
 	y2 = _tduY(y2);	
 
 	int penStyle;
-	HPEN hPen = nullptr;
 	bool bCached = false;
 	UT_sint32 iLineWidth = (UT_sint32)((double)_tduR(m_iLineWidth) * m_fXYRatio);
 	
@@ -951,46 +1026,9 @@ void GR_Win32Graphics::drawLine(UT_sint32 x1, UT_sint32 y1, UT_sint32 x2, UT_sin
 			penStyle = PS_SOLID;
 	}
 	
-	/*Look for a cached pen*/
-	CACHE_PEN * pArPens =  m_pArPens;
-	for (int n = 0; n<m_nArPenPos; n++, pArPens++)
-	{
-		if (pArPens->nStyle==penStyle &&
-			pArPens->nWidth==iLineWidth &&
-			pArPens->dwColour==m_clrCurrent)
-			{
-				hPen = pArPens->hPen;
-				bCached = true;
-#ifdef GR_GRAPHICS_DEBUG
-				nCacheHit++;
-#endif
-				break;
-			}		
-	}
-	
-	/*If not cached, let's create it*/
+	HPEN hPen = _getOrCreatePen(penStyle, iLineWidth, m_clrCurrent, bCached);
 	if (!hPen)
-	{
-		// CreatePen returns NULL when GDI has no pen. Selecting that
-		// leaves the previous pen in the DC and still draws.
-		hPen = CreatePen(penStyle, iLineWidth, m_clrCurrent);
-		if (!hPen)
-			return;
-
-		if (m_nArPenPos<_MAX_CACHE_PENS)
-		{			
-			pArPens =  m_pArPens + m_nArPenPos;
-			pArPens->nStyle=penStyle;
-			pArPens->nWidth=iLineWidth;
-			pArPens->dwColour=m_clrCurrent;
-			pArPens->hPen = hPen;
-			bCached = true;
-			m_nArPenPos++;
-#ifdef GR_GRAPHICS_DEBUG
-			nCacheFailed++;
-#endif
-		}
-	}	
+		return;
 
 	#ifdef GR_GRAPHICS_DEBUG
 	UT_DEBUGMSG(("GR_Win32Graphics::drawline: cached elements %u cached hits %u  failed %u\n", m_nArPenPos, 
@@ -1086,21 +1124,31 @@ void GR_Win32Graphics::polyLine(const UT_Point * pts, UT_uint32 nPoints)
 	if (!pts || nPoints == 0 || !m_hdc)
 		return;
 
-	HPEN hPen = CreatePen(PS_SOLID, (UT_sint32)((double)_tduR(m_iLineWidth) * m_fXYRatio), m_clrCurrent);
+	bool bCached = false;
+	const int iLineWidth = (UT_sint32)((double)_tduR(m_iLineWidth) * m_fXYRatio);
+	HPEN hPen = _getOrCreatePen(PS_SOLID, iLineWidth, m_clrCurrent, bCached);
 	if (!hPen)
 		return;
 
-	POINT * points = (POINT *)UT_calloc(nPoints, sizeof(POINT));
-	if (!points)
+	POINT stackPoints[64];
+	POINT * points = stackPoints;
+	if (nPoints > 64)
 	{
-		DeleteObject(hPen);
-		return;
+		points = (POINT *)UT_calloc(nPoints, sizeof(POINT));
+		if (!points)
+		{
+			if (!bCached)
+				DeleteObject(hPen);
+			return;
+		}
 	}
 	HPEN hOldPen = (HPEN) SelectObject(m_hdc, hPen);
 	if (!hOldPen)
 	{
-		DeleteObject(hPen);
-		FREEP(points);
+		if (!bCached)
+			DeleteObject(hPen);
+		if (points != stackPoints)
+			FREEP(points);
 		return;
 	}
 
@@ -1113,8 +1161,10 @@ void GR_Win32Graphics::polyLine(const UT_Point * pts, UT_uint32 nPoints)
 	Polyline(m_hdc, points, nPoints);
 
 	(void) SelectObject(m_hdc, hOldPen);
-	DeleteObject(hPen);
-	FREEP(points);
+	if (!bCached)
+		DeleteObject(hPen);
+	if (points != stackPoints)
+		FREEP(points);
 }
 
 void GR_Win32Graphics::fillRect(const UT_RGBColor& c, UT_sint32 x, UT_sint32 y, UT_sint32 w, UT_sint32 h)
@@ -1550,6 +1600,7 @@ bool GR_Win32Graphics::startPage(const char * /*szPageLabel*/, UT_uint32 /*pageN
 	}
 
 	const int iRet = StartPage(m_hdc);
+	m_hdcTextColor = nullptr;
 	if (s_printAbort)
 		m_bPrintCancelled = true;
 
@@ -2451,20 +2502,20 @@ void GR_Font::s_getGenericFontProperties(const char * szFontName,
 	// CreateFontIndirect and CreateDC return NULL on failure. GetTextMetrics
 	// leaves TEXTMETRIC untouched, so a failed call must not be read.
 	HFONT hFont = CreateFontIndirectW(&lf);
-	HDC hdc = CreateDCW(L"DISPLAY",nullptr,nullptr,nullptr);
+	static HDC s_metricsDC = nullptr;
+	if (!s_metricsDC)
+		s_metricsDC = CreateDCW(L"DISPLAY", nullptr, nullptr, nullptr);
 	bool measured = false;
-	if (hFont && hdc)
+	if (hFont && s_metricsDC)
 	{
-		HFONT hFontOld = (HFONT) SelectObject(hdc,hFont);
-		if (hFontOld && GetTextMetricsW(hdc,&tm))
+		HFONT hFontOld = (HFONT) SelectObject(s_metricsDC,hFont);
+		if (hFontOld && GetTextMetricsW(s_metricsDC,&tm))
 			measured = true;
 		if (hFontOld)
-			SelectObject(hdc,hFontOld);
+			SelectObject(s_metricsDC,hFontOld);
 	}
 	if (hFont)
 		DeleteObject(hFont);
-	if (hdc)
-		DeleteDC(hdc);
 	if (!measured)
 	{
 		if (pff) *pff = FF_Unknown;
@@ -2504,7 +2555,6 @@ GR_Win32Font::GR_Win32Font(LOGFONTW & lf, double fPoints, HDC hdc, HDC printHDC)
 :	m_hdc(hdc),
 	m_xhdc(nullptr), // once all the processing is done, this is changed to printHDC
 	m_yhdc(nullptr), // once all the processing is done, this is changed to printHDC
-	m_defaultCharWidth(0),
 	m_layoutFont(nullptr),
 	m_tm(TEXTMETRICW()),
 	m_bGUIFont(false),
@@ -2585,23 +2635,9 @@ GR_Win32Font::GR_Win32Font(LOGFONTW & lf, double fPoints, HDC hdc, HDC printHDC)
 							  GetDeviceCaps(hdc, LOGPIXELSX),
 							  GetDeviceCaps(hdc, LOGPIXELSY));
 
-			// now we measure the default character
-			// 
-			// when we are called, the char widths might not exist yet; we
-			// will force initialisation by a bogus call to
-			// getCharWidthFromCache(); by measuring the space, we will
-			// preload the entire Latin1 page
-			getCharWidthFromCache(' ');
-			
-			UINT d = m_tm.tmDefaultChar;
-
-			if (!_getCharWidths())
-			{
-				SelectObject(printHDC, hOldFont);
-				return;
-			}
-			_getCharWidths()->setCharWidthsOfRange(printHDC, d, d);
-			m_defaultCharWidth = getCharWidthFromCache(d);
+			// Character widths are loaded lazily on first getCharWidthFromCache()
+			// call so Uniscribe fonts (which measure via ScriptPlace) skip eager
+			// 256-glyph GDI GetCharWidth32W pages at font creation time.
 
 			// this is not good SelectObject() is very expensive, and chances are this
 			// call is unnecessary, but because of the design of the graphics class we
@@ -3156,11 +3192,14 @@ void GR_Win32Graphics::polygon(const UT_RGBColor& c, const UT_Point *pts,UT_uint
 	if (!pts || nPoints == 0 || !m_hdc)
 		return;
 
-	HPEN hPen = CreatePen(PS_SOLID, (UT_sint32)((double)_tduR(m_iLineWidth) * m_fXYRatio), RGB(c.m_red, c.m_grn, c.m_blu));
-	HBRUSH hBrush = CreateSolidBrush(RGB(c.m_red, c.m_grn, c.m_blu));
+	bool bCachedPen = false;
+	const DWORD clr = RGB(c.m_red, c.m_grn, c.m_blu);
+	const int iLineWidth = (UT_sint32)((double)_tduR(m_iLineWidth) * m_fXYRatio);
+	HPEN hPen = _getOrCreatePen(PS_SOLID, iLineWidth, clr, bCachedPen);
+	HBRUSH hBrush = CreateSolidBrush(clr);
 	if (!hPen || !hBrush)
 	{
-		if (hPen)
+		if (hPen && !bCachedPen)
 			DeleteObject(hPen);
 		if (hBrush)
 			DeleteObject(hBrush);
@@ -3169,7 +3208,8 @@ void GR_Win32Graphics::polygon(const UT_RGBColor& c, const UT_Point *pts,UT_uint
 	HPEN hOldPen = (HPEN)SelectObject(m_hdc,hPen);
 	HBRUSH hOldBrush = (HBRUSH)SelectObject(m_hdc, hBrush);
 
-	POINT * points = new POINT[nPoints];
+	POINT stackPoints[64];
+	POINT * points = (nPoints <= 64) ? stackPoints : new POINT[nPoints];
 	UT_ASSERT(points);
 
 	for (UT_uint32 i = 0; i < nPoints; ++i)
@@ -3186,9 +3226,11 @@ void GR_Win32Graphics::polygon(const UT_RGBColor& c, const UT_Point *pts,UT_uint
 
 	if (hOldPen)
 		SelectObject(m_hdc, hOldPen);
-	DeleteObject(hPen);
+	if (!bCachedPen)
+		DeleteObject(hPen);
 
-	delete[] points;
+	if (points != stackPoints)
+		delete[] points;
 }
 
 bool GR_Win32Graphics::_setTransform(const GR_Transform & /*tr*/)
@@ -4068,6 +4110,7 @@ void GR_Win32Graphics::_DeviceContext_SwitchToBuffer()
 	// save the current hdc & switch
 	_HDCSwitchStack.push_back(new _HDCSwitchRecord(m_hdc));
 	m_hdc = m_bufferHdc;
+	m_hdcTextColor = nullptr;
 	m_omitPresent = false;
 	m_presentFull = false;
 	m_presentAny = false;
@@ -4171,6 +4214,7 @@ void GR_Win32Graphics::_DeviceContext_RestorePrevHDCFromStack()
 	}
 	UT_Win32TraceF("hdc-pop-old %p", (void*)switchRecord->oldHdc);
 	m_hdc = switchRecord->oldHdc;
+	m_hdcTextColor = nullptr;
 	delete switchRecord;
 	UT_Win32TraceHeap("hdc-pop");
 }
@@ -4184,6 +4228,7 @@ void GR_Win32Graphics::_DeviceContext_SuspendDrawing()
 	// save the current hdc & switch them!
 	_HDCSwitchStack.push_back(new _HDCSwitchRecord(m_hdc));
 	m_hdc = m_dummyHdc;
+	m_hdcTextColor = nullptr;
 }
 
 void GR_Win32Graphics::_DeviceContext_ResumeDrawing()
