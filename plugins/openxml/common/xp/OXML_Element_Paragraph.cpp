@@ -22,11 +22,17 @@
 
 // Class definition include
 #include "OXML_Element_Paragraph.h"
+#include "OXML_Element_Image.h"
+#include "OXML_Document.h"
 
 // AbiWord includes
 #include "ut_types.h"
 #include "ut_string.h"
+#include "ut_units.h"
 #include "pd_Document.h"
+
+#include <algorithm>
+#include <vector>
 
 OXML_Element_Paragraph::OXML_Element_Paragraph(const std::string & id) : 
 	OXML_Element(id, P_TAG, BLOCK), pageBreak(false), m_section(nullptr)
@@ -298,6 +304,135 @@ UT_Error OXML_Element_Paragraph::addToPT(PD_Document * pDocument)
 
 	}
 
+	// Partition children so positioned frames (PTX_SectionFrame) are emitted
+	// AFTER this PTX_Block instead of splitting the block with a spurious empty <p/>.
+	// Also handle forced-inline header/footer images that carried wp:align="right" or "center".
+	OXML_ElementVector inlineChildren;
+	OXML_ElementVector deferredFrames;
+	OXML_ElementVector rightAlignedHdrImages;
+	bool hasNonImageInline = false;
+	std::string soleImageHAlign;
+	size_t forcedInlineAlignedCount = 0;
+
+	const OXML_ElementVector& allChildren = getChildren();
+	for (const OXML_SharedElement& child : allChildren)
+	{
+		if (!child)
+			continue;
+		if (child->getTag() == IMG_TAG)
+		{
+			OXML_Element_Image* img = dynamic_cast<OXML_Element_Image*>(child.get());
+			if (img && img->isAnchoredFrame())
+			{
+				deferredFrames.push_back(child);
+				continue;
+			}
+			if (img && img->isForceInline() && !img->getHAlign().empty())
+			{
+				++forcedInlineAlignedCount;
+				soleImageHAlign = img->getHAlign();
+				if (img->getHAlign() == "right")
+				{
+					rightAlignedHdrImages.push_back(child);
+					continue;
+				}
+			}
+			inlineChildren.push_back(child);
+			continue;
+		}
+		if (child->getTag() == R_TAG)
+		{
+			const OXML_ElementVector& runChildren = child->getChildren();
+			bool hasAnchored = false;
+			bool hasRightHdrImg = false;
+			bool hasOther = false;
+			for (const OXML_SharedElement& rc : runChildren)
+			{
+				if (!rc) continue;
+				if (rc->getTag() == IMG_TAG)
+				{
+					OXML_Element_Image* img = dynamic_cast<OXML_Element_Image*>(rc.get());
+					if (img && img->isAnchoredFrame())
+					{
+						hasAnchored = true;
+					}
+					else if (img && img->isForceInline() && !img->getHAlign().empty())
+					{
+						++forcedInlineAlignedCount;
+						soleImageHAlign = img->getHAlign();
+						if (img->getHAlign() == "right")
+							hasRightHdrImg = true;
+						else
+							hasOther = true;
+					}
+					else
+					{
+						hasOther = true;
+					}
+				}
+				else
+				{
+					hasOther = true;
+					hasNonImageInline = true;
+				}
+			}
+			if (hasAnchored || hasRightHdrImg)
+			{
+				if (!hasOther)
+				{
+					for (const OXML_SharedElement& rc : runChildren)
+					{
+						if (!rc) continue;
+						OXML_Element_Image* img = dynamic_cast<OXML_Element_Image*>(rc.get());
+						if (img && img->isAnchoredFrame())
+							deferredFrames.push_back(rc);
+						else if (img && img->isForceInline() && img->getHAlign() == "right")
+							rightAlignedHdrImages.push_back(rc);
+					}
+					continue;
+				}
+			}
+			inlineChildren.push_back(child);
+			continue;
+		}
+		hasNonImageInline = true;
+		inlineChildren.push_back(child);
+	}
+
+	const bool useRightTabForHdrImg = !rightAlignedHdrImages.empty() && hasNonImageInline;
+	if (useRightTabForHdrImg)
+	{
+		const gchar* existingTabs = nullptr;
+		if (getProperty("tabstops", existingTabs) != UT_OK || !existingTabs || !*existingTabs)
+		{
+			OXML_Document* doc = OXML_Document::getInstance();
+			double pageW = 8.5, marginL = 1.0, marginR = 1.0;
+			if (doc)
+			{
+				if (!doc->getPageWidth().empty())
+					pageW = UT_hasDimensionComponent(doc->getPageWidth().c_str())
+						? UT_convertToInches(doc->getPageWidth().c_str())
+						: UT_convertDimensionless(doc->getPageWidth().c_str());
+				if (!doc->getPageMarginLeft().empty())
+					marginL = UT_convertToInches(doc->getPageMarginLeft().c_str());
+				if (!doc->getPageMarginRight().empty())
+					marginR = UT_convertToInches(doc->getPageMarginRight().c_str());
+			}
+			double colW = std::max(0.5, pageW - marginL - marginR);
+			char buf[G_ASCII_DTOSTR_BUF_SIZE];
+			g_ascii_formatd(buf, sizeof(buf), "%.4f", colW);
+			std::string tabstop(buf);
+			tabstop += "in/R0";
+			setProperty("tabstops", tabstop);
+		}
+	}
+	else if (!hasNonImageInline && forcedInlineAlignedCount > 0 && (soleImageHAlign == "right" || soleImageHAlign == "center"))
+	{
+		const gchar* existingAlign = nullptr;
+		if (getProperty("text-align", existingAlign) != UT_OK || !existingAlign || !*existingAlign)
+			setProperty("text-align", soleImageHAlign);
+	}
+
 	const PP_PropertyVector atts = getAttributesWithProps();
 
 	if (!atts.empty()) {
@@ -328,7 +463,36 @@ UT_Error OXML_Element_Paragraph::addToPT(PD_Document * pDocument)
 		pDocument->appendSpan(string.ucs4_str(), string.size());
 	}
 
-	return addChildrenToPT(pDocument);
+	for (const OXML_SharedElement& child : inlineChildren)
+	{
+		UT_Error temp = child->addToPT(pDocument);
+		if (temp != UT_OK)
+			ret = temp;
+	}
+
+	if (!rightAlignedHdrImages.empty())
+	{
+		if (useRightTabForHdrImg)
+		{
+			UT_UCS4Char tab = UCS_TAB;
+			pDocument->appendSpan(&tab, 1);
+		}
+		for (const OXML_SharedElement& img : rightAlignedHdrImages)
+		{
+			UT_Error temp = img->addToPT(pDocument);
+			if (temp != UT_OK)
+				ret = temp;
+		}
+	}
+
+	for (const OXML_SharedElement& frame : deferredFrames)
+	{
+		UT_Error temp = frame->addToPT(pDocument);
+		if (temp != UT_OK)
+			ret = temp;
+	}
+
+	return ret;
 }
 
 const gchar* OXML_Element_Paragraph::getListLevel()

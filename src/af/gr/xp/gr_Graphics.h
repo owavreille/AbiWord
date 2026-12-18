@@ -77,6 +77,7 @@ class GR_Caret;
 
 /* Opacity is 0..100 (100 is solid). Brightness is -100..100.
  * Each crop is a percentage of the source picture, taken from that edge.
+ * Rotate is clockwise degrees (0..359); flipH/flipV mirror horizontally/vertically.
  */
 struct ABI_EXPORT GR_ImageTune
 {
@@ -86,16 +87,21 @@ struct ABI_EXPORT GR_ImageTune
 	int cropRight;
 	int cropTop;
 	int cropBottom;
+	int rotate;
+	bool flipH;
+	bool flipV;
 
 	GR_ImageTune()
-		: opacity(100), brightness(0), cropLeft(0), cropRight(0), cropTop(0), cropBottom(0)
+		: opacity(100), brightness(0), cropLeft(0), cropRight(0), cropTop(0), cropBottom(0),
+		  rotate(0), flipH(false), flipV(false)
 	{
 	}
 
 	bool isAdjusted() const
 	{
 		return opacity != 100 || brightness != 0
-			|| cropLeft != 0 || cropRight != 0 || cropTop != 0 || cropBottom != 0;
+			|| cropLeft != 0 || cropRight != 0 || cropTop != 0 || cropBottom != 0
+			|| rotate != 0 || flipH || flipV;
 	}
 };
 

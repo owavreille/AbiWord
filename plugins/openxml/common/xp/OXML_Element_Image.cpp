@@ -27,19 +27,196 @@
 #include "ut_std_string.h"
 #include "ut_types.h"
 #include "ut_string.h"
+#include "ut_units.h"
 #include "pd_Document.h"
 
+#include <algorithm>
 #include <cstring>
+
+static double abi_dim_to_inches(const std::string& dim, double fallback)
+{
+	if (dim.empty())
+		return fallback;
+	if (UT_hasDimensionComponent(dim.c_str()))
+		return UT_convertToInches(dim.c_str());
+	double v = UT_convertDimensionless(dim.c_str());
+	return v > 0.0 ? v : fallback;
+}
+
+static std::string abi_format_inches(double inches)
+{
+	char buf[G_ASCII_DTOSTR_BUF_SIZE];
+	g_ascii_formatd(buf, sizeof(buf), "%.6f", inches);
+	std::string s(buf);
+	s += "in";
+	return s;
+}
 
 OXML_Element_Image::OXML_Element_Image(const std::string & id) : 
 	OXML_Element(id, IMG_TAG, IMAGE),
-	m_forceInline(false)
+	m_forceInline(false),
+	m_hasAnchorLayout(false),
+	m_hasHOffset(false),
+	m_hOffsetIn(0.0),
+	m_hasVOffset(false),
+	m_vOffsetIn(0.0)
 {
+}
+
+void OXML_Element_Image::setAnchorLayout(const std::string& hFrom, const std::string& vFrom,
+										 const std::string& hAlign, const std::string& vAlign,
+										 bool hasHOffset, double hOffsetIn,
+										 bool hasVOffset, double vOffsetIn)
+{
+	m_hasAnchorLayout = true;
+	m_hFrom = hFrom;
+	m_vFrom = vFrom;
+	m_hAlign = hAlign;
+	m_vAlign = vAlign;
+	m_hasHOffset = hasHOffset;
+	m_hOffsetIn = hOffsetIn;
+	m_hasVOffset = hasVOffset;
+	m_vOffsetIn = vOffsetIn;
+}
+
+void OXML_Element_Image::_resolveAnchorGeometry(OXML_Document* doc)
+{
+	if (!m_hasAnchorLayout)
+		return;
+
+	const double pageW = doc ? abi_dim_to_inches(doc->getPageWidth(), 8.5) : 8.5;
+	const double pageH = doc ? abi_dim_to_inches(doc->getPageHeight(), 11.0) : 11.0;
+	const double marginL = doc ? abi_dim_to_inches(doc->getPageMarginLeft(), 1.0) : 1.0;
+	const double marginR = doc ? abi_dim_to_inches(doc->getPageMarginRight(), 1.0) : 1.0;
+	const double marginT = doc ? abi_dim_to_inches(doc->getPageMarginTop(), 1.0) : 1.0;
+	const double marginB = doc ? abi_dim_to_inches(doc->getPageMarginBottom(), 1.0) : 1.0;
+	const double colW = std::max(0.5, pageW - marginL - marginR);
+	const double colH = std::max(0.5, pageH - marginT - marginB);
+
+	const gchar* szW = nullptr;
+	const gchar* szH = nullptr;
+	getProperty("frame-width", szW);
+	getProperty("frame-height", szH);
+	const double imgW = (szW && *szW) ? UT_convertToInches(szW) : 1.0;
+	const double imgH = (szH && *szH) ? UT_convertToInches(szH) : 1.0;
+
+	// Resolve horizontal position in page coordinates first.
+	double refX = marginL;
+	double refW = colW;
+	if (m_hFrom == "page")
+	{
+		refX = 0.0;
+		refW = pageW;
+	}
+	else if (m_hFrom == "leftMargin")
+	{
+		refX = 0.0;
+		refW = marginL;
+	}
+	else if (m_hFrom == "rightMargin")
+	{
+		refX = pageW - marginR;
+		refW = marginR;
+	}
+
+	double pageX = refX;
+	if (!m_hAlign.empty())
+	{
+		if (m_hAlign == "center")
+			pageX = refX + std::max(0.0, (refW - imgW) * 0.5);
+		else if (m_hAlign == "right" || m_hAlign == "outside")
+			pageX = refX + std::max(0.0, refW - imgW);
+		else // "left", "inside"
+			pageX = refX;
+	}
+	else if (m_hasHOffset)
+	{
+		pageX = refX + m_hOffsetIn;
+	}
+
+	// Pick AbiWord position-to mode from vertical anchor reference.
+	const bool vIsPage = (m_vFrom == "page" || m_vFrom == "topMargin" || m_vFrom == "bottomMargin");
+	const bool vIsColumn = (m_vFrom == "margin" || m_vFrom == "insideMargin" || m_vFrom == "outsideMargin");
+
+	if (vIsPage)
+	{
+		double refY = 0.0;
+		double refH = pageH;
+		if (m_vFrom == "topMargin")
+		{
+			refY = 0.0;
+			refH = marginT;
+		}
+		else if (m_vFrom == "bottomMargin")
+		{
+			refY = pageH - marginB;
+			refH = marginB;
+		}
+		double pageY = refY;
+		if (!m_vAlign.empty())
+		{
+			if (m_vAlign == "center")
+				pageY = refY + std::max(0.0, (refH - imgH) * 0.5);
+			else if (m_vAlign == "bottom" || m_vAlign == "outside")
+				pageY = refY + std::max(0.0, refH - imgH);
+			else
+				pageY = refY;
+		}
+		else if (m_hasVOffset)
+		{
+			pageY = refY + m_vOffsetIn;
+		}
+
+		setProperty("position-to", "page-above-text");
+		setProperty("frame-page-xpos", abi_format_inches(pageX));
+		setProperty("frame-page-ypos", abi_format_inches(pageY));
+	}
+	else if (vIsColumn)
+	{
+		double colY = 0.0;
+		if (!m_vAlign.empty())
+		{
+			if (m_vAlign == "center")
+				colY = std::max(0.0, (colH - imgH) * 0.5);
+			else if (m_vAlign == "bottom" || m_vAlign == "outside")
+				colY = std::max(0.0, colH - imgH);
+			else
+				colY = 0.0;
+		}
+		else if (m_hasVOffset)
+		{
+			colY = m_vOffsetIn;
+		}
+
+		setProperty("position-to", "column-above-text");
+		setProperty("frame-col-xpos", abi_format_inches(pageX - marginL));
+		setProperty("frame-col-ypos", abi_format_inches(colY));
+	}
+	else
+	{
+		// Anchored to paragraph / line (default Word anchor).
+		const double relX = pageX - marginL;
+		const double relY = m_hasVOffset ? m_vOffsetIn : 0.0;
+		setProperty("position-to", "block-above-text");
+		setProperty("xpos", abi_format_inches(relX));
+		setProperty("ypos", abi_format_inches(relY));
+		setProperty("frame-col-xpos", abi_format_inches(relX));
+	}
 }
 
 OXML_Element_Image::~OXML_Element_Image()
 {
 
+}
+
+bool OXML_Element_Image::isAnchoredFrame() const
+{
+	if (m_forceInline || getId().empty())
+		return false;
+	const gchar* szValue = nullptr;
+	if (getProperty("height", szValue) == UT_OK && szValue && *szValue)
+		return false;
+	return true;
 }
 
 UT_Error OXML_Element_Image::serialize(IE_Exp_OpenXML* exporter)
@@ -181,9 +358,46 @@ UT_Error OXML_Element_Image::addToPT(PD_Document * pDocument)
 			if(getProperty("frame-height", szFrameHeight) == UT_OK && szFrameHeight && *szFrameHeight)
 				setProperty("height", szFrameHeight);
 		}
+		const gchar* szRot = nullptr;
+		if (getProperty("image-rotate", szRot) == UT_OK && szRot && *szRot)
+		{
+			int rot = ((atoi(szRot) % 360) + 360) % 360;
+			if ((rot >= 45 && rot < 135) || (rot >= 225 && rot < 315))
+			{
+				const gchar* curW = nullptr;
+				const gchar* curH = nullptr;
+				if (getProperty("width", curW) == UT_OK && curW && *curW &&
+					getProperty("height", curH) == UT_OK && curH && *curH)
+				{
+					std::string oldW(curW);
+					std::string oldH(curH);
+					setProperty("width", oldH);
+					setProperty("height", oldW);
+				}
+			}
+		}
 	}
 	else
 	{
+		const gchar* szRot = nullptr;
+		if (getProperty("image-rotate", szRot) == UT_OK && szRot && *szRot)
+		{
+			int rot = ((atoi(szRot) % 360) + 360) % 360;
+			if ((rot >= 45 && rot < 135) || (rot >= 225 && rot < 315))
+			{
+				const gchar* curW = nullptr;
+				const gchar* curH = nullptr;
+				if (getProperty("frame-width", curW) == UT_OK && curW && *curW &&
+					getProperty("frame-height", curH) == UT_OK && curH && *curH)
+				{
+					std::string oldW(curW);
+					std::string oldH(curH);
+					setProperty("frame-width", oldH);
+					setProperty("frame-height", oldW);
+				}
+			}
+		}
+		_resolveAnchorGeometry(doc);
 		ret = setProperty("frame-type", "image");
 		if(ret != UT_OK)
 			return ret;

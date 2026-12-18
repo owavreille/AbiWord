@@ -570,7 +570,28 @@ fp_Container * fp_Page::updatePageForWrapping(fp_Column *& pNextCol)
 // some space where a wrapped object should be
 //
 						fp_Line * pPrev = static_cast<fp_Line *>(pLine->getPrev());
-						if(pLine->isWrapped())
+						if (pPrev && pPrev->getAdditionalMargin() > 0)
+						{
+							auto optPrevRec = pPrev->getScreenRect();
+							if (optPrevRec.has_value())
+							{
+								UT_Rect recGap = optPrevRec.value();
+								recGap.top = optPrevRec->top + optPrevRec->height;
+								recGap.height = pPrev->getAdditionalMargin();
+								if (!overlapsWrappedFrame(recGap))
+								{
+									pPrev->setAdditionalMargin(0);
+									pLine = pPrev;
+									if (j > 0)
+										j--;
+									bFoundOne = true;
+								}
+							}
+						}
+						if(bFoundOne)
+						{
+						}
+						else if(pLine->isWrapped())
 						{
 							if(overlapsWrappedFrame(pLine))
 							{
@@ -774,7 +795,44 @@ bool fp_Page::overlapsWrappedFrame(const fp_Line* pLine) const
 	{
 		return false;
 	}
-	return overlapsWrappedFrame(optRect.value());
+	const UT_Rect& rec = optRect.value();
+	const fl_BlockLayout* pBL = pLine->getBlock();
+	for (UT_sint32 i = 0; i < static_cast<UT_sint32>(countAboveFrameContainers()); i++)
+	{
+		fp_FrameContainer * pFC = getNthAboveFrameContainer(i);
+		if (!pFC->isWrappingSet())
+			continue;
+		if (pFC->isTopBot())
+		{
+			auto optFRec = pFC->getScreenRect();
+			if (optFRec.has_value())
+			{
+				const fl_FrameLayout * pFL = static_cast<const fl_FrameLayout *>(pFC->getSectionLayout());
+				UT_sint32 iExpand = pFL ? (pFL->getBoundingSpace() + 2) : 0;
+				UT_sint32 fTop = optFRec->top - iExpand;
+				UT_sint32 fBot = optFRec->top + optFRec->height + iExpand;
+				bool bOwnedAbove = false;
+				if (pBL && pFL && pFL->getFramePositionTo() == FL_FRAME_POSITIONED_TO_BLOCK &&
+					pFL->getFrameYpos() > 0 && rec.top < optFRec->top)
+				{
+					for (UT_sint32 j = 0; j < pBL->getNumFrames(); ++j)
+					{
+						if (pBL->getNthFrameLayout(j) == pFL)
+						{
+							bOwnedAbove = true;
+							break;
+						}
+					}
+				}
+				if (!bOwnedAbove && rec.top < fBot && rec.top + rec.height > fTop)
+					return true;
+			}
+			continue;
+		}
+		if (pFC->overlapsRect(rec))
+			return true;
+	}
+	return false;
 }
 /*!
  * Returns true if the supplied rectangle overlaps with one wrapped frame
@@ -788,6 +846,22 @@ bool fp_Page::overlapsWrappedFrame(const UT_Rect& rec) const
 		fp_FrameContainer * pFC = getNthAboveFrameContainer(i);
 		if(!pFC->isWrappingSet())
 		{
+			continue;
+		}
+		if(pFC->isTopBot())
+		{
+			auto optFRec = pFC->getScreenRect();
+			if (optFRec.has_value())
+			{
+				const fl_FrameLayout * pFL = static_cast<const fl_FrameLayout *>(pFC->getSectionLayout());
+				UT_sint32 iExpand = pFL ? (pFL->getBoundingSpace() + 2) : 0;
+				UT_sint32 fTop = optFRec->top - iExpand;
+				UT_sint32 fBot = optFRec->top + optFRec->height + iExpand;
+				if (rec.top < fBot && rec.top + rec.height > fTop)
+				{
+					return true;
+				}
+			}
 			continue;
 		}
 		if(pFC->overlapsRect(rec))

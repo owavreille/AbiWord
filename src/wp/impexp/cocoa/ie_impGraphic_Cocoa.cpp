@@ -66,14 +66,11 @@ const IE_MimeConfidence * IE_ImpGraphicCocoa_Sniffer::getMimeConfidence()
 
 UT_Confidence_t IE_ImpGraphicCocoa_Sniffer::recognizeContents(const char * szBuf, UT_uint32 iNumbytes)
 {
-	bool conf = UT_CONFIDENCE_ZILCH;
-	NSData* data = [[NSData alloc] initWithBytes:szBuf length:iNumbytes];
+	UT_Confidence_t conf = UT_CONFIDENCE_ZILCH;
+	NSData* data = [NSData dataWithBytesNoCopy:(void*)szBuf length:iNumbytes freeWhenDone:NO];
 	id repClass = [NSImageRep imageRepClassForData:data];
 	if (nil != repClass) {
 		conf = UT_CONFIDENCE_PERFECT;
-	}
-	else  {
-		conf = UT_CONFIDENCE_POOR;
 	}
 	return conf;
 }

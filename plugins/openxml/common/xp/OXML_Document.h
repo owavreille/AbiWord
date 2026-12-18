@@ -135,6 +135,13 @@ public:
 	void setHdrFtrMargins(const std::string & header, const std::string & footer);
 	void setColumns(const std::string & colNum, const std::string & colSep);
 
+	const std::string & getPageWidth() const { return m_pageWidth; }
+	const std::string & getPageHeight() const { return m_pageHeight; }
+	const std::string & getPageMarginTop() const { return m_pageMarginTop; }
+	const std::string & getPageMarginLeft() const { return m_pageMarginLeft; }
+	const std::string & getPageMarginRight() const { return m_pageMarginRight; }
+	const std::string & getPageMarginBottom() const { return m_pageMarginBottom; }
+
 private:
 	static OXML_Document* s_docInst;
 	OXML_Document();

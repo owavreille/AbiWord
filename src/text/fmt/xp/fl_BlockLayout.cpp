@@ -2985,9 +2985,11 @@ void fl_BlockLayout::formatWrappedFromHere(fp_Line * pLine, fp_Page * pPage)
 	UT_Rect vertRect = m_pVertContainer->getScreenRect().value();
 	UT_sint32 iYBotScreen = vertRect.top + vertRect.height;
 	xxx_UT_DEBUGMSG(("Initial m_iAccumulatedHeight %d iYBotScreen %d \n",m_iAccumulatedHeight,iYBotScreen));
+	if (pLine->getNext() != nullptr)
+		pLine->setAdditionalMargin(0);
 	m_iAdditionalMarginAfter = 0;
 	m_bSameYAsPrevious = pLine->isSameYAsPrevious();
-	UT_sint32 iHeight = pLine->getHeight() + pLine->getMarginAfter();
+	UT_sint32 iHeight = pLine->getHeight();
 	//
 	// Stuff remaining content on the line
 	//
@@ -3063,6 +3065,7 @@ void fl_BlockLayout::formatWrappedFromHere(fp_Line * pLine, fp_Page * pPage)
 		// transfer to new wrapped line and delete the old one
 		//
 		m_iAccumulatedHeight += iHeight;
+		m_iAdditionalMarginAfter += iHeight;
 		iX = getLeftMargin();
 		bool bFirst = false;
 		if(pLine == static_cast<fp_Line *>(getFirstContainer()))
@@ -3103,6 +3106,7 @@ void fl_BlockLayout::formatWrappedFromHere(fp_Line * pLine, fp_Page * pPage)
 		{
 			static_cast<fp_TableContainer *>(pPrevLine)->setAdditionalMargin(m_iAdditionalMarginAfter);
 		}
+		m_iAdditionalMarginAfter = 0;
 		_removeLine(pLine,true,false);
 		pLine = pNew;
 		if(bFirst)
@@ -3137,6 +3141,7 @@ void fl_BlockLayout::formatWrappedFromHere(fp_Line * pLine, fp_Page * pPage)
 				}
 			}
 			m_iAccumulatedHeight += iHeight;
+			m_iAdditionalMarginAfter += iHeight;
 			m_bSameYAsPrevious = false;
 			fp_Line * pNew = nullptr;
 			if(m_iAccumulatedHeight <= iYBotScreen)
@@ -3166,6 +3171,7 @@ void fl_BlockLayout::formatWrappedFromHere(fp_Line * pLine, fp_Page * pPage)
 			{
 				static_cast<fp_TableContainer *>(pPrevLine)->setAdditionalMargin(m_iAdditionalMarginAfter);
 			}
+			m_iAdditionalMarginAfter = 0;
 			_removeLine(pLine,true,false);
 			pLine = pNew;
 			if(bFirst)
@@ -3278,7 +3284,6 @@ void fl_BlockLayout::getLeftRightForWrapping(UT_sint32 iX, UT_sint32 iHeight,
 		projRec.height = iHeight;
 		projRec.width = iMaxW;
 		projRec.top = m_iAccumulatedHeight;
-		m_iAdditionalMarginAfter = 0;
 		pFC = pPage->getNthAboveFrameContainer(i);
 		if(!pFC->isWrappingSet())
 		{
@@ -3293,6 +3298,34 @@ void fl_BlockLayout::getLeftRightForWrapping(UT_sint32 iX, UT_sint32 iHeight,
 		pRec.width += 2 * iExpand;
 		pRec.left -= iExpand;
 		pRec.top -= iExpand;
+		if(pFC->isTopBot())
+		{
+			UT_Rect rawRec = pFC->getScreenRect().value();
+			// Do not let a block-anchored top/bottom frame push its own anchor
+			// line down when its top edge starts below that line (ypad alone
+			// must not move the anchor block and drag the frame with it).
+			bool bOwnedByThis = false;
+			if (pFL->getFramePositionTo() == FL_FRAME_POSITIONED_TO_BLOCK && pFL->getFrameYpos() > 0 && projRec.top < rawRec.top)
+			{
+				for (UT_sint32 j = 0; j < getNumFrames(); ++j)
+				{
+					if (getNthFrameLayout(j) == pFL)
+					{
+						bOwnedByThis = true;
+						break;
+					}
+				}
+			}
+			if (!bOwnedByThis && projRec.top < pRec.top + pRec.height && projRec.top + projRec.height > pRec.top)
+			{
+				// Top-and-bottom wrapping occupies the full column width so text resumes below the frame.
+				iMinLeft = iMinR + xoff;
+				iMinRight = iScreenX;
+				iMinWidth = 0;
+				return;
+			}
+			continue;
+		}
 		if(projRec.intersectsRect(&pRec))
 		{
 			if(!pFC->overlapsRect(projRec)  && bIsTight)
@@ -3365,7 +3398,6 @@ void fl_BlockLayout::getLeftRightForWrapping(UT_sint32 iX, UT_sint32 iHeight,
 				projRec.height = iHeight;
 				projRec.width = iMaxW;
 				projRec.top = m_iAccumulatedHeight;
-				m_iAdditionalMarginAfter = 0;
 				pFC = pPage->getNthAboveFrameContainer(i);
 				if(!pFC->isWrappingSet())
 				{
@@ -3462,12 +3494,12 @@ fp_Line *  fl_BlockLayout::getNextWrappedLine(UT_sint32 iX,
 			iXDiff += getTextIndent();
 		}
 	}
+	const bool bStartedAtLeft = (iX <= iXDiff);
 	if((iMinR - iX -xoff) < getMinWrapWidth())
 	{
 		xxx_UT_DEBUGMSG(("!!!!!!! ttttOOOO NAAARRRROOOWWWW iMaxW %d iX %d \n",iMaxW,iX));
 		iX = iXDiff;
 		m_iAccumulatedHeight += iHeight;
-		m_iAdditionalMarginAfter += iHeight;
 		m_bSameYAsPrevious = false;
 	}
 	else
@@ -3483,7 +3515,8 @@ fp_Line *  fl_BlockLayout::getNextWrappedLine(UT_sint32 iX,
 					iX += getTextIndent();
 			}
 			m_iAccumulatedHeight += iHeight;
-			m_iAdditionalMarginAfter += iHeight;
+			if (bStartedAtLeft)
+				m_iAdditionalMarginAfter += iHeight;
 			m_bSameYAsPrevious = false;
 		}
 		else
@@ -3536,13 +3569,24 @@ fp_Line *  fl_BlockLayout::getNextWrappedLine(UT_sint32 iX,
 			}
 #endif
 			UT_ASSERT(findLineInBlock(pLine) >= 0);
-			pPrevLine->setAdditionalMargin(m_iAdditionalMarginAfter);
+			if (pPrevLine)
+				pPrevLine->setAdditionalMargin(m_iAdditionalMarginAfter);
 			return pLine;
 		}
 	}
 	bool bStop = false;
 	while(!bStop)
     {
+		if (m_iAccumulatedHeight > iYBotScreen)
+		{
+			fp_Line * pLine2 = static_cast<fp_Line *>(getNewContainer());
+			m_iAccumulatedHeight += iHeight;
+			pLine2->setSameYAsPrevious(false);
+			m_bSameYAsPrevious = false;
+			if (pPrevLine)
+				pPrevLine->setAdditionalMargin(m_iAdditionalMarginAfter);
+			return pLine2;
+		}
 		getLeftRightForWrapping(iX, iHeight,iMinLeft,iMinRight,iMinWidth);
 		fp_Line* pOldLastLine = static_cast<fp_Line *>(getLastContainer());
 		if(iMinWidth >  getMinWrapWidth())
@@ -3588,7 +3632,8 @@ fp_Line *  fl_BlockLayout::getNextWrappedLine(UT_sint32 iX,
 			xxx_UT_DEBUGMSG(("-2- New line %x has X %d Max width %d wrapped %d sameY %d \n",pLine2,pLine2->getX(),pLine2->getMaxWidth(),pLine2->isWrapped(),pLine2->isSameYAsPrevious()));
 			pLine2->setHeight(iHeight);
 			UT_ASSERT(findLineInBlock(pLine2) >= 0);
-			pPrevLine->setAdditionalMargin(m_iAdditionalMarginAfter);
+			if (pPrevLine)
+				pPrevLine->setAdditionalMargin(m_iAdditionalMarginAfter);
 			return pLine2;
 		}
 		xxx_UT_DEBUGMSG(("Max width 6 set to %d \n",20));
@@ -3636,7 +3681,8 @@ fp_Line *  fl_BlockLayout::getNextWrappedLine(UT_sint32 iX,
 	}
 #endif
 	UT_ASSERT(findLineInBlock(pLine) >= 0);
-	pPrevLine->setAdditionalMargin(m_iAdditionalMarginAfter);
+	if (pPrevLine)
+		pPrevLine->setAdditionalMargin(m_iAdditionalMarginAfter);
 	return pLine;
 }
 

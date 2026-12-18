@@ -146,6 +146,7 @@ public:
     virtual void clearArea(UT_sint32, UT_sint32, UT_sint32, UT_sint32) override;
 
     virtual void drawImage(GR_Image* pImg, UT_sint32 xDest, UT_sint32 yDest) override;
+    virtual void drawImage(GR_Image* pImg, UT_sint32 xDest, UT_sint32 yDest, const GR_ImageTune& tune) override;
     virtual GR_Image* createNewImage(const char* pszName, const UT_ConstByteBufPtr& pBB,
         const std::string& mimetype,
         UT_sint32 iDisplayWidth, UT_sint32 iDisplayHeight,

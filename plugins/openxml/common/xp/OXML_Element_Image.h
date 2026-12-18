@@ -32,6 +32,8 @@
 #include "ut_string.h"
 #include "pd_Document.h"
 
+class OXML_Document;
+
 class OXML_Element_Image : public OXML_Element
 {
 public:
@@ -40,12 +42,31 @@ public:
 
 	void setForceInline(bool forceInline) { m_forceInline = forceInline; }
 	bool isForceInline() const { return m_forceInline; }
+	bool isAnchoredFrame() const;
+	void setHAlign(const std::string& hAlign) { m_hAlign = hAlign; }
+	const std::string& getHAlign() const { return m_hAlign; }
+
+	void setAnchorLayout(const std::string& hFrom, const std::string& vFrom,
+						 const std::string& hAlign, const std::string& vAlign,
+						 bool hasHOffset, double hOffsetIn,
+						 bool hasVOffset, double vOffsetIn);
 
 	virtual UT_Error serialize(IE_Exp_OpenXML* exporter) override;
 	virtual UT_Error addToPT(PD_Document * pDocument) override;
 
 private:
+	void _resolveAnchorGeometry(OXML_Document* doc);
+
 	bool m_forceInline;
+	bool m_hasAnchorLayout;
+	std::string m_hFrom;
+	std::string m_vFrom;
+	std::string m_hAlign;
+	std::string m_vAlign;
+	bool m_hasHOffset;
+	double m_hOffsetIn;
+	bool m_hasVOffset;
+	double m_vOffsetIn;
 };
 
 #endif //_OXML_ELEMENT_IMAGE_H_

@@ -2194,7 +2194,12 @@ void GR_Win32Graphics::drawImage(GR_Image* pImg, UT_sint32 xDest, UT_sint32 yDes
 	UT_uint32 colorBytes = pDIB->bmiHeader.biClrUsed * sizeof(RGBQUAD);
 	const UT_Byte* srcBits = reinterpret_cast<const UT_Byte*>(pDIB) + pDIB->bmiHeader.biSize + colorBytes;
 
-	const size_t outBytes = (size_t)cropW * (size_t)cropH * 4;
+	const int rot = (((tune.rotate % 360) + 360) % 360);
+	const int quad = ((rot + 45) / 90) % 4;
+	const int outW = (quad == 1 || quad == 3) ? cropH : cropW;
+	const int outH = (quad == 1 || quad == 3) ? cropW : cropH;
+
+	const size_t outBytes = (size_t)outW * (size_t)outH * 4;
 	if (outBytes == 0 || outBytes > 0x7fffffffu)
 		return;
 	UT_Byte* out = static_cast<UT_Byte*>(UT_calloc(1, (UT_uint32)outBytes));
@@ -2212,7 +2217,6 @@ void GR_Win32Graphics::drawImage(GR_Image* pImg, UT_sint32 xDest, UT_sint32 yDes
 		else if (memY > srcH - 1)
 			memY = srcH - 1;
 		const UT_Byte* srow = srcBits + (size_t)memY * (size_t)srcStride + (size_t)left * (size_t)bpp;
-		UT_Byte* drow = out + (size_t)(cropH - 1 - y) * (size_t)cropW * 4;
 		for (int x = 0; x < cropW; ++x)
 		{
 			int b = srow[x * bpp + 0];
@@ -2228,10 +2232,20 @@ void GR_Win32Graphics::drawImage(GR_Image* pImg, UT_sint32 xDest, UT_sint32 yDes
 				if (r < 0) r = 0; else if (r > 255) r = 255;
 			}
 			a = a * opacity / 100;
-			drow[x * 4 + 0] = (UT_Byte)b;
-			drow[x * 4 + 1] = (UT_Byte)g;
-			drow[x * 4 + 2] = (UT_Byte)r;
-			drow[x * 4 + 3] = (UT_Byte)a;
+
+			int fx = tune.flipH ? (cropW - 1 - x) : x;
+			int fy = tune.flipV ? (cropH - 1 - y) : y;
+			int dx = fx;
+			int dy = fy;
+			if (quad == 1) { dx = cropH - 1 - fy; dy = fx; }
+			else if (quad == 2) { dx = cropW - 1 - fx; dy = cropH - 1 - fy; }
+			else if (quad == 3) { dx = fy; dy = cropW - 1 - fx; }
+
+			UT_Byte* dpx = out + ((size_t)(outH - 1 - dy) * (size_t)outW + (size_t)dx) * 4;
+			dpx[0] = (UT_Byte)b;
+			dpx[1] = (UT_Byte)g;
+			dpx[2] = (UT_Byte)r;
+			dpx[3] = (UT_Byte)a;
 		}
 	}
 
@@ -2245,9 +2259,9 @@ void GR_Win32Graphics::drawImage(GR_Image* pImg, UT_sint32 xDest, UT_sint32 yDes
 		|| kind == OBJ_ENHMETADC || kind == OBJ_METADC;
 	bool drawn = false;
 	if (!paper)
-		drawn = s_alphaBlendImage(m_hdc, xDest, yDest, destW, destH, out, cropW, cropH, 255);
+		drawn = s_alphaBlendImage(m_hdc, xDest, yDest, destW, destH, out, outW, outH, 255);
 	if (!drawn)
-		s_stretchAlphaOnWhite(m_hdc, xDest, yDest, destW, destH, out, cropW, cropH);
+		s_stretchAlphaOnWhite(m_hdc, xDest, yDest, destW, destH, out, outW, outH);
 	FREEP(out);
 }
 

@@ -3893,6 +3893,12 @@ static GR_ImageTune s_imageTune(fp_Run* run)
 		tune.cropTop = s_imageTuneClamp(value, 0, 90);
 	if (s_imageTuneValue(span, "crop-bottom", value) || s_imageTuneValue(frame, "crop-bottom", value))
 		tune.cropBottom = s_imageTuneClamp(value, 0, 90);
+	if (s_imageTuneValue(span, "image-rotate", value) || s_imageTuneValue(frame, "image-rotate", value))
+		tune.rotate = ((value % 360) + 360) % 360;
+	if (s_imageTuneValue(span, "image-flip-h", value) || s_imageTuneValue(frame, "image-flip-h", value))
+		tune.flipH = (value != 0);
+	if (s_imageTuneValue(span, "image-flip-v", value) || s_imageTuneValue(frame, "image-flip-v", value))
+		tune.flipV = (value != 0);
 	return tune;
 }
 

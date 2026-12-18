@@ -1588,6 +1588,115 @@ void GR_CocoaGraphics::drawImage(GR_Image* pImg, UT_sint32 xDest, UT_sint32 yDes
     ::CGImageRelease(cgImage);
 }
 
+void GR_CocoaGraphics::drawImage(GR_Image* pImg, UT_sint32 xDest, UT_sint32 yDest, const GR_ImageTune& tune)
+{
+    if (!pImg || !tune.isAdjusted() || pImg->getType() != GR_Image::GRT_Raster) {
+        drawImage(pImg, xDest, yDest);
+        return;
+    }
+
+    GR_CocoaImage* pCocoaImage = static_cast<GR_CocoaImage*>(pImg);
+    NSImage* image = pCocoaImage->getNSImage();
+    if (image == nil) {
+        return;
+    }
+
+    _ASSERT_CG_CONTEXT;
+
+    CGFloat destX = TDUX(xDest);
+    CGFloat destY = _tduY(yDest);
+    CGFloat destW = pCocoaImage->getDisplayWidth();
+    CGFloat destH = pCocoaImage->getDisplayHeight();
+    if (destW < 1.0 || destH < 1.0)
+        return;
+
+    NSSize size = [image size];
+    if (size.width <= 0.0 || size.height <= 0.0)
+        return;
+
+    CGFloat cropL = size.width * (CGFloat)tune.cropLeft / 100.0;
+    CGFloat cropR = size.width * (CGFloat)tune.cropRight / 100.0;
+    CGFloat cropT = size.height * (CGFloat)tune.cropTop / 100.0;
+    CGFloat cropB = size.height * (CGFloat)tune.cropBottom / 100.0;
+    if (cropL + cropR >= size.width)
+        cropR = size.width - cropL - 1.0;
+    if (cropT + cropB >= size.height)
+        cropB = size.height - cropT - 1.0;
+    CGFloat srcW = size.width - cropL - cropR;
+    CGFloat srcH = size.height - cropT - cropB;
+    if (srcW < 1.0 || srcH < 1.0)
+        return;
+
+    int rot = ((tune.rotate % 360) + 360) % 360;
+    bool swapDims = (rot >= 45 && rot < 135) || (rot >= 225 && rot < 315);
+    CGFloat drawW = swapDims ? destH : destW;
+    CGFloat drawH = swapDims ? destW : destH;
+
+    size_t pw = (size_t)ceil(drawW);
+    size_t ph = (size_t)ceil(drawH);
+    if (pw < 1) pw = 1;
+    if (ph < 1) ph = 1;
+
+    CGColorSpaceRef cs = ::CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGContextRef flat = ::CGBitmapContextCreate(nullptr, pw, ph, 8, pw * 4, cs, kCGImageAlphaPremultipliedLast);
+    ::CGColorSpaceRelease(cs);
+    if (!flat)
+        return;
+
+    NSGraphicsContext *saved = [NSGraphicsContext currentContext];
+    NSGraphicsContext *flatNS = [NSGraphicsContext graphicsContextWithCGContext:flat flipped:NO];
+    [NSGraphicsContext setCurrentContext:flatNS];
+    // AppKit fromRect uses non-flipped coordinates (origin at bottom-left).
+    [image drawInRect:NSMakeRect(0, 0, drawW, drawH)
+             fromRect:NSMakeRect(cropL, cropB, srcW, srcH)
+            operation:NSCompositingOperationCopy
+             fraction:1.0f];
+    [NSGraphicsContext setCurrentContext:saved];
+
+    if (tune.brightness != 0) {
+        unsigned char* data = static_cast<unsigned char*>(::CGBitmapContextGetData(flat));
+        if (data) {
+            const int delta = tune.brightness * 255 / 100;
+            const size_t nPixels = pw * ph;
+            for (size_t i = 0; i < nPixels; ++i) {
+                unsigned char* px = data + i * 4;
+                int a = px[3];
+                if (a == 0)
+                    continue;
+                for (int c = 0; c < 3; ++c) {
+                    int v = (a < 255) ? (px[c] * 255 / a) : px[c];
+                    v += delta;
+                    if (v < 0) v = 0;
+                    else if (v > 255) v = 255;
+                    px[c] = static_cast<unsigned char>((a < 255) ? (v * a / 255) : v);
+                }
+            }
+        }
+    }
+
+    CGImageRef cgImage = ::CGBitmapContextCreateImage(flat);
+    ::CGContextRelease(flat);
+    if (!cgImage)
+        return;
+
+    int opacity = tune.opacity;
+    if (opacity < 0) opacity = 0;
+    else if (opacity > 100) opacity = 100;
+
+    GR_CGStateSave state(m_CGContext);
+    ::CGContextClipToRect(m_CGContext, CGRectMake(destX, destY, destW, destH));
+    if (opacity < 100) {
+        ::CGContextSetAlpha(m_CGContext, (CGFloat)opacity / 100.0);
+    }
+    ::CGContextTranslateCTM(m_CGContext, destX + destW * 0.5, destY + destH * 0.5);
+    if (rot != 0) {
+        ::CGContextRotateCTM(m_CGContext, (CGFloat)rot * (CGFloat)M_PI / 180.0);
+    }
+    ::CGContextScaleCTM(m_CGContext, tune.flipH ? -1.0 : 1.0, tune.flipV ? 1.0 : -1.0);
+    ::CGContextDrawImage(m_CGContext, CGRectMake(-drawW * 0.5, -drawH * 0.5, drawW, drawH), cgImage);
+    ::CGImageRelease(cgImage);
+}
+
 void GR_CocoaGraphics::flush(void)
 {
     if (!m_view)

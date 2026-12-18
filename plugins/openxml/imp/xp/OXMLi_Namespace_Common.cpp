@@ -94,6 +94,11 @@ void OXMLi_Namespace_Common::addNamespace(const char* ns, char* uri)
 	}
 }
 
+bool OXMLi_Namespace_Common::isPrefixSupported(const std::string& prefix) const
+{
+	return !prefix.empty() && m_nsToKey.find(prefix) != m_nsToKey.end();
+}
+
 std::string OXMLi_Namespace_Common::processName(const char* name)
 {
 	const char* colon = strchr(name, ':');

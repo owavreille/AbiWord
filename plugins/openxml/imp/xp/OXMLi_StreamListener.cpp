@@ -206,18 +206,67 @@ void OXMLi_StreamListener::startElement (const gchar* pName, const gchar** ppAtt
 	bool altContent = name == "VE:AlternateContent" || (name.size() >= 17 && name.compare(name.size() - 17, 17, ":AlternateContent") == 0);
 	if (altContent)
 	{
+		// Track whether a <mc:Choice> branch has already been selected for this AlternateContent.
 		m_fallbackStack.push_back(false);
 	}
 	bool choice = name == "VE:Choice" || (name.size() >= 7 && name.compare(name.size() - 7, 7, ":Choice") == 0);
 	if (choice)
 	{
-		auto req = atts->find("VE:Requires");
-		bool skipChoice = (req != atts->end() && req->second.find("wps") != std::string::npos);
-		if (m_fallbackStack.empty())
-			m_fallbackStack.push_back(skipChoice);
+		bool alreadyChosen = !m_fallbackStack.empty() && m_fallbackStack.back();
+		bool acceptChoice = false;
+		if (!alreadyChosen)
+		{
+			// ECMA-376 Part 3 (MCE): a Choice is taken only if ALL whitespace-separated
+			// namespace prefixes listed in Requires are understood by the consumer.
+			std::string reqVal;
+			auto req = atts->find("VE:Requires");
+			if (req != atts->end())
+			{
+				reqVal = req->second;
+			}
+			else
+			{
+				for (const auto& kv : *atts)
+				{
+					if (kv.first == "Requires" ||
+						(kv.first.size() > 9 && kv.first.compare(kv.first.size() - 9, 9, ":Requires") == 0))
+					{
+						reqVal = kv.second;
+						break;
+					}
+				}
+			}
+			if (!reqVal.empty())
+			{
+				acceptChoice = true;
+				size_t pos = 0;
+				while (pos < reqVal.size())
+				{
+					while (pos < reqVal.size() && (reqVal[pos] == ' ' || reqVal[pos] == '\t' || reqVal[pos] == '\r' || reqVal[pos] == '\n'))
+						++pos;
+					if (pos >= reqVal.size())
+						break;
+					size_t end = pos;
+					while (end < reqVal.size() && reqVal[end] != ' ' && reqVal[end] != '\t' && reqVal[end] != '\r' && reqVal[end] != '\n')
+						++end;
+					std::string prefix = reqVal.substr(pos, end - pos);
+					if (!m_namespaces->isPrefixSupported(prefix))
+					{
+						acceptChoice = false;
+						break;
+					}
+					pos = end;
+				}
+			}
+		}
+		if (acceptChoice)
+		{
+			if (m_fallbackStack.empty())
+				m_fallbackStack.push_back(true);
+			else
+				m_fallbackStack.back() = true;
+		}
 		else
-			m_fallbackStack.back() = skipChoice;
-		if (skipChoice)
 		{
 			m_fallbackDepth = 1;
 			return;
@@ -226,14 +275,10 @@ void OXMLi_StreamListener::startElement (const gchar* pName, const gchar** ppAtt
 	bool fallback = name == "VE:Fallback" || (name.size() >= 9 && name.compare(name.size() - 9, 9, ":Fallback") == 0);
 	if (fallback)
 	{
-		bool useFallback = !m_fallbackStack.empty() && m_fallbackStack.back();
-		if (useFallback)
+		bool alreadyChosen = !m_fallbackStack.empty() && m_fallbackStack.back();
+		if (alreadyChosen)
 		{
-			m_fallbackStack.back() = false;
-		}
-		else
-		{
-			m_fallbackDepth++;
+			m_fallbackDepth = 1;
 			return;
 		}
 	}

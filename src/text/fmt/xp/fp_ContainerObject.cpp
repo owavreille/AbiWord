@@ -853,8 +853,61 @@ void fg_FillType::setHeight(GR_Graphics * pG, UT_sint32 iHeight)
 /*!
  * Actually do the fill for this class.
  */
+static bool s_frameTuneValue(const PP_AttrProp* ap, const char* name, int& value)
+{
+	const gchar* text = nullptr;
+	if (!ap || !ap->getProperty(name, text) || !text || !*text)
+		return false;
+	value = atoi(text);
+	return true;
+}
+
+static int s_frameTuneClamp(int value, int low, int high)
+{
+	if (value < low) return low;
+	if (value > high) return high;
+	return value;
+}
+
+static GR_ImageTune s_frameImageTune(const fp_ContainerObject* pContainer)
+{
+	GR_ImageTune tune;
+	if (!pContainer || pContainer->getContainerType() != FP_CONTAINER_FRAME)
+		return tune;
+	const fp_FrameContainer* pFrame = static_cast<const fp_FrameContainer*>(pContainer);
+	const fl_SectionLayout* pSL = pFrame->getSectionLayout();
+	if (!pSL)
+		return tune;
+	const PP_AttrProp* frameAP = nullptr;
+	pSL->getAP(frameAP);
+	if (!frameAP)
+		return tune;
+	int value = 0;
+	if (s_frameTuneValue(frameAP, "opacity", value))
+		tune.opacity = s_frameTuneClamp(value, 0, 100);
+	if (s_frameTuneValue(frameAP, "brightness", value))
+		tune.brightness = s_frameTuneClamp(value, -100, 100);
+	if (s_frameTuneValue(frameAP, "crop-left", value))
+		tune.cropLeft = s_frameTuneClamp(value, 0, 90);
+	if (s_frameTuneValue(frameAP, "crop-right", value))
+		tune.cropRight = s_frameTuneClamp(value, 0, 90);
+	if (s_frameTuneValue(frameAP, "crop-top", value))
+		tune.cropTop = s_frameTuneClamp(value, 0, 90);
+	if (s_frameTuneValue(frameAP, "crop-bottom", value))
+		tune.cropBottom = s_frameTuneClamp(value, 0, 90);
+	if (s_frameTuneValue(frameAP, "image-rotate", value))
+		tune.rotate = ((value % 360) + 360) % 360;
+	if (s_frameTuneValue(frameAP, "image-flip-h", value))
+		tune.flipH = (value != 0);
+	if (s_frameTuneValue(frameAP, "image-flip-v", value))
+		tune.flipV = (value != 0);
+	return tune;
+}
+
 void fg_FillType::Fill(GR_Graphics * pG, UT_sint32 & srcX, UT_sint32 & srcY, UT_sint32 x, UT_sint32 y, UT_sint32 width, UT_sint32 height)
 {
+	const UT_sint32 origX = x;
+	const UT_sint32 origY = y;
 	if(y < -9999999)
 	{
 	     // Whoops! object is offscreen!
@@ -1008,7 +1061,11 @@ void fg_FillType::Fill(GR_Graphics * pG, UT_sint32 & srcX, UT_sint32 & srcY, UT_
 			   }
 			   else
 			   {
-			         painter.drawImage(*m_pDocImage, dest.left,dest.top);
+			         GR_ImageTune tune = s_frameImageTune(m_pContainer);
+			         if (tune.isAdjusted())
+			             painter.drawImage(*m_pDocImage, dest.left, dest.top, tune);
+			         else
+			             painter.drawImage(*m_pDocImage, dest.left, dest.top);
 			   }
 			 }
 			 return;
@@ -1131,6 +1188,20 @@ void fg_FillType::Fill(GR_Graphics * pG, UT_sint32 & srcX, UT_sint32 & srcY, UT_
 
 		if(*m_pDocImage)
 		{
+			GR_ImageTune tune = bIsFrame ? s_frameImageTune(m_pContainer) : GR_ImageTune();
+			if (bIsFrame && tune.isAdjusted())
+			{
+				if (tune.opacity >= 100)
+				{
+					if (m_bTransColorSet)
+						painter.fillRect(m_TransColor, x, y, width, height);
+					else if (m_bColorSet)
+						painter.fillRect(m_color, x, y, width, height);
+				}
+				painter.drawImage(*m_pDocImage, origX, origY, tune);
+			}
+			else
+			{
 		        if(m_bTransColorSet)
 			{
 			    painter.fillRect(m_TransColor,x,y,width,height);
@@ -1149,6 +1220,7 @@ void fg_FillType::Fill(GR_Graphics * pG, UT_sint32 & srcX, UT_sint32 & srcY, UT_
 			    painter.fillRect(white,x,y,width,height);
 			}
 			painter.fillRect(*m_pDocImage,src,dest);
+			}
 		}
 		else
 		{

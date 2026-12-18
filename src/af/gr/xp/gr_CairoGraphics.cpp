@@ -2750,14 +2750,31 @@ void GR_CairoGraphics::drawImage(GR_Image* pImg, UT_sint32 xDest, UT_sint32 yDes
 	_setProps();
 	cairo_save(m_cr);
 	_resetClip();
+	const double destW = pImg->getDisplayWidth();
+	const double destH = pImg->getDisplayHeight();
 	cairo_translate(m_cr, _tdudX(xDest), _tdudY(yDest));
-	if (pImg->getDisplayWidth() > 0 && pImg->getDisplayHeight() > 0)
+	if (destW > 0 && destH > 0)
 	{
-		cairo_rectangle(m_cr, 0, 0, pImg->getDisplayWidth(), pImg->getDisplayHeight());
+		cairo_rectangle(m_cr, 0, 0, destW, destH);
 		cairo_clip(m_cr);
 	}
-	cairo_scale(m_cr, (double)pImg->getDisplayWidth() / (double)cropW,
-		(double)pImg->getDisplayHeight() / (double)cropH);
+	const int rot = ((tune.rotate % 360) + 360) % 360;
+	if (rot != 0 || tune.flipH || tune.flipV)
+	{
+		const bool swapDims = (rot >= 45 && rot < 135) || (rot >= 225 && rot < 315);
+		const double drawW = swapDims ? destH : destW;
+		const double drawH = swapDims ? destW : destH;
+		cairo_translate(m_cr, destW * 0.5, destH * 0.5);
+		if (rot != 0)
+			cairo_rotate(m_cr, rot * G_PI / 180.0);
+		cairo_scale(m_cr, tune.flipH ? -1.0 : 1.0, tune.flipV ? -1.0 : 1.0);
+		cairo_scale(m_cr, drawW / (double)cropW, drawH / (double)cropH);
+		cairo_translate(m_cr, -cropW * 0.5, -cropH * 0.5);
+	}
+	else
+	{
+		cairo_scale(m_cr, destW / (double)cropW, destH / (double)cropH);
+	}
 	cairo_set_source_surface(m_cr, tuned, 0, 0);
 	cairo_pattern_set_extend(cairo_get_source(m_cr), CAIRO_EXTEND_NONE);
 	cairo_paint_with_alpha(m_cr, opacity / 100.0);

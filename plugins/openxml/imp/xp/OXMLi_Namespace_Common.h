@@ -77,6 +77,7 @@ public:
 	virtual ~OXMLi_Namespace_Common();
 	void reset(); //should be called when we start parsing a new xml file
 	void addNamespace(const char* ns, char* uri);
+	bool isPrefixSupported(const std::string& prefix) const;
 	std::string processName(const char* name);
 	std::map<std::string, std::string>* processAttributes(const char* tag, const char** attributes);
 

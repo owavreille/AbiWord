@@ -351,6 +351,36 @@ std::string OXMLi_PackageManager::getActivePartName() const
 	return name ? std::string(name) : std::string();
 }
 
+static int abi_hex_val(char c)
+{
+	if (c >= '0' && c <= '9') return c - '0';
+	if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+	if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+	return -1;
+}
+
+static std::string abi_percent_decode(const std::string & s)
+{
+	std::string out;
+	out.reserve(s.size());
+	for (size_t i = 0; i < s.size(); ++i)
+	{
+		if (s[i] == '%' && i + 2 < s.size())
+		{
+			int hi = abi_hex_val(s[i + 1]);
+			int lo = abi_hex_val(s[i + 2]);
+			if (hi >= 0 && lo >= 0)
+			{
+				out.push_back(static_cast<char>((hi << 4) | lo));
+				i += 2;
+				continue;
+			}
+		}
+		out.push_back(s[i]);
+	}
+	return out;
+}
+
 GsfInput * OXMLi_PackageManager::_openPackagePath(const std::string & path) const
 {
 	if (!m_pPkg || path.empty())
@@ -383,6 +413,12 @@ GsfInput * OXMLi_PackageManager::_openPackagePath(const std::string & path) cons
 	for (size_t i = 0; i < segments.size(); ++i)
 	{
 		GsfInput * child = gsf_infile_child_by_name(dir, segments[i].c_str());
+		if (!child && segments[i].find('%') != std::string::npos)
+		{
+			std::string decoded = abi_percent_decode(segments[i]);
+			if (decoded != segments[i])
+				child = gsf_infile_child_by_name(dir, decoded.c_str());
+		}
 		if (!child)
 			break;
 		if (i + 1 == segments.size())
@@ -411,14 +447,16 @@ UT_ConstByteBufPtr OXMLi_PackageManager::parseImageStream(const char * id)
 	if (!id || !*id)
 		return UT_ConstByteBufPtr();
 	GsfInput * stream = nullptr;
-	if (m_pActivePart)
+	GsfInput * docPart = _getDocumentStream();
+	GsfInput * lookupPart = m_pActivePart ? m_pActivePart : docPart;
+	if (lookupPart)
 	{
-		stream = getChildById(m_pActivePart, id);
+		stream = getChildById(lookupPart, id);
 		if (!stream)
 		{
-			GsfOpenPkgRel const * rel = gsf_open_pkg_lookup_rel_by_id(m_pActivePart, id);
+			GsfOpenPkgRel const * rel = gsf_open_pkg_lookup_rel_by_id(lookupPart, id);
 			const char * target = rel ? gsf_open_pkg_rel_get_target(rel) : nullptr;
-			if (target && *target)
+			if (target && *target && !gsf_open_pkg_rel_is_extern(rel))
 			{
 				std::string norm(target);
 				for (char & c : norm)
@@ -432,20 +470,25 @@ UT_ConstByteBufPtr OXMLi_PackageManager::parseImageStream(const char * id)
 				}
 				else
 				{
-					// Header/footer/document parts live inside word/.
-					stream = _openPackagePath(std::string("word/") + norm);
+					// Resolve relative to active part directory when available, else word/.
+					std::string baseDir;
+					const char * partName = gsf_input_name(lookupPart);
+					if (partName)
+					{
+						std::string p(partName);
+						size_t slash = p.rfind('/');
+						if (slash != std::string::npos)
+							baseDir = p.substr(0, slash + 1);
+					}
+					if (!baseDir.empty())
+						stream = _openPackagePath(baseDir + norm);
+					if (!stream)
+						stream = _openPackagePath(std::string("word/") + norm);
 					if (!stream)
 						stream = _openPackagePath(norm);
 				}
 			}
 		}
-	}
-	if (!stream)
-	{
-		GsfInput * parent = _getDocumentStream();
-		if (!parent)
-			return UT_ConstByteBufPtr();
-		stream = getChildById(parent, id);
 	}
 	if (!stream)
 		return UT_ConstByteBufPtr();

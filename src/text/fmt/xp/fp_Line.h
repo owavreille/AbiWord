@@ -170,6 +170,8 @@ public:
 	bool         isScreenCleared(void) const { return m_bIsCleared;}
 	void         setAdditionalMargin(UT_sint32 iAccum)
 	  { m_iAdditionalMarginAfter = iAccum;}
+	UT_sint32    getAdditionalMargin(void) const
+	  { return m_iAdditionalMarginAfter;}
 	virtual void		draw(dg_DrawArgs*) override;
 	virtual void        draw(GR_Graphics*) override;
 	void		align(void);
