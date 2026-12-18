@@ -134,6 +134,7 @@ public:
 	void		insertRunBefore(fp_Run* pNewRun, fp_Run* pBefore);
 	void        insertRun(fp_Run*);
     bool     removeRun(fp_Run*, bool bTellTheRunAboutIt=true);
+	bool        moveRunsAfterToEmptyLine(fp_Run * pLastRunToKeep, fp_Line * pNextLine);
 
 	inline	bool		isEmpty(void) const				{ return ((m_vecRuns.getItemCount()) == 0); }
 	inline	int 		countRuns(void) const			{ return m_vecRuns.getItemCount(); }

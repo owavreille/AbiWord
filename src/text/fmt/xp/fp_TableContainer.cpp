@@ -1124,6 +1124,10 @@ void fp_CellContainer::getScreenPositions(fp_TableContainer * pBroke,GR_Graphics
 bool fp_CellContainer::drawLines(fp_TableContainer * pBroke,GR_Graphics * pG, bool bDoClear)
 {
 	xxx_UT_DEBUGMSG(("Doing drawlines for cell %x \n",this));
+	if (bDoClear && pG && !pG->queryProperties(GR_Graphics::DGP_SCREEN))
+	{
+		return true;
+	}
 	UT_return_val_if_fail(getPage(), false);
 
 	if(pBroke == nullptr)
@@ -2511,7 +2515,10 @@ void fp_CellContainer::drawBroken(dg_DrawArgs* pDA,
 		m_bDirty = false;
 		getSectionLayout()->clearNeedsRedraw();
 	}
-	drawLines(pBroke,pG,true);
+	if (pG->queryProperties(GR_Graphics::DGP_SCREEN))
+	{
+		drawLines(pBroke,pG,true);
+	}
 	drawLines(pBroke,pG,false);
 	pTab2->setRedrawLines();
     _drawBoundaries(pDA,pBroke);

@@ -1101,11 +1101,67 @@ bool fp_Line::removeRun(fp_Run* pRun, bool bTellTheRunAboutIt)
 		pRun->setLine(nullptr);
 	}
 
-	UT_sint32 ndx = m_vecRuns.findItem(pRun);
+	UT_sint32 count = m_vecRuns.getItemCount();
+	UT_sint32 ndx = (count > 0 && m_vecRuns.getNthItem(count - 1) == pRun)
+		? (count - 1)
+		: m_vecRuns.findItem(pRun);
 	UT_return_val_if_fail(ndx>=0,false);
 	m_vecRuns.deleteNthItem(ndx);
 
 	removeDirectionUsed(pRun->getDirection());
+
+	return true;
+}
+
+bool fp_Line::moveRunsAfterToEmptyLine(fp_Run * pLastRunToKeep, fp_Line * pNextLine)
+{
+	if (!pLastRunToKeep || !pNextLine || pNextLine->countRuns() != 0)
+	{
+		return false;
+	}
+
+	UT_sint32 count = m_vecRuns.getItemCount();
+	if (count <= 1)
+	{
+		return false;
+	}
+
+	UT_sint32 keepIdx = m_vecRuns.findItem(pLastRunToKeep);
+	if (keepIdx < 0 || keepIdx >= count - 1 || pLastRunToKeep->getType() == FPRUN_ENDOFPARAGRAPH)
+	{
+		return false;
+	}
+
+	for (UT_sint32 i = keepIdx + 1; i < count; ++i)
+	{
+		fp_Run * pRun = m_vecRuns.getNthItem(i);
+		if (!pRun || pRun->getLine() != this)
+		{
+			return false;
+		}
+		if (i < count - 1 && pRun->getType() == FPRUN_ENDOFPARAGRAPH)
+		{
+			return false;
+		}
+	}
+
+	clearScreenFromRunToEnd(m_vecRuns.getNthItem(keepIdx + 1));
+
+	for (UT_sint32 i = keepIdx + 1; i < count; ++i)
+	{
+		fp_Run * pRun = m_vecRuns.getNthItem(i);
+		if (pRun->getType() == FPRUN_FORCEDPAGEBREAK)
+		{
+			getBlock()->forceSectionBreak();
+		}
+		removeDirectionUsed(pRun->getDirection());
+		pNextLine->addRun(pRun);
+	}
+
+	for (UT_sint32 i = count - 1; i > keepIdx; --i)
+	{
+		m_vecRuns.deleteNthItem(i);
+	}
 
 	return true;
 }
@@ -2092,6 +2148,14 @@ void fp_Line::clearScreenFromRunToEnd(fp_Run * ppRun)
 	{
 		return;
 	}
+	if(!getPage() || !getPage()->isOnScreen())
+	{
+		return;
+	}
+	if(getBlock()->getDocLayout() && getBlock()->getDocLayout()->isLayoutFilling())
+	{
+		return;
+	}
 
 	fp_Run * pRun = nullptr;
 	UT_sint32 count =  m_vecRuns.getItemCount();
@@ -2101,7 +2165,9 @@ void fp_Line::clearScreenFromRunToEnd(fp_Run * ppRun)
 		if(!pRun->getGraphics()->queryProperties(GR_Graphics::DGP_SCREEN))
 			return;
 
-		UT_sint32 k = m_vecRuns.findItem(ppRun);
+		UT_sint32 k = (m_vecRuns.getNthItem(count - 1) == ppRun)
+			? (count - 1)
+			: m_vecRuns.findItem(ppRun);
 		if(k>=0)
 		{
 			UT_sint32 runIndex = _getRunVisIndx((UT_uint32)k);
@@ -2123,6 +2189,14 @@ void fp_Line::clearScreenFromRunToEnd(UT_uint32 runIndex)
 {
 	xxx_UT_DEBUGMSG(("Clear 2 from run %d to end line %x \n",runIndex,this));
 	if(getBlock()->isHdrFtr())
+	{
+		return;
+	}
+	if(!getPage() || !getPage()->isOnScreen())
+	{
+		return;
+	}
+	if(getBlock()->getDocLayout() && getBlock()->getDocLayout()->isLayoutFilling())
 	{
 		return;
 	}

@@ -25,4 +25,5 @@ public:
   UT_Wctomb& operator=(const UT_Wctomb &rhs) = delete;
 
   UT_iconv_t cd;
+  bool m_bIsUtf8;
 };

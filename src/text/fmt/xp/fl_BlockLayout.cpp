@@ -608,11 +608,7 @@ void fl_BlockLayout::_lookupProperties(const PP_AttrProp* pBlockAP)
 		}
 	}
 	UT_ASSERT(myContainingLayout() != nullptr);
-	UT_UTF8String sOldStyle("");
-	if(m_szStyle)
-	{
-		sOldStyle = m_szStyle;
-	}
+	const gchar * szOldStyle = m_szStyle;
 	if(!pBlockAP)
 	{
 		m_szStyle = nullptr;
@@ -621,11 +617,8 @@ void fl_BlockLayout::_lookupProperties(const PP_AttrProp* pBlockAP)
 	{
 		m_szStyle = nullptr;
 	}
-	UT_UTF8String sNewStyle("");
-	if(m_szStyle)
-	{
-		sNewStyle = m_szStyle;
-	}
+	const bool bStyleChanged = (szOldStyle != m_szStyle) &&
+		(!szOldStyle || !m_szStyle || strcmp(szOldStyle, m_szStyle) != 0);
 	// Now work out our dominant direction
 	// First, test if this is not a block that is the wrapper around a
 	// footnote text, if it is, we will get the direction from the
@@ -930,10 +923,7 @@ void fl_BlockLayout::_lookupProperties(const PP_AttrProp* pBlockAP)
 	// Shading now
 	//
 	{
-		const gchar * sPattern = nullptr;
-		const gchar * sShadingForeCol = nullptr;
-		const gchar * sShadingBackCol = nullptr;
-		sPattern = getProperty("shading-pattern",true);
+		const gchar * sPattern = getProperty("shading-pattern",true);
 		if(sPattern)
 		{
 			m_iPattern = atoi(sPattern);
@@ -942,23 +932,31 @@ void fl_BlockLayout::_lookupProperties(const PP_AttrProp* pBlockAP)
 		{
 			m_iPattern = 0;
 		}
-		sShadingForeCol = getProperty("shading-foreground-color",true);
-		if(sShadingForeCol)
+		if (m_iPattern != 0)
 		{
-			m_ShadingForeColor.setColor(sShadingForeCol);
+			const gchar * sShadingForeCol = getProperty("shading-foreground-color",true);
+			if(sShadingForeCol)
+			{
+				m_ShadingForeColor.setColor(sShadingForeCol);
+			}
+			else
+			{
+				m_ShadingForeColor = UT_RGBColor(255, 255, 255);
+			}
+			const gchar * sShadingBackCol = getProperty("shading-background-color",true);
+			if(sShadingBackCol)
+			{
+				m_ShadingBackColor.setColor(sShadingBackCol);
+			}
+			else
+			{
+				m_ShadingBackColor = UT_RGBColor(255, 255, 255);
+			}
 		}
 		else
 		{
-			m_ShadingForeColor.setColor("white");
-		}
-		sShadingBackCol = getProperty("shading-background-color",true);
-		if(sShadingBackCol)
-		{
-			m_ShadingBackColor.setColor(sShadingBackCol);
-		}
-		else
-		{
-			m_ShadingBackColor.setColor("white");
+			m_ShadingForeColor = UT_RGBColor(255, 255, 255);
+			m_ShadingBackColor = UT_RGBColor(255, 255, 255);
 		}
 
 	}
@@ -972,70 +970,52 @@ void fl_BlockLayout::_lookupProperties(const PP_AttrProp* pBlockAP)
 		m_lineLeft.m_t_linestyle =  PP_PropertyMap::linestyle_none;
 		m_lineRight.m_t_linestyle =  PP_PropertyMap::linestyle_none;
 		m_bCanMergeBordersWithNext = true;
-		const gchar * pszCanMergeBorders = nullptr;
-		pszCanMergeBorders = getProperty("border-merge");
+		const gchar * pszCanMergeBorders = getProperty("border-merge");
 		if(pszCanMergeBorders && !strcmp(pszCanMergeBorders,"false"))
 		{
 			m_bCanMergeBordersWithNext = false;
 		}
-		const gchar * pszBorderColor = nullptr;
 		const gchar * pszBorderStyle = nullptr;
-		const gchar * pszBorderWidth = nullptr;
-		const gchar * pszBorderSpacing = nullptr;
 		//
 		// Default color
 		//
 		const gchar * pszColor= nullptr;
 
-		pszBorderColor = getProperty ("bot-color");
-		pBlockAP->getProperty ("bot-style",pszBorderStyle);
-		pszBorderWidth = getProperty ("bot-thickness");
-		pszBorderSpacing= getProperty ("bot-space");
 		if(pBlockAP && pBlockAP->getProperty ("bot-style",pszBorderStyle) && pszBorderStyle)
 		{
+			const gchar * pszBorderColor = getProperty ("bot-color");
+			const gchar * pszBorderWidth = getProperty ("bot-thickness");
+			const gchar * pszBorderSpacing= getProperty ("bot-space");
 			s_border_properties (pszBorderColor, pszBorderStyle, pszBorderWidth, pszColor, pszBorderSpacing,m_lineBottom);
 			m_bHasBorders |= (m_lineBottom.m_t_linestyle > 1);  
 		}
-		pszBorderColor = nullptr;
+
 		pszBorderStyle = nullptr;
-		pszBorderWidth = nullptr;
-		pszBorderSpacing = nullptr;
-
-		pszBorderColor = getProperty ("left-color");
-		pszBorderWidth = getProperty ("left-thickness");
-		pszBorderSpacing = getProperty ("left-space");
-
 		if(pBlockAP && pBlockAP->getProperty ("left-style",pszBorderStyle) && pszBorderStyle)
 		{
+			const gchar * pszBorderColor = getProperty ("left-color");
+			const gchar * pszBorderWidth = getProperty ("left-thickness");
+			const gchar * pszBorderSpacing = getProperty ("left-space");
  			s_border_properties (pszBorderColor, pszBorderStyle, pszBorderWidth, pszColor, pszBorderSpacing,m_lineLeft);
 			m_bHasBorders |= (m_lineLeft.m_t_linestyle > 1);  
 		}
-		pszBorderColor = nullptr;
+
 		pszBorderStyle = nullptr;
-		pszBorderWidth = nullptr;
-		pszBorderSpacing = nullptr;
-
-		pszBorderColor = getProperty ("right-color");
-		pszBorderStyle = getProperty ("right-style");
-		pszBorderWidth = getProperty ("right-thickness");
-		pszBorderSpacing = getProperty ("right-space");
-
 		if(pBlockAP && pBlockAP->getProperty ("right-style",pszBorderStyle) && pszBorderStyle)
 		{
+			const gchar * pszBorderColor = getProperty ("right-color");
+			const gchar * pszBorderWidth = getProperty ("right-thickness");
+			const gchar * pszBorderSpacing = getProperty ("right-space");
 			s_border_properties (pszBorderColor, pszBorderStyle, pszBorderWidth, pszColor, pszBorderSpacing,m_lineRight);
 			m_bHasBorders |= (m_lineRight.m_t_linestyle > 1);  
 		}
-		pszBorderColor = nullptr;
-		pszBorderStyle = nullptr;
-		pszBorderWidth = nullptr;
-		pszBorderSpacing = nullptr;
 
-		pszBorderColor = getProperty ("top-color");
-		pszBorderWidth = getProperty ("top-thickness");
-		pszBorderSpacing = getProperty ("top-space");
-	
+		pszBorderStyle = nullptr;
 		if(pBlockAP && pBlockAP->getProperty ("top-style",pszBorderStyle) && pszBorderStyle)
 		{
+			const gchar * pszBorderColor = getProperty ("top-color");
+			const gchar * pszBorderWidth = getProperty ("top-thickness");
+			const gchar * pszBorderSpacing = getProperty ("top-space");
 			s_border_properties (pszBorderColor, pszBorderStyle, pszBorderWidth, pszColor, pszBorderSpacing,m_lineTop);
 			m_bHasBorders |= (m_lineTop.m_t_linestyle > 1); 
 		} 
@@ -1186,7 +1166,7 @@ void fl_BlockLayout::_lookupProperties(const PP_AttrProp* pBlockAP)
 	//
 	// Look after TOC handling now.
 	//
-	if(!m_bIsTOC && !(sNewStyle == sOldStyle))
+	if(!m_bIsTOC && bStyleChanged)
 	{
 		if(!isNotTOCable())
 		{
@@ -3910,8 +3890,11 @@ void fl_BlockLayout::format()
 		{
 			collapse(); // remove all old content
 			_stuffAllRunsOnALine();
-			fp_Line * pLine = static_cast<fp_Line *>(getFirstContainer());
-			pLine->resetJustification(true);
+			if (!bFreshFill)
+			{
+				fp_Line * pLine = static_cast<fp_Line *>(getFirstContainer());
+				pLine->resetJustification(true);
+			}
 		}
 		setHasFieldRun(bBlockHasFieldOrHyperlink);
 		if (bBlockHasFieldOrHyperlink)
