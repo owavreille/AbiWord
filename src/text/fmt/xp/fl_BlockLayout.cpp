@@ -5415,10 +5415,13 @@ bool	fl_BlockLayout::_doInsertTextSpan(PT_BlockOffset blockOffset, UT_uint32 len
 	bool b= itemizeSpan(blockOffset, len,I);
 	UT_return_val_if_fail( b, false );
 
+	const bool bIsFilling = m_pLayout && m_pLayout->isLayoutFilling();
+	fp_TextRun * pPrevItemLastRun = nullptr;
 	for(UT_sint32 i = 0; i < I.getItemCount() - 1; ++i)
 	{
 		UT_uint32 iRunOffset = I.getNthOffset(i);
 		UT_uint32 iRunLength = I.getNthLength(i);
+		fp_TextRun * pItemLastRun = nullptr;
 
 		// because of bug 8542 we do not allow runs longer than 32000 chars, so
 		// if it is longer, just split it (we do not care where we split it,
@@ -5433,6 +5436,12 @@ bool	fl_BlockLayout::_doInsertTextSpan(PT_BlockOffset blockOffset, UT_uint32 len
 			iRunLength -= iRunSegment;
 			
 			UT_return_val_if_fail(pNewRun && pNewRun->getType() == FPRUN_TEXT, false);
+			if (bIsFilling && pPrevItemLastRun)
+			{
+				pPrevItemLastRun->setFillNoMergeNext(pNewRun);
+				pPrevItemLastRun = nullptr;
+			}
+			pItemLastRun = pNewRun;
 			pNewRun->setDirOverride(m_iDirOverride);
 
 			auto item = I.getNthItem(i);
@@ -5444,6 +5453,7 @@ bool	fl_BlockLayout::_doInsertTextSpan(PT_BlockOffset blockOffset, UT_uint32 len
 			if(!_doInsertRun(pNewRun))
 				return false;
 		}
+		pPrevItemLastRun = pItemLastRun;
 		
 	}
 

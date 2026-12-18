@@ -365,6 +365,11 @@ GR_CocoaGraphics::GR_CocoaGraphics(XAP_CocoaNSView* view, bool ownView)
     , m_cacheArray(10)
     , m_cacheRectArray(10)
     , m_currentColor(nil)
+    , m_currentCGColor(nullptr)
+    , m_bHasCurrentRGB(false)
+    , m_lastFillCGColor(nullptr)
+    , m_bHasLastFillRGB(false)
+    , m_bAsciiGlyphsValid(false)
     , m_pFont(nullptr)
     , m_fontForGraphics(nil)
     , m_cachedFontZoom(0)
@@ -401,6 +406,7 @@ GR_CocoaGraphics::GR_CocoaGraphics(XAP_CocoaNSView* view, bool ownView)
     m_screenResolution = lrintf(_getScreenResolution());
 
     m_currentColor = [NSColor blackColor];
+    m_currentCGColor = ::CGColorRetain(m_currentColor.CGColor);
 
     m_cs = GR_Graphics::GR_COLORSPACE_COLOR;
     m_cursor = GR_CURSOR_INVALID;
@@ -420,6 +426,14 @@ void GR_CocoaGraphics::_clearCTLineCache()
 GR_CocoaGraphics::~GR_CocoaGraphics()
 {
     _clearCTLineCache();
+    if (m_currentCGColor) {
+        ::CGColorRelease(m_currentCGColor);
+        m_currentCGColor = nullptr;
+    }
+    if (m_lastFillCGColor) {
+        ::CGColorRelease(m_lastFillCGColor);
+        m_lastFillCGColor = nullptr;
+    }
 
     DELETEP(m_pFontGUI);
 
@@ -707,6 +721,61 @@ void GR_CocoaGraphics::drawChars(const UT_UCS4Char* pChars, int iCharOffset,
     if (!font || iLength <= 0)
         return;
 
+    // Fast path for printable ASCII with explicit per-char widths: bypass
+    // NSString / NSAttributedString / CTLineRef entirely and draw cached glyphs directly.
+    if (pCharWidths && m_bAsciiGlyphsValid) {
+        CGGlyph stackGlyphs[128];
+        std::unique_ptr<CGGlyph[]> ownedGlyphs;
+        CGGlyph* glyphs = stackGlyphs;
+        if (iLength > 128) {
+            ownedGlyphs.reset(new CGGlyph[iLength]);
+            glyphs = ownedGlyphs.get();
+        }
+        bool allAsciiMapped = true;
+        for (int k = 0; k < iLength; ++k) {
+            const UT_UCS4Char ch = begin[k];
+            if (ch < 0x20 || ch >= 0x7F) {
+                allAsciiMapped = false;
+                break;
+            }
+            const CGGlyph g = m_asciiGlyphs[ch];
+            if (g == 0) {
+                allAsciiMapped = false;
+                break;
+            }
+            glyphs[k] = g;
+        }
+        if (allAsciiMapped) {
+            GR_CGStateSave state(m_CGContext);
+            ::CGContextSetShouldAntialias(m_CGContext, true);
+            if (m_currentCGColor) {
+                ::CGContextSetFillColorWithColor(m_CGContext, m_currentCGColor);
+                ::CGContextSetStrokeColorWithColor(m_CGContext, m_currentCGColor);
+            }
+            ::CGContextSetTextMatrix(m_CGContext, CGAffineTransformIdentity);
+            const CGFloat viewHeight = m_view.bounds.size.height;
+            ::CGContextTranslateCTM(m_CGContext, 0, viewHeight);
+            ::CGContextScaleCTM(m_CGContext, 1.0, -1.0);
+            const CGFloat y = viewHeight - (_tduYD(yoffLU) + [font ascender]);
+            CGFloat x = TDUX(xoff);
+
+            CGPoint stackPoints[128];
+            std::unique_ptr<CGPoint[]> ownedPoints;
+            CGPoint* points = stackPoints;
+            if (iLength > 128) {
+                ownedPoints.reset(new CGPoint[iLength]);
+                points = ownedPoints.get();
+            }
+            const int* widths = pCharWidths + iCharOffset;
+            for (int k = 0; k < iLength; ++k) {
+                points[k] = ::CGPointMake(x, y);
+                x += TDUX(widths[k]);
+            }
+            ::CTFontDrawGlyphs((CTFontRef)font, glyphs, points, iLength, m_CGContext);
+            return;
+        }
+    }
+
     /* Per-character widths assume one glyph per character. */
     const bool noLigatures = (pCharWidths != nullptr);
     NSDictionary* attributes = noLigatures ? m_fontAttrsNoLigatures : m_fontAttrs;
@@ -761,19 +830,20 @@ void GR_CocoaGraphics::drawChars(const UT_UCS4Char* pChars, int iCharOffset,
 
     GR_CGStateSave state(m_CGContext);
     ::CGContextSetShouldAntialias(m_CGContext, true);
-    if (m_currentColor) {
-        ::CGContextSetFillColorWithColor(m_CGContext, m_currentColor.CGColor);
-        ::CGContextSetStrokeColorWithColor(m_CGContext, m_currentColor.CGColor);
+    if (m_currentCGColor) {
+        ::CGContextSetFillColorWithColor(m_CGContext, m_currentCGColor);
+        ::CGContextSetStrokeColorWithColor(m_CGContext, m_currentCGColor);
     }
 
     // This is needed to set the text transformation matrix to sensible
     // value
     ::CGContextSetTextMatrix(m_CGContext, CGAffineTransformIdentity);
 
-    ::CGContextTranslateCTM(m_CGContext, 0, m_view.bounds.size.height);
+    const CGFloat viewHeight = m_view.bounds.size.height;
+    ::CGContextTranslateCTM(m_CGContext, 0, viewHeight);
     ::CGContextScaleCTM(m_CGContext, 1.0, -1.0);
     // The position is on the baseline, while yoffLU is the top of the bounding box.
-    CGFloat y = m_view.bounds.size.height - (_tduYD(yoffLU) + [font ascender]);
+    CGFloat y = viewHeight - (_tduYD(yoffLU) + [font ascender]);
 
     if (!pCharWidths) {
         /*
@@ -783,8 +853,6 @@ void GR_CocoaGraphics::drawChars(const UT_UCS4Char* pChars, int iCharOffset,
     } else {
         _drawSpacedTextLine(ctLine, TDUX(xoff), y, iLength, pCharWidths + iCharOffset);
     }
-    ::CGContextSetShouldAntialias(m_CGContext, true);
-    ::CGContextSetAllowsFontSmoothing(m_CGContext, true);
     if (ownedLine) {
         ::CFRelease(ctLine);
     }
@@ -810,6 +878,7 @@ void GR_CocoaGraphics::setFont(const GR_Font* pFont)
         m_fontForGraphics = [[NSFontManager sharedFontManager] convertFont:font
                                                                      toSize:[font pointSize] * (zoom / 100.)];
     }
+    m_bAsciiGlyphsValid = false;
     if (m_fontForGraphics) {
         m_fontAttrs = @{
             NSFontAttributeName : m_fontForGraphics,
@@ -820,6 +889,13 @@ void GR_CocoaGraphics::setFont(const GR_Font* pFont)
             (__bridge NSString*)kCTLigatureAttributeName : @0,
             (__bridge NSString*)kCTForegroundColorFromContextAttributeName : @YES
         };
+        UniChar asciiChars[95];
+        for (int i = 0; i < 95; ++i) {
+            asciiChars[i] = static_cast<UniChar>(0x20 + i);
+        }
+        memset(m_asciiGlyphs, 0, sizeof(m_asciiGlyphs));
+        ::CTFontGetGlyphsForCharacters((CTFontRef)m_fontForGraphics, asciiChars, m_asciiGlyphs + 0x20, 95);
+        m_bAsciiGlyphsValid = true;
     } else {
         m_fontAttrs = nil;
         m_fontAttrsNoLigatures = nil;
@@ -935,8 +1011,18 @@ NSColor* GR_CocoaGraphics::_utRGBColorToNSColor(const UT_RGBColor& clr)
 void GR_CocoaGraphics::setColor(const UT_RGBColor& clr)
 {
     UT_DEBUGMSG(("GR_CocoaGraphics::setColor(const UT_RGBColor&): setting color %d, %d, %d\n", clr.m_red, clr.m_grn, clr.m_blu));
+    if (m_bHasCurrentRGB && m_currentRGB == clr && m_currentCGColor) {
+        if (m_view.in_draw_rect) {
+            _ASSERT_CG_CONTEXT;
+            ::CGContextSetStrokeColorWithColor(m_CGContext, m_currentCGColor);
+            ::CGContextSetFillColorWithColor(m_CGContext, m_currentCGColor);
+        }
+        return;
+    }
     NSColor* c = _utRGBColorToNSColor(clr);
     _setColor(c);
+    m_currentRGB = clr;
+    m_bHasCurrentRGB = true;
 }
 
 void GR_CocoaGraphics::getColor(UT_RGBColor& clr)
@@ -948,12 +1034,20 @@ void GR_CocoaGraphics::getColor(UT_RGBColor& clr)
 void GR_CocoaGraphics::_setColor(NSColor* c)
 {
     UT_DEBUGMSG(("GR_CocoaGraphics::_setColor(NSColor*): setting NSColor\n"));
+    m_bHasCurrentRGB = false;
     m_currentColor = c;
+    if (m_currentCGColor) {
+        ::CGColorRelease(m_currentCGColor);
+        m_currentCGColor = nullptr;
+    }
+    if (m_currentColor) {
+        m_currentCGColor = ::CGColorRetain(m_currentColor.CGColor);
+    }
 
-    if (m_view.in_draw_rect) {
+    if (m_view.in_draw_rect && m_currentCGColor) {
         _ASSERT_CG_CONTEXT;
-        ::CGContextSetStrokeColorWithColor(m_CGContext, m_currentColor.CGColor);
-        ::CGContextSetFillColorWithColor(m_CGContext, m_currentColor.CGColor);
+        ::CGContextSetStrokeColorWithColor(m_CGContext, m_currentCGColor);
+        ::CGContextSetFillColorWithColor(m_CGContext, m_currentCGColor);
     }
 }
 
@@ -1123,7 +1217,9 @@ void GR_CocoaGraphics::drawLine(UT_sint32 x1, UT_sint32 y1,
     ::CGContextBeginPath(m_CGContext);
     ::CGContextMoveToPoint(m_CGContext, TDUX(x1), _tduY(y1));
     ::CGContextAddLineToPoint(m_CGContext, TDUX(x2), _tduY(y2));
-    ::CGContextSetStrokeColorWithColor(m_CGContext, m_currentColor.CGColor);
+    if (m_currentCGColor) {
+        ::CGContextSetStrokeColorWithColor(m_CGContext, m_currentCGColor);
+    }
     ::CGContextStrokePath(m_CGContext);
 }
 
@@ -1265,13 +1361,26 @@ void GR_CocoaGraphics::fillRect(const UT_RGBColor& clr, UT_sint32 x, UT_sint32 y
         f_y = y2 - dh;
     }
 
-    // save away the current color, and restore it after we fill the rect
-    NSColor* c = _utRGBColorToNSColor(clr);
+    CGColorRef fillCGColor = nullptr;
+    if (m_bHasCurrentRGB && m_currentRGB == clr && m_currentCGColor) {
+        fillCGColor = m_currentCGColor;
+    } else if (m_bHasLastFillRGB && m_lastFillRGB == clr && m_lastFillCGColor) {
+        fillCGColor = m_lastFillCGColor;
+    } else {
+        NSColor* c = _utRGBColorToNSColor(clr);
+        if (m_lastFillCGColor) {
+            ::CGColorRelease(m_lastFillCGColor);
+        }
+        m_lastFillCGColor = ::CGColorRetain(c.CGColor);
+        m_lastFillRGB = clr;
+        m_bHasLastFillRGB = true;
+        fillCGColor = m_lastFillCGColor;
+    }
 
     _ASSERT_CG_CONTEXT;
 
     GR_CGStateSave state(m_CGContext);
-    ::CGContextSetFillColorWithColor(m_CGContext, c.CGColor);
+    ::CGContextSetFillColorWithColor(m_CGContext, fillCGColor);
     ::CGContextFillRect(m_CGContext, ::CGRectMake(f_x, f_y, f_w, f_h));
 }
 
@@ -1940,9 +2049,10 @@ void GR_CocoaGraphics::_resetContext()
     _setLineStyle(m_lineStyle);
     ::CGContextSetShouldAntialias(m_CGContext, true);
     ::CGContextSetAllowsFontSmoothing(m_CGContext, true);
-    CGColorRef color = m_currentColor.CGColor;
-    ::CGContextSetFillColorWithColor(m_CGContext, color);
-    ::CGContextSetStrokeColorWithColor(m_CGContext, color);
+    if (m_currentCGColor) {
+        ::CGContextSetFillColorWithColor(m_CGContext, m_currentCGColor);
+        ::CGContextSetStrokeColorWithColor(m_CGContext, m_currentCGColor);
+    }
 }
 
 CGFloat GR_CocoaGraphics::_getScreenResolution(void)

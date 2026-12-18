@@ -262,6 +262,14 @@ private:
     std::vector<id> m_cacheArray;
     std::vector<NSRect*> m_cacheRectArray;
     NSColor* m_currentColor;
+    CGColorRef m_currentCGColor;
+    UT_RGBColor m_currentRGB;
+    bool m_bHasCurrentRGB;
+    CGColorRef m_lastFillCGColor;
+    UT_RGBColor m_lastFillRGB;
+    bool m_bHasLastFillRGB;
+    CGGlyph m_asciiGlyphs[128];
+    bool m_bAsciiGlyphsValid;
 
     static void _initColorAndImage(void);
     static bool m_colorAndImageInited;

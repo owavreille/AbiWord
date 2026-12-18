@@ -77,7 +77,8 @@ fp_TextRun::fp_TextRun(fl_BlockLayout* pBL,
 	m_bIsOverhanging(false),
 	m_bKeepWidths(false),
 	m_pItem(nullptr),
-	m_pRenderInfo(nullptr)
+	m_pRenderInfo(nullptr),
+	m_pFillNoMergeNext(nullptr)
 {
 	_setField(nullptr);
 
@@ -1196,6 +1197,8 @@ bool fp_TextRun::canMergeWithNext(void) const
 		|| (pNext->getVisibility() != getVisibility())
 		// Different authors
 		|| (pNext->getAuthorNum() != getAuthorNum())
+		// Already separated by itemizeSpan during initial fill
+		|| (m_pFillNoMergeNext == pNext && getBlock()->getDocLayout()->isLayoutFilling())
 		// The merge must make just one item
 		|| (!isOneItem(pNext))
 #if 0
@@ -1268,6 +1271,7 @@ void fp_TextRun::mergeWithNext(void)
 	m_pRenderInfo = nullptr;
 	itemize();
 	_setDirty(isDirty() || pNext->isDirty());
+	m_pFillNoMergeNext = pNext->m_pFillNoMergeNext;
 
 	setNextRun(pNext->getNextRun(), false);
 	if (getNextRun())
@@ -1302,6 +1306,8 @@ bool fp_TextRun::split(UT_uint32 iSplitOffset, UT_sint32 iLenSkip)
 
 	pNew->_setFont(this->_getFont());
 	pNew->setLookupGraphics(this->getLookupGraphics(), this->getLookupGraphicTick());
+	pNew->setFillNoMergeNext(this->m_pFillNoMergeNext);
+	this->m_pFillNoMergeNext = nullptr;
 
 	pNew->_setDecorations(this->_getDecorations());
 	pNew->_setColorFG(_getColorFG());
@@ -1686,18 +1692,22 @@ void fp_TextRun::_draw(dg_DrawArgs* pDA)
 // This space is counted in the width even though the text is aligned
 // to the correct edge.
 //
-	auto result = getLine()->getScreenRect();
-	if (!result.has_value()) {
-		return;
-	}
-	UT_Rect pLRec = result.value();
-	if((pDA->xoff + iWidth) > (pLRec.left + pLRec.width))
+	const bool bNeedsFill = pG->queryProperties(GR_Graphics::DGP_SCREEN) || !getFillType().isNoOpOnPrint();
+	if (bNeedsFill)
 	{
-		iWidth -=  (pDA->xoff + iWidth) - (pLRec.left + pLRec.width);
+		auto result = getLine()->getScreenRect();
+		if (!result.has_value()) {
+			return;
+		}
+		UT_Rect pLRec = result.value();
+		if((pDA->xoff + iWidth) > (pLRec.left + pLRec.width))
+		{
+			iWidth -=  (pDA->xoff + iWidth) - (pLRec.left + pLRec.width);
+		}
+		Fill(pG,pDA->xoff,yTopOfSel + getAscent() - getLine()->getAscent(),
+						iWidth,
+						getLine()->getHeight());
 	}
-	Fill(pG,pDA->xoff,yTopOfSel + getAscent() - getLine()->getAscent(),
-					iWidth,
-					getLine()->getHeight());
 	m_bKeepWidths = false;
 
 	if (m_fPosition == TEXT_POSITION_SUPERSCRIPT)

@@ -111,6 +111,7 @@ public:
 	void                itemize(void);
 	void                setItem(GR_Item * i);
 	const GR_Item *           getItem() const {return m_pItem;}
+	void                setFillNoMergeNext(const fp_Run * pRun) { m_pFillNoMergeNext = pRun; }
 
 
 	virtual void        updateOnDelete(UT_uint32 offset, UT_uint32 iLen) override;
@@ -209,4 +210,5 @@ private:
 
 	const GR_Item *               m_pItem;
 	GR_RenderInfo   *       m_pRenderInfo;
+	const fp_Run    *       m_pFillNoMergeNext;
 };
