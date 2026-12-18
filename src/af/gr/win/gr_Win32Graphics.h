@@ -288,6 +288,8 @@ public:
 	virtual void          setPrintDC(HDC dc);
 	HDC                   getPrintDC() const {return m_printHDC;}
 	HDC                   getPrimaryDC() const {return m_hdc;}
+	const std::wstring &  getPrintDCDevice() const { return m_printDCDevice; }
+	void                  setPrintDCDevice(const std::wstring & dev) { m_printDCDevice = dev; }
 
 	void                  setPrintDCFontAllocNo(UT_uint32 i){m_iPrintDCFontAllocNo = i;}
 	void                  setDCFontAllocNo(UT_uint32 i){m_iDCFontAllocNo = i;}
@@ -384,7 +386,10 @@ protected:
 	bool					m_bOwnDocInfo;
 	bool					m_bOwnDevMode;
 	HDC                     m_printHDC;
+	std::wstring            m_printDCDevice;
 	static HDC				m_defPrintHDC;
+	static std::wstring		m_defPrintDevice;
+	static bool				s_bDefPrintProbed;
 	static UT_uint32		s_iInstanceCount;
 	HWND 					m_hwnd;
 	const DOCINFOW *			m_pDocInfo;

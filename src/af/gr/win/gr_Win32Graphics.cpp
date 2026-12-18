@@ -63,6 +63,8 @@
 
 UT_uint32 GR_Win32Graphics::s_iInstanceCount = 0;
 HDC GR_Win32Graphics::m_defPrintHDC = nullptr;
+std::wstring GR_Win32Graphics::m_defPrintDevice;
+bool GR_Win32Graphics::s_bDefPrintProbed = false;
 
 #define LOG_WIN32_EXCPT(msg)                                                  \
 {                                                                             \
@@ -204,13 +206,26 @@ GR_Win32Graphics::GR_Win32Graphics(HDC hdc, HWND hwnd)
 	_constructorCommonCode(hdc);
 	m_hwnd = hwnd;
 
-	// init the print HDC with one for the default printer
-	
-	if (m_defPrintHDC == nullptr) {
-		m_defPrintHDC = UT_GetDefaultPrinterDC();
+	// init the print HDC with a lightweight IC for the default printer, probed
+	// at most once per process and skipped for offscreen/windowless DCs.
+	if (m_hwnd != nullptr && !s_bDefPrintProbed)
+	{
+		s_bDefPrintProbed = true;
+		wchar_t * pDefName = UT_GetDefaultPrinterName();
+		if (pDefName && *pDefName)
+		{
+			m_defPrintDevice = pDefName;
+			const wchar_t * pDriver = UT_IsWinNT() ? L"WINSPOOL" : nullptr;
+			m_defPrintHDC = CreateICW(pDriver, pDefName, nullptr, nullptr);
+			if (!m_defPrintHDC)
+				m_defPrintHDC = CreateDCW(pDriver, pDefName, nullptr, nullptr);
+		}
+		g_free(pDefName);
 	}
 	
-	m_printHDC = m_defPrintHDC;
+	m_printHDC = (m_hwnd != nullptr) ? m_defPrintHDC : nullptr;
+	if (m_printHDC)
+		m_printDCDevice = m_defPrintDevice;
 	s_iInstanceCount++;
 
 	if(m_printHDC)
@@ -384,10 +399,15 @@ GR_Win32Graphics::~GR_Win32Graphics()
 	if(m_printHDC && m_printHDC != m_defPrintHDC)
 		DeleteDC(m_printHDC);
 	
-	if (!m_bPrint && s_iInstanceCount == 0 && m_defPrintHDC)
+	if (!m_bPrint && s_iInstanceCount == 0)
 	{
-		DeleteDC(m_defPrintHDC);
-		m_defPrintHDC = nullptr;
+		if (m_defPrintHDC)
+		{
+			DeleteDC(m_defPrintHDC);
+			m_defPrintHDC = nullptr;
+		}
+		m_defPrintDevice.clear();
+		s_bDefPrintProbed = false;
 	}
 
 	if (m_bOwnHDC && m_hdc)

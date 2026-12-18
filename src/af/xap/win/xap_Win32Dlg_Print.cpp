@@ -97,9 +97,28 @@ void s_updateScreenPrinterMetrics(HGLOBAL hDevNames, HGLOBAL hDevMode)
 	if (!pG)
 		return;
 
+	std::wstring driver;
+	std::wstring device;
+	if (!s_extractDevNames(hDevNames, driver, device))
+		return;
+
 	HDC hMetricDC = s_createPrinterMetricDC(hDevNames, hDevMode);
-	if (hMetricDC)
-		pG->setPrintDC(hMetricDC);
+	if (!hMetricDC)
+		return;
+
+	// Avoid triggering a full document relayout via fontMetricsChange() when the
+	// screen layout is already using the exact same printer and DPI.
+	HDC curPrintDC = pG->getPrintDC();
+	if (curPrintDC && pG->getPrintDCDevice() == device
+		&& GetDeviceCaps(curPrintDC, LOGPIXELSX) == GetDeviceCaps(hMetricDC, LOGPIXELSX)
+		&& GetDeviceCaps(curPrintDC, LOGPIXELSY) == GetDeviceCaps(hMetricDC, LOGPIXELSY))
+	{
+		DeleteDC(hMetricDC);
+		return;
+	}
+
+	pG->setPrintDCDevice(device);
+	pG->setPrintDC(hMetricDC);
 }
 
 } // namespace

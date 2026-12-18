@@ -277,7 +277,11 @@ HDC  UT_GetDefaultPrinterDC()
 	//		return nullptr;
 
 	const wchar_t * pDriver = UT_IsWinNT() ? L"WINSPOOL" : nullptr;
-	HDC hdc = CreateDCW(pDriver, pPrinterName, nullptr, nullptr);
+	// Prefer a lightweight Information Context for font/device metrics at startup
+	// instead of initializing a full printer rendering surface.
+	HDC hdc = CreateICW(pDriver, pPrinterName, nullptr, nullptr);
+	if (!hdc)
+		hdc = CreateDCW(pDriver, pPrinterName, nullptr, nullptr);
 	g_free(pPrinterName);
 	return hdc;
 }
