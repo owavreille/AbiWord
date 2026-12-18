@@ -4860,6 +4860,11 @@ po_Bookmark * PD_Document::getBookmark(const pf_Frag_Strux* pfsBlock, UT_uint32 
 bool PD_Document::getField(const pf_Frag_Strux* pfsBlock, UT_uint32 offset,
                                fd_Field * & pField) const
 {
+	if (!m_bHasFields)
+	{
+		pField = nullptr;
+		return false;
+	}
 
 	const pf_Frag * pf = pfsBlock;
 	UT_return_val_if_fail (pf->getType() == pf_Frag::PFT_Strux, false);

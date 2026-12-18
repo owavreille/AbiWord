@@ -955,8 +955,11 @@ void fg_FillType::Fill(GR_Graphics * pG, UT_sint32 & srcX, UT_sint32 & srcY, UT_
 		{
 			m_iGraphicTick = m_pDocLayout->getGraphicTick();
 			fp_Run * pRun = static_cast<fp_Run *>(m_pContainer);
-			pRun->_setFont(nullptr);
-			pRun->lookupProperties(pG);
+			if (pRun->getLookupGraphics() != pG || pRun->getLookupGraphicTick() != m_iGraphicTick)
+			{
+				pRun->_setFont(nullptr);
+				pRun->lookupProperties(pG);
+			}
 		}
 	}
 	

@@ -304,7 +304,7 @@ fl_BlockLayout::fl_BlockLayout(pf_Frag_Strux* sdh,
 	UT_ASSERT(m_pGrammarSquiggles);
 #endif
 	setUpdatableField(false);
-	setHasFieldRun(true);
+	setHasFieldRun(false);
 	updateEnclosingBlockIfNeeded();
 	if (hasBorders())
 	{
@@ -3936,10 +3936,8 @@ void fl_BlockLayout::format()
 		m_bListLabelCreated =true;
 	}
 	_assertRunListIntegrity();
-	//
-	// Now coalesceRuns
-	//
-	coalesceRuns();
+	// fb_LineBreaker::breakParagraph() already calls pLine->coalesceRuns() on
+	// every non-empty line, and the empty-block branch inserts only a single EOP run.
 	if(!bJustifyStuff && m_pAlignment && (m_pAlignment->getType() != FB_ALIGNMENT_LEFT))
 	{
 		//

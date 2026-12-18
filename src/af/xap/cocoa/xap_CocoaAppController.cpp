@@ -354,8 +354,8 @@ static XAP_CocoaAppController * XAP_AppController_Instance = nil;
 	m_PanelMenu   = [[NSMenu alloc] initWithTitle:@"Panels"];
 	m_ContextMenu = [[NSMenu alloc] initWithTitle:@"Context Menu"];
 
-    m_FontReferenceDictionary = [[NSMutableDictionary alloc] initWithCapacity:128];
-    m_FontFamilyDictionary    = [GR_CocoaFontFamilyHelper fontFamilyHelperDictionary:m_FontReferenceDictionary];
+    m_FontReferenceDictionary = nil;
+    m_FontFamilyDictionary    = nil;
 
     
 	m_MenuIDRefDictionary = [[NSMutableDictionary alloc] initWithCapacity:16];
@@ -1016,8 +1016,17 @@ static NSString * xap_menuTitle(XAP_String_Id ident, NSString * fallback)
 	[self clearMenu:XAP_CocoaAppMenu_Help  ];
 }
 
+- (void)_ensureFontDictionariesLoaded
+{
+       if (!m_FontFamilyDictionary) {
+               m_FontReferenceDictionary = [[NSMutableDictionary alloc] initWithCapacity:128];
+               m_FontFamilyDictionary    = [GR_CocoaFontFamilyHelper fontFamilyHelperDictionary:m_FontReferenceDictionary];
+       }
+}
+
 - (NSString*)familyNameForFont:(NSString *)fontName
 {
+       [self _ensureFontDictionariesLoaded];
        NSString * familyName = nil;
 
        if (GR_CocoaFontReference* fontRef = [m_FontReferenceDictionary objectForKey:fontName]) {
@@ -1028,16 +1037,19 @@ static NSString * xap_menuTitle(XAP_String_Id ident, NSString * fallback)
 
 - (GR_CocoaFontReference*)helperReferenceForFont:(NSString *)fontName
 {
+       [self _ensureFontDictionariesLoaded];
        return [m_FontReferenceDictionary objectForKey:fontName];
 }
 
 - (GR_CocoaFontFamilyHelper*)helperForFontFamily:(NSString *)fontFamilyName
 {
+       [self _ensureFontDictionariesLoaded];
        return [m_FontFamilyDictionary objectForKey:fontFamilyName];
 }
 
 - (GR_CocoaFontFamilyHelper*)helperForUnknownFontFamily:(NSString *)fontFamilyName
 {
+       [self _ensureFontDictionariesLoaded];
        GR_CocoaFontFamilyHelper* helper = [[GR_CocoaFontFamilyHelper alloc] initWithFontFamilyName:fontFamilyName known:NO];
 
        [m_FontFamilyDictionary setObject:helper forKey:fontFamilyName];

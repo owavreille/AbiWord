@@ -176,40 +176,42 @@ void fp_TextRun::_lookupProperties(const PP_AttrProp * pSpanAP,
 	UT_uint32 oldDecors = _getDecorations();
 	_setDecorations(0);
 
-	gchar* p;
-	if (!(p = g_strdup(pszDecor)))
+	if (pszDecor && *pszDecor && strcmp(pszDecor, "none") != 0)
 	{
-		// TODO outofmem
+		const gchar * pCur = pszDecor;
+		while (*pCur)
+		{
+			while (*pCur == ' ')
+				++pCur;
+			if (!*pCur)
+				break;
+			const gchar * pEnd = pCur;
+			while (*pEnd && *pEnd != ' ')
+				++pEnd;
+			const size_t len = static_cast<size_t>(pEnd - pCur);
+			if (len == 9 && memcmp(pCur, "underline", 9) == 0)
+			{
+				_orDecorations(TEXT_DECOR_UNDERLINE);
+			}
+			else if (len == 8 && memcmp(pCur, "overline", 8) == 0)
+			{
+				_orDecorations(TEXT_DECOR_OVERLINE);
+			}
+			else if (len == 12 && memcmp(pCur, "line-through", 12) == 0)
+			{
+				_orDecorations(TEXT_DECOR_LINETHROUGH);
+			}
+			else if (len == 7 && memcmp(pCur, "topline", 7) == 0)
+			{
+				_orDecorations(TEXT_DECOR_TOPLINE);
+			}
+			else if (len == 10 && memcmp(pCur, "bottomline", 10) == 0)
+			{
+				_orDecorations(TEXT_DECOR_BOTTOMLINE);
+			}
+			pCur = pEnd;
+		}
 	}
-	UT_ASSERT(p || !pszDecor);
-	gchar*	q = strtok(p, " ");
-
-	while (q)
-	{
-		if (0 == strcmp(q, "underline"))
-		{
-			_orDecorations(TEXT_DECOR_UNDERLINE);
-		}
-		else if (0 == strcmp(q, "overline"))
-		{
-			_orDecorations(TEXT_DECOR_OVERLINE);
-		}
-		else if (0 == strcmp(q, "line-through"))
-		{
-		    _orDecorations(TEXT_DECOR_LINETHROUGH);
-		}
-		else if (0 == strcmp(q, "topline"))
-		{
-			_orDecorations(TEXT_DECOR_TOPLINE);
-		}
-		else if (0 == strcmp(q, "bottomline"))
-		{
-			_orDecorations(TEXT_DECOR_BOTTOMLINE);
-		}
-		q = strtok(nullptr, " ");
-	}
-
-	g_free(p);
 
 	bChanged |= (_getDecorations() != oldDecors);
 
@@ -363,6 +365,107 @@ void fp_TextRun::_lookupProperties(const PP_AttrProp * pSpanAP,
 	if(bChanged && !bDontClear)
 		clearScreen();
 	xxx_UT_DEBUGMSG(("fp_TextRun::lookupProperties: bChanged %d\n", static_cast<UT_uint32>(bChanged)));
+}
+
+bool fp_TextRun::_tryApplyFillPropsCache(const PP_AttrProp * pSpanAP,
+										 const PP_AttrProp * pBlockAP,
+										 const PP_AttrProp * pSectionAP,
+										 GR_Graphics * pG)
+{
+	if (m_iDirOverride != static_cast<UT_BidiCharType>(UT_BIDI_UNSET))
+		return false;
+
+	FL_DocLayout * pLayout = getBlock()->getDocLayout();
+	const FL_DocLayout::FillTextRunProps * pCached =
+		pLayout->findFillTextRunProps(pSpanAP, pBlockAP, pSectionAP, pG);
+	if (!pCached)
+		return false;
+
+	if (m_pLanguage && m_pLanguage != pCached->pLanguage)
+		return false;
+
+	if (pCached->bDisplayNone)
+	{
+		if (getVisibility() == FP_VISIBLE)
+			setVisibility(FP_HIDDEN_TEXT);
+		else
+			setVisibility(FP_HIDDEN_REVISION_AND_TEXT);
+	}
+	_setColorHL(pCached->colorHL);
+	setAuthorNum(pCached->iAuthorColor);
+
+	fd_Field * fd = nullptr;
+	static_cast<fl_Layout *>(getBlock())->getField(getBlockOffset(), fd);
+	_setField(fd);
+
+	_setColorFG(pCached->colorFG);
+	m_bIsOverhanging = pCached->bIsOverhanging;
+
+	static const UT_sint32 iLineWidth = UT_convertToLogicalUnits("0.8pt");
+	_setLineWidth(iLineWidth);
+	_setDecorations(pCached->iDecorations);
+	m_fPosition = pCached->fPosition;
+
+	if (_getFont() != pCached->pFont)
+	{
+		_setFont(pCached->pFont);
+		pG->setFont(_getFont());
+		_setAscent(pCached->iAscent);
+		_setDescent(pCached->iDescent);
+		_setHeight(pCached->iHeight);
+		if (!m_bKeepWidths)
+		{
+			markDrawBufferDirty();
+			markWidthDirty();
+			if (m_pRenderInfo)
+				m_pRenderInfo->m_eShapingResult = GRSR_Unknown;
+		}
+	}
+	else
+	{
+		pG->setFont(_getFont());
+	}
+
+	m_pLanguage = pCached->pLanguage;
+	setDirection(UT_BIDI_UNSET, UT_BIDI_UNSET);
+
+	GR_ShapingInfo::TextTransform newTransform =
+		static_cast<GR_ShapingInfo::TextTransform>(pCached->eTextTransform);
+	if (getTextTransform() != newTransform)
+	{
+		setTextTransform(newTransform);
+		markDrawBufferDirty();
+		markWidthDirty();
+	}
+
+	return true;
+}
+
+void fp_TextRun::_storeFillPropsCache(const PP_AttrProp * pSpanAP,
+									  const PP_AttrProp * pBlockAP,
+									  const PP_AttrProp * pSectionAP,
+									  const GR_Graphics * pG,
+									  bool bDisplayNone) const
+{
+	if (m_iDirOverride != static_cast<UT_BidiCharType>(UT_BIDI_UNSET))
+		return;
+
+	FL_DocLayout * pLayout = getBlock()->getDocLayout();
+	FL_DocLayout::FillTextRunProps props;
+	props.colorFG = _getColorFG();
+	props.colorHL = _getColorHL();
+	props.pFont = _getFont();
+	props.pLanguage = m_pLanguage;
+	props.iAscent = getAscent();
+	props.iDescent = getDescent();
+	props.iHeight = _getHeight();
+	props.iDecorations = _getDecorations();
+	props.eTextTransform = static_cast<UT_uint32>(getTextTransform());
+	props.iAuthorColor = getAuthorNum();
+	props.fPosition = m_fPosition;
+	props.bDisplayNone = bDisplayNone;
+	props.bIsOverhanging = m_bIsOverhanging;
+	pLayout->storeFillTextRunProps(pSpanAP, pBlockAP, pSectionAP, pG, props);
 }
 
 /*!
@@ -1198,6 +1301,7 @@ bool fp_TextRun::split(UT_uint32 iSplitOffset, UT_sint32 iLenSkip)
 	UT_ASSERT(pNew);
 
 	pNew->_setFont(this->_getFont());
+	pNew->setLookupGraphics(this->getLookupGraphics(), this->getLookupGraphicTick());
 
 	pNew->_setDecorations(this->_getDecorations());
 	pNew->_setColorFG(_getColorFG());

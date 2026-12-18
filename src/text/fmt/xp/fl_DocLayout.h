@@ -29,6 +29,7 @@
 #include <unordered_map>
 #include <stdio.h>
 #include "ut_types.h"
+#include "ut_color.h"
 #include "ut_vector.h"
 #include "ut_hash.h"
 #include "pt_Types.h"
@@ -188,9 +189,47 @@ public:
 		{
 			m_bisLayoutFilling = bisFill;
 			if (!bisFill)
+			{
 				m_fillFontCache.clear();
+				m_fillTextRunPropsCache.clear();
+			}
 		}
 	bool        isLayoutFilling(void) const { return m_bisLayoutFilling;}
+
+	struct FillTextRunProps
+	{
+		UT_RGBColor colorFG;
+		UT_RGBColor colorHL;
+		const GR_Font * pFont;
+		const gchar * pLanguage;
+		UT_sint32 iAscent;
+		UT_sint32 iDescent;
+		UT_sint32 iHeight;
+		UT_uint32 iDecorations;
+		UT_uint32 eTextTransform;
+		UT_sint32 iAuthorColor;
+		UT_Byte fPosition;
+		bool bDisplayNone;
+		bool bIsOverhanging;
+	};
+	const FillTextRunProps * findFillTextRunProps(const PP_AttrProp * pSpanAP,
+												  const PP_AttrProp * pBlockAP,
+												  const PP_AttrProp * pSectionAP,
+												  const GR_Graphics * pG) const
+		{
+			FillFontKey key{pSpanAP, pBlockAP, pSectionAP, pG, false};
+			auto it = m_fillTextRunPropsCache.find(key);
+			return it != m_fillTextRunPropsCache.end() ? &it->second : nullptr;
+		}
+	void storeFillTextRunProps(const PP_AttrProp * pSpanAP,
+							   const PP_AttrProp * pBlockAP,
+							   const PP_AttrProp * pSectionAP,
+							   const GR_Graphics * pG,
+							   const FillTextRunProps & props) const
+		{
+			FillFontKey key{pSpanAP, pBlockAP, pSectionAP, pG, false};
+			m_fillTextRunPropsCache.emplace(key, props);
+		}
 	fl_BlockLayout*	findBlockAtPosition(PT_DocPosition pos, bool bLookOnlyBefore = false) const;
     fl_BlockLayout*	findBlockAtPositionReverse(PT_DocPosition pos) const;
 	void		deletePage(fp_Page* pPage, bool bDontNotify);
@@ -477,6 +516,7 @@ private:
 		}
 	};
 	mutable std::unordered_map<FillFontKey, const GR_Font *, FillFontKeyHash> m_fillFontCache;
+	mutable std::unordered_map<FillFontKey, FillTextRunProps, FillFontKeyHash> m_fillTextRunPropsCache;
 	UT_uint32           m_iRedrawCount;
 	UT_sint32           m_iPageWidth;
 	UT_sint32           m_iPageHeight;

@@ -1209,12 +1209,13 @@ void fp_Page::draw(dg_DrawArgs* pDA, bool /*bAlwaysUseWhiteBackground*/)
 	xxx_UT_DEBUGMSG(("Draw wrap passes = %d \n",m_iCountWrapPasses));
 	m_iCountWrapPasses = 0;
 	int i=0;
-	if(!pDA->pG->queryProperties(GR_Graphics::DGP_SCREEN))
+	const bool bDifferentGraphics = (pDA->pG != getOwningSection()->getDocLayout()->getGraphics());
+	if(!pDA->pG->queryProperties(GR_Graphics::DGP_SCREEN) && bDifferentGraphics)
 	{
 		getOwningSection()->getDocLayout()->incrementGraphicTick();
 	}
 	getOwningSection()->checkGraphicTick(pDA->pG);
-	if(!pDA->pG->queryProperties(GR_Graphics::DGP_SCREEN))
+	if(!pDA->pG->queryProperties(GR_Graphics::DGP_SCREEN) && bDifferentGraphics)
 	{
 		getOwningSection()->getDocLayout()->incrementGraphicTick();
 	}

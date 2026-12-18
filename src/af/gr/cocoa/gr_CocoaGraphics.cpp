@@ -992,50 +992,37 @@ GR_Font* GR_CocoaGraphics::_findFont(const char* pszFontFamily,
 
     NSString* font_name = [NSString stringWithUTF8String:pszFontFamily];
 
-    NSString* family_name = [(XAP_CocoaAppController*)[NSApp delegate] familyNameForFont:font_name];
+    NSFontTraitMask s = 0;
 
-    NSFont* nsfont = nil;
+    // this is kind of sloppy
+    if (strcmp(pszFontStyle, "italic") == 0) {
+        s |= NSItalicFontMask;
+    }
+    if (strcmp(pszFontWeight, "bold") == 0) {
+        s |= NSBoldFontMask;
+    }
 
-    if (family_name) {
-        // fprintf(stderr, "*font* name: \"%s\", size=%lgpt\n", [font_name UTF8String], size);
-        /* this looks like a font name, not a font-family name...
-		 */
+    NSFont* nsfont = [[NSFontManager sharedFontManager] fontWithFamily:font_name traits:s weight:5 size:size];
+    if (!nsfont) {
+        /* Try direct PostScript / face name without forcing full system font enumeration. */
         nsfont = [NSFont fontWithName:font_name size:((CGFloat)size)];
     }
+
     if (!nsfont) {
-        /* this probably is a real font-family name, not a font name...
-		 */
-        family_name = font_name;
-        // fprintf(stderr, "family name: \"%s\", size=%lgpt\n", [family_name UTF8String], size);
-        NSFontTraitMask s = 0;
-
-        // this is kind of sloppy
-        if (strcmp(pszFontStyle, "italic") == 0) {
-            s |= NSItalicFontMask;
+        /* add a few hooks for a few predefined font names that MAY differ.
+         * for example "Dingbats" is called "Zapf Dingbats" on MacOS X. 
+         * Only fallback AFTER. WARNING: this is recursive call, watch out the
+         * font family you pass.
+         */
+        if (g_ascii_strcasecmp(pszFontFamily, "Dingbats") == 0) {
+            GR_Font* pGRFont = findFont("Zapf Dingbats", pszFontStyle, pszFontVariant, pszFontWeight, pszFontStretch, pszFontSize, pszLang);
+            GR_CocoaFont* pFont = static_cast<GR_CocoaFont*>(pGRFont);
+            nsfont = pFont->getNSFont();
         }
-        if (strcmp(pszFontWeight, "bold") == 0) {
-            s |= NSBoldFontMask;
-        }
-
-        nsfont = [[NSFontManager sharedFontManager] fontWithFamily:family_name traits:s weight:5 size:size];
-
-        if (!nsfont) // this is bad; the wrong font name ends up in the font popups - FIXME please!
-        {
-            /* add a few hooks for a few predefined font names that MAY differ.
-			 * for example "Dingbats" is called "Zapf Dingbats" on MacOS X. 
-			 * Only fallback AFTER. WARNING: this is recursive call, watch out the
-			 * font family you pass.
-			 */
-            if (g_ascii_strcasecmp(pszFontFamily, "Dingbats") == 0) {
-                GR_Font* pGRFont = findFont("Zapf Dingbats", pszFontStyle, pszFontVariant, pszFontWeight, pszFontStretch, pszFontSize, pszLang);
-                GR_CocoaFont* pFont = static_cast<GR_CocoaFont*>(pGRFont);
-                nsfont = pFont->getNSFont();
-            }
-            if (g_ascii_strcasecmp(pszFontFamily, "Helvetic") == 0) {
-                GR_Font* pGRFont = findFont("Helvetica", pszFontStyle, pszFontVariant, pszFontWeight, pszFontStretch, pszFontSize, pszLang);
-                GR_CocoaFont* pFont = static_cast<GR_CocoaFont*>(pGRFont);
-                nsfont = pFont->getNSFont();
-            }
+        if (!nsfont && g_ascii_strcasecmp(pszFontFamily, "Helvetic") == 0) {
+            GR_Font* pGRFont = findFont("Helvetica", pszFontStyle, pszFontVariant, pszFontWeight, pszFontStretch, pszFontSize, pszLang);
+            GR_CocoaFont* pFont = static_cast<GR_CocoaFont*>(pGRFont);
+            nsfont = pFont->getNSFont();
         }
         if (!nsfont) // this is bad; the wrong font name ends up in the font popups - FIXME please!
         {

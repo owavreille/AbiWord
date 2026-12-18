@@ -136,6 +136,15 @@ private:
 										   const PP_AttrProp * pBlockAP,
 										   const PP_AttrProp * pSectionAP,
 										  GR_Graphics * pG) override;
+	virtual bool        _tryApplyFillPropsCache(const PP_AttrProp * pSpanAP,
+												const PP_AttrProp * pBlockAP,
+												const PP_AttrProp * pSectionAP,
+												GR_Graphics * pG) override;
+	virtual void        _storeFillPropsCache(const PP_AttrProp * pSpanAP,
+											 const PP_AttrProp * pBlockAP,
+											 const PP_AttrProp * pSectionAP,
+											 const GR_Graphics * pG,
+											 bool bDisplayNone) const override;
 
 #ifdef FMT_TEST
 public:

@@ -2260,7 +2260,7 @@ void fp_Line::draw(dg_DrawArgs* pDA)
 	UT_sint32 count = m_vecRuns.getItemCount();
 	if(count <= 0)
 		return;
-	bool bQuickPrint = pDA->pG->canQuickPrint();
+	bool bQuickPrint = pDA->pG->canQuickPrint() && (pDA->pG != getGraphics());
 	UT_sint32 i = 0;
 	if(bQuickPrint)
         {

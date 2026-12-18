@@ -215,6 +215,12 @@ public:
 }
 	bool                isPrinting(void) const
 	{ return m_bPrinting;}
+	const GR_Graphics * getLookupGraphics(void) const
+	{ return m_pLookupGraphics; }
+	UT_uint32           getLookupGraphicTick(void) const
+	{ return m_iLookupGraphicTick; }
+	void                setLookupGraphics(const GR_Graphics * pG, UT_uint32 iTick)
+	{ m_pLookupGraphics = pG; m_iLookupGraphicTick = iTick; }
 	virtual void		draw(dg_DrawArgs*) override;
 	virtual void        clearScreen(void) override;
 	void                Run_ClearScreen(bool bFullLineHeightRect = false);
@@ -422,6 +428,15 @@ protected:
 										  const PP_AttrProp * pBlockAP,
 										  const PP_AttrProp * pSectionAP,
 										  GR_Graphics * pG = nullptr) = 0;
+	virtual bool        _tryApplyFillPropsCache(const PP_AttrProp * /*pSpanAP*/,
+												const PP_AttrProp * /*pBlockAP*/,
+												const PP_AttrProp * /*pSectionAP*/,
+												GR_Graphics * /*pG*/) { return false; }
+	virtual void        _storeFillPropsCache(const PP_AttrProp * /*pSpanAP*/,
+											 const PP_AttrProp * /*pBlockAP*/,
+											 const PP_AttrProp * /*pSectionAP*/,
+											 const GR_Graphics * /*pG*/,
+											 bool /*bDisplayNone*/) const {}
 
 	virtual bool        _canContainPoint(void) const;
 	virtual bool        _letPointPass(void) const;
@@ -499,6 +514,8 @@ private:
     PT_DocPosition          m_iSelHigh;
 	bool                    m_bMustClearScreen;
 	UT_sint32               m_iAuthorColor;
+	const GR_Graphics *     m_pLookupGraphics;
+	UT_uint32               m_iLookupGraphicTick;
 #ifdef DEBUG
 	UT_uint32               m_iFontAllocNo;
 #endif

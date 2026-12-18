@@ -139,7 +139,9 @@ fp_Run::fp_Run(fl_BlockLayout* pBL,
 	m_iSelLow(0),
 	m_iSelHigh(0),
 	m_bMustClearScreen(false),
-	m_iAuthorColor(0)
+	m_iAuthorColor(0),
+	m_pLookupGraphics(nullptr),
+	m_iLookupGraphicTick(0)
 #ifdef DEBUG
 	,m_iFontAllocNo(0)
 #endif
@@ -456,12 +458,34 @@ void fp_Run::lookupProperties(GR_Graphics * pG)
 		pSpanAP->miniDump(pDoc);
 #endif
 	
+	if(pG == nullptr)
+	{
+		m_bPrinting = false;
+		pG = getGraphics();
+		bGraphicsNull = true;
+	}
+	else if(pG->queryProperties(GR_Graphics::DGP_PAPER))
+	{
+		m_bPrinting = true;
+	}
+
+	FL_DocLayout * pLayout = m_pBL->getDocLayout();
+	const bool bUseFillCache = (getType() == FPRUN_TEXT && pLayout && pLayout->isLayoutFilling()
+								&& !m_pBL->isContainedByTOC());
+	if (bUseFillCache && _tryApplyFillPropsCache(pSpanAP, pBlockAP, pSectionAP, pG))
+	{
+		m_pLookupGraphics = pG;
+		m_iLookupGraphicTick = pLayout->getGraphicTick();
+		return;
+	}
+
 	//evaluate the "display" property and superimpose it over anything
 	//we got as the result of revisions
 	const gchar *pszDisplay = PP_evalProperty("display",pSpanAP,pBlockAP,
 												 pSectionAP, pDoc, true);
+	const bool bDisplayNone = (pszDisplay && !strcmp(pszDisplay,"none"));
 
-	if(pszDisplay && !strcmp(pszDisplay,"none"))
+	if(bDisplayNone)
 	{
 		if(m_eVisibility == FP_VISIBLE)
 			setVisibility(FP_HIDDEN_TEXT);
@@ -476,16 +500,6 @@ void fp_Run::lookupProperties(GR_Graphics * pG)
 	_setColorHL(pszBGcolor);
 	//	m_FillType.setColor(pszBGcolor); // we should clear with screen color
 	// and draw with background color
-	if(pG == nullptr)
-	{
-		m_bPrinting = false;
-		pG = getGraphics();
-		bGraphicsNull = true;
-	}
-	else if(pG->queryProperties(GR_Graphics::DGP_PAPER))
-	{
-		m_bPrinting = true;
-	}
 	if(!m_pBL->isContainedByTOC())
 	{
 		if(bGraphicsNull)
@@ -512,6 +526,15 @@ void fp_Run::lookupProperties(GR_Graphics * pG)
 	else
 	{
 		m_iAuthorColor = 0;
+	}
+	if (bUseFillCache)
+	{
+		_storeFillPropsCache(pSpanAP, pBlockAP, pSectionAP, pG, bDisplayNone);
+	}
+	m_pLookupGraphics = pG;
+	if (pLayout)
+	{
+		m_iLookupGraphicTick = pLayout->getGraphicTick();
 	}
 	// here we used to set revision-based visibility, but that has to
 	// be done inside getSpanAP() because we need to know whether the
@@ -1319,10 +1342,16 @@ void fp_Run::draw(dg_DrawArgs* pDA)
 	if (((pDA->yoff < -imax) || (pDA->yoff > imax)) && pG->queryProperties(GR_Graphics::DGP_SCREEN))
 	     return;
 
-	if(pG->queryProperties(GR_Graphics::DGP_PAPER))
+	const bool bPaper = pG->queryProperties(GR_Graphics::DGP_PAPER);
+	const bool bDifferentGraphics = (pG != getGraphics());
+	if(bPaper)
 	{
 		m_bPrinting = true;
-		lookupProperties(pG);
+		if (bDifferentGraphics &&
+			(m_pLookupGraphics != pG || m_iLookupGraphicTick != m_pBL->getDocLayout()->getGraphicTick()))
+		{
+			lookupProperties(pG);
+		}
 	}
 	pG->setColor(getFGColor());
 	UT_Rect clip(0,0,0,0);
@@ -1516,15 +1545,18 @@ void fp_Run::draw(dg_DrawArgs* pDA)
 	}
 	m_bIsCleared = false;
 	_setDirty(false);
-	if(pG->queryProperties(GR_Graphics::DGP_PAPER))
+	if(bPaper)
 	{
 		m_bPrinting = false;
-		//
-		// The font will be reset by refreshRunProperties()
-		// After the print has finished.
-		//
-		_setFont(nullptr);
-		lookupProperties(nullptr);
+		if (bDifferentGraphics)
+		{
+			//
+			// The font will be reset by refreshRunProperties()
+			// After the print has finished.
+			//
+			_setFont(nullptr);
+			lookupProperties(nullptr);
+		}
 	}
 }
 
