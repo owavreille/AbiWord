@@ -73,6 +73,7 @@ class XAP_Drawable;
 - (BOOL)acceptsFirstResponder;
 - (BOOL)becomeFirstResponder;
 - (XAP_Frame*)xapFrame;
+- (void)detachFrame;
 - (void)setGraphics:(GR_CocoaGraphics*)gr;
 - (void)setEventDelegate:(NSObject<XAP_MouseEventDelegate>*)delegate;
 - (NSObject<XAP_MouseEventDelegate>*)eventDelegate;

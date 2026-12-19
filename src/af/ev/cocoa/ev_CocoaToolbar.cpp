@@ -86,6 +86,8 @@
 
 - (void)setColor:(XAP_Toolbar_Id)tlbrid
 {
+	if (!_xap)
+		return;
 	NSColor * color = [[NSColorPanel sharedColorPanel] color];
 	UT_RGBColor rgbclr;
 	GR_CocoaGraphics::_utNSColorToRGBColor(color, rgbclr);
@@ -152,6 +154,8 @@
 - (void)toolbarSelected:(id)sender
 {
 	UT_DEBUGMSG (("@EV_CocoaToolbarTarget (id)toolbarSelected:(id)sender\n"));
+	if (!_xap)
+		return;
 	
 	if ([sender isKindOfClass:[NSPopUpButton class]])
 	{
@@ -254,7 +258,8 @@ EV_CocoaToolbar::EV_CocoaToolbar(AP_CocoaFrame * pCocoaFrame,
 	: EV_Toolbar(XAP_App::getApp()->getEditMethodContainer(),
 				 szToolbarLayoutName,
 				 szToolbarLabelSetName),
-	  m_pCocoaFrame(pCocoaFrame)
+	  m_pCocoaFrame(pCocoaFrame),
+	  m_pBoundView(nullptr)
 {
 	m_pViewListener = nullptr;
 	m_wToolbar = nil;
@@ -267,6 +272,10 @@ EV_CocoaToolbar::EV_CocoaToolbar(AP_CocoaFrame * pCocoaFrame,
 EV_CocoaToolbar::~EV_CocoaToolbar(void)
 {
 	_releaseListener();
+	if (m_target) {
+		[m_target setXAPOwner:nullptr];
+		[[NSNotificationCenter defaultCenter] removeObserver:m_target];
+	}
 	m_target = nil;
 	m_wToolbar = nil;
 }
@@ -403,6 +412,7 @@ bool EV_CocoaToolbar::toolbarEvent(XAP_Toolbar_Id tlbrid,
  */
 UT_sint32 EV_CocoaToolbar::destroy(void)
 {
+	_releaseListener();
 	if (m_wToolbar)
 		[m_wToolbar removeFromSuperview];
 	m_wToolbar = nil;
@@ -747,6 +757,11 @@ void EV_CocoaToolbar::_releaseListener(void)
 {
 	if (!m_pViewListener)
 		return;
+	if (m_pBoundView && m_pCocoaFrame && m_pCocoaFrame->getCurrentView() == m_pBoundView)
+	{
+		m_pBoundView->removeListener(m_lid);
+	}
+	m_pBoundView = nullptr;
 	DELETEP(m_pViewListener);
 	m_pViewListener = nullptr;
 	m_lid = 0;
@@ -755,17 +770,21 @@ void EV_CocoaToolbar::_releaseListener(void)
 bool EV_CocoaToolbar::bindListenerToView(AV_View * pView)
 {
 	_releaseListener();
+	if (!pView)
+		return false;
 	
 	m_pViewListener = new EV_CocoaToolbar_ViewListener(this,pView);
 	UT_ASSERT(m_pViewListener);
 
-	UT_DebugOnly<bool> bResult = pView->addListener(static_cast<AV_Listener *>(m_pViewListener),&m_lid);
+	bool bResult = pView->addListener(static_cast<AV_Listener *>(m_pViewListener),&m_lid);
 	UT_ASSERT(bResult);
+	if (bResult)
+		m_pBoundView = pView;
 
 	if (pView->isDocumentPresent()) {
 		refreshToolbar(pView, AV_CHG_ALL);
 	}
-	return true;
+	return bResult;
 }
 
 bool EV_CocoaToolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)

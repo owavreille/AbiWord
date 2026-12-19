@@ -75,6 +75,7 @@ protected:
 	void							_releaseListener(void);
 
 	AP_CocoaFrame *					m_pCocoaFrame;
+	AV_View *						m_pBoundView;
 	EV_CocoaToolbar_ViewListener *	m_pViewListener;
 	AV_ListenerId					m_lid;	/* view listener id */
 

@@ -45,6 +45,7 @@ class XAP_CocoaFrameImpl;
 - (NSView *)getMainView;
 - (XAP_CocoaNSStatusBar *)getStatusBar;
 - (XAP_CocoaFrameImpl *)frameImpl;
+- (void)detachFrameImpl;
 - (void)setTextView:(NSView <NSTextInputClient>*)tv;
 - (NSView <NSTextInputClient>*)textView;
 

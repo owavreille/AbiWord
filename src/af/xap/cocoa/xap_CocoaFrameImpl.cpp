@@ -43,6 +43,7 @@
 #import "xap_CocoaFrameImpl.h"
 #import "xap_CocoaTextView.h"
 #import "xap_CocoaTimer.h"
+#import "xap_CocoaToolbarWindow.h"
 #import "xap_CocoaToolPalette.h"
 #import "xap_FrameImpl.h"
 #import "xap_Frame.h"
@@ -87,7 +88,11 @@ XAP_CocoaFrameImpl::XAP_CocoaFrameImpl(XAP_CocoaFrameImpl * f)
 XAP_CocoaFrameImpl::~XAP_CocoaFrameImpl(void)
 {
 	// only delete the things we created...
-	m_frameController = nil;
+	if (m_frameController) {
+		[[NSNotificationCenter defaultCenter] postNotificationName:XAP_FrameReleaseToolbar object:m_frameController];
+		[m_frameController detachFrameImpl];
+		m_frameController = nil;
+	}
 
 	DELETEP(m_pCocoaPopup);
 }
@@ -295,6 +300,9 @@ void XAP_CocoaFrameImpl::_rebuildToolbar(UT_uint32 ibar)
 // Destroy the old toolbar
 //
 	EV_Toolbar * pToolbar = (EV_Toolbar *) m_vecToolbars.getNthItem(ibar);
+	if (!pToolbar)
+		return;
+	const bool bWasHidden = pToolbar->isHidden();
 	const char * szTBName = (const char *) m_vecToolbarLayoutNames.getNthItem(ibar);
 	EV_CocoaToolbar * pUTB = static_cast<EV_CocoaToolbar *>( pToolbar);
 	UT_sint32 oldpos = pUTB->destroy();
@@ -312,19 +320,28 @@ void XAP_CocoaFrameImpl::_rebuildToolbar(UT_uint32 ibar)
 	pToolbar = _newToolbar(pFrame, szTBName,
 						   (const char *) m_szToolbarLabelSetName);
 	static_cast<EV_CocoaToolbar *>(pToolbar)->rebuildToolbar(oldpos);
+	if (bWasHidden)
+		pToolbar->EV_Toolbar::hide();
 	m_vecToolbars.setNthItem(ibar, pToolbar, nullptr);
 //
 // Refill the framedata pointers
 //
 	pFrame->refillToolbarsInFrameData();
 	pFrame->repopulateCombos();
+
+	if (m_frameController && [m_frameController isWindowLoaded])
+	{
+		[[XAP_CocoaToolbarWindow_Controller sharedToolbar] redisplayToolbarsIfActive:m_frameController];
+	}
 }
 
 bool XAP_CocoaFrameImpl::_close()
 {
 	UT_DEBUGMSG (("XAP_CocoaFrame::close()\n"));
-	[m_frameController close];
-	[[NSNotificationCenter defaultCenter] postNotificationName:XAP_FrameReleaseToolbar object:m_frameController];
+	if (m_frameController) {
+		[[NSNotificationCenter defaultCenter] postNotificationName:XAP_FrameReleaseToolbar object:m_frameController];
+		[m_frameController close];
+	}
 	return true;
 }
 
@@ -497,7 +514,8 @@ void XAP_CocoaFrameImpl::setToolbarRect(const NSRect &r)
 {
 	UT_UNUSED(sender);
 	UT_DEBUGMSG (("shouldCloseDocument\n"));
-	UT_ASSERT (m_frame);
+	if (!m_frame)
+		return YES;
 	XAP_App * pApp = XAP_App::getApp();
 	UT_ASSERT(pApp);
 
@@ -557,9 +575,11 @@ void XAP_CocoaFrameImpl::setToolbarRect(const NSRect &r)
 {
 	UT_UNUSED(aNotification);
 	UT_DEBUGMSG(("windowDidBecomeKey: '%s'\n", [[[self window] title] UTF8String]));
+	if (!m_frame)
+		return;
 
 	XAP_Frame * pFrame = m_frame->getFrame ();
-	AV_View * pView = pFrame->getCurrentView();
+	AV_View * pView = pFrame ? pFrame->getCurrentView() : nullptr;
 
 	XAP_CocoaAppController * pController = (XAP_CocoaAppController *) [NSApp delegate];
 	[pController setCurrentView:pView inFrame:pFrame];
@@ -689,6 +709,14 @@ void XAP_CocoaFrameImpl::setToolbarRect(const NSRect &r)
 	return m_frame;
 }
 
+- (void)detachFrameImpl
+{
+	m_frame = nullptr;
+	if ([m_textView isKindOfClass:[XAP_CocoaNSView class]])
+		[(XAP_CocoaNSView *)m_textView detachFrame];
+	m_textView = nil;
+}
+
 - (void)setTextView:(NSView <NSTextInputClient>*)tv
 {
 	m_textView = tv;
@@ -702,6 +730,8 @@ void XAP_CocoaFrameImpl::setToolbarRect(const NSRect &r)
 - (NSArray*)getToolbars
 {
 	NSMutableArray*	array = [NSMutableArray array];
+	if (!m_frame)
+		return array;
 	const UT_GenericVector<EV_Toolbar*> & toolbars = m_frame->_getToolbars();
 	UT_uint32 count = toolbars.getItemCount();
 	for (UT_uint32 i = 0; i < count; i++) {
@@ -716,6 +746,8 @@ void XAP_CocoaFrameImpl::setToolbarRect(const NSRect &r)
 
 - (NSString *)getToolbarSummaryID
 {
+	if (!m_frame)
+		return @"";
 	UT_UTF8String SummaryID;
 
 	const UT_GenericVector<EV_Toolbar *> & toolbars = m_frame->_getToolbars();

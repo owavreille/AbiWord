@@ -119,6 +119,15 @@ static void cocoa_set_zoom_percent(XAP_Frame * frame, UT_uint32 next)
 	return m_pFrame;
 }
 
+- (void)detachFrame
+{
+	[[NSNotificationCenter defaultCenter] removeObserver:self];
+	m_pFrame = nullptr;
+	m_pGR = nullptr;
+	m_drawable = nullptr;
+	_eventDelegate = nil;
+}
+
 - (void)setGraphics:(GR_CocoaGraphics *)gr
 {
 	m_pGR = gr;

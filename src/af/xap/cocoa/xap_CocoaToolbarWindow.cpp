@@ -151,6 +151,15 @@ static XAP_CocoaToolbarWindow_Controller * s_pSharedToolbar = nil;
 		[self _showAllToolbars:frame];
 }
 
+- (void)redisplayToolbarsIfActive:(XAP_CocoaFrameController *)frame
+{
+	if (!m_lock && frame && [frame frameImpl]
+		&& (frame == m_current || (m_host && m_host == [frame window])))
+	{
+		[self _showAllToolbars:frame];
+	}
+}
+
 - (void)_showAllToolbars:(XAP_CocoaFrameController *)wframe
 {
 	/* orderFront: and setFrame:display: post window notifications that call
@@ -160,8 +169,7 @@ static XAP_CocoaToolbarWindow_Controller * s_pSharedToolbar = nil;
 		return;
 	m_showing = YES;
 
-	UT_ASSERT(wframe);
-	if (!wframe)
+	if (!wframe || ![wframe frameImpl])
 	{
 		[self removeAllToolbars];
 		m_showing = NO;
@@ -181,8 +189,22 @@ static XAP_CocoaToolbarWindow_Controller * s_pSharedToolbar = nil;
 
 	if (!bNewConfiguration && m_host == docWindow && [m_accessories count] == count && count > 0)
 	{
-		m_showing = NO;
-		return;
+		BOOL sameViews = YES;
+		for (NSUInteger i = 0; i < count; i++)
+		{
+			NSTitlebarAccessoryViewController * accessory = [m_accessories objectAtIndex:i];
+			NSArray * subs = [[accessory view] subviews];
+			if ([subs count] != 1 || [subs objectAtIndex:0] != [toolbars objectAtIndex:i])
+			{
+				sameViews = NO;
+				break;
+			}
+		}
+		if (sameViews)
+		{
+			m_showing = NO;
+			return;
+		}
 	}
 
 	[self _detachAccessories];
@@ -239,7 +261,7 @@ static XAP_CocoaToolbarWindow_Controller * s_pSharedToolbar = nil;
 	if (m_showing)
 		return;
 	XAP_CocoaFrameController * frame = m_current;
-	if (!frame || ![frame window])
+	if (!frame || ![frame frameImpl] || ![frame window] || ![[frame window] isVisible])
 		return;
 	[self _showAllToolbars:frame];
 }

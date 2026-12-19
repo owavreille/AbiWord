@@ -430,6 +430,8 @@ void AP_CocoaFrameImpl::_createDocView(GR_Graphics* &pG)
 
     NSArray* docAreaSubviews = [[docArea subviews] copy];
     if ([docAreaSubviews count] > 0) {
+		if (m_docAreaGRView)
+			[m_docAreaGRView detachFrame];
 		[docAreaSubviews makeObjectsPerformSelector:@selector(removeFromSuperviewWithoutNeedingDisplay)];
         m_hScrollbar = nullptr;
         m_vScrollbar = nullptr;
@@ -692,8 +694,17 @@ void AP_CocoaFrameImpl::giveFocus()
 	return hRuler;
 }
 
+- (void)detachFrameImpl
+{
+	[hRuler detachFrame];
+	[vRuler detachFrame];
+	[super detachFrameImpl];
+}
+
 - (IBAction)scrollAction:(id)sender
 {
+	if (!m_frame)
+		return;
 	static_cast<AP_CocoaFrameImpl*>(m_frame)->_scrollAction(sender);
 }
 
@@ -730,6 +741,8 @@ void AP_CocoaFrameImpl::giveFocus()
 {
 //  	pFrame->setTimeOfLastEvent([theEvent timestamp]);
 	XAP_Frame* pFrame = [(XAP_CocoaNSView*)sender xapFrame];
+	if (!pFrame)
+		return;
 	AV_View * pView = pFrame->getCurrentView();
 	EV_CocoaMouse * pCocoaMouse = (EV_CocoaMouse *)pFrame->getMouse();
 
@@ -741,6 +754,8 @@ void AP_CocoaFrameImpl::giveFocus()
 {
 //  	pFrame->setTimeOfLastEvent([theEvent timestamp]);
 	XAP_Frame* pFrame = [(XAP_CocoaNSView*)sender xapFrame];
+	if (!pFrame)
+		return;
 	AV_View * pView = pFrame->getCurrentView();
 	EV_CocoaMouse * pCocoaMouse =(EV_CocoaMouse *)pFrame->getMouse();
 
@@ -752,6 +767,8 @@ void AP_CocoaFrameImpl::giveFocus()
 {
 //  	pFrame->setTimeOfLastEvent([theEvent timestamp]);
 	XAP_Frame* pFrame = [(XAP_CocoaNSView*)sender xapFrame];
+	if (!pFrame)
+		return;
 	AV_View * pView = pFrame->getCurrentView();
 	EV_CocoaMouse * pCocoaMouse = (EV_CocoaMouse *)pFrame->getMouse();
 

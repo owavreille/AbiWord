@@ -100,7 +100,7 @@ AP_CocoaStatusBar::AP_CocoaStatusBar(XAP_Frame * pFrame)
 
 AP_CocoaStatusBar::~AP_CocoaStatusBar(void)
 {
-	if ((m_hidden) && ([m_wStatusBar superview] == nil))
+	if (m_wStatusBar)
 	{
 		[m_wStatusBar setXAPOwner:nil];
 		[[NSNotificationCenter defaultCenter] removeObserver:m_wStatusBar];

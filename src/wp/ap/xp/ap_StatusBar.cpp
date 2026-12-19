@@ -387,6 +387,7 @@ bool AP_StatusBarField_ProgressBar::isDefinate(void)
 AP_StatusBar::AP_StatusBar(XAP_Frame * pFrame)
     :       m_pFrame(pFrame),
 	    m_pView(nullptr),
+	    m_lidStatusBar(static_cast<AV_ListenerId>(-1)),
 	    m_bInitFields(false),
 	    m_pStatusMessageField(nullptr),
 	    m_pStatusProgressField(nullptr),
@@ -417,6 +418,13 @@ AP_StatusBar::AP_StatusBar(XAP_Frame * pFrame)
 
 AP_StatusBar::~AP_StatusBar(void)
 {
+    if (m_pView && m_pFrame && m_pFrame->getCurrentView() == m_pView
+        && m_lidStatusBar != static_cast<AV_ListenerId>(-1))
+    {
+        m_pView->removeListener(m_lidStatusBar);
+    }
+    m_pView = nullptr;
+    m_lidStatusBar = static_cast<AV_ListenerId>(-1);
     UT_VECTOR_PURGEALL(AP_StatusBarField *, m_vecFields);
 }
 
@@ -427,7 +435,15 @@ XAP_Frame * AP_StatusBar::getFrame(void) const
 
 void AP_StatusBar::setView(AV_View * pView)
 {
+    if (m_pView && m_pFrame && m_pFrame->getCurrentView() == m_pView
+        && m_lidStatusBar != static_cast<AV_ListenerId>(-1))
+    {
+        m_pView->removeListener(m_lidStatusBar);
+    }
     m_pView = pView;
+    m_lidStatusBar = static_cast<AV_ListenerId>(-1);
+    if (!m_pView)
+        return;
 
     // Register the StatusBar as a ViewListener on the View.
     // This lets us receive notify events as the user interacts
@@ -435,8 +451,7 @@ void AP_StatusBar::setView(AV_View * pView)
     // us update the display as we move from block to block and
     // from column to column.
 
-    AV_ListenerId lidTopRuler;
-    m_pView->addListener(static_cast<AV_Listener *>(this),&lidTopRuler);
+    m_pView->addListener(static_cast<AV_Listener *>(this), &m_lidStatusBar);
 
     if (!m_bInitFields)
     {

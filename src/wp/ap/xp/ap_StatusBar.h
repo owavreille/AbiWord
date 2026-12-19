@@ -96,6 +96,7 @@ protected:
 
     XAP_Frame *			m_pFrame;
     AV_View *			m_pView;
+    AV_ListenerId		m_lidStatusBar;
 
     bool			m_bInitFields;
     UT_GenericVector<AP_StatusBarField*> m_vecFields;			/* vector of 'ap_sb_Field *' */

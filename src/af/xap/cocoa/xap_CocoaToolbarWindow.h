@@ -48,6 +48,7 @@
 
 - (void)removeAllToolbars;
 - (void)redisplayToolbars:(XAP_CocoaFrameController *)frame;
+- (void)redisplayToolbarsIfActive:(XAP_CocoaFrameController *)frame;
 - (void)autoResize;
 
 /* lock and unlock redraw for batch toolbar changes, at initialization
