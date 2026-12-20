@@ -87,8 +87,18 @@ wvGetPICF (wvVersion ver, PICF * apicf, wvStream * fd)
     else
 	apicf->cProps = 0;
     pos = wvStream_tell (fd) - pos;
-    for (i = pos; i < apicf->cbHeader; i++)
+    if (pos < 0)
+      {
+	  apicf->rgb = NULL;
+	  return 0;
+      }
+    for (i = (U32) pos; i < apicf->cbHeader; i++)
 	read_8ubit (fd);
+    if (apicf->lcb < apicf->cbHeader || (apicf->lcb - apicf->cbHeader) > 64u * 1024u * 1024u)
+      {
+	  apicf->rgb = NULL;
+	  return 0;
+      }
     wvTrace (("pos is finally %x\n", wvStream_tell (fd)));
     wvTrace (("len of data is %d\n", apicf->lcb - apicf->cbHeader));
     wvTrace (
@@ -120,10 +130,10 @@ wvGetPICF (wvVersion ver, PICF * apicf, wvStream * fd)
 	  pos = wvStream_tell (fd);
 
 	  i = wvEatOldGraphicHeader (fd, len);
-  	  if(i!=-1)/*Found BMP */
+  	  if(i != (U32) -1)/*Found BMP */
 	  {
 		wvTrace (("len is %d, header len guess is %d\n", len, i));
-		if (i + 2 >= len)
+		if (i >= len || len - i <= 2)
 		{
 			wvTrace (("all read ok methinks\n"));
 			apicf->rgb = NULL;
@@ -144,6 +154,8 @@ wvGetPICF (wvVersion ver, PICF * apicf, wvStream * fd)
 			+ (bmp_header[33] << 8)
 			+ (bmp_header[34] << 16)
 			+ (bmp_header[35] << 24);
+		    if (colors_used > 256)
+			colors_used = 256;
 		}
 		else
 		{
@@ -158,6 +170,11 @@ wvGetPICF (wvVersion ver, PICF * apicf, wvStream * fd)
 		/*Get Blip Header Size*/
 		lHeaderSize = PutWord8BitmapHeader(apicf, 0, len + i-14, header_len);
 		pHeader = wvMalloc(lHeaderSize);
+		if (!pHeader)
+		{
+			apicf->rgb = NULL;
+			return 0;
+		}
 		/*Write Blip Header*/
 		PutWord8BitmapHeader(apicf, pHeader, len, header_len);
 		
@@ -171,6 +188,11 @@ wvGetPICF (wvVersion ver, PICF * apicf, wvStream * fd)
 		/*Get Blip Header Size*/
 		lHeaderSize = PutWord8MetafileHeader(apicf, 0);
 		pHeader = wvMalloc(lHeaderSize);
+		if (!pHeader)
+		{
+			apicf->rgb = NULL;
+			return 0;
+		}
 		/*Write Blip Header*/
 		PutWord8MetafileHeader(apicf, pHeader);
 
@@ -185,16 +207,23 @@ wvGetPICF (wvVersion ver, PICF * apicf, wvStream * fd)
 	  }
 	  
 	  lWordStructsSize = PutWord8Structs(&bse_pic_amsofbh, 0,0);
-	  pWordStructs = wvMalloc(lWordStructsSize);	  
+	  pWordStructs = wvMalloc(lWordStructsSize);
+	  if (!pWordStructs)
+	  {
+		wvFree(pHeader);
+		apicf->rgb = NULL;
+		return 0;
+	  }
 	  PutWord8Structs(&bse_pic_amsofbh, pWordStructs, lWordStructsSize);
 
- 	  size = lHeaderSize + lWordStructsSize + apicf->lcb - apicf->cbHeader;
+ 	  size = lHeaderSize + lWordStructsSize + (apicf->lcb - apicf->cbHeader);
 	  p = buf = wvMalloc(size);
 
 	  if(!p)
 	  {
 		wvFree(pWordStructs);
 		wvFree(pHeader);
+		apicf->rgb = NULL;
 		return 0;
 	  }
 
@@ -208,17 +237,17 @@ wvGetPICF (wvVersion ver, PICF * apicf, wvStream * fd)
 	}
 	else{
  		size = apicf->lcb - apicf->cbHeader;
-		p = buf = wvMalloc(size);
+		p = buf = wvMalloc(size > 0 ? size : 1);
+		if (!p)
+		{
+			apicf->rgb = NULL;
+			return 0;
+		}
 	}
 	
 	for (; i < apicf->lcb - apicf->cbHeader; i++)
 	  *p++ = read_8ubit (fd);
 	
-/*	f = fopen("test.dat","wb");
-	fwrite(buf, 1,size, f);
-	fclose(f);
-*/	
-
     wvStream_memory_create(&apicf->rgb, (char*)buf, size); 
     return 1;
 }

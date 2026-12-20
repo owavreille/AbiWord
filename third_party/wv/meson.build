@@ -180,3 +180,12 @@ wv_dep = declare_dependency(
   include_directories: include_directories('include'),
   dependencies: wv_internal_deps,
 )
+
+if get_option('tests') and not meson.is_cross_build()
+  wv_hardening_test = executable(
+    'test_wv_hardening',
+    files('tests/test_wv_hardening.c'),
+    dependencies: [wv_dep, zlib_dep],
+  )
+  test('wv-hardening', wv_hardening_test)
+endif

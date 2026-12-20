@@ -25,6 +25,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "wv.h"
+#include "wvinternal.h"
 #include <glib.h>
 
 /*modify this to handle cbSTSHI < the current size*/
@@ -236,6 +237,8 @@ wvGetSTD (STD * item, U16 baselen, U16 fixedlen, wvStream * fd)
     wvTrace (("doing a std, str len is %d\n", len + 1));
     allocName = (len + 1) * sizeof (char);
     item->xstzName = (char *) wvMalloc (allocName);
+    if (item->xstzName == NULL)
+	return 0;
 	*(item->xstzName) = 0;
 	b = 0;
 
@@ -265,8 +268,14 @@ wvGetSTD (STD * item, U16 baselen, U16 fixedlen, wvStream * fd)
 		sz =  sizeof(buf);
 		if ((size_t) -1 != g_iconv (conv, &tmp2, &insz, &tmp, &sz)) {
 		  while ((b + sizeof(buf) - sz + 1) >= allocName) {
-		    allocName *=  2;
-		    item->xstzName = (char *) realloc(item->xstzName, allocName);
+		    size_t newAlloc = allocName * 2;
+		    char *newName = (char *) realloc(item->xstzName, newAlloc);
+		    if (!newName) {
+		      g_iconv_close(conv);
+		      return 0;
+		    }
+		    item->xstzName = newName;
+		    allocName = newAlloc;
 		  }
 		  if (sz) {
 		    *tmp = 0;
@@ -331,6 +340,11 @@ wvGetSTD (STD * item, U16 baselen, U16 fixedlen, wvStream * fd)
 	    {
 		item->grupxf[i].upx.chpx.grpprl =
 		    (U8 *) wvMalloc (item->grupxf[i].cbUPX);
+		if (!item->grupxf[i].upx.chpx.grpprl)
+		  {
+		      item->grupxf[i].cbUPX = 0;
+		      continue;
+		  }
 		for (j = 0; j < item->grupxf[i].cbUPX; j++)
 		  {
 		      item->grupxf[i].upx.chpx.grpprl[j] = read_8ubit (fd);
@@ -339,18 +353,35 @@ wvGetSTD (STD * item, U16 baselen, U16 fixedlen, wvStream * fd)
 	    }
 	  else if ((item->cupx == 2) && (i == 0))
 	    {
+		if (item->grupxf[i].cbUPX < 2)
+		  {
+		      wvStream_offset (fd, item->grupxf[i].cbUPX);
+		      pos += item->grupxf[i].cbUPX;
+		      item->grupxf[i].cbUPX = 0;
+		      item->grupxf[i].upx.papx.grpprl = NULL;
+		      continue;
+		  }
 		item->grupxf[i].upx.papx.istd = read_16ubit (fd);
 		pos += 2;
-		if (item->grupxf[i].cbUPX - 2)
-		    item->grupxf[i].upx.papx.grpprl =
-			(U8 *) wvMalloc (item->grupxf[i].cbUPX - 2);
+		if (item->grupxf[i].cbUPX > 2)
+		  {
+		      item->grupxf[i].upx.papx.grpprl =
+			  (U8 *) wvMalloc (item->grupxf[i].cbUPX - 2);
+		      if (!item->grupxf[i].upx.papx.grpprl)
+			{
+			    wvStream_offset (fd, item->grupxf[i].cbUPX - 2);
+			    pos += item->grupxf[i].cbUPX - 2;
+			    item->grupxf[i].cbUPX = 2;
+			    continue;
+			}
+		      for (j = 0; j < item->grupxf[i].cbUPX - 2; j++)
+			{
+			    item->grupxf[i].upx.papx.grpprl[j] = read_8ubit (fd);
+			    pos++;
+			}
+		  }
 		else
 		    item->grupxf[i].upx.papx.grpprl = NULL;
-		for (j = 0; j < item->grupxf[i].cbUPX - 2; j++)
-		  {
-		      item->grupxf[i].upx.papx.grpprl[j] = read_8ubit (fd);
-		      pos++;
-		  }
 	    }
 	  else
 	    {
@@ -393,7 +424,12 @@ wvGetSTSH (STSH * item, U32 offset, U32 len, wvStream * fd)
 	  return;
       }
     wvTrace (("stsh offset len is %x %d\n", offset, len));
-    wvStream_goto (fd, offset);
+    if (wvStream_goto (fd, offset) == (U32) -1)
+      {
+	  item->Stshi.cstd = 0;
+	  item->std = NULL;
+	  return;
+      }
     cbStshi = read_16ubit (fd);
     wvGetSTSHI (&(item->Stshi), cbStshi, fd);
 
@@ -404,13 +440,17 @@ wvGetSTSH (STSH * item, U32 offset, U32 len, wvStream * fd)
       }
     chains1 = (U16 *) wvMalloc (sizeof (U16) * item->Stshi.cstd);
     chains2 = (U16 *) wvMalloc (sizeof (U16) * item->Stshi.cstd);
-
     item->std = (STD *) wvMalloc (sizeof (STD) * item->Stshi.cstd);
-    if (item->std == NULL)
+    if (!chains1 || !chains2 || !item->std)
       {
 	  wvError (
 		   ("No mem for STD list, of size %d\n",
 		    sizeof (STD) * item->Stshi.cstd));
+	  wvFree (chains1);
+	  wvFree (chains2);
+	  wvFree (item->std);
+	  item->std = NULL;
+	  item->Stshi.cstd = 0;
 	  return;
       }
 
@@ -419,6 +459,11 @@ wvGetSTSH (STSH * item, U32 offset, U32 len, wvStream * fd)
 
     for (i = 0; i < item->Stshi.cstd; i++)
       {
+	  if (wvStream_eof (fd))
+	    {
+		chains1[i] = istdNil;
+		continue;
+	    }
 	  cbStd = read_16ubit (fd);
 	  wvTrace (
 		   ("index is %d,cbStd is %d, should end on %x\n", i, cbStd,
@@ -444,7 +489,7 @@ wvGetSTSH (STSH * item, U32 offset, U32 len, wvStream * fd)
        anyway. In all examples so far it has been character style no 10 that
        they have attempted to access
      */
-    if (item->std[10].istdBase == istdNil)
+    if (item->Stshi.cstd > 10 && item->std[10].istdBase == istdNil)
       {
 	  wvTrace (("Generating istd no %d\n", i));
 	  wvGenerateStyle (item, 10, word6);
@@ -465,7 +510,8 @@ wvGetSTSH (STSH * item, U32 offset, U32 len, wvStream * fd)
 	  int finished = 1;
 	  for (i = 0; i < item->Stshi.cstd; i++)
 	    {
-		if ((chains1[i] != istdNil) && (chains1[chains1[i]] == istdNil))
+		if (chains1[i] != istdNil && chains1[i] < item->Stshi.cstd
+		    && chains1[chains1[i]] == istdNil)
 		  {
 		      chains2[i] = istdNil;
 		      wvTrace (("Generating istd no %d\n", i));

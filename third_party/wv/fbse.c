@@ -195,27 +195,41 @@ wvGetBitmap (BitmapBlip * abm, MSOFBH * amsofbh, wvStream * fd)
     abm->m_pvBits = NULL;
 
     count++;
-    stm = wvStream_TMP_create (amsofbh->cbLength);
+    if (amsofbh->cbLength < count)
+      return count;
 
-    if (!stm) {
-      abm->m_pvBits = NULL;
-      return 0;
+    {
+      U32 payload = amsofbh->cbLength - count;
+      /* Cap single embedded image payload to 64 MiB */
+      if (payload > 64u * 1024u * 1024u)
+        return amsofbh->cbLength;
+
+      stm = wvStream_TMP_create (payload);
+      if (!stm)
+        {
+          abm->m_pvBits = NULL;
+          return amsofbh->cbLength;
+        }
+
+      if (payload > 0)
+        {
+          char *tmp = (char *) wvMalloc (payload);
+          if (!tmp)
+            {
+              wvStream_close (stm);
+              abm->m_pvBits = NULL;
+              return amsofbh->cbLength;
+            }
+          wvStream_read (tmp, 1, payload, fd);
+          wvStream_write (tmp, 1, payload, stm);
+          wvFree (tmp);
+        }
+
+      wvStream_rewind (stm);
+      abm->m_pvBits = stm;
+      count += payload;
     }
 
-    char *tmp = wvMalloc( amsofbh->cbLength - count);
-    if (!tmp) {
-      abm->m_pvBits = NULL;
-      return 0;
-    }
-    wvStream_read(tmp,1,amsofbh->cbLength - count,fd);
-    wvStream_write(tmp,1,amsofbh->cbLength - count,stm);
-    wvFree(tmp);
-    
-    wvStream_rewind (stm);
-    
-    abm->m_pvBits = stm;
-
-    count += i;
     return count;
 }
 
@@ -240,7 +254,7 @@ wvGetMetafile (MetaFileBlip * amf, MSOFBH * amsofbh, wvStream * fd)
     char extra = 0;
     U32 i, count;
     wvStream * stm = 0;
-    char *buf, *p;
+    char *buf;
 
     for (i = 0; i < 16; i++)
 	amf->m_rgbUid[i] = read_8ubit (fd);
@@ -297,16 +311,25 @@ wvGetMetafile (MetaFileBlip * amf, MSOFBH * amsofbh, wvStream * fd)
     amf->m_pvBits = NULL;
     count += 34;
 
-    buf = wvMalloc(amsofbh->cbLength);
-    p = buf;
+    if (amsofbh->cbLength < count)
+      return count;
 
-    for (i = count; i < amsofbh->cbLength; i++)
-	*p++ = read_8ubit (fd);
-    count += i;
+    {
+      U32 payload = amsofbh->cbLength - count;
+      if (payload > 64u * 1024u * 1024u)
+        return amsofbh->cbLength;
 
-    wvStream_memory_create (&stm, buf, amsofbh->cbLength);
+      buf = (char *) wvMalloc (payload > 0 ? payload : 1);
+      if (!buf)
+        return amsofbh->cbLength;
 
-    amf->m_pvBits = stm; 
+      if (payload > 0)
+        wvStream_read (buf, 1, payload, fd);
+
+      wvStream_memory_create (&stm, buf, payload);
+      amf->m_pvBits = stm;
+      count += payload;
+    }
 
     return (count);
 }

@@ -28,40 +28,33 @@
 
 #include "wvinternal.h"
 
-static PAPX_FKP wvPAPX_FKP_previous;
-static U32 wvPAPX_pn_previous = 0;
-static CHPX_FKP wvCHPX_FKP_previous;
-static U32 wvCHPX_pn_previous = 0;
-
-
 void
 external_wvReleasePAPX_FKP (void)
 {
-        if (wvPAPX_pn_previous != 0)
-        {
-                wvPAPX_pn_previous = 0;
-        }
+    /* Global FKP cache removed; ownership is per-call via wvReleasePAPX_FKP. */
 }
 
 void
 external_wvReleaseCHPX_FKP (void)
 {
-        if (wvCHPX_pn_previous != 0)
-        {
-                wvCHPX_pn_previous = 0;
-        }
+    /* Global FKP cache removed; ownership is per-call via wvReleaseCHPX_FKP. */
 }
 
 void
 internal_wvReleasePAPX_FKP (PAPX_FKP * fkp)
 {
     int i;
+    if (!fkp)
+	return;
     wvFree (fkp->rgfc);
     fkp->rgfc = NULL;
     wvFree (fkp->rgbx);
     fkp->rgbx = NULL;
-    for (i = 0; i < fkp->crun; i++)
-	wvReleasePAPX (&(fkp->grppapx[i]));
+    if (fkp->grppapx)
+      {
+	  for (i = 0; i < fkp->crun; i++)
+	      wvReleasePAPX (&(fkp->grppapx[i]));
+      }
     fkp->crun = 0;
     wvFree (fkp->grppapx);
     fkp->grppapx = NULL;
@@ -103,26 +96,57 @@ wvGetPAPX_FKP (wvVersion ver, PAPX_FKP * fkp, U32 pn, wvStream * fd)
     int i;
     U8 page[WV_PAGESIZE];
     U16 pos = 0;
-    /*size_t bytes_read; */
+    U32 stream_len;
+    U8 max_crun;
 
-    /* brian.ewins@bt.com */
-    /* there seem to be a lot of repeat calls... */
-    /* pn=0 is safe because thats the index block, not a PAPX_FKP */
-    if (pn != 0 && pn == wvPAPX_pn_previous)
+    wvInitPAPX_FKP (fkp);
+    if (!fd)
+	return;
+
+    stream_len = wvStream_size (fd);
+    if (pn > stream_len / WV_PAGESIZE || (U32) (pn * WV_PAGESIZE) >= stream_len)
       {
-	  memcpy (fkp, &wvPAPX_FKP_previous, sizeof (PAPX_FKP));
+	  fkp->rgfc = (U32 *) wvMalloc (sizeof (U32));
+	  if (fkp->rgfc)
+	      fkp->rgfc[0] = 0;
 	  return;
       }
 
     wvTrace (
 	     ("seeking to %x to get crun\n",
 	      pn * WV_PAGESIZE + (WV_PAGESIZE - 1)));
-    wvStream_goto (fd, pn * WV_PAGESIZE);
-    /*bytes_read= */ wvStream_read (page, WV_PAGESIZE, 1, fd);
+    memset (page, 0, sizeof (page));
+    if (wvStream_goto (fd, (long) (pn * WV_PAGESIZE)) == (U32) -1)
+      {
+	  fkp->rgfc = (U32 *) wvMalloc (sizeof (U32));
+	  if (fkp->rgfc)
+	      fkp->rgfc[0] = 0;
+	  return;
+      }
+    wvStream_read (page, WV_PAGESIZE, 1, fd);
+    /* [MS-DOC] 2.9.174 PapxFkp: 4*(crun+1) + cbBX*crun <= 511 */
+    max_crun = (ver == WORD8) ? 29 : 46;
     fkp->crun = (U8) page[WV_PAGESIZE - 1];
-    fkp->rgfc = (U32 *) wvMalloc (sizeof (U32) * (fkp->crun + 1));
-    fkp->rgbx = (BX *) wvMalloc (sizeof (BX) * (fkp->crun));
-    fkp->grppapx = (PAPX *) wvMalloc (sizeof (PAPX) * (fkp->crun));
+    if (fkp->crun > max_crun)
+	fkp->crun = max_crun;
+
+    fkp->rgfc = (U32 *) wvMalloc (sizeof (U32) * ((size_t) fkp->crun + 1));
+    if (fkp->crun > 0)
+      {
+	  fkp->rgbx = (BX *) wvMalloc (sizeof (BX) * fkp->crun);
+	  fkp->grppapx = (PAPX *) wvMalloc (sizeof (PAPX) * fkp->crun);
+      }
+    if (!fkp->rgfc || (fkp->crun > 0 && (!fkp->rgbx || !fkp->grppapx)))
+      {
+	  wvFree (fkp->rgfc);
+	  wvFree (fkp->rgbx);
+	  wvFree (fkp->grppapx);
+	  wvInitPAPX_FKP (fkp);
+	  return;
+      }
+    for (i = 0; i < fkp->crun; i++)
+	wvInitPAPX (&(fkp->grppapx[i]));
+
     for (i = 0; i < fkp->crun + 1; i++)
       {
 	  fkp->rgfc[i] = bread_32ubit (&(page[pos]), &pos);
@@ -149,14 +173,10 @@ wvGetPAPX_FKP (wvVersion ver, PAPX_FKP * fkp, U32 pn, wvStream * fd)
 		wvTrace (
 			 ("papx index i is %d, offset is %x\n", i,
 			  pn * WV_PAGESIZE + fkp->rgbx[i].offset * 2));
-		pos = fkp->rgbx[i].offset * 2;
+		pos = (U16) (fkp->rgbx[i].offset * 2);
 		wvGetPAPX (ver, &(fkp->grppapx[i]), page, &pos);
 	    }
       }
-    if (wvPAPX_pn_previous != 0)
-	internal_wvReleasePAPX_FKP (&wvPAPX_FKP_previous);
-    memcpy (&wvPAPX_FKP_previous, fkp, sizeof (PAPX_FKP));
-    wvPAPX_pn_previous = pn;
 }
 
 /*
@@ -167,9 +187,12 @@ U32
 wvSearchNextLargestFCPAPX_FKP (PAPX_FKP * fkp, U32 currentfc)
 {
     U32 i = 0;
-    U8 until = fkp->crun + 1;
+    U32 until;
     U32 fcTest = 0;
 
+    if (!fkp || !fkp->rgfc)
+	return 0;
+    until = (U32) fkp->crun + 1;
 
     while (i < until)
       {
@@ -182,12 +205,6 @@ wvSearchNextLargestFCPAPX_FKP (PAPX_FKP * fkp, U32 currentfc)
 	  i++;
       }
 
-    /*for the first paragraph return the current pos as the beginning */
-    /*
-       if (fcTest == 0)
-       fcTest = currentfc+1;
-     */
-
     return (fcTest);
 }
 
@@ -195,9 +212,12 @@ U32
 wvSearchNextLargestFCCHPX_FKP (CHPX_FKP * fkp, U32 currentfc)
 {
     U32 i = 0;
-    U8 until = fkp->crun + 1;
+    U32 until;
     U32 fcTest = 0;
 
+    if (!fkp || !fkp->rgfc)
+	return 0;
+    until = (U32) fkp->crun + 1;
 
     while (i < until)
       {
@@ -207,12 +227,6 @@ wvSearchNextLargestFCCHPX_FKP (CHPX_FKP * fkp, U32 currentfc)
 	      fcTest = wvNormFC (fkp->rgfc[i], NULL);
 	  i++;
       }
-
-    /*for the first paragraph return the current pos as the beginning */
-    /*
-       if (fcTest == 0)
-       fcTest = currentfc+1;
-     */
 
     return (fcTest);
 }
@@ -227,7 +241,11 @@ wvSearchNextSmallestFCPAPX_FKP (PAPX_FKP * fkp, U32 currentfc)
 {
     U32 i = 0;
     U32 fcTest = 0xffffffffL;
-    U8 until = fkp->crun + 1;
+    U32 until;
+
+    if (!fkp || !fkp->rgfc)
+	return fcTest;
+    until = (U32) fkp->crun + 1;
 
     while (i < until)
       {
@@ -246,7 +264,7 @@ wvSearchNextSmallestFCPAPX_FKP (PAPX_FKP * fkp, U32 currentfc)
 void
 wvReleasePAPX_FKP (PAPX_FKP * fkp)
 {
-    return;
+    internal_wvReleasePAPX_FKP (fkp);
 }
 
 
@@ -263,7 +281,11 @@ int
 wvGetIndexFCInFKP_PAPX (PAPX_FKP * fkp, U32 currentfc)
 {
     U32 i = 1;			/*was 0, there is something slightly out of sync in the system */
-    U8 until = fkp->crun + 1;
+    U32 until;
+
+    if (!fkp || !fkp->rgfc || fkp->crun == 0)
+	return 0;
+    until = (U32) fkp->crun + 1;
 
     while (i < until)
       {
@@ -289,13 +311,18 @@ void
 internal_wvReleaseCHPX_FKP (CHPX_FKP * fkp)
 {
     int i;
+    if (!fkp)
+	return;
     wvTrace (("chpx fkp b freeed\n"));
     wvFree (fkp->rgfc);
     fkp->rgfc = NULL;
     wvFree (fkp->rgb);
     fkp->rgb = NULL;
-    for (i = 0; i < fkp->crun; i++)
-	wvReleaseCHPX (&(fkp->grpchpx[i]));
+    if (fkp->grpchpx)
+      {
+	  for (i = 0; i < fkp->crun; i++)
+	      wvReleaseCHPX (&(fkp->grpchpx[i]));
+      }
     fkp->crun = 0;
     wvFree (fkp->grpchpx);
     fkp->grpchpx = NULL;
@@ -315,26 +342,53 @@ wvGetCHPX_FKP (wvVersion ver, CHPX_FKP * fkp, U32 pn, wvStream * fd)
     int i;
     U8 page[WV_PAGESIZE];
     U16 pos = 0;
-    /*size_t bytes_read; */
+    U32 stream_len;
 
-    /* brian.ewins@bt.com */
-    /* there seem to be a lot of repeat calls... */
-    /* pn=0 is safe because thats the index block, not a CHPX_FKP */
-    if (pn != 0 && pn == wvCHPX_pn_previous)
+    wvInitCHPX_FKP (fkp);
+    if (!fd)
+	return;
+
+    stream_len = wvStream_size (fd);
+    if (pn > stream_len / WV_PAGESIZE || (U32) (pn * WV_PAGESIZE) >= stream_len)
       {
-	  memcpy (fkp, &wvCHPX_FKP_previous, sizeof (CHPX_FKP));
+	  fkp->rgfc = (U32 *) wvMalloc (sizeof (U32));
+	  if (fkp->rgfc)
+	      fkp->rgfc[0] = 0;
 	  return;
       }
-    wvStream_goto (fd, pn * WV_PAGESIZE);
-    /*bytes_read= */ wvStream_read (page, WV_PAGESIZE, 1, fd);
+
+    memset (page, 0, sizeof (page));
+    if (wvStream_goto (fd, (long) (pn * WV_PAGESIZE)) == (U32) -1)
+      {
+	  fkp->rgfc = (U32 *) wvMalloc (sizeof (U32));
+	  if (fkp->rgfc)
+	      fkp->rgfc[0] = 0;
+	  return;
+      }
+    wvStream_read (page, WV_PAGESIZE, 1, fd);
+    /* [MS-DOC] 2.9.36 ChpxFkp: 4*(crun+1) + crun <= 511 -> crun <= 101 */
     fkp->crun = (U8) page[WV_PAGESIZE - 1];
+    if (fkp->crun > 101)
+	fkp->crun = 101;
     wvTrace (("chpx fkp gone to %x\n", pn * WV_PAGESIZE + (WV_PAGESIZE - 1)));
     wvTrace (("crun is %d\n", fkp->crun));
-    fkp->rgfc = (U32 *) wvMalloc (sizeof (U32) * (fkp->crun + 1));
-    fkp->rgb = (U8 *) wvMalloc (sizeof (U8) * (fkp->crun));
-    fkp->grpchpx = (CHPX *) wvMalloc (sizeof (CHPX) * (fkp->crun));
-    wvStream_goto (fd, pn * WV_PAGESIZE);
-    wvTrace (("offset is %x\n", pn * WV_PAGESIZE));
+    fkp->rgfc = (U32 *) wvMalloc (sizeof (U32) * ((size_t) fkp->crun + 1));
+    if (fkp->crun > 0)
+      {
+	  fkp->rgb = (U8 *) wvMalloc (sizeof (U8) * fkp->crun);
+	  fkp->grpchpx = (CHPX *) wvMalloc (sizeof (CHPX) * fkp->crun);
+      }
+    if (!fkp->rgfc || (fkp->crun > 0 && (!fkp->rgb || !fkp->grpchpx)))
+      {
+	  wvFree (fkp->rgfc);
+	  wvFree (fkp->rgb);
+	  wvFree (fkp->grpchpx);
+	  wvInitCHPX_FKP (fkp);
+	  return;
+      }
+    for (i = 0; i < fkp->crun; i++)
+	wvInitCHPX (&(fkp->grpchpx[i]));
+
     for (i = 0; i < fkp->crun + 1; i++)
       {
 	  fkp->rgfc[i] = bread_32ubit (&(page[pos]), &pos);
@@ -356,20 +410,16 @@ wvGetCHPX_FKP (wvVersion ver, CHPX_FKP * fkp, U32 pn, wvStream * fd)
 		wvTrace (
 			 ("chpx index i is %d, offset is %x\n", i,
 			  (pn * WV_PAGESIZE) + (fkp->rgb[i] * 2)));
-		pos = fkp->rgb[i] * 2;
+		pos = (U16) (fkp->rgb[i] * 2);
 		wvGetCHPX (ver, &(fkp->grpchpx[i]), page, &pos);
 	    }
       }
-    if (wvCHPX_pn_previous != 0)
-	internal_wvReleaseCHPX_FKP (&wvCHPX_FKP_previous);
-    memcpy (&wvCHPX_FKP_previous, fkp, sizeof (CHPX_FKP));
-    wvCHPX_pn_previous = pn;
 }
 
 void
 wvReleaseCHPX_FKP (CHPX_FKP * fkp)
 {
-    return;
+    internal_wvReleaseCHPX_FKP (fkp);
 }
 
 
