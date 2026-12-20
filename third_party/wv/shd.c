@@ -37,6 +37,9 @@ wvGetSHD_internal (SHD * item, wvStream * fd, U8 * pointer)
     item->icoFore = temp16 & 0x001F;
     item->icoBack = (temp16 & 0x03E0) >> 5;
     item->ipat = (temp16 & 0xFC00) >> 10;
+    item->cvFore = 0;
+    item->cvBack = 0;
+    item->fHasCv = 0;
 }
 
 void
@@ -52,11 +55,24 @@ wvGetSHDFromBucket (SHD * item, U8 * pointer)
 }
 
 void
+wvGetSHDExFromBucket (SHD * item, U8 * pointer)
+{
+    wvInitSHD (item);
+    item->cvFore = sread_32ubit (pointer);
+    item->cvBack = sread_32ubit (pointer + 4);
+    item->ipat = sread_16ubit (pointer + 8);
+    item->fHasCv = 1;
+}
+
+void
 wvInitSHD (SHD * item)
 {
     item->icoFore = 0;
     item->icoBack = 0;
     item->ipat = 0;
+    item->cvFore = 0;
+    item->cvBack = 0;
+    item->fHasCv = 0;
 }
 
 void

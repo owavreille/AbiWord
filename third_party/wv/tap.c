@@ -69,6 +69,9 @@ wvInitTAP (TAP * item)
 	      wvInitSHD (&(cache.rgshd[i]));
 	  for (i = 0; i < 6; i++)
 	      wvInitBRC (&(cache.rgbrcTable[i]));
+	  cache.fBiDi = 0;
+	  cache.istd = 0x000B;
+	  cache.dxaCellPadding = 0;
 	  test++;
       }
     wvCopyTAP (item, &cache);

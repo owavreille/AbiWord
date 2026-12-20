@@ -504,6 +504,77 @@ test_truncated_grpprls_and_clx (void)
     assert (wvAssembleComplexCHP (WORD8, &chp, 0, &stsh, &clx) == 0);
 }
 
+static void
+test_word2000_color_and_nesting_sprms (void)
+{
+    U8 grpprl[128];
+    size_t n = 0;
+    UPXF upxf;
+    PAP pap;
+    CHP chp;
+    STSH stsh;
+    CHPX chpx;
+
+    memset (&stsh, 0, sizeof (stsh));
+
+    wvInitPAP (&pap);
+    n = 0;
+    put_u16 (grpprl, &n, sprmPItap);
+    put_u16 (grpprl, &n, 2);
+    put_u16 (grpprl, &n, 0);
+    put_u16 (grpprl, &n, sprmPFInnerTableCell);
+    put_u8 (grpprl, &n, 1);
+    put_u16 (grpprl, &n, sprmPFInnerTtp);
+    put_u8 (grpprl, &n, 1);
+    put_u16 (grpprl, &n, sprmPShdEx);
+    put_u8 (grpprl, &n, 10);
+    /* cvFore = RGB(0x11,0x22,0x33), fAuto=0; cvBack auto; ipat=0 */
+    put_u8 (grpprl, &n, 0x11);
+    put_u8 (grpprl, &n, 0x22);
+    put_u8 (grpprl, &n, 0x33);
+    put_u8 (grpprl, &n, 0x00);
+    put_u8 (grpprl, &n, 0x00);
+    put_u8 (grpprl, &n, 0x00);
+    put_u8 (grpprl, &n, 0x00);
+    put_u8 (grpprl, &n, 0xFF);
+    put_u16 (grpprl, &n, 0);
+    memset (&upxf, 0, sizeof (upxf));
+    upxf.cbUPX = (U16) (2 + n);
+    upxf.upx.papx.istd = 0;
+    upxf.upx.papx.grpprl = grpprl;
+    wvAddPAPXFromBucket (&pap, &upxf, &stsh, NULL);
+    assert (pap.itap == 2);
+    assert (pap.fInTable == 1);
+    assert (pap.fInnerTableCell == 1);
+    assert (pap.fInnerTtp == 1);
+    assert (wvParaIsRowMark (&pap) == 1);
+    assert (wvParaTableDepth (&pap) == 2);
+    assert (pap.shd.fHasCv == 1);
+    assert ((pap.shd.cvFore & 0x00FFFFFF) == 0x00332211);
+    assert (wvCvIsAuto (pap.shd.cvBack));
+
+    wvInitCHP (&chp);
+    n = 0;
+    put_u16 (grpprl, &n, sprmCCv);
+    put_u8 (grpprl, &n, 0xAA);
+    put_u8 (grpprl, &n, 0xBB);
+    put_u8 (grpprl, &n, 0xCC);
+    put_u8 (grpprl, &n, 0x00);
+    put_u16 (grpprl, &n, sprmCCvUl);
+    put_u8 (grpprl, &n, 0x01);
+    put_u8 (grpprl, &n, 0x02);
+    put_u8 (grpprl, &n, 0x03);
+    put_u8 (grpprl, &n, 0x00);
+    memset (&chpx, 0, sizeof (chpx));
+    chpx.cbGrpprl = (U8) n;
+    chpx.grpprl = grpprl;
+    chpx.istd = istdNormalChar;
+    wvApplyCHPXFromBucket (&chp, &chpx, &stsh);
+    assert (chp.fHasCv == 1);
+    assert ((chp.cv & 0x00FFFFFF) == 0x00CCBBAA);
+    assert ((chp.cvUl & 0x00FFFFFF) == 0x00030201);
+}
+
 int
 main (void)
 {
@@ -512,6 +583,7 @@ main (void)
     test_pchgtabs_tbd_and_extended_len ();
     test_table_sprms_bounds ();
     test_truncated_grpprls_and_clx ();
+    test_word2000_color_and_nesting_sprms ();
     printf ("All wv SPRM tests passed.\n");
     return 0;
 }

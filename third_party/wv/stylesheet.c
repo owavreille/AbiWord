@@ -98,7 +98,18 @@ wvReleaseSTD (STD * item)
 	  if (item->grupxf[i].cbUPX == 0)
 	      continue;
 
-	  if ((item->cupx == 1) || ((item->cupx == 2) && (i == 1)))
+	  if (item->sgc == 3)
+	    {
+		if (i == 0)
+		    wvFree (item->grupxf[i].upx.tapx.grpprl);
+		else if (i == 1)
+		    wvFree (item->grupxf[i].upx.papx.grpprl);
+		else
+		    wvFree (item->grupxf[i].upx.chpx.grpprl);
+	    }
+	  else if (item->sgc == 4)
+	      wvFree (item->grupxf[i].upx.papx.grpprl);
+	  else if ((item->cupx == 1) || ((item->cupx == 2) && (i == 1)))
 	      wvFree (item->grupxf[i].upx.chpx.grpprl);
 	  else if ((item->cupx == 2) && (i == 0))
 	      wvFree (item->grupxf[i].upx.papx.grpprl);
@@ -127,6 +138,7 @@ wvInitSTD (STD * item)
     item->fAutoRedef = 0;
     item->fHidden = 0;
     item->reserved = 0;
+    item->istdLink = 0;
     item->xstzName = NULL;
     item->grupxf = NULL;
     item->grupe = NULL;
@@ -197,6 +209,13 @@ wvGetSTD (STD * item, U16 baselen, U16 fixedlen, wvStream * fd)
 	  item->fAutoRedef = temp16 & 0x0001;
 	  item->fHidden = (temp16 & 0x0002) >> 1;
 	  item->reserved = (temp16 & 0xfffc) >> 2;
+
+	  /* StdfPost2000: istdLink at offset 10, then 8 more bytes. */
+	  if (baselen >= 18 && count + 2 <= baselen)
+	    {
+		item->istdLink = read_16ubit (fd);
+		count += 2;
+	    }
 
 	  while (count < baselen)	/* eat any new fields we might know about ourselves */
 	    {
@@ -336,7 +355,12 @@ wvGetSTD (STD * item, U16 baselen, U16 fixedlen, wvStream * fd)
 	  if (item->grupxf[i].cbUPX == 0)
 	      continue;
 
-	  if ((item->cupx == 1) || ((item->cupx == 2) && (i == 1)))
+	  if ((item->sgc == 2 && item->cupx == 1)
+	      || (item->sgc == 1 && item->cupx == 2 && i == 1)
+	      || (item->sgc == 3 && i == 2)
+	      || ((item->sgc != 1 && item->sgc != 2 && item->sgc != 3
+		   && item->sgc != 4)
+		  && ((item->cupx == 1) || ((item->cupx == 2) && (i == 1)))))
 	    {
 		item->grupxf[i].upx.chpx.grpprl =
 		    (U8 *) wvMalloc (item->grupxf[i].cbUPX);
@@ -351,7 +375,26 @@ wvGetSTD (STD * item, U16 baselen, U16 fixedlen, wvStream * fd)
 		      pos++;
 		  }
 	    }
-	  else if ((item->cupx == 2) && (i == 0))
+	  else if (item->sgc == 3 && i == 0)
+	    {
+		item->grupxf[i].upx.tapx.grpprl =
+		    (U8 *) wvMalloc (item->grupxf[i].cbUPX);
+		if (!item->grupxf[i].upx.tapx.grpprl)
+		  {
+		      item->grupxf[i].cbUPX = 0;
+		      continue;
+		  }
+		for (j = 0; j < item->grupxf[i].cbUPX; j++)
+		  {
+		      item->grupxf[i].upx.tapx.grpprl[j] = read_8ubit (fd);
+		      pos++;
+		  }
+	    }
+	  else if (((item->sgc == 1 || item->sgc == 4) && i == 0)
+		   || (item->sgc == 3 && i == 1)
+		   || ((item->sgc != 1 && item->sgc != 2 && item->sgc != 3
+			&& item->sgc != 4)
+		       && (item->cupx == 2) && (i == 0)))
 	    {
 		if (item->grupxf[i].cbUPX < 2)
 		  {
@@ -608,6 +651,60 @@ wvGenerateStyle (STSH * item, U16 i, U16 word6)
 				 &(item->std[i].grupxf[0]));
 	  /* UPE.chpx.istd is set to the style's istd */
 	  item->std[i].grupe[0].chpx.istd = i;	/*? */
+	  break;
+      case 3:			/* STD sgc: table style */
+	  {
+	      PAP tapap;
+	      U16 pos = 0;
+	      U16 sprm;
+	      wvInitPAP (&tapap);
+	      if (item->std[i].cupx > 0 && item->std[i].grupxf[0].cbUPX >= 2
+		  && item->std[i].grupxf[0].upx.tapx.grpprl)
+		{
+		    while (pos + 2 <= item->std[i].grupxf[0].cbUPX)
+		      {
+			  U16 prev = pos;
+			  sprm =
+			      bread_16ubit (item->std[i].grupxf[0].upx.tapx.
+					    grpprl + pos, &pos);
+			  if (!wvSprmFits
+			      (WORD8, sprm,
+			       item->std[i].grupxf[0].upx.tapx.grpprl + pos,
+			       item->std[i].grupxf[0].cbUPX - pos))
+			      break;
+			  wvApplySprmFromBucket (WORD8, sprm, &tapap, NULL,
+						 NULL, item,
+						 item->std[i].grupxf[0].upx.
+						 tapx.grpprl + pos, &pos,
+						 NULL);
+			  if (pos <= prev)
+			      break;
+		      }
+		}
+	      if (item->std[i].cupx > 1)
+		{
+		    wvInitPAPFromIstd (&(item->std[i].grupe[1].apap),
+				       (U16) item->std[i].istdBase, item);
+		    wvAddPAPXFromBucket (&(item->std[i].grupe[1].apap),
+					 &(item->std[i].grupxf[1]), item,
+					 NULL);
+		    wvCopyTAP (&(item->std[i].grupe[1].apap.ptap),
+			       &tapap.ptap);
+		}
+	      if (item->std[i].cupx > 2)
+		{
+		    wvInitCHPFromIstd (&(item->std[i].grupe[2].achp),
+				       (U16) item->std[i].istdBase, item);
+		    wvAddCHPXFromBucket (&(item->std[i].grupe[2].achp),
+					 &(item->std[i].grupxf[2]), item);
+		}
+	  }
+	  break;
+      case 4:			/* STD sgc: numbering/list style */
+	  wvInitPAPFromIstd (&(item->std[i].grupe[0].apap),
+			     (U16) item->std[i].istdBase, item);
+	  wvAddPAPXFromBucket (&(item->std[i].grupe[0].apap),
+			       &(item->std[i].grupxf[0]), item, NULL);
 	  break;
       default:
 	  wvWarning ("New document type\n");

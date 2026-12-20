@@ -51,6 +51,13 @@ wvGetLST (LST ** lst, U16 * noofLST, U32 offset, U32 len, wvStream * fd)
     wvTrace (("noofLST is %d\n", *noofLST));
     if (*noofLST == 0)
 	return (0);
+    /* Each LSTF is 28 bytes; reject counts that cannot fit in lcbPlcfLst. */
+    if (len < 2 || ((U32) *noofLST * 28) + 2 > len)
+      {
+	  wvError (("PlcfLst count %d exceeds lcb %u\n", *noofLST, len));
+	  *noofLST = 0;
+	  return (1);
+      }
 
     *lst = (LST *) wvMalloc (*noofLST * sizeof (LST));
     if (*lst == NULL)
@@ -73,6 +80,12 @@ wvGetLST (LST ** lst, U16 * noofLST, U32 offset, U32 len, wvStream * fd)
 	    {
 		(*lst)[i].lvl = (LVL *) wvMalloc (9 * sizeof (LVL));
 		(*lst)[i].current_no = (U32 *) wvMalloc (9 * sizeof (U32));
+	    }
+	  if ((*lst)[i].lvl == NULL || (*lst)[i].current_no == NULL)
+	    {
+		wvError (("NO MEM 1, failed to alloc LST levels\n"));
+		*noofLST = i;
+		return (1);
 	    }
       }
     for (i = 0; i < *noofLST; i++)
@@ -113,7 +126,10 @@ wvGetLSTF (LSTF * item, wvStream * fd)
     temp8 = read_8ubit (fd);
     item->fSimpleList = temp8 & 0x01;
     item->fRestartHdn = (temp8 & 0x02) >> 1;
-    item->reserved1 = (temp8 & 0xFC) >> 2;
+    item->fAutoNum = (temp8 & 0x04) >> 2;
+    item->fPreRTF = (temp8 & 0x08) >> 3;
+    item->fHybrid = (temp8 & 0x10) >> 4;
+    item->reserved1 = (temp8 & 0xE0) >> 5;
     item->reserved2 = read_8ubit (fd);
 }
 
@@ -127,6 +143,9 @@ wvInitLSTF (LSTF * item)
 	item->rgistd[i] = 0;
     item->fSimpleList = 0;
     item->fRestartHdn = 0;
+    item->fAutoNum = 0;
+    item->fPreRTF = 0;
+    item->fHybrid = 0;
     item->reserved1 = 0;
     item->reserved2 = 0;
 }

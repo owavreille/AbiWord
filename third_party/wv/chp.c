@@ -316,6 +316,9 @@ wvInitCHP (CHP * item)
     wvInitSHD (&item->shd);
 
     wvInitBRC (&item->brc);
+    item->cv = 0xFF000000;
+    item->cvUl = 0xFF000000;
+    item->fHasCv = 0;
 
     /* bidi */
     item->fBidi = 0;
@@ -426,6 +429,9 @@ wvCopyCHP (CHP * dest, CHP * src)
     wvCopySHD (&dest->shd, &src->shd);
 
     wvCopyBRC (&dest->brc, &src->brc);
+    dest->cv = src->cv;
+    dest->cvUl = src->cvUl;
+    dest->fHasCv = src->fHasCv;
 
     /* bidi */
     dest->fBidi = src->fBidi;

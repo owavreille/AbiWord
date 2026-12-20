@@ -43,6 +43,8 @@ wvGetBRC_internal (BRC * abrc, wvStream * infd, U8 * pointer)
     abrc->fShadow = (temp8 & 0x20) >> 5;
     abrc->fFrame = (temp8 & 0x40) >> 6;
     abrc->reserved = (temp8 & 0x80) >> 7;
+    abrc->cv = 0;
+    abrc->fHasCv = 0;
 }
 
 void
@@ -70,6 +72,8 @@ wvGetBRC_internal6 (BRC * abrc, wvStream * infd, U8 * pointer)
     abrc->fShadow = (temp16 & 0x0020) >> 5;
     abrc->ico = (temp16 & 0x07C0) >> 6;
     abrc->dptSpace = (temp16 & 0xF800) >> 11;
+    abrc->cv = 0;
+    abrc->fHasCv = 0;
 }
 
 
@@ -84,6 +88,33 @@ wvGetBRCFromBucket (wvVersion ver, BRC * abrc, U8 * pointer)
 	  return (cb6BRC);
       }
     return (cbBRC);
+}
+
+int
+wvGetBRCExFromBucket (BRC * abrc, U8 * pointer)
+{
+    U16 packed;
+
+    wvInitBRC (abrc);
+    abrc->cv = sread_32ubit (pointer);
+    pointer += 4;
+    abrc->dptLineWidth = sread_8ubit (pointer);
+    pointer += 1;
+    abrc->brcType = sread_8ubit (pointer);
+    pointer += 1;
+    packed = sread_16ubit (pointer);
+    abrc->dptSpace = packed & 0x001F;
+    abrc->fShadow = (packed & 0x0020) >> 5;
+    abrc->fFrame = (packed & 0x0040) >> 6;
+    abrc->reserved = 0;
+    abrc->fHasCv = 1;
+    return (cbBRCEx);
+}
+
+int
+wvCvIsAuto (U32 cv)
+{
+    return (((cv >> 24) & 0xFF) == 0xFF);
 }
 
 void
@@ -130,6 +161,8 @@ wvInitBRC (BRC * abrc)
     abrc->fShadow = 0;
     abrc->fFrame = 0;
     abrc->reserved = 0;
+    abrc->cv = 0;
+    abrc->fHasCv = 0;
 }
 
 int
@@ -140,9 +173,11 @@ wvEqualBRC (BRC * a, BRC * b)
 	    if (a->ico == b->ico)
 		if (a->dptSpace == b->dptSpace)
 		    if (a->fShadow == b->fShadow)
-			if (a->fFrame == b->fFrame)
+		    if (a->fFrame == b->fFrame)
 			    if (a->reserved == b->reserved)
-				return (1);
+				if (a->fHasCv == b->fHasCv)
+				    if (!a->fHasCv || a->cv == b->cv)
+					return (1);
     return (0);
 }
 
@@ -156,6 +191,8 @@ wvCopyBRC (BRC * dest, BRC * src)
     dest->fShadow = src->fShadow;
     dest->fFrame = src->fFrame;
     dest->reserved = src->reserved;
+    dest->cv = src->cv;
+    dest->fHasCv = src->fHasCv;
 }
 
 /* 

@@ -704,16 +704,22 @@ encoded into the first 22 bytes.
 			  wvInitPAP (&ps->nextpap);
 		      /* end test section */
 
-		      if ((apap.fInTable) && (!apap.fTtp))
+		      if (wvParaTableDepth (&apap) && (!wvParaIsRowMark (&apap)))
 			{
+			    if (ps->intable
+				&& ps->table_itap != wvParaTableDepth (&apap))
+				ps->intable = 0;
 			    wvGetComplexFullTableInit (ps, para_intervals,
 						       btePapx, posPapx,
 						       piececount);
 			    wvGetComplexRowTap (ps, &apap, para_intervals,
 						btePapx, posPapx, piececount);
 			}
-		      else if (apap.fInTable == 0)
-			  ps->intable = 0;
+		      else if (wvParaTableDepth (&apap) == 0)
+			{
+			    ps->intable = 0;
+			    ps->table_itap = 0;
+			}
 
 		      wvHandleElement (ps, PARABEGIN, (void *) &apap,
 				       para_dirty);
@@ -815,6 +821,8 @@ encoded into the first 22 bytes.
 		   C.
 		 */
 		if ((eachchar == 0x07) && (!achp.fSpec))
+		    ps->endcell = 1;
+		if (apap.fInnerTableCell)
 		    ps->endcell = 1;
 
 		wvTrace (("char pos is %x %x\n", j, eachchar));

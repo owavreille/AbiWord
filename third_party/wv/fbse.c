@@ -167,19 +167,20 @@ wvGetBitmap (BitmapBlip * abm, MSOFBH * amsofbh, wvStream * fd)
       case msoblipPNG:
 	  wvTrace (("msoblipPNG\n"));
 	  /*  sprintf(buffer,"%s-wv-%d.png",aimage,no++); */
-	  if (amsofbh->inst ^ msobiPNG)
+	  if (amsofbh->inst == msobiPNGUid2)
 	      extra = 1;
 	  break;
       case msoblipJPEG:
 	  wvTrace (("msoblipJPEG\n"));
 	  /*  sprintf(buffer,"%s-wv-%d.jpg",aimage,no++); */
-	  if (amsofbh->inst ^ msobiJFIF)
+	  if (amsofbh->inst == msobiJFIFUid2
+	      || amsofbh->inst == msobiCMYKJPEGUid2)
 	      extra = 1;
 	  break;
       case msoblipDIB:
 	  wvTrace (("msoblipDIB\n"));
 	  /*  sprintf(buffer,"%s-wv-%d.dib",aimage,no++); */
-	  if (amsofbh->inst ^ msobiDIB)
+	  if (amsofbh->inst == msobiDIBUid2)
 	      extra = 1;
 	  break;
       }

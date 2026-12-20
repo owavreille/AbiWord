@@ -38,6 +38,7 @@
 #include "md5.h"
 
 #include <gsf/gsf-output-memory.h>
+#include <glib.h>
 
 void wvMD5StoreDigest (wvMD5_CTX * mdContext);
 
@@ -158,140 +159,285 @@ expandpw (U16 password[16], U8 pwarray[64])
     pwarray[56] = (i << 4);
 }
 
+typedef void (*wvMakeRc4Key) (U32 block, rc4_key * key, void *ctx);
+
+static void
+makekey_md5_wrap (U32 block, rc4_key * key, void *ctx)
+{
+    makekey (block, key, (wvMD5_CTX *) ctx);
+}
+
+static void
+sha1_digest (const U8 * data, gsize len, U8 out[20])
+{
+    GChecksum *sum = g_checksum_new (G_CHECKSUM_SHA1);
+    gsize dlen = 20;
+    g_checksum_update (sum, data, (gssize) len);
+    g_checksum_get_digest (sum, out, &dlen);
+    g_checksum_free (sum);
+}
+
+typedef struct
+{
+    U8 h0[20];
+    U32 keySize;
+} CryptoApiCtx;
+
+static void
+makekey_cryptoapi (U32 block, rc4_key * key, void *ctx)
+{
+    CryptoApiCtx *c = (CryptoApiCtx *) ctx;
+    U8 buf[24];
+    U8 digest[20];
+    U8 rc4key[16];
+    U32 n;
+
+    memcpy (buf, c->h0, 20);
+    buf[20] = (U8) (block & 0xFF);
+    buf[21] = (U8) ((block >> 8) & 0xFF);
+    buf[22] = (U8) ((block >> 16) & 0xFF);
+    buf[23] = (U8) ((block >> 24) & 0xFF);
+    sha1_digest (buf, 24, digest);
+
+    memset (rc4key, 0, 16);
+    n = c->keySize / 8;
+    if (c->keySize == 0 || c->keySize == 40)
+      {
+	  memcpy (rc4key, digest, 5);
+	  prepare_key (rc4key, 16, key);
+	  return;
+      }
+    if (n > 16)
+	n = 16;
+    if (n == 0)
+	n = 16;
+    memcpy (rc4key, digest, n);
+    prepare_key (rc4key, (int) n, key);
+}
+
+static int
+verify_cryptoapi (wvParseStruct * ps, U32 headerSize, CryptoApiCtx * ctx)
+{
+    U16 vMajor, vMinor;
+    U32 flags, sizeExtra, algId, algIdHash, keySize, providerType;
+    U32 saltSize, verifierHashSize;
+    U8 salt[16], encVerifier[16], encHash[32];
+    U8 pw[32];
+    U8 h0in[16 + 32];
+    U8 verifier[16], hash[20], check[20];
+    rc4_key key;
+    U32 i, pwlen = 0;
+    U32 pos;
+
+    wvStream_goto (ps->tablefd, 0);
+    vMajor = read_16ubit (ps->tablefd);
+    vMinor = read_16ubit (ps->tablefd);
+    if (vMinor != 2 || (vMajor != 2 && vMajor != 3 && vMajor != 4))
+	return (1);
+
+    flags = read_32ubit (ps->tablefd);
+    sizeExtra = read_32ubit (ps->tablefd);
+    algId = read_32ubit (ps->tablefd);
+    algIdHash = read_32ubit (ps->tablefd);
+    keySize = read_32ubit (ps->tablefd);
+    providerType = read_32ubit (ps->tablefd);
+    (void) flags;
+    (void) sizeExtra;
+    (void) algId;
+    (void) algIdHash;
+    (void) providerType;
+    read_32ubit (ps->tablefd);
+    read_32ubit (ps->tablefd);
+
+    pos = 4 + 32;
+    if (headerSize < 4)
+	headerSize = 512;
+    while (pos + 1 < headerSize)
+      {
+	  U16 ch = read_16ubit (ps->tablefd);
+	  pos += 2;
+	  if (ch == 0)
+	      break;
+      }
+
+    saltSize = read_32ubit (ps->tablefd);
+    if (saltSize != 16)
+	return (1);
+    for (i = 0; i < 16; i++)
+	salt[i] = read_8ubit (ps->tablefd);
+    for (i = 0; i < 16; i++)
+	encVerifier[i] = read_8ubit (ps->tablefd);
+    verifierHashSize = read_32ubit (ps->tablefd);
+    if (verifierHashSize < 20 || verifierHashSize > 32)
+	return (1);
+    for (i = 0; i < verifierHashSize; i++)
+	encHash[i] = read_8ubit (ps->tablefd);
+
+    while (ps->password[pwlen] && pwlen < 16)
+      {
+	  pw[2 * pwlen] = (U8) (ps->password[pwlen] & 0xff);
+	  pw[2 * pwlen + 1] = (U8) ((ps->password[pwlen] >> 8) & 0xff);
+	  pwlen++;
+      }
+
+    memcpy (h0in, salt, 16);
+    memcpy (h0in + 16, pw, pwlen * 2);
+    sha1_digest (h0in, 16 + pwlen * 2, ctx->h0);
+    ctx->keySize = keySize ? keySize : 40;
+
+    /* The EncryptionVerifier is encrypted with the block-0 RC4 key,
+       independently of the Table stream payload. */
+    makekey_cryptoapi (0, &key, ctx);
+    memcpy (verifier, encVerifier, 16);
+    rc4 (verifier, 16, &key);
+    memcpy (hash, encHash, 20);
+    rc4 (hash, 20, &key);
+    sha1_digest (verifier, 16, check);
+    return (memcmp (check, hash, 20) != 0);
+}
+
+static GsfOutput *
+decrypt_rc4_stream (wvStream * enc, U32 clearPrefix, wvMakeRc4Key make,
+		    void *ctx)
+{
+    GsfOutput *out = gsf_output_memory_new ();
+    U32 end, j = 0, blk = 0;
+    rc4_key key;
+    U8 plain[16], crypt[16];
+
+    wvStream_offset_from_end (enc, 0);
+    end = wvStream_tell (enc);
+    wvStream_goto (enc, 0);
+    make (0, &key, ctx);
+
+    while (j < end)
+      {
+	  U32 n = end - j;
+	  U32 i;
+	  if (n > 16)
+	      n = 16;
+	  for (i = 0; i < n; i++)
+	      plain[i] = read_8ubit (enc);
+	  memcpy (crypt, plain, n);
+	  rc4 (crypt, (int) n, &key);
+	  for (i = 0; i < n; i++)
+	    {
+		U8 b = (j + i < clearPrefix) ? plain[i] : crypt[i];
+		gsf_output_write (out, 1, &b);
+	    }
+	  j += n;
+	  if ((j % 0x200) == 0)
+	    {
+		blk++;
+		make (blk, &key, ctx);
+	    }
+      }
+    gsf_output_close (out);
+    return (out);
+}
+
+static void
+replace_decrypted_streams (wvParseStruct * ps, GsfOutput * outtable,
+			   GsfOutput * outmain, GsfOutput * outdata)
+{
+    if (ps->tablefd0)
+	wvStream_close (ps->tablefd0);
+    if (ps->tablefd1 && ps->tablefd1 != ps->tablefd0)
+	wvStream_close (ps->tablefd1);
+    if (ps->summary)
+	wvStream_close (ps->summary);
+    wvStream_close (ps->mainfd);
+    if (ps->data && ps->data != ps->mainfd)
+	wvStream_close (ps->data);
+
+    wvStream_memory_create (&ps->tablefd0,
+			    g_memdup2 (gsf_output_memory_get_bytes
+				       (GSF_OUTPUT_MEMORY (outtable)),
+				       gsf_output_size (outtable)),
+			    gsf_output_size (outtable));
+    wvStream_memory_create (&ps->mainfd,
+			    g_memdup2 (gsf_output_memory_get_bytes
+				       (GSF_OUTPUT_MEMORY (outmain)),
+				       gsf_output_size (outmain)),
+			    gsf_output_size (outmain));
+    if (outdata)
+      {
+	  wvStream_memory_create (&ps->data,
+				  g_memdup2 (gsf_output_memory_get_bytes
+					     (GSF_OUTPUT_MEMORY (outdata)),
+					     gsf_output_size (outdata)),
+				  gsf_output_size (outdata));
+	  g_object_unref (G_OBJECT (outdata));
+      }
+
+    g_object_unref (G_OBJECT (outtable));
+    g_object_unref (G_OBJECT (outmain));
+
+    ps->tablefd1 = ps->tablefd0;
+    wvStream_rewind (ps->tablefd0);
+    wvStream_rewind (ps->mainfd);
+    if (ps->data)
+	wvStream_rewind (ps->data);
+    ps->fib.fEncrypted = 0;
+    wvGetFIB (&ps->fib, ps->mainfd);
+    ps->fib.fEncrypted = 0;
+    ps->tablefd = wvWhichTableStream (&ps->fib, ps);
+}
+
 int
 wvDecrypt97 (wvParseStruct * ps)
 {
     GsfOutput *outtable;
     GsfOutput *outmain;
-    wvStream *enc;
+    GsfOutput *outdata = NULL;
     U8 pwarray[64];
-    U8 docid[16], salt[64], hashedsalt[16], x;
-    int i, j, end;
-    unsigned int blk;
-    rc4_key key;
-    unsigned char test[0x10];
+    U8 docid[16], salt[64], hashedsalt[16];
+    U16 vMajor, vMinor;
+    int i;
     wvMD5_CTX valContext;
+    CryptoApiCtx capi;
+    wvMakeRc4Key make = makekey_md5_wrap;
+    void *ctx = &valContext;
+    U32 headerSize;
 
-    for (i = 0; i < 4; i++)
-	x = read_8ubit (ps->tablefd);
+    wvStream_goto (ps->tablefd, 0);
+    vMajor = read_16ubit (ps->tablefd);
+    vMinor = read_16ubit (ps->tablefd);
+    headerSize = ps->fib.lKey;
+    if (headerSize < 4)
+	headerSize = (vMinor == 2) ? 0 : 52;
 
-    for (i = 0; i < 16; i++)
-	docid[i] = read_8ubit (ps->tablefd);
-
-    for (i = 0; i < 16; i++)
-	salt[i] = read_8ubit (ps->tablefd);
-
-    for (i = 0; i < 16; i++)
-	hashedsalt[i] = read_8ubit (ps->tablefd);
-
-    expandpw (ps->password, pwarray);
-
-    if (verifypwd (pwarray, docid, salt, hashedsalt, &valContext))
-	return (1);
-
-    enc = ps->tablefd;
-
-    wvStream_offset_from_end (enc, 0);
-    end = wvStream_tell (enc);
-
-    j = 0;
-    wvStream_goto (enc, j);
-
-    outtable = gsf_output_memory_new ();
-
-    blk = 0;
-    makekey (blk, &key, &valContext);
-
-    while (j < end)
+    if (vMinor == 2 && (vMajor == 2 || vMajor == 3 || vMajor == 4))
       {
-	  for (i = 0; i < 0x10; i++)
-	      test[i] = read_8ubit (enc);
-
-	  rc4 (test, 0x10, &key);
-
-	  for (i = 0; i < 0x10; i++)
-	    gsf_output_write (outtable, 1, &(test[i]));
-	  j += 0x10;
-	  if ((j % 0x200) == 0)
-	    {
-		/* 
-		   at this stage we need to rekey the rc4 algorithm
-		   Dieter Spaar <spaar@mirider.augusta.de> figured out
-		   this rekeying, big kudos to him 
-		 */
-		blk++;
-		makekey (blk, &key, &valContext);
-	    }
-
+	  if (verify_cryptoapi (ps, headerSize, &capi))
+	      return (1);
+	  if (headerSize < 4)
+	      headerSize = wvStream_tell (ps->tablefd);
+	  make = makekey_cryptoapi;
+	  ctx = &capi;
+      }
+    else
+      {
+	  wvStream_goto (ps->tablefd, 4);
+	  for (i = 0; i < 16; i++)
+	      docid[i] = read_8ubit (ps->tablefd);
+	  for (i = 0; i < 16; i++)
+	      salt[i] = read_8ubit (ps->tablefd);
+	  for (i = 0; i < 16; i++)
+	      hashedsalt[i] = read_8ubit (ps->tablefd);
+	  expandpw (ps->password, pwarray);
+	  if (verifypwd (pwarray, docid, salt, hashedsalt, &valContext))
+	      return (1);
+	  if (headerSize < 52)
+	      headerSize = 52;
       }
 
-    gsf_output_close (outtable);
+    outtable = decrypt_rc4_stream (ps->tablefd, headerSize, make, ctx);
+    outmain = decrypt_rc4_stream (ps->mainfd, 68, make, ctx);
+    if (ps->data && ps->data != ps->mainfd)
+	outdata = decrypt_rc4_stream (ps->data, 0, make, ctx);
 
-    enc = ps->mainfd;
-
-    wvStream_offset_from_end (enc, 0);
-    end = wvStream_tell (enc);
-
-    j = 0;
-    wvStream_goto (enc, j);
-
-    outmain = gsf_output_memory_new ();
-
-    blk = 0;
-    makekey (blk, &key, &valContext);
-
-    while (j < end)
-      {
-	  for (i = 0; i < 0x10; i++)
-	      test[i] = read_8ubit (enc);
-
-	  rc4 (test, 0x10, &key);
-
-	  for (i = 0; i < 0x10; i++)
-	    gsf_output_write (outmain, 1, &(test[i]));
-	  j += 0x10;
-	  if ((j % 0x200) == 0)
-	    {
-		/* 
-		   at this stage we need to rekey the rc4 algorithm
-		   Dieter Spaar <spaar@mirider.augusta.de> figured out
-		   this rekeying, big kudos to him 
-		 */
-		blk++;
-		makekey (blk, &key, &valContext);
-	    }
-
-      }
-
-    gsf_output_close (outmain);
-
-    if (ps->tablefd0)
-        wvStream_close (ps->tablefd0);
-    if (ps->tablefd1)
-        wvStream_close (ps->tablefd1);
-    if (ps->summary)
-        wvStream_close (ps->summary);
-
-    wvStream_close (ps->mainfd);
- 
-    wvStream_memory_create(&ps->tablefd0, 
-			   g_memdup2 (gsf_output_memory_get_bytes (GSF_OUTPUT_MEMORY (outtable)), gsf_output_size (outtable)),
-			   gsf_output_size (outtable));
-    wvStream_memory_create(&ps->mainfd, 
-			   g_memdup2 (gsf_output_memory_get_bytes (GSF_OUTPUT_MEMORY (outmain)), gsf_output_size (outmain)),
-			   gsf_output_size (outmain));
-
-    g_object_unref (G_OBJECT (outtable));
-    g_object_unref (G_OBJECT (outmain));
-
-    ps->tablefd = ps->tablefd0;
-    ps->tablefd1 = ps->tablefd0;
-
-    wvStream_rewind (ps->tablefd0);
-    wvStream_rewind (ps->mainfd);
-    ps->fib.fEncrypted = 0;
-    wvGetFIB (&ps->fib, ps->mainfd);
-    ps->fib.fEncrypted = 0;
+    replace_decrypted_streams (ps, outtable, outmain, outdata);
     return (0);
 }
 

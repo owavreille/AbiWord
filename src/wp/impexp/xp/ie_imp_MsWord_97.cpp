@@ -348,6 +348,41 @@ static UT_String sMapIcoToColor (UT_uint16 ico, bool bForeground)
 							 word_colors[ico-1][2]);
 }
 
+static UT_String sMapCvToColor (UT_uint32 cv)
+{
+	return UT_String_sprintf("%02x%02x%02x",
+							 cv & 0xff,
+							 (cv >> 8) & 0xff,
+							 (cv >> 16) & 0xff);
+}
+
+static UT_String sMapShdColor (const SHD * shd, bool bForeground)
+{
+	if (shd && shd->fHasCv)
+	{
+		UT_uint32 cv = bForeground ? shd->cvFore : shd->cvBack;
+		if (!wvCvIsAuto(cv))
+			return sMapCvToColor(cv);
+	}
+	return sMapIcoToColor(bForeground ? (shd ? shd->icoFore : 0)
+									  : (shd ? shd->icoBack : 0),
+						  bForeground);
+}
+
+static UT_String sMapBrcColor (const BRC * brc)
+{
+	if (brc && brc->fHasCv && !wvCvIsAuto(brc->cv))
+		return sMapCvToColor(brc->cv);
+	return sMapIcoToColor(brc ? brc->ico : 0, true);
+}
+
+static UT_String sMapChpColor (const CHP * achp)
+{
+	if (achp && achp->fHasCv && !wvCvIsAuto(achp->cv))
+		return sMapCvToColor(achp->cv);
+	return sMapIcoToColor(achp ? (achp->fBidi ? achp->icoBidi : achp->ico) : 0, true);
+}
+
 //
 // Field Ids that are useful later for mapping
 //
@@ -856,6 +891,14 @@ IE_Imp_MsWord_97::~IE_Imp_MsWord_97()
 	UT_VECTOR_PURGEALL(ListIdLevelPair *, m_vLists);
 	UT_VECTOR_PURGEALL(emObject *, m_vecEmObjects);
 	UT_VECTOR_PURGEALL(textboxPos *, m_vecTextboxPos);
+	UT_VECTOR_PURGEALL(MsColSpan *, m_vecColumnWidths);
+	while (!m_stackTable.empty())
+	{
+		MsTableNestState *st = m_stackTable.top();
+		m_stackTable.pop();
+		UT_VECTOR_PURGEALL(MsColSpan *, st->vecColumnWidths);
+		delete st;
+	}
 
 	DELETEPV(m_pTextboxes);
 	DELETEPV(m_pFootnotes);
@@ -885,6 +928,10 @@ IE_Imp_MsWord_97::IE_Imp_MsWord_97(PD_Document * pDocument)
     m_iMSWordListId(0),
     m_bEncounteredRevision(false),
     m_bInTable(false),
+	m_iTableDepth(0),
+	m_wPendingHighSurrogate(0),
+	m_bInnerTableCell(false),
+	m_bInnerTtp(false),
 	m_iRowsRemaining(0),
     m_iCellsRemaining(0),
     m_iCurrentRow(0),
@@ -1173,7 +1220,7 @@ UT_Error IE_Imp_MsWord_97::_loadFile(GsfInput * fp)
 	  else
 	    {
 	      wvSetPassword (password, &ps);
-	      if (wvDecrypt97 (&ps))
+	      if (ps.fib.fCrypto ? wvDecrypt95 (&ps) : wvDecrypt97 (&ps))
 		{
 			//ErrorMessage(AP_STRING_ID_WORD_PassInvalid);
 		  ErrCleanupAndExit(UT_IE_PROTECTED);
@@ -1799,6 +1846,49 @@ int IE_Imp_MsWord_97::_charProc (wvParseStruct *ps, U16 eachchar, U8 chartype, U
 	if (chartype)
 		eachchar = wvHandleCodePage(eachchar, lid);
 
+	UT_UCS4Char combined = 0;
+	if (m_wPendingHighSurrogate)
+	{
+		if (eachchar >= 0xdc00 && eachchar <= 0xdfff)
+		{
+			combined = 0x10000
+				+ ((static_cast<UT_UCS4Char>(m_wPendingHighSurrogate) - 0xd800) << 10)
+				+ (static_cast<UT_UCS4Char>(eachchar) - 0xdc00);
+			m_wPendingHighSurrogate = 0;
+		}
+		else
+		{
+			m_wPendingHighSurrogate = 0;
+			if (!m_bInPara)
+			{
+				this->_appendChar (UCS_LF);
+				_flush();
+			}
+			this->_appendChar (0xfffd);
+		}
+	}
+	if (eachchar >= 0xd800 && eachchar <= 0xdbff)
+	{
+		m_wPendingHighSurrogate = eachchar;
+		return 0;
+	}
+
+	if (combined)
+	{
+		if (ps->fieldstate)
+		{
+			if (this->_fieldProc (ps, 0xfffd, chartype, lid))
+				return 0;
+		}
+		if (!m_bInPara)
+		{
+			this->_appendChar (UCS_LF);
+			_flush();
+		}
+		this->_appendChar (combined);
+		return 0;
+	}
+
 	switch (eachchar)
 	{
 
@@ -1818,6 +1908,9 @@ int IE_Imp_MsWord_97::_charProc (wvParseStruct *ps, U16 eachchar, U8 chartype, U
 
 	case 13: // end of paragraph
 	  this->_flush();
+	  // Nested cell and row marks are paragraph marks, not visible breaks.
+	  if (m_bInnerTableCell || m_bInnerTtp)
+		  return 0;
 	  // see bug 9370
 	  // <delackner> aaah actually, Cocoa's writer is *definitely* broken
 	  // <delackner> ms word thinks the second para is part of the first, but broken with a non-paragraph-breaking-line-break
@@ -2762,6 +2855,8 @@ int IE_Imp_MsWord_97::_beginPara (wvParseStruct *ps, UT_uint32 /*tag*/,
 		return 0;
 	
 	PAP *apap = static_cast <PAP *>(prop);
+	m_bInnerTableCell = apap && apap->fInnerTableCell;
+	m_bInnerTtp = apap && apap->fInnerTtp;
 
 	// the header/footnote/endnote sections are special; because the
 	// parser treats them as a continuation of the document, we end up
@@ -2817,15 +2912,29 @@ int IE_Imp_MsWord_97::_beginPara (wvParseStruct *ps, UT_uint32 /*tag*/,
 	}
 
 	{
-	  if (apap->fInTable) 
+	  UT_uint32 iTableDepth = wvParaTableDepth(apap);
+	  while (m_iTableDepth > static_cast<int>(iTableDepth))
+	  {
+		  if (m_bInTable)
+		  {
+			  m_bInTable = false;
+			  _table_close(ps, apap);
+		  }
+		  _restoreTableNest();
+		  m_iTableDepth--;
+	  }
+	  if (iTableDepth > 0)
 	  {
 		  // we have to call this unconditionally, since m_bInHeaders set does not mean that
 		  // the HdrFtr strux for this section has been inserted.
 		  _handleHeadersText(ps->currentcp +1, false);
 		  _handleTextboxesText(ps->currentcp+1);
-		  if (!m_bInTable) 
+		  if (!m_bInTable || static_cast<int>(iTableDepth) > m_iTableDepth)
 		  {
+			  if (m_bInTable)
+				  _saveTableNest();
 			  m_bInTable = true;
+			  m_iTableDepth = static_cast<int>(iTableDepth);
 			  _table_open();
 //
 // Fill Column positions
@@ -2907,6 +3016,7 @@ int IE_Imp_MsWord_97::_beginPara (wvParseStruct *ps, UT_uint32 /*tag*/,
 	  else if (m_bInTable) {
 	    m_bInTable = false;
 	    _table_close(ps, apap);
+	    m_iTableDepth = 0;
 	  }
 	}
 
@@ -2920,7 +3030,7 @@ int IE_Imp_MsWord_97::_beginPara (wvParseStruct *ps, UT_uint32 /*tag*/,
 		this->_flush ();
 	}
 	
-	if (apap->fTtp)
+	if (apap->fTtp || apap->fInnerTtp)
 	  {
 	    m_bInPara = true;
 		xxx_UT_DEBUGMSG(("m_bInPara set true here -1 \n"));
@@ -4927,7 +5037,7 @@ brc_to_pixel (int x)
 
 void IE_Imp_MsWord_97::_cell_open (const wvParseStruct *ps, const PAP *apap)
 {
-  if (m_bCellOpen || apap->fTtp)
+  if (m_bCellOpen || apap->fTtp || apap->fInnerTtp)
     return;
 
   if (!m_bRowOpen || m_iCurrentRow > ps->norows) {
@@ -5019,28 +5129,30 @@ void IE_Imp_MsWord_97::_cell_open (const wvParseStruct *ps, const PAP *apap)
 	  // auto height, do nothing
   }
     
-  propBuffer += UT_String_sprintf("color:%s;", sMapIcoToColor(apap->ptap.rgshd[m_iCurrentCell].icoFore, true).c_str());
-  propBuffer += UT_String_sprintf("background-color:%s;", sMapIcoToColor(apap->ptap.rgshd[m_iCurrentCell].icoBack, false).c_str());
+  propBuffer += UT_String_sprintf("color:%s;", sMapShdColor(&apap->ptap.rgshd[m_iCurrentCell], true).c_str());
+  propBuffer += UT_String_sprintf("background-color:%s;", sMapShdColor(&apap->ptap.rgshd[m_iCurrentCell], false).c_str());
   // so long as it's not the "auto" color
-  if (apap->ptap.rgshd[m_iCurrentCell].icoBack != 0)
+  if ((apap->ptap.rgshd[m_iCurrentCell].fHasCv
+       && !wvCvIsAuto(apap->ptap.rgshd[m_iCurrentCell].cvBack))
+      || apap->ptap.rgshd[m_iCurrentCell].icoBack != 0)
     propBuffer += "bg-style:1;";
 
   {
 	  UT_LocaleTransactor t(LC_NUMERIC, "C");
 	  propBuffer += UT_String_sprintf("top-color:%s; top-thickness:%fpt; top-style:%d;",
-									  sMapIcoToColor(apap->ptap.rgtc[m_iCurrentCell].brcTop.ico, true).c_str(),
+									  sMapBrcColor(&apap->ptap.rgtc[m_iCurrentCell].brcTop).c_str(),
 									  brc_to_pixel(apap->ptap.rgtc[m_iCurrentCell].brcTop.dptLineWidth),
 									  sConvertLineStyle(apap->ptap.rgtc[m_iCurrentCell].brcTop.brcType));
 	  propBuffer += UT_String_sprintf("left-color:%s; left-thickness:%fpt; left-style:%d;",
-									  sMapIcoToColor(apap->ptap.rgtc[m_iCurrentCell].brcLeft.ico, true).c_str(),
+									  sMapBrcColor(&apap->ptap.rgtc[m_iCurrentCell].brcLeft).c_str(),
 									  brc_to_pixel(apap->ptap.rgtc[m_iCurrentCell].brcLeft.dptLineWidth),
 									  sConvertLineStyle(apap->ptap.rgtc[m_iCurrentCell].brcLeft.brcType));
 	  propBuffer += UT_String_sprintf("bot-color:%s; bot-thickness:%fpt; bot-style:%d;",
-									  sMapIcoToColor(apap->ptap.rgtc[m_iCurrentCell].brcBottom.ico, true).c_str(),
+									  sMapBrcColor(&apap->ptap.rgtc[m_iCurrentCell].brcBottom).c_str(),
 									  brc_to_pixel(apap->ptap.rgtc[m_iCurrentCell].brcBottom.dptLineWidth),
 									  sConvertLineStyle(apap->ptap.rgtc[m_iCurrentCell].brcBottom.brcType));
 	  propBuffer += UT_String_sprintf("right-color:%s; right-thickness:%fpt; right-style:%d",
-									  sMapIcoToColor(apap->ptap.rgtc[m_iCurrentCell].brcRight.ico, true).c_str(),
+									  sMapBrcColor(&apap->ptap.rgtc[m_iCurrentCell].brcRight).c_str(),
 									  brc_to_pixel(apap->ptap.rgtc[m_iCurrentCell].brcRight.dptLineWidth),
 									  sConvertLineStyle(apap->ptap.rgtc[m_iCurrentCell].brcRight.brcType));
   }
@@ -5069,6 +5181,69 @@ void IE_Imp_MsWord_97::_cell_close ()
   m_bInPara = false ;
 
   xxx_UT_DEBUGMSG(("</CELL>"));
+}
+
+static void
+sCopyNumberVector (UT_NumberVector &dst, const UT_NumberVector &src)
+{
+	dst.clear();
+	for (UT_sint32 i = 0; i < src.getItemCount(); ++i)
+		dst.addItem(src.getNthItem(i));
+}
+
+void IE_Imp_MsWord_97::_saveTableNest ()
+{
+	MsTableNestState *st = new MsTableNestState();
+	st->bInTable = m_bInTable;
+	st->bRowOpen = m_bRowOpen;
+	st->bCellOpen = m_bCellOpen;
+	st->iRowsRemaining = m_iRowsRemaining;
+	st->iCellsRemaining = m_iCellsRemaining;
+	st->iCurrentRow = m_iCurrentRow;
+	st->iCurrentCell = m_iCurrentCell;
+	st->iLeft = m_iLeft;
+	st->iRight = m_iRight;
+	st->iLeftCellPos = m_iLeftCellPos;
+	sCopyNumberVector(st->vecColumnSpansForCurrentRow, m_vecColumnSpansForCurrentRow);
+	sCopyNumberVector(st->vecColumnPositions, m_vecColumnPositions);
+	for (UT_sint32 i = 0; i < m_vecColumnWidths.getItemCount(); ++i)
+		st->vecColumnWidths.addItem(m_vecColumnWidths.getNthItem(i));
+	m_vecColumnWidths.clear();
+	m_vecColumnSpansForCurrentRow.clear();
+	m_vecColumnPositions.clear();
+	m_stackTable.push(st);
+}
+
+void IE_Imp_MsWord_97::_restoreTableNest ()
+{
+	UT_VECTOR_PURGEALL(MsColSpan *, m_vecColumnWidths);
+	m_vecColumnWidths.clear();
+	if (m_stackTable.empty())
+	{
+		m_bInTable = false;
+		m_bRowOpen = false;
+		m_bCellOpen = false;
+		return;
+	}
+
+	MsTableNestState *st = m_stackTable.top();
+	m_stackTable.pop();
+	m_bInTable = st->bInTable;
+	m_bRowOpen = st->bRowOpen;
+	m_bCellOpen = st->bCellOpen;
+	m_iRowsRemaining = st->iRowsRemaining;
+	m_iCellsRemaining = st->iCellsRemaining;
+	m_iCurrentRow = st->iCurrentRow;
+	m_iCurrentCell = st->iCurrentCell;
+	m_iLeft = st->iLeft;
+	m_iRight = st->iRight;
+	m_iLeftCellPos = st->iLeftCellPos;
+	sCopyNumberVector(m_vecColumnSpansForCurrentRow, st->vecColumnSpansForCurrentRow);
+	sCopyNumberVector(m_vecColumnPositions, st->vecColumnPositions);
+	for (UT_sint32 i = 0; i < st->vecColumnWidths.getItemCount(); ++i)
+		m_vecColumnWidths.addItem(st->vecColumnWidths.getNthItem(i));
+	st->vecColumnWidths.clear();
+	delete st;
 }
 
 
@@ -5145,24 +5320,24 @@ void IE_Imp_MsWord_97::_generateCharProps(UT_String &s, const CHP * achp, wvPars
 
 	// foreground color
 	U8 ico = (achp->fBidi ? achp->icoBidi : achp->ico);
-	if (ico) {
+	if (ico || (achp->fHasCv && !wvCvIsAuto(achp->cv))) {
 		UT_String_sprintf(propBuffer, "color:%s;",
-						  sMapIcoToColor(ico, true).c_str());
+						  sMapChpColor(achp).c_str());
 		s += propBuffer;
 	}
 
 	// background color
 	ico = achp->shd.icoBack;
-	if (ico) {
+	if (ico || (achp->shd.fHasCv && !wvCvIsAuto(achp->shd.cvBack))) {
 		if (!achp->fHighlight) {
 			// HACK: We don't support borders and shading yet, so it seems safe to use the background
 			// color as a substitute when there's no true highlight color (see the doc from Bug 6432)
 			UT_String_sprintf(propBuffer, "bgcolor:%s;",
-							  sMapIcoToColor(ico, false).c_str());
+							  sMapShdColor(&achp->shd, false).c_str());
 		} else {
 			// Note: This property won't be rendered until we have borders and shading support
 			UT_String_sprintf(propBuffer, "background-color:%s;",
-							  sMapIcoToColor(ico, false).c_str());
+							  sMapShdColor(&achp->shd, false).c_str());
 		}
 		s += propBuffer;
 	}
@@ -5386,17 +5561,17 @@ void IE_Imp_MsWord_97::_generateParaProps(UT_String &s, const PAP * apap, wvPars
 
 	// foreground color
 	U8 ico = apap->shd.icoFore;
-	if (ico) {
+	if (ico || (apap->shd.fHasCv && !wvCvIsAuto(apap->shd.cvFore))) {
 		UT_String_sprintf(propBuffer, "color:%s;",
-						  sMapIcoToColor(ico, true).c_str());
+						  sMapShdColor(&apap->shd, true).c_str());
 		s += propBuffer;
 	}
 
 	// background color
 	ico = apap->shd.icoBack;
-	if (ico) {
+	if (ico || (apap->shd.fHasCv && !wvCvIsAuto(apap->shd.cvBack))) {
 		UT_String_sprintf(propBuffer, "background-color:%s;",
-						  sMapIcoToColor(ico, false).c_str());
+						  sMapShdColor(&apap->shd, false).c_str());
 		s += propBuffer;
 	}
 

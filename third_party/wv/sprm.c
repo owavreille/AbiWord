@@ -585,8 +585,58 @@ wvApplySprmFromBucket (wvVersion ver, U16 sprm, PAP * apap, CHP * achp,
 	  /*  apap->rsid = */ bread_32ubit (pointer, pos);
 	  break;
       case sprmPItap:
-		 apap->fInTable =bread_32ubit (pointer, pos); /*  Need to introduce apap->fInTableW97? */ 
-		/* apap->fTtp++;   this line fixed bug #11433 but caused #12476 */
+	  apap->itap = (S32) bread_32ubit (pointer, pos);
+	  if (apap->itap < 0)
+	      apap->itap = 0;
+	  apap->fInTable = (apap->itap > 0) ? 1 : 0;
+	  break;
+      case sprmPDtap:
+	  apap->itap += (S32) bread_32ubit (pointer, pos);
+	  if (apap->itap < 0)
+	      apap->itap = 0;
+	  apap->fInTable = (apap->itap > 0) ? 1 : 0;
+	  break;
+      case sprmPFInnerTableCell:
+	  apap->fInnerTableCell = bread_8ubit (pointer, pos);
+	  break;
+      case sprmPFInnerTtp:
+	  apap->fInnerTtp = bread_8ubit (pointer, pos);
+	  break;
+      case sprmPShdEx:
+	  {
+	      U8 cb = bread_8ubit (pointer, pos);
+	      if (cb >= cbSHDEx)
+		  wvGetSHDExFromBucket (&apap->shd, pointer + 1);
+	      else if (cb >= cbSHD)
+		  wvGetSHDFromBucket (&apap->shd, pointer + 1);
+	      (*pos) += cb;
+	  }
+	  break;
+      case sprmPBrcTopEx:
+      case sprmPBrcLeftEx:
+      case sprmPBrcBottomEx:
+      case sprmPBrcRightEx:
+      case sprmPBrcBetweenEx:
+      case sprmPBrcBarEx:
+	  {
+	      U8 cb = bread_8ubit (pointer, pos);
+	      BRC *dest = &apap->brcTop;
+	      if (sprm == sprmPBrcLeftEx)
+		  dest = &apap->brcLeft;
+	      else if (sprm == sprmPBrcBottomEx)
+		  dest = &apap->brcBottom;
+	      else if (sprm == sprmPBrcRightEx)
+		  dest = &apap->brcRight;
+	      else if (sprm == sprmPBrcBetweenEx)
+		  dest = &apap->brcBetween;
+	      else if (sprm == sprmPBrcBarEx)
+		  dest = &apap->brcBar;
+	      if (cb >= cbBRCEx)
+		  wvGetBRCExFromBucket (dest, pointer + 1);
+	      else if (cb >= cbBRC)
+		  wvGetBRCFromBucket (ver, dest, pointer + 1);
+	      (*pos) += cb;
+	  }
 	  break;
 	  /*End of PAP */
 
@@ -806,6 +856,33 @@ wvApplySprmFromBucket (wvVersion ver, U16 sprm, PAP * apap, CHP * achp,
       case sprmCShd:
 	  wvGetSHDFromBucket (&achp->shd, pointer);
 	  (*pos) += 2;
+	  break;
+      case sprmCCv:
+	  achp->cv = bread_32ubit (pointer, pos);
+	  achp->fHasCv = 1;
+	  break;
+      case sprmCCvUl:
+	  achp->cvUl = bread_32ubit (pointer, pos);
+	  break;
+      case sprmCShdEx:
+	  {
+	      U8 cb = bread_8ubit (pointer, pos);
+	      if (cb >= cbSHDEx)
+		  wvGetSHDExFromBucket (&achp->shd, pointer + 1);
+	      else if (cb >= cbSHD)
+		  wvGetSHDFromBucket (&achp->shd, pointer + 1);
+	      (*pos) += cb;
+	  }
+	  break;
+      case sprmCBrcEx:
+	  {
+	      U8 cb = bread_8ubit (pointer, pos);
+	      if (cb >= cbBRCEx)
+		  wvGetBRCExFromBucket (&achp->brc, pointer + 1);
+	      else if (cb >= cbBRC)
+		  wvGetBRCFromBucket (ver, &achp->brc, pointer + 1);
+	      (*pos) += cb;
+	  }
 	  break;
       case sprmCIdslRMarkDel:
 	  /* achp->idslRMReasonDel ???? */
@@ -1126,8 +1203,118 @@ wvApplySprmFromBucket (wvVersion ver, U16 sprm, PAP * apap, CHP * achp,
       case sprmTVertMerge:
 	  wvApplysprmTVertMerge (&apap->ptap, pointer, pos);
 	  break;
-      case sprmTFBiDi:		/* ????? */
-	  bread_16ubit (pointer, pos);
+      case sprmTFBiDi:
+      case sprmTFBiDi90:
+	  apap->ptap.fBiDi = bread_16ubit (pointer, pos) ? 1 : 0;
+	  break;
+      case sprmTJcEx:
+	  apap->ptap.jc = (S16) bread_16ubit (pointer, pos);
+	  break;
+      case sprmTIstd:
+	  apap->ptap.istd = bread_16ubit (pointer, pos);
+	  break;
+      case sprmTCellPaddingDefault:
+      case sprmTCellPadding:
+	  {
+	      U8 cb = bread_8ubit (pointer, pos);
+	      if (cb >= 6)
+		{
+		    /* CSSA after cb: itcFirst, itcLim, grfbrc, ftsWidth, wWidth */
+		    U8 fts = pointer[4];
+		    S16 wWidth = (S16) (pointer[5] | (pointer[6] << 8));
+		    if (fts == 0x03)
+			apap->ptap.dxaCellPadding = wWidth;
+		}
+	      (*pos) += cb;
+	  }
+	  break;
+      case sprmTCellWidth:
+      case sprmTWidthBefore:
+      case sprmTWidthAfter:
+      case sprmTWidthIndent:
+	  wvEatSprm (sprm, pointer, pos);
+	  break;
+      case sprmTDefTableShdEx:
+      case sprmTDefTableShd2nd:
+      case sprmTDefTableShd3rd:
+	  {
+	      U8 cb = bread_8ubit (pointer, pos);
+	      U16 start = 0;
+	      U16 n;
+	      U16 i;
+	      if (sprm == sprmTDefTableShd2nd)
+		  start = 22;
+	      else if (sprm == sprmTDefTableShd3rd)
+		  start = 44;
+	      n = (U16) (cb / cbSHDEx);
+	      for (i = 0; i < n && (start + i) < itcMax; i++)
+		  wvGetSHDExFromBucket (&apap->ptap.rgshd[start + i],
+					pointer + 1 + (i * cbSHDEx));
+	      (*pos) += cb;
+	  }
+	  break;
+      case sprmTTableBordersEx:
+	  {
+	      U8 cb = bread_8ubit (pointer, pos);
+	      int i;
+	      if (cb >= 6 * cbBRCEx)
+		{
+		    for (i = 0; i < 6; i++)
+			wvGetBRCExFromBucket (&apap->ptap.rgbrcTable[i],
+					      pointer + 1 + (i * cbBRCEx));
+		}
+	      (*pos) += cb;
+	  }
+	  break;
+      case sprmTSetBrcEx:
+	  {
+	      U8 cb = bread_8ubit (pointer, pos);
+	      if (cb >= 3 + cbBRCEx)
+		{
+		    U8 itcFirst = pointer[1];
+		    U8 itcLim = pointer[2];
+		    U8 flags = pointer[3];
+		    BRC abrc;
+		    int i;
+		    wvGetBRCExFromBucket (&abrc, pointer + 4);
+		    for (i = itcFirst; i < itcLim && i < itcMax; i++)
+		      {
+			  if (flags & 0x08)
+			      wvCopyBRC (&apap->ptap.rgtc[i].brcRight, &abrc);
+			  if (flags & 0x04)
+			      wvCopyBRC (&apap->ptap.rgtc[i].brcBottom, &abrc);
+			  if (flags & 0x02)
+			      wvCopyBRC (&apap->ptap.rgtc[i].brcLeft, &abrc);
+			  if (flags & 0x01)
+			      wvCopyBRC (&apap->ptap.rgtc[i].brcTop, &abrc);
+		      }
+		}
+	      (*pos) += cb;
+	  }
+	  break;
+      case sprmTBrcTopCv:
+      case sprmTBrcLeftCv:
+      case sprmTBrcBottomCv:
+      case sprmTBrcRightCv:
+	  {
+	      U8 cb = bread_8ubit (pointer, pos);
+	      U16 n = (U16) (cb / 4);
+	      U16 i;
+	      for (i = 0; i < n && i < itcMax; i++)
+		{
+		    U32 cv = sread_32ubit (pointer + 1 + (i * 4));
+		    BRC *brc = &apap->ptap.rgtc[i].brcTop;
+		    if (sprm == sprmTBrcLeftCv)
+			brc = &apap->ptap.rgtc[i].brcLeft;
+		    else if (sprm == sprmTBrcBottomCv)
+			brc = &apap->ptap.rgtc[i].brcBottom;
+		    else if (sprm == sprmTBrcRightCv)
+			brc = &apap->ptap.rgtc[i].brcRight;
+		    brc->cv = cv;
+		    brc->fHasCv = 1;
+		}
+	      (*pos) += cb;
+	  }
 	  break;
       case sprmTUNKNOWN1:
 	  /* read wv.h and word 6 sprm 204

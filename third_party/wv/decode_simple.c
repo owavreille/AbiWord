@@ -402,15 +402,21 @@ wvDecodeSimple (wvParseStruct * ps, subdocument whichdoc)
 		      wvAssembleSimplePAP (ver, &ps->nextpap, nextpara_fcLim, &para_fkp, ps);
 		      /* end test section */
 
-		      if ((apap.fInTable) && (!apap.fTtp))
+		      if (wvParaTableDepth (&apap) && (!wvParaIsRowMark (&apap)))
 			{
+			    if (ps->intable
+				&& ps->table_itap != wvParaTableDepth (&apap))
+				ps->intable = 0;
 			    wvGetFullTableInit (ps, para_intervals, btePapx,
 						posPapx);
 			    wvGetRowTap (ps, &apap, para_intervals, btePapx,
 					 posPapx);
 			}
-		      else if (apap.fInTable == 0)
-			  ps->intable = 0;
+		      else if (wvParaTableDepth (&apap) == 0)
+			{
+			    ps->intable = 0;
+			    ps->table_itap = 0;
+			}
 		      wvHandleElement (ps, PARABEGIN, (void *) &apap,
 				       para_dirty);
 
@@ -495,6 +501,8 @@ wvDecodeSimple (wvParseStruct * ps, subdocument whichdoc)
 		eachchar = wvGetChar (ps->mainfd, chartype);
 
 		if ((eachchar == 0x07) && (!achp.fSpec))
+		    ps->endcell = 1;
+		if (apap.fInnerTableCell)
 		    ps->endcell = 1;
 
 		ps->currentcp = i;

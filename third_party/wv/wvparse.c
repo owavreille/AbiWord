@@ -122,6 +122,7 @@ int wvInitParser_gsf (wvParseStruct * ps, GsfInput *path)
     ps->userData = NULL;
     ps->lst = NULL;
     ps->intable = 0;
+    ps->table_itap = 0;
     ps->endcell = 0;
     ps->vmerges = NULL;
     ps->norows = 0;

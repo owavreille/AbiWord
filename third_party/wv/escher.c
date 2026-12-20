@@ -645,12 +645,14 @@ wvReleaseFSPContainer (FSPContainer * item)
     wvReleaseClientTextbox (&item->clienttextbox);
     wvReleaseClientData (&item->clientdata);
     wvReleaseFOPTEArray (&item->fopte);
+    wvReleaseFOPTEArray (&item->fopteTertiary);
 }
 
 void
 wvInitFSPContainer (FSPContainer * item)
 {
     wvInitFOPTEArray (&item->fopte);
+    wvInitFOPTEArray (&item->fopteTertiary);
     wvInitClientData (&item->clientdata);
     wvInitClientTextbox (&item->clienttextbox);
 }
@@ -681,6 +683,10 @@ wvGetFSPContainer (FSPContainer * item, MSOFBH * msofbh, wvStream * fd)
 
 	    case msofbtOPT:
 		count += wvGetFOPTEArray (&item->fopte, &amsofbh, fd);
+		break;
+
+	    case msofbtUserDefined:
+		count += wvGetFOPTEArray (&item->fopteTertiary, &amsofbh, fd);
 		break;
 
 	    case msofbtAnchor:

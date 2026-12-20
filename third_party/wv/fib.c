@@ -284,6 +284,140 @@ wvInitFIB (FIB * item)
     item->lcbSttbListNames = 0;
     item->fcSttbfUssr = 0;
     item->lcbSttbfUssr = 0;
+    item->cswNew = 0;
+    item->nFibNew = 0;
+    item->fcPlcfTch = 0;
+    item->lcbPlcfTch = 0;
+    item->fcRmdThreading = 0;
+    item->lcbRmdThreading = 0;
+    item->fcMid = 0;
+    item->lcbMid = 0;
+    item->fcSttbRgtplc = 0;
+    item->lcbSttbRgtplc = 0;
+    item->fcMsoEnvelope = 0;
+    item->lcbMsoEnvelope = 0;
+    item->fcPlcfLad = 0;
+    item->lcbPlcfLad = 0;
+    item->fcRgDofr = 0;
+    item->lcbRgDofr = 0;
+    item->fcPlcosl = 0;
+    item->lcbPlcosl = 0;
+    item->fcPlcfCookieOld = 0;
+    item->lcbPlcfCookieOld = 0;
+    item->fcPgdMotherOldOld = 0;
+    item->lcbPgdMotherOldOld = 0;
+    item->fcUnused1 = 0;
+    item->lcbUnused1 = 0;
+    item->fcPlcfPgp = 0;
+    item->lcbPlcfPgp = 0;
+    item->fcPlcfuim = 0;
+    item->lcbPlcfuim = 0;
+    item->fcPlfguidUim = 0;
+    item->lcbPlfguidUim = 0;
+    item->fcAtrdExtra = 0;
+    item->lcbAtrdExtra = 0;
+    item->fcPlrsid = 0;
+    item->lcbPlrsid = 0;
+    item->fcSttbfBkmkFactoid = 0;
+    item->lcbSttbfBkmkFactoid = 0;
+    item->fcPlcfBkfFactoid = 0;
+    item->lcbPlcfBkfFactoid = 0;
+    item->fcPlcfcookie = 0;
+    item->lcbPlcfcookie = 0;
+    item->fcPlcfBklFactoid = 0;
+    item->lcbPlcfBklFactoid = 0;
+    item->fcFactoidData = 0;
+    item->lcbFactoidData = 0;
+    item->fcDocUndoWord2 = 0;
+    item->lcbDocUndoWord2 = 0;
+    item->fcSttbfBkmkFcc = 0;
+    item->lcbSttbfBkmkFcc = 0;
+    item->fcPlcfBkfFcc = 0;
+    item->lcbPlcfBkfFcc = 0;
+    item->fcPlcfBklFcc = 0;
+    item->lcbPlcfBklFcc = 0;
+    item->fcSttbfbkmkBPRepairs = 0;
+    item->lcbSttbfbkmkBPRepairs = 0;
+    item->fcPlcfbkfBPRepairs = 0;
+    item->lcbPlcfbkfBPRepairs = 0;
+    item->fcPlcfbklBPRepairs = 0;
+    item->lcbPlcfbklBPRepairs = 0;
+    item->fcPmsNew = 0;
+    item->lcbPmsNew = 0;
+    item->fcODSO = 0;
+    item->lcbODSO = 0;
+    item->fcPlcfpmiOldXP = 0;
+    item->lcbPlcfpmiOldXP = 0;
+    item->fcPlcfpmiNewXP = 0;
+    item->lcbPlcfpmiNewXP = 0;
+    item->fcPlcfpmiMixedXP = 0;
+    item->lcbPlcfpmiMixedXP = 0;
+    item->fcUnused2 = 0;
+    item->lcbUnused2 = 0;
+    item->fcPlcffactoid = 0;
+    item->lcbPlcffactoid = 0;
+    item->fcPlcflvcOldXP = 0;
+    item->lcbPlcflvcOldXP = 0;
+    item->fcPlcflvcNewXP = 0;
+    item->lcbPlcflvcNewXP = 0;
+    item->fcPlcflvcMixedXP = 0;
+    item->lcbPlcflvcMixedXP = 0;
+    item->fcHplxsdr = 0;
+    item->lcbHplxsdr = 0;
+    item->fcSttbfBkmkSdt = 0;
+    item->lcbSttbfBkmkSdt = 0;
+    item->fcPlcfBkfSdt = 0;
+    item->lcbPlcfBkfSdt = 0;
+    item->fcPlcfBklSdt = 0;
+    item->lcbPlcfBklSdt = 0;
+    item->fcCustomXForm = 0;
+    item->lcbCustomXForm = 0;
+    item->fcSttbfBkmkProt = 0;
+    item->lcbSttbfBkmkProt = 0;
+    item->fcPlcfBkfProt = 0;
+    item->lcbPlcfBkfProt = 0;
+    item->fcPlcfBklProt = 0;
+    item->lcbPlcfBklProt = 0;
+    item->fcSttbProtUser = 0;
+    item->lcbSttbProtUser = 0;
+    item->fcUnused2003 = 0;
+    item->lcbUnused2003 = 0;
+    item->fcPlcfpmiOld = 0;
+    item->lcbPlcfpmiOld = 0;
+    item->fcPlcfpmiOldInline = 0;
+    item->lcbPlcfpmiOldInline = 0;
+    item->fcPlcfpmiNew = 0;
+    item->lcbPlcfpmiNew = 0;
+    item->fcPlcfpmiNewInline = 0;
+    item->lcbPlcfpmiNewInline = 0;
+    item->fcPlcflvcOld = 0;
+    item->lcbPlcflvcOld = 0;
+    item->fcPlcflvcOldInline = 0;
+    item->lcbPlcflvcOldInline = 0;
+    item->fcPlcflvcNew = 0;
+    item->lcbPlcflvcNew = 0;
+    item->fcPlcflvcNewInline = 0;
+    item->lcbPlcflvcNewInline = 0;
+    item->fcPgdMother2007 = 0;
+    item->lcbPgdMother2007 = 0;
+    item->fcBkdMother2007 = 0;
+    item->lcbBkdMother2007 = 0;
+    item->fcAfdMother = 0;
+    item->lcbAfdMother = 0;
+    item->fcPgdFtn2007 = 0;
+    item->lcbPgdFtn2007 = 0;
+    item->fcBkdFtn2007 = 0;
+    item->lcbBkdFtn2007 = 0;
+    item->fcAfdFtn = 0;
+    item->lcbAfdFtn = 0;
+    item->fcPgdEdn2007 = 0;
+    item->lcbPgdEdn2007 = 0;
+    item->fcBkdEdn2007 = 0;
+    item->lcbBkdEdn2007 = 0;
+    item->fcAfdEdn = 0;
+    item->lcbAfdEdn = 0;
+    item->fcAfd = 0;
+    item->lcbAfd = 0;
 
     /* Word 2 */
     item->Spare = 0;
@@ -599,6 +733,107 @@ wvGetFIB (FIB * item, wvStream * fd)
     item->lcbSttbListNames = read_32ubit (fd);
     item->fcSttbfUssr = (S32) read_32ubit (fd);
     item->lcbSttbfUssr = read_32ubit (fd);
+
+    /* Word 97 stores 93 fc/lcb pairs. Later versions append more pairs,
+       then cswNew and FibRgCswNew (nFibNew). */
+    {
+	U16 i;
+	U32 size = wvStream_size (fd);
+
+	for (i = 93; i < item->cfclcb; i++)
+	  {
+	      S32 fc;
+	      U32 lcb;
+	      if (wvStream_tell (fd) + 8 > size)
+		  break;
+	      fc = (S32) read_32ubit (fd);
+	      lcb = read_32ubit (fd);
+	      switch (i)
+		{
+		case 93:
+		    item->fcPlcfTch = fc;
+		    item->lcbPlcfTch = lcb;
+		    break;
+		case 94:
+		    item->fcRmdThreading = fc;
+		    item->lcbRmdThreading = lcb;
+		    break;
+		case 95:
+		    item->fcMid = fc;
+		    item->lcbMid = lcb;
+		    break;
+		case 96:
+		    item->fcSttbRgtplc = fc;
+		    item->lcbSttbRgtplc = lcb;
+		    break;
+		case 97:
+		    item->fcMsoEnvelope = fc;
+		    item->lcbMsoEnvelope = lcb;
+		    break;
+		case 98:
+		    item->fcPlcfLad = fc;
+		    item->lcbPlcfLad = lcb;
+		    break;
+		case 99:
+		    item->fcRgDofr = fc;
+		    item->lcbRgDofr = lcb;
+		    break;
+		case 100:
+		    item->fcPlcosl = fc;
+		    item->lcbPlcosl = lcb;
+		    break;
+		case 101:
+		    item->fcPlcfCookieOld = fc;
+		    item->lcbPlcfCookieOld = lcb;
+		    break;
+		case 102:
+		    item->fcPgdMotherOldOld = fc;
+		    item->lcbPgdMotherOldOld = lcb;
+		    break;
+		case 108:
+		    item->fcUnused1 = fc;
+		    item->lcbUnused1 = lcb;
+		    break;
+		case 109:
+		    item->fcPlcfPgp = fc;
+		    item->lcbPlcfPgp = lcb;
+		    break;
+		case 110:
+		    item->fcPlcfuim = fc;
+		    item->lcbPlcfuim = lcb;
+		    break;
+		case 111:
+		    item->fcPlfguidUim = fc;
+		    item->lcbPlfguidUim = lcb;
+		    break;
+		case 112:
+		    item->fcAtrdExtra = fc;
+		    item->lcbAtrdExtra = lcb;
+		    break;
+		case 113:
+		    item->fcPlrsid = fc;
+		    item->lcbPlrsid = lcb;
+		    break;
+		default:
+		    break;
+		}
+	  }
+
+	if (wvStream_tell (fd) + 2 <= size)
+	  {
+	      item->cswNew = read_16ubit (fd);
+	      if (item->cswNew > 0 && wvStream_tell (fd) + 2 <= size)
+		{
+		    item->nFibNew = read_16ubit (fd);
+		    for (i = 1; i < item->cswNew; i++)
+		      {
+			  if (wvStream_tell (fd) + 2 > size)
+			      break;
+			  read_16ubit (fd);
+		      }
+		}
+	  }
+    }
 }
 
 wvStream *

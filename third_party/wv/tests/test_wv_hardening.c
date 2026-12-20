@@ -169,6 +169,24 @@ test_fbse_bitmap_bounds (void)
     assert (c == 40);
     assert (bm.m_pvBits != NULL);
     wvStream_close (bm.m_pvBits);
+
+    /* JPEG CMYK 0x6E2 n'a qu'un seul UID, contrairement à 0x6E3. */
+    wvStream_rewind (s);
+    hdr.inst = msobiCMYKJPEG;
+    hdr.fbt = msofbtBlipFirst + msoblipJPEG;
+    hdr.cbLength = 40;
+    c = wvGetBitmap (&bm, &hdr, s);
+    assert (c == 40);
+    assert (bm.m_pvBits != NULL);
+    wvStream_close (bm.m_pvBits);
+
+    wvStream_rewind (s);
+    hdr.inst = msobiCMYKJPEGUid2;
+    hdr.cbLength = 56;
+    c = wvGetBitmap (&bm, &hdr, s);
+    assert (c == 56);
+    assert (bm.m_pvBits != NULL);
+    wvStream_close (bm.m_pvBits);
     wvStream_close (s);
 }
 

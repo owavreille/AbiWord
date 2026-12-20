@@ -457,6 +457,142 @@ void _wvFree (void *ptr);
 	S32 fcSttbfUssr;	/* 0x037A */
 	U32 lcbSttbfUssr;	/* 0x037E */
 
+	/* Word 2000+ FibRgFcLcb extras, FibRgCswNew */
+	U16 cswNew;
+	U16 nFibNew;
+	S32 fcPlcfTch;
+	U32 lcbPlcfTch;
+	S32 fcRmdThreading;
+	U32 lcbRmdThreading;
+	S32 fcMid;
+	U32 lcbMid;
+	S32 fcSttbRgtplc;
+	U32 lcbSttbRgtplc;
+	S32 fcMsoEnvelope;
+	U32 lcbMsoEnvelope;
+	S32 fcPlcfLad;
+	U32 lcbPlcfLad;
+	S32 fcRgDofr;
+	U32 lcbRgDofr;
+	S32 fcPlcosl;
+	U32 lcbPlcosl;
+	S32 fcPlcfCookieOld;
+	U32 lcbPlcfCookieOld;
+	S32 fcPgdMotherOldOld;
+	U32 lcbPgdMotherOldOld;
+	S32 fcUnused1;
+	U32 lcbUnused1;
+	S32 fcPlcfPgp;
+	U32 lcbPlcfPgp;
+	S32 fcPlcfuim;
+	U32 lcbPlcfuim;
+	S32 fcPlfguidUim;
+	U32 lcbPlfguidUim;
+	S32 fcAtrdExtra;
+	U32 lcbAtrdExtra;
+	S32 fcPlrsid;
+	U32 lcbPlrsid;
+	S32 fcSttbfBkmkFactoid;
+	U32 lcbSttbfBkmkFactoid;
+	S32 fcPlcfBkfFactoid;
+	U32 lcbPlcfBkfFactoid;
+	S32 fcPlcfcookie;
+	U32 lcbPlcfcookie;
+	S32 fcPlcfBklFactoid;
+	U32 lcbPlcfBklFactoid;
+	S32 fcFactoidData;
+	U32 lcbFactoidData;
+	S32 fcDocUndoWord2;
+	U32 lcbDocUndoWord2;
+	S32 fcSttbfBkmkFcc;
+	U32 lcbSttbfBkmkFcc;
+	S32 fcPlcfBkfFcc;
+	U32 lcbPlcfBkfFcc;
+	S32 fcPlcfBklFcc;
+	U32 lcbPlcfBklFcc;
+	S32 fcSttbfbkmkBPRepairs;
+	U32 lcbSttbfbkmkBPRepairs;
+	S32 fcPlcfbkfBPRepairs;
+	U32 lcbPlcfbkfBPRepairs;
+	S32 fcPlcfbklBPRepairs;
+	U32 lcbPlcfbklBPRepairs;
+	S32 fcPmsNew;
+	U32 lcbPmsNew;
+	S32 fcODSO;
+	U32 lcbODSO;
+	S32 fcPlcfpmiOldXP;
+	U32 lcbPlcfpmiOldXP;
+	S32 fcPlcfpmiNewXP;
+	U32 lcbPlcfpmiNewXP;
+	S32 fcPlcfpmiMixedXP;
+	U32 lcbPlcfpmiMixedXP;
+	S32 fcUnused2;
+	U32 lcbUnused2;
+	S32 fcPlcffactoid;
+	U32 lcbPlcffactoid;
+	S32 fcPlcflvcOldXP;
+	U32 lcbPlcflvcOldXP;
+	S32 fcPlcflvcNewXP;
+	U32 lcbPlcflvcNewXP;
+	S32 fcPlcflvcMixedXP;
+	U32 lcbPlcflvcMixedXP;
+	S32 fcHplxsdr;
+	U32 lcbHplxsdr;
+	S32 fcSttbfBkmkSdt;
+	U32 lcbSttbfBkmkSdt;
+	S32 fcPlcfBkfSdt;
+	U32 lcbPlcfBkfSdt;
+	S32 fcPlcfBklSdt;
+	U32 lcbPlcfBklSdt;
+	S32 fcCustomXForm;
+	U32 lcbCustomXForm;
+	S32 fcSttbfBkmkProt;
+	U32 lcbSttbfBkmkProt;
+	S32 fcPlcfBkfProt;
+	U32 lcbPlcfBkfProt;
+	S32 fcPlcfBklProt;
+	U32 lcbPlcfBklProt;
+	S32 fcSttbProtUser;
+	U32 lcbSttbProtUser;
+	S32 fcUnused2003;
+	U32 lcbUnused2003;
+	S32 fcPlcfpmiOld;
+	U32 lcbPlcfpmiOld;
+	S32 fcPlcfpmiOldInline;
+	U32 lcbPlcfpmiOldInline;
+	S32 fcPlcfpmiNew;
+	U32 lcbPlcfpmiNew;
+	S32 fcPlcfpmiNewInline;
+	U32 lcbPlcfpmiNewInline;
+	S32 fcPlcflvcOld;
+	U32 lcbPlcflvcOld;
+	S32 fcPlcflvcOldInline;
+	U32 lcbPlcflvcOldInline;
+	S32 fcPlcflvcNew;
+	U32 lcbPlcflvcNew;
+	S32 fcPlcflvcNewInline;
+	U32 lcbPlcflvcNewInline;
+	S32 fcPgdMother2007;
+	U32 lcbPgdMother2007;
+	S32 fcBkdMother2007;
+	U32 lcbBkdMother2007;
+	S32 fcAfdMother;
+	U32 lcbAfdMother;
+	S32 fcPgdFtn2007;
+	U32 lcbPgdFtn2007;
+	S32 fcBkdFtn2007;
+	U32 lcbBkdFtn2007;
+	S32 fcAfdFtn;
+	U32 lcbAfdFtn;
+	S32 fcPgdEdn2007;
+	U32 lcbPgdEdn2007;
+	S32 fcBkdEdn2007;
+	U32 lcbBkdEdn2007;
+	S32 fcAfdEdn;
+	U32 lcbAfdEdn;
+	S32 fcAfd;
+	U32 lcbAfd;
+
 	/* Added for Word 2 */
 
 	U32 Spare;		/* 0x000E */
@@ -946,7 +1082,10 @@ void _wvFree (void *ptr);
 	/* 16 bits for bitfields */
 	U32 fSimpleList:1;
 	U32 fRestartHdn:1;
-	U32 reserved1:6;
+	U32 fAutoNum:1;
+	U32 fPreRTF:1;
+	U32 fHybrid:1;
+	U32 reserved1:3;
 	U32 reserved2:8;
     } LSTF;
 
@@ -1082,10 +1221,14 @@ number to use for each list entry, Caolan
 	U32 icoFore:5;
 	U32 icoBack:5;
 	U32 ipat:6;
+	U32 cvFore;
+	U32 cvBack;
+	U8 fHasCv;
     } SHD;
 
     void wvGetSHD (SHD * item, wvStream * fd);
     void wvGetSHDFromBucket (SHD * item, U8 * pointer);
+    void wvGetSHDExFromBucket (SHD * item, U8 * pointer);
     void wvInitSHD (SHD * item);
     void wvCopySHD (SHD * dest, SHD * src);
 
@@ -1110,13 +1253,17 @@ number to use for each list entry, Caolan
 	U32 fShadow:1;
 	U32 fFrame:1;
 	U32 reserved:1;
+	U32 cv;
+	U8 fHasCv;
     } BRC;
 
     void wvGetBRC (wvVersion ver, BRC * abrc, wvStream * fd);
     int wvGetBRCFromBucket (wvVersion ver, BRC * abrc, U8 * pointer);
+    int wvGetBRCExFromBucket (BRC * abrc, U8 * pointer);
     void wvInitBRC (BRC * abrc);
     void wvCopyBRC (BRC * dest, BRC * src);
     int wvEqualBRC (BRC * a, BRC * b);
+    int wvCvIsAuto (U32 cv);
 
 
     typedef struct _BRC10 {
@@ -1348,6 +1495,9 @@ brc.dxpSpace should be set to 0.
 	XCHAR xstDispFldRMark[16];
 	SHD shd;
 	BRC brc;
+	U32 cv;
+	U32 cvUl;
+	U8 fHasCv;
 
       /* BiDi properties */
       U32  fBidi:1;
@@ -1431,6 +1581,9 @@ brc.dxpSpace should be set to 0.
 	TC rgtc[itcMax];
 	SHD rgshd[itcMax];
 	BRC rgbrcTable[6];
+	U8 fBiDi;
+	U16 istd;
+	S16 dxaCellPadding;
     } TAP;
 
 #define itbdMax 64
@@ -1516,6 +1669,9 @@ brc.dxpSpace should be set to 0.
 
 	S8 fInTable;
 	S8 fTtp;
+	S32 itap;
+	U8 fInnerTableCell;
+	U8 fInnerTtp;
 	U8 wr;
 	U8 fLocked;
 	TAP ptap;
@@ -1607,6 +1763,9 @@ brc.dxpSpace should be set to 0.
 	    U16 istd;
 	    U8 *grpprl;
 	} papx;
+	struct {
+	    U8 *grpprl;
+	} tapx;
 	U8 *rgb;
     } UPX;
 
@@ -1688,6 +1847,7 @@ to writing word files, when we'll make a distinction.
 	U32 fAutoRedef:1;	/* auto redefine style when appropriate */
 	U32 fHidden:1;		/* hidden from UI? */
 	U32 reserved:14;	/* unused bits */
+	U16 istdLink;		/* StdfPost2000, when cbSTDBaseInFile >= 18 */
 
 		/* Variable length part of STD: */
 		/*	XCHAR *xstzName;*/	/* sub-names are separated by chDelimStyle */
@@ -2022,6 +2182,16 @@ that indicates their length.
 	sprmPFUsePgsuSettings = 0x2447,
 	sprmPFAdjustRight = 0x2448,
 	sprmPItap = 0x6649,
+	sprmPDtap = 0x664A,
+	sprmPFInnerTableCell = 0x244B,
+	sprmPFInnerTtp = 0x244C,
+	sprmPShdEx = 0xC64D,
+	sprmPBrcTopEx = 0xC64E,
+	sprmPBrcLeftEx = 0xC64F,
+	sprmPBrcBottomEx = 0xC650,
+	sprmPBrcRightEx = 0xC651,
+	sprmPBrcBetweenEx = 0xC652,
+	sprmPBrcBarEx = 0xC653,
 	sprmPRsid = 0x6467,
 	sprmCRsidText = 0x6816,
 
@@ -2101,6 +2271,10 @@ that indicates their length.
 	sprmCRgLid0 = 0x486D,
 	sprmCRgLid1 = 0x486E,
 	sprmCIdctHint = 0x286F,
+	sprmCCv = 0x6870,
+	sprmCShdEx = 0xCA71,
+	sprmCBrcEx = 0xCA72,
+	sprmCCvUl = 0x6877,
 
 	sprmPicBrcl = 0x2E00,
 	sprmPicScale = 0xCE01,
@@ -2187,7 +2361,25 @@ that indicates their length.
 	sprmTTextFlow = 0x7629,
 	sprmTDiagLine = 0xD62A,
 	sprmTVertMerge = 0xD62B,
-	sprmTVertAlign = 0xD62C
+	sprmTVertAlign = 0xD62C,
+	sprmTDefTableShdEx = 0xD612,
+	sprmTTableBordersEx = 0xD613,
+	sprmTDefTableShd2nd = 0xD616,
+	sprmTWidthBefore = 0xF617,
+	sprmTWidthAfter = 0xF618,
+	sprmTBrcTopCv = 0xD61A,
+	sprmTBrcLeftCv = 0xD61B,
+	sprmTBrcBottomCv = 0xD61C,
+	sprmTBrcRightCv = 0xD61D,
+	sprmTSetBrcEx = 0xD62F,
+	sprmTCellPadding = 0xD632,
+	sprmTCellPaddingDefault = 0xD634,
+	sprmTCellWidth = 0xD635,
+	sprmTIstd = 0x563A,
+	sprmTWidthIndent = 0xF661,
+	sprmTFBiDi90 = 0x5664,
+	sprmTDefTableShd3rd = 0xD60C,
+	sprmTJcEx = 0x548A
     } SprmName;
 
     SprmName wvGetrgsprmWord6 (U8 in);
@@ -2737,6 +2929,7 @@ that indicates their length.
 	wvStream *tablefd1;
 	U16 password[16];
 	U8 intable;
+	U8 table_itap;
 	S16 *cellbounds;
 	int nocellbounds;
 	S16 **vmerges;
@@ -2766,6 +2959,8 @@ that indicates their length.
     void wvSetTableInfo (wvParseStruct * ps, TAP * ptap, int no);
     int wvDecrypt95 (wvParseStruct * ps);
     int wvDecrypt97 (wvParseStruct * ps);
+    U32 wvParaTableDepth (const PAP * apap);
+    int wvParaIsRowMark (const PAP * apap);
 
     void wvPrintTitle (wvParseStruct * ps, STTBF * item);
 
@@ -2841,6 +3036,7 @@ returns the same as wvOLEDecode with the addition that
 	cbBKF = 4,
 	cbBKL = 2,
 	cbBRC = 4,
+	cbBRCEx = 8,
 	cbBRC10 = 2,
 	cbCHP = 136,
 	cbDTTM = 4,
@@ -2865,6 +3061,7 @@ returns the same as wvOLEDecode with the addition that
 	cbSED = 12,
 	cbSEP = 704,
 	cbSHD = 2,
+	cbSHDEx = 10,
 	cbTBD = 1,
 	cbTC = 20,
 	cbTLP = 4,
@@ -3290,9 +3487,14 @@ returns the same as wvOLEDecode with the addition that
 	msobiEMF = 0x3D4,	/* Metafile header then compressed EMF */
 	msobiPICT = 0x542,	/* Metafile header then compressed PICT */
 	msobiPNG = 0x6E0,	/* One byte tag then PNG data */
+	msobiPNGUid2 = 0x6E1,
 	msobiJFIF = 0x46A,	/* One byte tag then JFIF data */
+	msobiJFIFUid2 = 0x46B,
 	msobiJPEG = msobiJFIF,
+	msobiCMYKJPEG = 0x6E2,
+	msobiCMYKJPEGUid2 = 0x6E3,
 	msobiDIB = 0x7A8,	/* One byte tag then DIB data */
+	msobiDIBUid2 = 0x7A9,
 	msobiClient = 0x800	/* Clients should set this bit */
     } MSOBI;			/* Blip signature as encoded in the MSOFBH.inst */
 
@@ -3441,6 +3643,7 @@ returns the same as wvOLEDecode with the addition that
 	FSPGR fspgr;		/*may not exist */
 	FSP fsp;		/*always will exist */
 	FOPTE *fopte;		/*always */
+	FOPTE *fopteTertiary;	/* OfficeArtTertiaryFOPT 0xF122 */
 	FAnchor fanchor;	/* one of these will be there */
 	ClientData clientdata;	/*always */
 	ClientTextbox clienttextbox;	/*maybe */

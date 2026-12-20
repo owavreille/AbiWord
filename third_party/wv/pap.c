@@ -222,6 +222,9 @@ wvInitPAP (PAP * item)
     item->reserved6 = 0;
     item->fInTable = 0;
     item->fTtp = 0;
+    item->itap = 0;
+    item->fInnerTableCell = 0;
+    item->fInnerTtp = 0;
     item->wr = 0;
     item->fLocked = 0;
 
@@ -262,6 +265,24 @@ wvInitPAP (PAP * item)
 	item->stylename[0] = 0;
 
 	memset(&item->linfo,0,sizeof(item->linfo));
+}
+
+U32
+wvParaTableDepth (const PAP * apap)
+{
+    if (apap == NULL)
+	return (0);
+    if (apap->itap > 0)
+	return ((U32) apap->itap);
+    return (apap->fInTable ? 1 : 0);
+}
+
+int
+wvParaIsRowMark (const PAP * apap)
+{
+    if (apap == NULL)
+	return (0);
+    return (apap->fTtp || apap->fInnerTtp);
 }
 
 /*

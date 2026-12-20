@@ -24,6 +24,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include "wv.h"
+#include "wvinternal.h"
 
 /*
 Word writes out the pllfo first by writing out a PL of LFO structures. 
@@ -70,31 +71,43 @@ wvGetLFO_records (LFO ** lfo, LFOLVL ** lfolvl, LVL ** lvl, U32 * nolfo,
 
     *lfolvl = (LFOLVL *) wvMalloc (sizeof (LFOLVL) * *nooflvl);
     *lvl = (LVL *) wvMalloc (sizeof (LVL) * *nooflvl);
+    if (*lfolvl == NULL || *lvl == NULL)
+      {
+	  wvFree (*lfolvl);
+	  wvFree (*lvl);
+	  *lfolvl = NULL;
+	  *lvl = NULL;
+	  return (1);
+      }
 
     i = 0;
-    while (i < *nooflvl)
-      {
-	  wvInitLVL (&((*lvl)[i]));
-	  wvTrace (("%d pos now %x %d\n", i, wvStream_tell (fd), *nooflvl));
-	  if (wvStream_tell (fd) == end)
-	    {
-		wvWarning
-		    ("LFOLVL off the end of the file, continuing anyway\n");
-		i++;
-		continue;
-	    }
-	  wvGetLFOLVL (&((*lfolvl)[i]), fd);
-#if 0
-	  if (wvInvalidLFOLVL (&((*lfolvl)[i])))
-	      continue;
-#endif
-	  if ((*lfolvl)[i].fFormatting)
-	    {
-		wvTrace (("formatting set\n"));
-		wvGetLVL (&((*lvl)[i]), fd);
-	    }
-	  i++;
-      }
+    {
+	U32 ilfo;
+	for (ilfo = 0; ilfo < *nolfo; ilfo++)
+	  {
+	      U8 n;
+	      /* LFOData.cp is unused by Word but occupies 4 bytes before LFOLVL. */
+	      if (wvStream_tell (fd) + 4 <= end)
+		  (void) read_32ubit (fd);
+	      for (n = 0; n < (*lfo)[ilfo].clfolvl && i < *nooflvl; n++, i++)
+		{
+		    wvInitLVL (&((*lvl)[i]));
+		    wvTrace (("%d pos now %x %d\n", i, wvStream_tell (fd), *nooflvl));
+		    if (wvStream_tell (fd) >= end)
+		      {
+			  wvWarning
+			      ("LFOLVL off the end of the file, continuing anyway\n");
+			  continue;
+		      }
+		    wvGetLFOLVL (&((*lfolvl)[i]), fd);
+		    if ((*lfolvl)[i].fFormatting)
+		      {
+			  wvTrace (("formatting set\n"));
+			  wvGetLVL (&((*lvl)[i]), fd);
+		      }
+		}
+	  }
+    }
     return (0);
 }
 
@@ -166,11 +179,15 @@ wvGetLFOLVL (LFOLVL * item, wvStream * fd)
 #endif
     item->iStartAt = read_32ubit (fd);
 
-    while (wvInvalidLFOLVL (item))
-      {
-	  wvTrace (("pos %x\n", wvStream_tell (fd)));
-	  item->iStartAt = read_32ubit (fd);
-      }
+    {
+	int skips = 0;
+	while (wvInvalidLFOLVL (item) && skips < 32 && !wvStream_eof (fd))
+	  {
+	      wvTrace (("pos %x\n", wvStream_tell (fd)));
+	      item->iStartAt = read_32ubit (fd);
+	      skips++;
+	  }
+    }
 
     temp8 = read_8ubit (fd);
     item->ilvl = temp8 & 0x0F;

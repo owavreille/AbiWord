@@ -216,6 +216,8 @@ private:
 	void		_row_close();
 	void		_cell_open(const wvParseStruct *ps, const PAP *apap);
 	void		_cell_close();
+	void		_saveTableNest();
+	void		_restoreTableNest();
 	void        _handleStyleSheet(const wvParseStruct *ps);
 	void        _generateCharProps(UT_String &s, const CHP * achp, wvParseStruct *ps);
 	void        _generateParaProps(UT_String &s, const PAP * apap, wvParseStruct *ps);
@@ -290,6 +292,27 @@ private:
 
 	bool m_bEncounteredRevision;
 	bool		m_bInTable;						// are we in a table ?
+	int			m_iTableDepth;
+	UT_uint16	m_wPendingHighSurrogate;
+	bool		m_bInnerTableCell;
+	bool		m_bInnerTtp;
+	struct MsTableNestState
+	{
+		bool bInTable;
+		bool bRowOpen;
+		bool bCellOpen;
+		int iRowsRemaining;
+		int iCellsRemaining;
+		int iCurrentRow;
+		int iCurrentCell;
+		UT_sint32 iLeft;
+		UT_sint32 iRight;
+		UT_sint32 iLeftCellPos;
+		UT_NumberVector vecColumnSpansForCurrentRow;
+		UT_GenericVector<MsColSpan *> vecColumnWidths;
+		UT_NumberVector vecColumnPositions;
+	};
+	std::stack<MsTableNestState *> m_stackTable;
 	int			m_iRowsRemaining;				// number of rows left to process
 	int			m_iCellsRemaining;				// number of cells left to process in the current row
 	int			m_iCurrentRow;					//

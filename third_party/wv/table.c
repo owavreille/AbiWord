@@ -89,7 +89,9 @@ wvGetRowTap (wvParseStruct * ps, PAP * dpap, U32 para_intervals,
 	      break;
 	  i = para_fcLim;
       }
-    while ((apap.fTtp == 0) && apap.fInTable); /* placing '&& apap.fInTable' here fixes #11433. I can't find any regressions */
+    while (wvParaTableDepth (&apap) >= wvParaTableDepth (dpap)
+	   && !(wvParaIsRowMark (&apap)
+		&& wvParaTableDepth (&apap) == wvParaTableDepth (dpap)));
 
     wvTrace (("fTtp is %d\n", apap.fTtp));
 
@@ -110,6 +112,7 @@ wvGetFullTableInit (wvParseStruct * ps, U32 para_intervals, BTE * btePapx,
     U32 i, j = 0;
     TAP *test = NULL;
     wvVersion ver = wvQuerySupported (&ps->fib, NULL);
+    U32 depth = 0;
     if (ps->intable)
 	return;
 
@@ -130,12 +133,14 @@ wvGetFullTableInit (wvParseStruct * ps, U32 para_intervals, BTE * btePapx,
 	  if (para_fcLim <= prev_i)
 	      break;
 	  i = para_fcLim;
+	  if (depth == 0)
+	      depth = wvParaTableDepth (&apap);
 
 	  /* ignore the row end markers */
 	  /*if (apap.ptap.itcMac)*/
 	  /* we ascertain the number of rows by counting the end of row
 		 markers. NB: a row marker can have a 0 itcMac*/
-	  if (apap.fTtp)
+	  if (wvParaIsRowMark (&apap) && wvParaTableDepth (&apap) == depth)
 	    {
 		TAP *new_test = (TAP *) realloc (test, sizeof (TAP) * (j + 1));
 		if (!new_test)
@@ -147,13 +152,14 @@ wvGetFullTableInit (wvParseStruct * ps, U32 para_intervals, BTE * btePapx,
 	    }
 
       }
-    while (apap.fInTable);
+    while (wvParaTableDepth (&apap) >= depth && depth > 0);
     wvTrace (("BOTTOM\n"));
 
     wvReleasePAPX_FKP (&para_fkp);
 
     wvSetTableInfo (ps, test, j);
     ps->intable = 1;
+    ps->table_itap = (U8) depth;
     ps->norows = j;
     wvFree (test);
 }
@@ -804,6 +810,7 @@ wvGetComplexFullTableInit (wvParseStruct * ps, U32 para_intervals,
     S32 l;
     TAP *test = NULL;
     wvVersion ver = wvQuerySupported (&ps->fib, NULL);
+    U32 depth = 0;
     if (ps->intable)
 	return;
 
@@ -847,12 +854,14 @@ wvGetComplexFullTableInit (wvParseStruct * ps, U32 para_intervals,
 	  if (para_fcLim == prev_i && piece == prev_piece)
 	      break;
 	  i = para_fcLim;
+	  if (depth == 0)
+	      depth = wvParaTableDepth (&apap);
 
 	  /* ignore the row end markers */
 	  /*  if ((apap.ptap.itcMac) (apap.fTtp))*/
 	  /* we ascertain the number of rows by counting the end of row
 		 markers. NB: a row marker can have a 0 itcMac*/
-	  if (apap.fTtp)
+	  if (wvParaIsRowMark (&apap) && wvParaTableDepth (&apap) == depth)
 	    {
 		TAP *new_test = (TAP *) realloc (test, sizeof (TAP) * (j + 1));
 		if (!new_test)
@@ -863,10 +872,10 @@ wvGetComplexFullTableInit (wvParseStruct * ps, U32 para_intervals,
 		    wvTrace (("In This Row-->%d\n", apap.ptap.rgdxaCenter[l]));
 		j++;
 	    }
-	  if (apap.fTtp)
+	  if (wvParaIsRowMark (&apap) && wvParaTableDepth (&apap) == depth)
 	      k++;
       }
-    while (apap.fInTable);
+    while (wvParaTableDepth (&apap) >= depth && depth > 0);
     wvTrace (("BOTTOM\n"));
 #ifdef DEBUG
     if (piece == 0xffffffffL)
@@ -878,6 +887,7 @@ wvGetComplexFullTableInit (wvParseStruct * ps, U32 para_intervals,
 
     wvSetTableInfo (ps, test, j);
     ps->intable = 1;
+    ps->table_itap = (U8) depth;
     ps->norows = j;
     wvFree (test);
 }
@@ -922,7 +932,9 @@ wvGetComplexRowTap (wvParseStruct * ps, PAP * dpap, U32 para_intervals,
 	      break;
 	  i = para_fcLim;
       }
-    while (apap.fTtp == 0 && apap.fInTable);
+    while (wvParaTableDepth (&apap) >= wvParaTableDepth (dpap)
+	   && !(wvParaIsRowMark (&apap)
+		&& wvParaTableDepth (&apap) == wvParaTableDepth (dpap)));
 
     wvReleasePAPX_FKP (&para_fkp);
     wvCopyTAP (&(dpap->ptap), &apap.ptap);
