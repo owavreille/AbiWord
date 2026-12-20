@@ -197,6 +197,12 @@ static int abi_ooxml_pct_1000(const gchar* val)
 {
 	if (!val || !*val)
 		return 0;
+	std::string s(val);
+	if (!s.empty() && s.back() == '%')
+	{
+		double pct = UT_convertDimensionless(s.substr(0, s.size() - 1).c_str());
+		return static_cast<int>(pct >= 0.0 ? (pct + 0.5) : (pct - 0.5));
+	}
 	double v = UT_convertDimensionless(val);
 	return static_cast<int>(v >= 0.0 ? (v / 1000.0 + 0.5) : (v / 1000.0 - 0.5));
 }
@@ -224,7 +230,7 @@ static int abi_vml_crop_pct(const gchar* val)
 	}
 	int ipct = static_cast<int>(pct + 0.5);
 	if (ipct < 0) ipct = 0;
-	if (ipct > 90) ipct = 90;
+	if (ipct > 99) ipct = 99;
 	return ipct;
 }
 
@@ -304,10 +310,10 @@ void OXMLi_ListenerState_Image::startElement (OXMLi_StartElementRequest * rqst)
 			const gchar* r = attrMatches(NS_A_KEY, "r", rqst->ppAtts);
 			const gchar* t = attrMatches(NS_A_KEY, "t", rqst->ppAtts);
 			const gchar* b = attrMatches(NS_A_KEY, "b", rqst->ppAtts);
-			int il = std::max(0, std::min(90, abi_ooxml_pct_1000(l)));
-			int ir = std::max(0, std::min(90, abi_ooxml_pct_1000(r)));
-			int it = std::max(0, std::min(90, abi_ooxml_pct_1000(t)));
-			int ib = std::max(0, std::min(90, abi_ooxml_pct_1000(b)));
+			int il = std::max(0, std::min(99, abi_ooxml_pct_1000(l)));
+			int ir = std::max(0, std::min(99, abi_ooxml_pct_1000(r)));
+			int it = std::max(0, std::min(99, abi_ooxml_pct_1000(t)));
+			int ib = std::max(0, std::min(99, abi_ooxml_pct_1000(b)));
 			if (il > 0) m_activePicElem->setProperty("crop-left", std::to_string(il));
 			if (ir > 0) m_activePicElem->setProperty("crop-right", std::to_string(ir));
 			if (it > 0) m_activePicElem->setProperty("crop-top", std::to_string(it));
@@ -855,9 +861,38 @@ void OXMLi_ListenerState_Image::startElement (OXMLi_StartElementRequest * rqst)
 		if (id)
 		{
 			OXMLi_PackageManager* mgr = OXMLi_PackageManager::getInstance();
-			std::string text = mgr ? mgr->readPartText(id) : std::string();
-			if (!text.empty())
-				abi_append_drawing_note(rqst->stck, text);
+			UT_ConstByteBufPtr preview = mgr ? mgr->parseRelatedImage(id) : UT_ConstByteBufPtr();
+			bool importedPreview = false;
+			if (preview && rqst->stck && !rqst->stck->empty())
+			{
+				FG_ConstGraphicPtr pFG;
+				if (IE_ImpGraphic::loadGraphic(preview, IEGFT_Unknown, pFG) == UT_OK && pFG)
+				{
+					std::string storedId = abi_qualify_image_id(std::string("chart_") + id);
+					OXML_Document * doc = OXML_Document::getInstance();
+					if (doc)
+					{
+						OXML_Image* img = new OXML_Image();
+						img->setId(storedId.c_str());
+						img->setGraphic(std::move(pFG));
+						if (doc->addImage(OXML_SharedImage(img)) == UT_OK)
+						{
+							OXML_SharedElement top = rqst->stck->top();
+							if (top && top->getTag() == IMG_TAG && top->getId().empty())
+							{
+								top->setId(storedId);
+								importedPreview = true;
+							}
+						}
+					}
+				}
+			}
+			if (!importedPreview)
+			{
+				std::string text = mgr ? mgr->readPartText(id) : std::string();
+				if (!text.empty())
+					abi_append_drawing_note(rqst->stck, text);
+			}
 		}
 		rqst->handled = true;
 	}
@@ -871,13 +906,22 @@ void OXMLi_ListenerState_Image::startElement (OXMLi_StartElementRequest * rqst)
 			if (it != rqst->ppAtts->end())
 				prog = it->second.c_str();
 		}
-		std::string note = "OLE";
-		if (prog && *prog)
+		bool alreadyHasImage = false;
+		if (rqst->stck && !rqst->stck->empty())
 		{
-			note += ": ";
-			note += prog;
+			OXML_SharedElement top = rqst->stck->top();
+			alreadyHasImage = top && top->getTag() == IMG_TAG && !top->getId().empty();
 		}
-		abi_append_drawing_note(rqst->stck, note);
+		if (!alreadyHasImage)
+		{
+			std::string note = "OLE";
+			if (prog && *prog)
+			{
+				note += ": ";
+				note += prog;
+			}
+			abi_append_drawing_note(rqst->stck, note);
+		}
 		rqst->handled = true;
 	}
 

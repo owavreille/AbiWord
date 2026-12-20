@@ -65,6 +65,21 @@ void OXMLi_Namespace_Common::reset()
 		{ NS_XML_KEY, NS_XML_URI },
 		{ NS_W14_KEY, NS_W14_URI },
 		{ NS_W15_KEY, NS_W15_URI },
+		{ NS_WPS_KEY, NS_WPS_URI },
+		{ NS_WPG_KEY, NS_WPG_URI },
+	};
+
+	// ISO/IEC 29500 Strict uses purl.oclc.org URIs for the same vocabularies.
+	static constexpr struct {
+		const char* key;
+		const char* uri;
+	} kStrictAliases[] = {
+		{ NS_R_KEY, "http://purl.oclc.org/ooxml/officeDocument/relationships" },
+		{ NS_WP_KEY, "http://purl.oclc.org/ooxml/drawingml/wordprocessingDrawing" },
+		{ NS_A_KEY, "http://purl.oclc.org/ooxml/drawingml/main" },
+		{ NS_W_KEY, "http://purl.oclc.org/ooxml/wordprocessingml/main" },
+		{ NS_M_KEY, "http://purl.oclc.org/ooxml/officeDocument/math" },
+		{ NS_PIC_KEY, "http://purl.oclc.org/ooxml/drawingml/picture" },
 	};
 
 	for (const auto& entry : kBuiltins)
@@ -73,6 +88,8 @@ void OXMLi_Namespace_Common::reset()
 		m_uriToKey.emplace(entry.uri, entry.key);
 		m_nsToKey.emplace(entry.key, entry.key);
 	}
+	for (const auto& entry : kStrictAliases)
+		m_uriToKey.emplace(entry.uri, entry.key);
 }
 
 void OXMLi_Namespace_Common::addNamespace(const char* ns, char* uri)
@@ -96,7 +113,14 @@ void OXMLi_Namespace_Common::addNamespace(const char* ns, char* uri)
 
 bool OXMLi_Namespace_Common::isPrefixSupported(const std::string& prefix) const
 {
-	return !prefix.empty() && m_nsToKey.find(prefix) != m_nsToKey.end();
+	if (prefix.empty())
+		return false;
+	auto it = m_nsToKey.find(prefix);
+	if (it == m_nsToKey.end())
+		return false;
+	// wps/wpg are mapped so their text boxes can be read, but Word AlternateContent
+	// still needs the VML Fallback until those drawings are fully imported.
+	return it->second != NS_WPS_KEY && it->second != NS_WPG_KEY;
 }
 
 std::string OXMLi_Namespace_Common::processName(const char* name)

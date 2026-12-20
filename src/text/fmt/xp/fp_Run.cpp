@@ -3903,13 +3903,13 @@ static GR_ImageTune s_imageTune(fp_Run* run)
 	if (s_imageTuneValue(span, "brightness", value) || s_imageTuneValue(frame, "brightness", value))
 		tune.brightness = s_imageTuneClamp(value, -100, 100);
 	if (s_imageTuneValue(span, "crop-left", value) || s_imageTuneValue(frame, "crop-left", value))
-		tune.cropLeft = s_imageTuneClamp(value, 0, 90);
+		tune.cropLeft = s_imageTuneClamp(value, 0, 99);
 	if (s_imageTuneValue(span, "crop-right", value) || s_imageTuneValue(frame, "crop-right", value))
-		tune.cropRight = s_imageTuneClamp(value, 0, 90);
+		tune.cropRight = s_imageTuneClamp(value, 0, 99);
 	if (s_imageTuneValue(span, "crop-top", value) || s_imageTuneValue(frame, "crop-top", value))
-		tune.cropTop = s_imageTuneClamp(value, 0, 90);
+		tune.cropTop = s_imageTuneClamp(value, 0, 99);
 	if (s_imageTuneValue(span, "crop-bottom", value) || s_imageTuneValue(frame, "crop-bottom", value))
-		tune.cropBottom = s_imageTuneClamp(value, 0, 90);
+		tune.cropBottom = s_imageTuneClamp(value, 0, 99);
 	if (s_imageTuneValue(span, "image-rotate", value) || s_imageTuneValue(frame, "image-rotate", value))
 		tune.rotate = ((value % 360) + 360) % 360;
 	if (s_imageTuneValue(span, "image-flip-h", value) || s_imageTuneValue(frame, "image-flip-h", value))

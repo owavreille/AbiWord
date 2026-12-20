@@ -544,6 +544,7 @@ libabiword_sources += files(
   'wp/impexp/xp/ie_impGraphic.cpp',
   'wp/impexp/xp/ie_impGraphic_PNG.cpp',
   'wp/impexp/xp/ie_impGraphic_SVG.cpp',
+  'wp/impexp/xp/ie_impGraphic_Metafile.cpp',
   'wp/impexp/xp/ie_exp_MsWord_97.cpp',
   'wp/impexp/xp/ie_imp_MsWord_97.cpp',
   'wp/impexp/xp/ie_imp_PasteListener.cpp',

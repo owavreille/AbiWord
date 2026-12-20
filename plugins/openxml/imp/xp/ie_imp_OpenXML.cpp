@@ -79,6 +79,7 @@ UT_Error IE_Imp_OpenXML::_loadFile (GsfInput * oo_src)
 	}
 
 	mgr->setContainer(pGsfInfile);
+	mgr->setSourceName(gsf_input_name(oo_src));
 
 	UT_DEBUGMSG(("Building the data model...\n"));
 	//These calls build the data model

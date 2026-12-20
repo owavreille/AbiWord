@@ -50,7 +50,8 @@ void OXMLi_ListenerState_Textbox::startElement (OXMLi_StartElementRequest * rqst
 		}
 		rqst->handled = true;
 	}
-	else if(nameMatches(rqst->pName, NS_V_KEY, "textbox"))
+	else if(nameMatches(rqst->pName, NS_V_KEY, "textbox") ||
+			nameMatches(rqst->pName, NS_WPS_KEY, "txbx"))
 	{
 		OXML_SharedElement textboxElem(new OXML_Element_TextBox(""));
 		
@@ -108,7 +109,8 @@ void OXMLi_ListenerState_Textbox::endElement (OXMLi_EndElementRequest * rqst)
 		m_style = "";
 		rqst->handled = true;
 	}
-	else if(nameMatches(rqst->pName, NS_V_KEY, "textbox"))
+	else if(nameMatches(rqst->pName, NS_V_KEY, "textbox") ||
+			nameMatches(rqst->pName, NS_WPS_KEY, "txbx"))
 	{
 		rqst->handled = (_flushTopLevel(rqst->stck, rqst->sect_stck) == UT_OK);
 	}

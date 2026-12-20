@@ -42,6 +42,22 @@
 #define IMAGE_REL_TYPE "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image"
 #define THEME_REL_TYPE "http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme"
 
+#define ALTERNATEFORMAT_REL_TYPE_STRICT "http://purl.oclc.org/ooxml/officeDocument/relationships/aFChunk"
+#define COMMENTS_REL_TYPE_STRICT "http://purl.oclc.org/ooxml/officeDocument/relationships/comments"
+#define DOCSETTINGS_REL_TYPE_STRICT "http://purl.oclc.org/ooxml/officeDocument/relationships/settings"
+#define DOCUMENT_REL_TYPE_STRICT "http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument"
+#define ENDNOTES_REL_TYPE_STRICT "http://purl.oclc.org/ooxml/officeDocument/relationships/endnotes"
+#define FONTTABLE_REL_TYPE_STRICT "http://purl.oclc.org/ooxml/officeDocument/relationships/fontTable"
+#define FOOTER_REL_TYPE_STRICT "http://purl.oclc.org/ooxml/officeDocument/relationships/footer"
+#define FOOTNOTES_REL_TYPE_STRICT "http://purl.oclc.org/ooxml/officeDocument/relationships/footnotes"
+#define GLOSSARY_REL_TYPE_STRICT "http://purl.oclc.org/ooxml/officeDocument/relationships/glossaryDocument"
+#define HEADER_REL_TYPE_STRICT "http://purl.oclc.org/ooxml/officeDocument/relationships/header"
+#define NUMBERING_REL_TYPE_STRICT "http://purl.oclc.org/ooxml/officeDocument/relationships/numbering"
+#define STYLES_REL_TYPE_STRICT "http://purl.oclc.org/ooxml/officeDocument/relationships/styles"
+#define WEBSETTINGS_REL_TYPE_STRICT "http://purl.oclc.org/ooxml/officeDocument/relationships/webSettings"
+#define IMAGE_REL_TYPE_STRICT "http://purl.oclc.org/ooxml/officeDocument/relationships/image"
+#define THEME_REL_TYPE_STRICT "http://purl.oclc.org/ooxml/officeDocument/relationships/theme"
+
 enum OXML_PartType {
 	ROOT_PART,
 	ALTERNATEFORMAT_PART,

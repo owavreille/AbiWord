@@ -41,6 +41,7 @@
 #include "ie_impGraphic.h"
 #include "ie_impGraphic_PNG.h"
 #include "ie_impGraphic_SVG.h"
+#include "ie_impGraphic_Metafile.h"
 
 #include "ie_mailmerge.h"
 
@@ -63,6 +64,7 @@ void IE_ImpExp_RegisterXP ()
 
   IE_ImpGraphic::registerImporter(new IE_ImpGraphicPNG_Sniffer ());
   IE_ImpGraphic::registerImporter(new IE_ImpGraphicSVG_Sniffer ());
+  IE_ImpGraphic::registerImporter(new IE_ImpGraphicMetafile_Sniffer ());
 
   /* now text-file types */
 

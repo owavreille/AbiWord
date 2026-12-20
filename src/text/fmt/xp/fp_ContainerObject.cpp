@@ -888,13 +888,13 @@ static GR_ImageTune s_frameImageTune(const fp_ContainerObject* pContainer)
 	if (s_frameTuneValue(frameAP, "brightness", value))
 		tune.brightness = s_frameTuneClamp(value, -100, 100);
 	if (s_frameTuneValue(frameAP, "crop-left", value))
-		tune.cropLeft = s_frameTuneClamp(value, 0, 90);
+		tune.cropLeft = s_frameTuneClamp(value, 0, 99);
 	if (s_frameTuneValue(frameAP, "crop-right", value))
-		tune.cropRight = s_frameTuneClamp(value, 0, 90);
+		tune.cropRight = s_frameTuneClamp(value, 0, 99);
 	if (s_frameTuneValue(frameAP, "crop-top", value))
-		tune.cropTop = s_frameTuneClamp(value, 0, 90);
+		tune.cropTop = s_frameTuneClamp(value, 0, 99);
 	if (s_frameTuneValue(frameAP, "crop-bottom", value))
-		tune.cropBottom = s_frameTuneClamp(value, 0, 90);
+		tune.cropBottom = s_frameTuneClamp(value, 0, 99);
 	if (s_frameTuneValue(frameAP, "image-rotate", value))
 		tune.rotate = ((value % 360) + 360) % 360;
 	if (s_frameTuneValue(frameAP, "image-flip-h", value))

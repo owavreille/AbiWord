@@ -262,22 +262,41 @@ void OXMLi_ListenerState_Numbering::handleFormattingType(const gchar* val)
 	if(!m_currentList)
 		return;
 
-	if(!strcmp(val, "decimal"))
+	if(!strcmp(val, "decimal") || !strcmp(val, "decimalZero") ||
+	   !strcmp(val, "decimalEnclosedCircle") || !strcmp(val, "decimalEnclosedFullstop") ||
+	   !strcmp(val, "decimalEnclosedParen") || !strcmp(val, "ordinal") ||
+	   !strcmp(val, "cardinalText") || !strcmp(val, "ordinalText") ||
+	   !strcmp(val, "hex") || !strcmp(val, "chicago") ||
+	   !strcmp(val, "ideographDigital") || !strcmp(val, "japaneseCounting") ||
+	   !strcmp(val, "aiueo") || !strcmp(val, "iroha") ||
+	   !strcmp(val, "decimalFullWidth") || !strcmp(val, "decimalHalfWidth") ||
+	   !strcmp(val, "ganada") || !strcmp(val, "chosung") ||
+	   !strcmp(val, "koreanDigital") || !strcmp(val, "koreanCounting") ||
+	   !strcmp(val, "taiwaneseCounting") || !strcmp(val, "ideographTraditional") ||
+	   !strcmp(val, "chineseCounting") || !strcmp(val, "chineseLegalSimplified") ||
+	   !strcmp(val, "chineseCountingThousand") || !strcmp(val, "vietnameseCounting") ||
+	   !strcmp(val, "hindiNumbers") || !strcmp(val, "thaiNumbers") ||
+	   !strcmp(val, "russianLower") || !strcmp(val, "russianUpper"))
 		m_currentList->setType(NUMBERED_LIST);
-	else if(!strcmp(val, "lowerLetter"))
+	else if(!strcmp(val, "lowerLetter") || !strcmp(val, "lowerLetterEnclosedCircle"))
 		m_currentList->setType(LOWERCASE_LIST);
-	else if(!strcmp(val, "upperLetter"))
+	else if(!strcmp(val, "upperLetter") || !strcmp(val, "upperLetterEnclosedCircle"))
 		m_currentList->setType(UPPERCASE_LIST);
 	else if(!strcmp(val, "lowerRoman"))
 		m_currentList->setType(LOWERROMAN_LIST);
 	else if(!strcmp(val, "upperRoman"))
 		m_currentList->setType(UPPERROMAN_LIST);
-	else if(!strcmp(val, "aravicAbjad"))
+	else if(!strcmp(val, "arabicAlpha") || !strcmp(val, "arabicAbjad") ||
+			!strcmp(val, "aravicAbjad") || !strcmp(val, "hindiVowels") ||
+			!strcmp(val, "thaiLetters"))
 		m_currentList->setType(ARABICNUMBERED_LIST);
-	else if(!strcmp(val, "hebrew1"))
+	else if(!strcmp(val, "hebrew1") || !strcmp(val, "hebrew2"))
 		m_currentList->setType(HEBREW_LIST);
-	else //default
+	else if(!strcmp(val, "bullet"))
 		m_currentList->setType(BULLETED_LIST);
-	//TODO: add more types here
+	else if(!strcmp(val, "none"))
+		m_currentList->setType(NOT_A_LIST);
+	else
+		m_currentList->setType(BULLETED_LIST);
 }
 

@@ -50,6 +50,8 @@
 #define NS_XML_URI "NO_URI_FOR_XML_NAMESPACE"
 #define NS_W14_URI "http://schemas.microsoft.com/office/word/2010/wordml"
 #define NS_W15_URI "http://schemas.microsoft.com/office/word/2012/wordml"
+#define NS_WPS_URI "http://schemas.microsoft.com/office/word/2010/wordprocessingShape"
+#define NS_WPG_URI "http://schemas.microsoft.com/office/word/2010/wordprocessingGroup"
 //more to come here
 
 #define NS_R_KEY "R"
@@ -67,6 +69,8 @@
 #define NS_XML_KEY "xml"
 #define NS_W14_KEY "W14"
 #define NS_W15_KEY "W15"
+#define NS_WPS_KEY "WPS"
+#define NS_WPG_KEY "WPG"
 //more to come here
 
 

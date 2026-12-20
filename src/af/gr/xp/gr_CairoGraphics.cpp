@@ -2726,8 +2726,8 @@ static int s_tuneEdge(int percent, int size)
 {
 	if (percent < 0)
 		percent = 0;
-	if (percent > 90)
-		percent = 90;
+	if (percent > 99)
+		percent = 99;
 	return percent * size / 100;
 }
 

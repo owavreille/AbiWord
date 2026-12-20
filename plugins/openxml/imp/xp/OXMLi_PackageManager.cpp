@@ -35,8 +35,15 @@
 #include "ut_assert.h"
 #include "ut_debugmsg.h"
 #include "ut_xml.h"
+#include "ut_go_file.h"
+#include "ut_bytebuf.h"
 
 #include <vector>
+#include <string>
+#include <glib/gstdio.h>
+#ifndef G_OS_WIN32
+#include <cstdlib>
+#endif
 
 OXMLi_PackageManager* OXMLi_PackageManager::s_pInst = nullptr;
 
@@ -94,6 +101,11 @@ void OXMLi_PackageManager::setContainer(GsfInfile * pPkg)
 	}
 	m_pActivePart = nullptr;
 	m_pPkg = pPkg;
+}
+
+void OXMLi_PackageManager::setSourceName(const char * name)
+{
+	m_sourceName = name ? name : "";
 }
 
 UT_Error OXMLi_PackageManager::parseDocumentStream()
@@ -196,10 +208,16 @@ GsfInput* OXMLi_PackageManager::getChildById( GsfInput * parent, const char * id
 
 GsfInput* OXMLi_PackageManager::getChildByType( GsfInput * parent, OXML_PartType type )
 {
-	const char * fulltype;
-	fulltype = _getFullType(type);
+	const char * fulltype = _getFullType(type);
 	UT_return_val_if_fail(fulltype != nullptr, nullptr);
-	return gsf_open_pkg_open_rel_by_type(parent, fulltype, nullptr);
+	GsfInput * child = gsf_open_pkg_open_rel_by_type(parent, fulltype, nullptr);
+	if (!child)
+	{
+		const char * strictType = _getStrictType(type);
+		if (strictType)
+			child = gsf_open_pkg_open_rel_by_type(parent, strictType, nullptr);
+	}
+	return child;
 }
 
 UT_Error OXMLi_PackageManager::parseChildById( GsfInput * parent, const char * id, OXMLi_StreamListener * pListener)
@@ -281,12 +299,37 @@ const char * OXMLi_PackageManager::_getFullType( OXML_PartType type )
 	return ret;
 }
 
+const char * OXMLi_PackageManager::_getStrictType( OXML_PartType type )
+{
+	switch (type)
+	{
+	case ALTERNATEFORMAT_PART: return ALTERNATEFORMAT_REL_TYPE_STRICT;
+	case COMMENTS_PART: return COMMENTS_REL_TYPE_STRICT;
+	case DOCSETTINGS_PART: return DOCSETTINGS_REL_TYPE_STRICT;
+	case DOCUMENT_PART: return DOCUMENT_REL_TYPE_STRICT;
+	case ENDNOTES_PART: return ENDNOTES_REL_TYPE_STRICT;
+	case FONTTABLE_PART: return FONTTABLE_REL_TYPE_STRICT;
+	case FOOTER_PART: return FOOTER_REL_TYPE_STRICT;
+	case FOOTNOTES_PART: return FOOTNOTES_REL_TYPE_STRICT;
+	case GLOSSARY_PART: return GLOSSARY_REL_TYPE_STRICT;
+	case HEADER_PART: return HEADER_REL_TYPE_STRICT;
+	case NUMBERING_PART: return NUMBERING_REL_TYPE_STRICT;
+	case STYLES_PART: return STYLES_REL_TYPE_STRICT;
+	case WEBSETTINGS_PART: return WEBSETTINGS_REL_TYPE_STRICT;
+	case IMAGE_PART: return IMAGE_REL_TYPE_STRICT;
+	case THEME_PART: return THEME_REL_TYPE_STRICT;
+	default: return nullptr;
+	}
+}
+
 GsfInput * OXMLi_PackageManager::_getDocumentStream()
 {
 	UT_return_val_if_fail(m_pPkg != nullptr, nullptr);
 
 	if (m_pDocPart == nullptr)
 		m_pDocPart = getChildByType ( GSF_INPUT (m_pPkg), DOCUMENT_PART );
+	if (m_pDocPart == nullptr)
+		m_pDocPart = _openPackagePath("word/document.xml");
 	return m_pDocPart;
 }
 
@@ -456,6 +499,10 @@ UT_ConstByteBufPtr OXMLi_PackageManager::parseImageStream(const char * id)
 		{
 			GsfOpenPkgRel const * rel = gsf_open_pkg_lookup_rel_by_id(lookupPart, id);
 			const char * target = rel ? gsf_open_pkg_rel_get_target(rel) : nullptr;
+			if (target && *target && gsf_open_pkg_rel_is_extern(rel))
+			{
+				return _loadExternalImage(target);
+			}
 			if (target && *target && !gsf_open_pkg_rel_is_extern(rel))
 			{
 				std::string norm(target);
@@ -509,6 +556,99 @@ UT_ConstByteBufPtr OXMLi_PackageManager::parseImageStream(const char * id)
 	if (!part_name.empty())
 		m_parsedParts[part_name] = true;
 
+	return buffer;
+}
+
+static gchar * abi_real_path(const char * path)
+{
+	if (!path || !*path)
+		return nullptr;
+#ifdef G_OS_WIN32
+	return g_canonicalize_filename(path, nullptr);
+#else
+	char * resolved = realpath(path, nullptr);
+	if (!resolved)
+		return nullptr;
+	gchar * copy = g_strdup(resolved);
+	free(resolved);
+	return copy;
+#endif
+}
+
+static bool abi_path_inside_dir(const char * filePath, const char * dirPath)
+{
+	if (!filePath || !dirPath || !*filePath || !*dirPath)
+		return false;
+	const size_t dirLen = strlen(dirPath);
+	if (strncmp(filePath, dirPath, dirLen) != 0)
+		return false;
+	return filePath[dirLen] == G_DIR_SEPARATOR;
+}
+
+UT_ConstByteBufPtr OXMLi_PackageManager::_loadExternalImage(const char * target)
+{
+	if (!target || !*target || m_sourceName.empty())
+		return UT_ConstByteBufPtr();
+
+	std::string spec(target);
+	if (spec.compare(0, 7, "http://") == 0 || spec.compare(0, 8, "https://") == 0)
+		return UT_ConstByteBufPtr();
+
+	gchar * sourcePath = nullptr;
+	if (m_sourceName.compare(0, 5, "file:") == 0)
+		sourcePath = UT_go_filename_from_uri(m_sourceName.c_str());
+	else
+		sourcePath = g_strdup(m_sourceName.c_str());
+	if (!sourcePath)
+		return UT_ConstByteBufPtr();
+
+	gchar * filename = nullptr;
+	if (spec.compare(0, 5, "file:") == 0)
+		filename = UT_go_filename_from_uri(spec.c_str());
+	else if (g_path_is_absolute(spec.c_str()))
+		filename = g_strdup(spec.c_str());
+	else
+	{
+		gchar * dir = g_path_get_dirname(sourcePath);
+		filename = g_build_filename(dir, spec.c_str(), nullptr);
+		g_free(dir);
+	}
+
+	gchar * sourceDir = g_path_get_dirname(sourcePath);
+	g_free(sourcePath);
+	gchar * canonDir = abi_real_path(sourceDir);
+	g_free(sourceDir);
+
+	if (!filename || !canonDir || !g_file_test(filename, G_FILE_TEST_IS_REGULAR))
+	{
+		g_free(filename);
+		g_free(canonDir);
+		return UT_ConstByteBufPtr();
+	}
+
+	gchar * canonFile = abi_real_path(filename);
+	g_free(filename);
+	if (!canonFile || !abi_path_inside_dir(canonFile, canonDir))
+	{
+		g_free(canonFile);
+		g_free(canonDir);
+		return UT_ConstByteBufPtr();
+	}
+	g_free(canonDir);
+
+	GStatBuf st;
+	if (g_stat(canonFile, &st) != 0 || st.st_size <= 0 ||
+		static_cast<guint64>(st.st_size) > 256ull * 1024ull * 1024ull)
+	{
+		g_free(canonFile);
+		return UT_ConstByteBufPtr();
+	}
+
+	UT_ByteBufPtr buffer(new UT_ByteBuf);
+	const bool ok = buffer->insertFromFile(0, canonFile);
+	g_free(canonFile);
+	if (!ok || buffer->getLength() == 0 || buffer->getLength() > 256u * 1024u * 1024u)
+		return UT_ConstByteBufPtr();
 	return buffer;
 }
 
@@ -628,5 +768,37 @@ std::string OXMLi_PackageManager::getPartName(const char * id)
 	if (!target)
 		return std::string();
 	return std::string(target);
+}
+
+UT_ConstByteBufPtr OXMLi_PackageManager::parseRelatedImage(const char * id)
+{
+	if (!id || !*id)
+		return UT_ConstByteBufPtr();
+	GsfInput * part = nullptr;
+	if (m_pActivePart)
+		part = getChildById(m_pActivePart, id);
+	if (!part)
+	{
+		GsfInput * parent = _getDocumentStream();
+		if (parent)
+			part = getChildById(parent, id);
+	}
+	if (!part)
+		return UT_ConstByteBufPtr();
+
+	GsfInput * image = getChildByType(part, IMAGE_PART);
+	g_object_unref(G_OBJECT(part));
+	if (!image)
+		return UT_ConstByteBufPtr();
+	if (gsf_input_size(image) <= 0 || gsf_input_size(image) > (gsf_off_t)(256 * 1024 * 1024))
+	{
+		g_object_unref(G_OBJECT(image));
+		return UT_ConstByteBufPtr();
+	}
+	gsf_input_seek(image, 0, G_SEEK_SET);
+	UT_ByteBufPtr buffer(new UT_ByteBuf);
+	buffer->insertFromInput(0, image);
+	g_object_unref(G_OBJECT(image));
+	return buffer;
 }
 

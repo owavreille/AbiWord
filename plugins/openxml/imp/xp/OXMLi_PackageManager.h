@@ -53,6 +53,7 @@ public:
 	static void destroyInstance();
 
 	void setContainer( GsfInfile* pPkg );
+	void setSourceName(const char * name);
 	inline GsfInfile* getContainer() { return m_pPkg; }
 
 	//! Parses the "Main Document" part of the package.
@@ -102,6 +103,7 @@ public:
 	std::string getActivePartName() const;
 	std::string getPartName(const char * id);
 	std::string readPartText(const char * id);
+	UT_ConstByteBufPtr parseRelatedImage(const char * id);
 
 private:
 	OXMLi_PackageManager();
@@ -113,7 +115,9 @@ private:
 	UT_Error parseChildByType( GsfInput * parent, OXML_PartType type, OXMLi_StreamListener * pListener );
 
 	const char * _getFullType( OXML_PartType type );
+	const char * _getStrictType( OXML_PartType type );
 	GsfInput * _getDocumentStream();
+	UT_ConstByteBufPtr _loadExternalImage(const char * target);
 	GsfInput * _openPackagePath( const std::string & path ) const;
 	UT_Error _parseStream( GsfInput * stream, OXMLi_StreamListener * pListener );
 
@@ -123,6 +127,7 @@ private:
 	GsfInput* m_pDocPart;
 	GsfInput* m_pActivePart;
 	std::map<std::string, bool> m_parsedParts;
+	std::string m_sourceName;
 };
 
 #endif //_OXMLI_PACKAGEMANAGER_H_
