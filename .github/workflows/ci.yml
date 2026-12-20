@@ -52,7 +52,7 @@ jobs:
 
           mapfile -t changed < <(
             git diff --name-only --diff-filter=ACMR "$base" "$head" -- \
-              '*.c' '*.cpp' '*.h' '*.hpp' || true
+              '*.c' '*.cpp' '*.h' '*.hpp' ':(exclude)third_party/**' || true
           )
 
           if [ "${#changed[@]}" -eq 0 ]; then
@@ -167,7 +167,7 @@ jobs:
           dnf install -y --setopt=install_weak_deps=False \
             meson ninja-build ccache perl pkgconf-pkg-config gcc gcc-c++ \
             boost-devel fribidi-devel glib2-devel libgsf-devel \
-            wv-devel libxslt-devel libxml2-devel \
+            libxslt-devel libxml2-devel \
             gtk3-devel cairo-devel pango-devel librsvg2-devel \
             goffice-devel enchant2-devel \
             libjpeg-turbo-devel libpng-devel zlib-devel pcre2-devel \
@@ -223,23 +223,6 @@ jobs:
             boost fribidi glib libgsf libxslt libxml2 enchant \
             libpng jpeg-turbo curl redland
 
-      - name: Restaurer le cache wv 1.2.9 (macOS)
-        id: cache-wv-macos
-        uses: actions/cache@v6
-        with:
-          path: /tmp/wv-prefix
-          key: wv-1.2.9-macos26-${{ hashFiles('packaging/build-wv.sh', 'packaging/windows/wv-1.2.9-*.patch') }}
-
-      - name: Compiler wv 1.2.9
-        if: steps.cache-wv-macos.outputs.cache-hit != 'true'
-        run: |
-          BREW_PREFIX=$(brew --prefix)
-          export PKG_CONFIG_PATH="$BREW_PREFIX/opt/libxml2/lib/pkgconfig:$BREW_PREFIX/opt/libxslt/lib/pkgconfig:$BREW_PREFIX/lib/pkgconfig"
-          export CPPFLAGS="-I$BREW_PREFIX/include -I$BREW_PREFIX/opt/libpng/include"
-          export CFLAGS="-O2 -g -mmacosx-version-min=26.0 -w -Wno-implicit-function-declaration -Wno-implicit-int"
-          export LDFLAGS="-L$BREW_PREFIX/lib -L$BREW_PREFIX/opt/libpng/lib"
-          PREFIX=/tmp/wv-prefix bash packaging/build-wv.sh
-
       - uses: actions/cache@v6
         with:
           path: .ccache-macos
@@ -255,9 +238,9 @@ jobs:
           CCACHE_MAXSIZE: 1G
         run: |
           BREW_PREFIX=$(brew --prefix)
-          export PKG_CONFIG_PATH="/tmp/wv-prefix/lib/pkgconfig:$BREW_PREFIX/opt/libxml2/lib/pkgconfig:$BREW_PREFIX/opt/libxslt/lib/pkgconfig:$BREW_PREFIX/opt/curl/lib/pkgconfig:$BREW_PREFIX/opt/jpeg-turbo/lib/pkgconfig:$BREW_PREFIX/opt/sqlite/lib/pkgconfig:$BREW_PREFIX/lib/pkgconfig"
-          export CPPFLAGS="-I/tmp/wv-prefix/include -I$BREW_PREFIX/include -I$BREW_PREFIX/opt/jpeg-turbo/include"
-          export LDFLAGS="-L/tmp/wv-prefix/lib -L$BREW_PREFIX/lib -L$BREW_PREFIX/opt/jpeg-turbo/lib"
+          export PKG_CONFIG_PATH="$BREW_PREFIX/opt/libxml2/lib/pkgconfig:$BREW_PREFIX/opt/libxslt/lib/pkgconfig:$BREW_PREFIX/opt/curl/lib/pkgconfig:$BREW_PREFIX/opt/jpeg-turbo/lib/pkgconfig:$BREW_PREFIX/opt/sqlite/lib/pkgconfig:$BREW_PREFIX/lib/pkgconfig"
+          export CPPFLAGS="-I$BREW_PREFIX/include -I$BREW_PREFIX/opt/jpeg-turbo/include"
+          export LDFLAGS="-L$BREW_PREFIX/lib -L$BREW_PREFIX/opt/jpeg-turbo/lib"
           ccache -z
           meson setup build-meson --prefix=/ --buildtype=debugoptimized -Dredland=enabled -Dspell=enabled -Dtests=true
           meson compile -C build-meson
@@ -306,34 +289,24 @@ jobs:
             hunspell-pl hunspell-ru hunspell-sv hunspell-da hunspell-ca \
             hunspell-cs hunspell-el hunspell-hu hunspell-ro
 
-      - name: Restaurer le cache wv + Redland (MinGW)
+      - name: Restaurer le cache Redland (MinGW)
         id: cache-mingw-deps
         uses: actions/cache@v6
         with:
           path: /tmp/mingw-extra-deps.tar
-          key: mingw-wv-redland-fedora45-${{ hashFiles('packaging/build-wv.sh', 'packaging/windows/wv-1.2.9-*.patch', 'packaging/windows/build-redland.sh') }}
+          key: mingw-redland-fedora45-${{ hashFiles('packaging/windows/build-redland.sh') }}
 
-      - name: Extraire wv + Redland depuis le cache
+      - name: Extraire Redland depuis le cache
         if: steps.cache-mingw-deps.outputs.cache-hit == 'true'
         run: |
           tar -xf /tmp/mingw-extra-deps.tar -C /usr/x86_64-w64-mingw32/sys-root/mingw
-
-      - name: Compiler wv 1.2.9 (MinGW)
-        if: steps.cache-mingw-deps.outputs.cache-hit != 'true'
-        env:
-          PKG_CONFIG: /usr/bin/x86_64-w64-mingw32-pkg-config
-        run: |
-          touch /tmp/mingw-deps-marker
-          BUILD=x86_64-pc-linux-gnu \
-            HOST=x86_64-w64-mingw32 \
-            PREFIX=/usr/x86_64-w64-mingw32/sys-root/mingw \
-            bash packaging/build-wv.sh
 
       - name: Compiler Redland (MinGW)
         if: steps.cache-mingw-deps.outputs.cache-hit != 'true'
         env:
           PKG_CONFIG: /usr/bin/x86_64-w64-mingw32-pkg-config
         run: |
+          touch /tmp/mingw-deps-marker
           chmod +x packaging/windows/build-redland.sh
           packaging/windows/build-redland.sh
           cd /usr/x86_64-w64-mingw32/sys-root/mingw
@@ -414,7 +387,7 @@ jobs:
             meson ninja-build ccache perl pkgconf-pkg-config \
             gcc gcc-c++ libasan libubsan \
             boost-devel fribidi-devel glib2-devel libgsf-devel \
-            wv-devel libxslt-devel libxml2-devel \
+            libxslt-devel libxml2-devel \
             gtk3-devel cairo-devel pango-devel librsvg2-devel \
             goffice-devel enchant2-devel \
             libjpeg-turbo-devel libpng-devel zlib-devel pcre2-devel \
@@ -469,7 +442,7 @@ jobs:
             meson ninja-build ccache perl pkgconf-pkg-config \
             clang compiler-rt lld \
             boost-devel fribidi-devel glib2-devel libgsf-devel \
-            wv-devel libxslt-devel libxml2-devel \
+            libxslt-devel libxml2-devel \
             gtk3-devel cairo-devel pango-devel librsvg2-devel \
             goffice-devel enchant2-devel \
             libjpeg-turbo-devel libpng-devel zlib-devel pcre2-devel \
@@ -541,7 +514,7 @@ jobs:
           dnf install -y --setopt=install_weak_deps=False \
             meson ninja-build ccache perl python3 pkgconf-pkg-config gcc gcc-c++ \
             boost-devel fribidi-devel glib2-devel libgsf-devel \
-            wv-devel libxslt-devel libxml2-devel \
+            libxslt-devel libxml2-devel \
             gtk4-devel gtk4-devel-tools cairo-devel pango-devel librsvg2-devel \
             xorg-x11-server-Xvfb \
             enchant2-devel libjpeg-turbo-devel libpng-devel zlib-devel \
@@ -873,7 +846,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             meson ninja-build ccache perl python3 pkg-config g++ dpkg-dev file \
             libboost-dev libfribidi-dev libglib2.0-dev libgsf-1-dev \
-            libwv-dev libxslt1-dev libxml2-dev \
+            libxslt1-dev libxml2-dev \
             libgtk-4-dev libcairo2-dev libpango1.0-dev librsvg2-dev \
             libenchant-2-dev \
             libjpeg-turbo8-dev libpng-dev zlib1g-dev libpcre2-dev \

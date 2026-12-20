@@ -53,7 +53,6 @@ gmodule_dep = dependency('gmodule-2.0', version: '>= 2.74.0')
 gio_dep = dependency('gio-2.0', required: false)
 fribidi_dep = dependency('fribidi', version: '>= 0.10.4')
 gsf_dep = dependency('libgsf-1', version: '>= 1.14.26')
-wv_dep = dependency('wv-1.0', version: '>= 1.2.0')
 xslt_dep = dependency('libxslt')
 xml2_dep = dependency('libxml-2.0')
 png_dep = dependency('libpng')
@@ -71,7 +70,7 @@ have_redland = redland_dep.found() and rasqal_dep.found()
 
 core_deps = [
   glib_dep, gobject_dep, gthread_dep, gmodule_dep,
-  fribidi_dep, gsf_dep, wv_dep, xslt_dep, xml2_dep,
+  fribidi_dep, gsf_dep, xslt_dep, xml2_dep,
   png_dep, jpeg_dep, zlib_dep, threads_dep,
 ]
 if gio_dep.found()
@@ -317,6 +316,7 @@ if toolkit == 'win' and with_cairo
 endif
 root_inc = include_directories(root_inc_dirs)
 
+subdir('third_party/wv')
 subdir('src')
 subdir('plugins')
 subdir('po')
