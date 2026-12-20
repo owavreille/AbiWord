@@ -1,0 +1,64 @@
+#ifndef HAVE_WV_CONFIG_H
+#define HAVE_WV_CONFIG_H
+
+#mesondefine DEFINE_STRCASECMP
+#mesondefine HAVE_DLFCN_H
+#mesondefine HAVE_ERRNO_H
+#mesondefine HAVE_FCNTL_H
+#mesondefine HAVE_INTTYPES_H
+#mesondefine HAVE_IO_H
+#mesondefine HAVE_LIBXML2
+#mesondefine HAVE_MALLOC_H
+#mesondefine HAVE_MEMCPY
+#mesondefine HAVE_MEMORY_H
+#mesondefine HAVE_MMAP
+#mesondefine HAVE_STDINT_H
+#mesondefine HAVE_STDLIB_H
+#mesondefine HAVE_STRINGS_H
+#mesondefine HAVE_STRING_H
+#mesondefine HAVE_SYS_FILE_H
+#mesondefine HAVE_SYS_IOCTL_H
+#mesondefine HAVE_SYS_STAT_H
+#mesondefine HAVE_SYS_TYPES_H
+#mesondefine HAVE_UNISTD_H
+#mesondefine HAVE_ZLIB
+#mesondefine HasPNG
+#mesondefine STDC_HEADERS
+#mesondefine WORDS_BIGENDIAN
+
+#define PACKAGE "@PACKAGE@"
+#define PACKAGE_NAME "@PACKAGE_NAME@"
+#define PACKAGE_STRING "@PACKAGE_STRING@"
+#define PACKAGE_TARNAME "@PACKAGE_TARNAME@"
+#define PACKAGE_VERSION "@PACKAGE_VERSION@"
+#define VERSION "@VERSION@"
+#define XML_BYTE_ORDER @XML_BYTE_ORDER@
+
+#ifdef HAVE_UNISTD_H
+#include <unistd.h>
+#endif
+#ifdef HAVE_FCNTL_H
+#include <fcntl.h>
+#endif
+#ifdef HAVE_ERRNO_H
+#include <errno.h>
+#endif
+#ifdef HAVE_STRINGS_H
+#include <strings.h>
+#endif
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <limits.h>
+#include <stdarg.h>
+
+#ifndef HAVE_MEMCPY
+#define memcpy(d, s, n) bcopy ((s), (d), (n))
+#endif
+
+#if defined(_WIN32) && !defined(__MWERKS__) && !defined(__WINE__) && !defined(HAVE_STRINGS_H)
+#define strcasecmp(s1,s2) stricmp(s1,s2)
+#elif defined(DEFINE_STRCASECMP)
+int strcasecmp (const char *s1, const char *s2);
+#endif
+
+#endif /* ! HAVE_WV_CONFIG_H */

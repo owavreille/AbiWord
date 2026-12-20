@@ -163,8 +163,9 @@ non-TCP collaboration backends are not included in the installer.
 ## Building
 
 The original [README](README) describes the source tree and Flatpak setup.
-AbiWord builds with Meson. wv and Redland, built separately for Windows and
-macOS, keep their `configure` scripts.
+AbiWord and its bundled wv 1.2.9 library (`third_party/wv`, with bounds and
+compiler-warning fixes applied directly) build with Meson. Redland, built
+separately for Windows, keeps its `configure` script.
 
 ### Windows Installer
 
@@ -174,8 +175,8 @@ Pull requests and pushes to `main` trigger the pipeline. Only pushes to `main`
 replace the `v3.1-windows` release.
 
 Cross-compilation runs in a Fedora 45 container using MinGW-w64. It first
-builds wv 1.2.9 (patched with `packaging/windows/wv-1.2.9-bounds.patch`), then
-Redland for RDF and SPARQL. AbiWord is then configured as follows:
+builds Redland for RDF and SPARQL. AbiWord (including the in-tree `third_party/wv`)
+is then configured as follows:
 
 ```sh
 meson setup build \
@@ -203,9 +204,9 @@ The Fedora, Ubuntu, and MinGW builds enable `-Wformat-truncation=2`,
 `-Wsign-compare`, and `-Wmisleading-indentation`. The Cocoa port, compiled
 with Apple Clang, additionally enables `-Wsuggest-override` and
 `-Wzero-as-null-pointer-constant`, and reports deprecated AppKit APIs. These
-diagnostics are kept clean in the AbiWord build log. wv 1.2.9 is compiled
-separately on macOS with `-w` so its own legacy warnings do not clutter the
-output.
+diagnostics are kept clean in the AbiWord build log. The vendored `third_party/wv`
+static library is compiled with `-w` so its own legacy warnings do not clutter
+the output.
 
 ### Linux Package (`.deb`)
 
@@ -222,7 +223,8 @@ and its `.sha256` to the `v3.1-linux` release.
 The same workflow builds AbiWord natively in Fedora 45 and runs `meson test`
 under Xvfb. GTK 4 (`gtk4 >= 4.10`, or GTK 3 with `-Dgtk4=false`),
 `librsvg-2.0 >= 2.52`, and `pango >= 1.44` are required, together with GLib,
-libgsf, wv, libxml2, Cairo, Enchant, and the standard image libraries.
+libgsf, libxml2, Cairo, Enchant, and the standard image libraries (wv 1.2.9 is
+built directly from `third_party/wv`).
 
 ```sh
 meson setup build --prefix=/usr --buildtype=debugoptimized \
@@ -240,11 +242,7 @@ yet at this stage: the format test suite loads them directly from
 This is handled by the macOS branch (`test-macos`, then `package-macos`) of
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml). On macOS 26 arm64,
 Darwin selects the Cocoa port. The workflow installs dependencies via
-Homebrew, then compiles wv 1.2.9 with two patches
-(`packaging/windows/wv-1.2.9-bounds.patch` and
-`packaging/windows/wv-1.2.9-warnings.patch`). Installing wv uses `mkdir -p`
-and `/usr/bin/install`, because wv's `install-sh` passes a flag rejected by
-macOS `cp`.
+Homebrew; wv 1.2.9 is built directly in-tree from `third_party/wv` by Meson.
 
 AbiWord is then configured with Meson (prefix `/`) with the `opendocument`,
 `openxml`, `sdw`, `collab`, `epub`, and `llm` plugins, plus Redland for RDF

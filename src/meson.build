@@ -975,7 +975,7 @@ libabiword = shared_library(
   include_directories: root_inc,
   cpp_args: libabiword_cpp_args,
   c_args: common_c_args,
-  dependencies: core_deps,
+  dependencies: core_deps + [wv_dep],
   install: true,
   install_dir: lib_install_dir,
 )
