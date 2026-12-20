@@ -790,6 +790,11 @@ wvGetClientData (ClientData * item, MSOFBH * msofbh, wvStream * fd)
     U32 i;
     if (msofbh->cbLength)
       {
+	  if (msofbh->cbLength > 64u * 1024u * 1024u)
+	    {
+	      item->data = NULL;
+	      return msofbh->cbLength;
+	    }
 	  item->data = (U8 *) wvMalloc (msofbh->cbLength);
 	  for (i = 0; i < msofbh->cbLength; i++)
 	      item->data[i] = read_8ubit (fd);

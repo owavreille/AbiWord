@@ -67,6 +67,14 @@ private:
 	bool m_fldChar;
 	bool m_skipFieldResult;
 	std::string m_fieldInstr;
+	struct FieldState {
+		bool eqField;
+		bool pageNumberField;
+		bool fldChar;
+		bool skipFieldResult;
+		std::string fieldInstr;
+	};
+	std::stack<FieldState> m_fieldStack;
 	std::stack<OXMLi_RevisionMark> m_revisions;
 	std::stack<OXMLi_ContentControl> m_controls;
 	std::stack<bool> m_pushedInlineStack;

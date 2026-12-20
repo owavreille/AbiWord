@@ -103,6 +103,16 @@ void OXMLi_ListenerState_Common::startElement (OXMLi_StartElementRequest * rqst)
 		}
 		if(!strcmp(fldCharType, "begin"))
 		{
+			if(m_fldChar)
+			{
+				FieldState outer;
+				outer.eqField = m_eqField;
+				outer.pageNumberField = m_pageNumberField;
+				outer.fldChar = m_fldChar;
+				outer.skipFieldResult = m_skipFieldResult;
+				outer.fieldInstr = m_fieldInstr;
+				m_fieldStack.push(outer);
+			}
 			m_eqField = false;
 			m_pageNumberField = false;
 			m_fldChar = true;
@@ -135,11 +145,24 @@ void OXMLi_ListenerState_Common::startElement (OXMLi_StartElementRequest * rqst)
 					UT_return_if_fail( this->_error_if_fail( UT_OK == _flushTopLevel(rqst->stck, rqst->sect_stck) ) );
 				}
 			}
-			m_eqField = false;
-			m_pageNumberField = false;
-			m_fldChar = false;
-			m_skipFieldResult = false;
-			m_fieldInstr.clear();
+			if(!m_fieldStack.empty())
+			{
+				const FieldState outer = m_fieldStack.top();
+				m_fieldStack.pop();
+				m_eqField = outer.eqField;
+				m_pageNumberField = outer.pageNumberField;
+				m_fldChar = outer.fldChar;
+				m_skipFieldResult = outer.skipFieldResult;
+				m_fieldInstr = outer.fieldInstr;
+			}
+			else
+			{
+				m_eqField = false;
+				m_pageNumberField = false;
+				m_fldChar = false;
+				m_skipFieldResult = false;
+				m_fieldInstr.clear();
+			}
 		}
 	} else if(nameMatches(rqst->pName, NS_W_KEY, "p")) {
 		//New paragraph...
@@ -434,6 +457,8 @@ void OXMLi_ListenerState_Common::startElement (OXMLi_StartElementRequest * rqst)
 				std::string absNumId = doc->getMappedNumberingId(numId);
 				if(!absNumId.empty())
 					para->setAttribute("listid", absNumId.c_str());
+				else
+					para->setAttribute("level", "0");
 			}
 		}		
 		rqst->handled = true;
@@ -912,11 +937,14 @@ void OXMLi_ListenerState_Common::startElement (OXMLi_StartElementRequest * rqst)
 		{
 			OXMLi_PackageManager * mgr = OXMLi_PackageManager::getInstance();
 			std::string target = mgr->getPartName(id);
-			OXML_Element_Hyperlink* hyperlink = new OXML_Element_Hyperlink("");
-			hyperlink->setHyperlinkTarget(target);				
-			OXML_SharedElement elem(hyperlink);
-			rqst->stck->push(elem);
-			pushed = true;
+			if(!target.empty())
+			{
+				OXML_Element_Hyperlink* hyperlink = new OXML_Element_Hyperlink("");
+				hyperlink->setHyperlinkTarget(target);
+				OXML_SharedElement elem(hyperlink);
+				rqst->stck->push(elem);
+				pushed = true;
+			}
 		}
 		else if(anchor)
 		{
@@ -1210,8 +1238,12 @@ void OXMLi_ListenerState_Common::charData (OXMLi_CharDataRequest * rqst)
 		std::string overline = "\\to";
 		std::string underline = "\\bo";
 		std::string eq = "EQ";
-		if(rqst->buffer && rqst->length > 0)
-			m_fieldInstr.append(rqst->buffer, rqst->length);
+		if(rqst->buffer && rqst->length > 0 && m_fieldInstr.size() < 1024 * 1024)
+		{
+			const size_t room = 1024 * 1024 - m_fieldInstr.size();
+			const size_t take = static_cast<size_t>(rqst->length) < room ? static_cast<size_t>(rqst->length) : room;
+			m_fieldInstr.append(rqst->buffer, take);
+		}
 		std::string v(m_fieldInstr);
 		std::string value = "";
 		size_t isOverline = v.find(overline);

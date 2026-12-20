@@ -529,9 +529,10 @@ void XAP_CocoaFrameImpl::setToolbarRect(const NSRect &r)
 	{
 		XAP_Frame * pFrame = m_frame->getFrame ();
 		UT_ASSERT(pFrame);
-		AV_View * pView = pFrame->getCurrentView();	
-		UT_ASSERT(pView);
-		if (pEM->Fn(m_frame->getFrame()->getCurrentView(),nullptr))
+		AV_View * pView = pFrame->getCurrentView();
+		if (!pView)
+			return YES;
+		if (pEM->Fn(pView, nullptr))
 		{
 			// returning YES means close the window
 			// but first let's warn the app controller not to assume our existence

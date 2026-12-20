@@ -784,6 +784,11 @@ void GR_Win32Graphics::drawChars(const UT_UCS4Char* pChars,
 				if (n == 2)
 					pCharAdvances[j++] = UT_utf16_unit_advance(1, inextAdvance - iadvance);
 			}
+			if (bFontScale)
+			{
+				for (int k = 0; k < j; ++k)
+					pCharAdvances[k] = (pCharAdvances[k] * 100) / iFontScale;
+			}
 		}
 		else
 		  {

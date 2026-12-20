@@ -175,31 +175,50 @@ bool XAP_UnixClipboard::getTextData(T_AllowGet tFrom, void ** ppData, UT_uint32 
 	struct ReadTextCtx {
 		GMainLoop * loop;
 		char * text;
-	} ctx = { g_main_loop_new(nullptr, FALSE), nullptr };
+		gboolean finished;
+		gboolean abandoned;
+	};
+	ReadTextCtx * ctx = g_new0(ReadTextCtx, 1);
+	ctx->loop = g_main_loop_new(nullptr, FALSE);
 
 	auto cb = +[](GObject * source, GAsyncResult * res, gpointer user_data) {
 		auto * c = static_cast<ReadTextCtx *>(user_data);
 		c->text = gdk_clipboard_read_text_finish(GDK_CLIPBOARD(source), res, nullptr);
+		c->finished = TRUE;
+		if (c->abandoned) {
+			g_free(c->text);
+			g_main_loop_unref(c->loop);
+			g_free(c);
+			return;
+		}
 		if (g_main_loop_is_running(c->loop))
 			g_main_loop_quit(c->loop);
 	};
 
-	gdk_clipboard_read_text_async(clip, nullptr, cb, &ctx);
-	s_runClipboardLoop(ctx.loop);
-	g_main_loop_unref(ctx.loop);
+	gdk_clipboard_read_text_async(clip, nullptr, cb, ctx);
+	s_runClipboardLoop(ctx->loop);
 
-	if (!ctx.text)
+	if (!ctx->finished) {
+		ctx->abandoned = TRUE;
+		return false;
+	}
+
+	g_main_loop_unref(ctx->loop);
+	char * text = ctx->text;
+	g_free(ctx);
+
+	if (!text)
 		return false;
 
-	size_t len = strlen(ctx.text);
+	size_t len = strlen(text);
 	if (!len) {
-		g_free(ctx.text);
+		g_free(text);
 		return false;
 	}
 
 	XAP_FakeClipboard & which_clip = (tFrom == TAG_ClipboardOnly ? m_fakeClipboard : m_fakePrimaryClipboard);
-	which_clip.addData("text/plain", ctx.text, len);
-	g_free(ctx.text);
+	which_clip.addData("text/plain", text, len);
+	g_free(text);
 
 	const char * pszFormatFound = nullptr;
 	static const char * txtFormatList[] = { "text/plain", nullptr };
@@ -240,38 +259,59 @@ bool XAP_UnixClipboard::_getDataFromServer(T_AllowGet tFrom, const char** format
 		GMainLoop * loop;
 		GInputStream * stream;
 		const char * mime;
-	} ctx = { g_main_loop_new(nullptr, FALSE), nullptr, nullptr };
+		gboolean finished;
+		gboolean abandoned;
+	};
+	ReadStreamCtx * ctx = g_new0(ReadStreamCtx, 1);
+	ctx->loop = g_main_loop_new(nullptr, FALSE);
 
 	auto cb = +[](GObject * source, GAsyncResult * res, gpointer user_data) {
 		auto * c = static_cast<ReadStreamCtx *>(user_data);
 		c->stream = gdk_clipboard_read_finish(GDK_CLIPBOARD(source), res, &c->mime, nullptr);
+		c->finished = TRUE;
+		if (c->abandoned) {
+			if (c->stream)
+				g_object_unref(c->stream);
+			g_main_loop_unref(c->loop);
+			g_free(c);
+			return;
+		}
 		if (g_main_loop_is_running(c->loop))
 			g_main_loop_quit(c->loop);
 	};
 
-	gdk_clipboard_read_async(clip, formatList, G_PRIORITY_DEFAULT, nullptr, cb, &ctx);
-	s_runClipboardLoop(ctx.loop);
-	g_main_loop_unref(ctx.loop);
+	gdk_clipboard_read_async(clip, formatList, G_PRIORITY_DEFAULT, nullptr, cb, ctx);
+	s_runClipboardLoop(ctx->loop);
 
-	if (!ctx.stream)
+	if (!ctx->finished) {
+		ctx->abandoned = TRUE;
+		return false;
+	}
+
+	g_main_loop_unref(ctx->loop);
+	GInputStream * stream = ctx->stream;
+	const char * mime = ctx->mime;
+	g_free(ctx);
+
+	if (!stream)
 		return false;
 
 	m_databuf.truncate(0);
 	UT_Byte buf[4096];
 	gssize nread = 0;
-	while ((nread = g_input_stream_read(ctx.stream, buf, sizeof(buf), nullptr, nullptr)) > 0) {
+	while ((nread = g_input_stream_read(stream, buf, sizeof(buf), nullptr, nullptr)) > 0) {
 		m_databuf.append(buf, static_cast<UT_uint32>(nread));
 	}
-	g_object_unref(ctx.stream);
+	g_object_unref(stream);
 
 	if (m_databuf.getLength() == 0)
 		return false;
 
 	*pLen = m_databuf.getLength();
 	*ppData = const_cast<void *>(static_cast<const void *>(m_databuf.getPointer(0)));
-	*pszFormatFound = ctx.mime;
+	*pszFormatFound = mime;
 	for (int i = 0; formatList[i]; ++i) {
-		if (ctx.mime && strcmp(formatList[i], ctx.mime) == 0) {
+		if (mime && strcmp(formatList[i], mime) == 0) {
 			*pszFormatFound = formatList[i];
 			break;
 		}
@@ -703,7 +743,9 @@ bool XAP_UnixClipboard::canPaste(T_AllowGet tFrom) const
 	if (!clipboard)
 		return false;
 	return gtk_clipboard_wait_is_text_available(clipboard)
-		|| gtk_clipboard_wait_is_image_available(clipboard);
+		|| gtk_clipboard_wait_is_image_available(clipboard)
+		|| gtk_clipboard_wait_is_target_available(clipboard, gdk_atom_intern("text/html", FALSE))
+		|| gtk_clipboard_wait_is_target_available(clipboard, gdk_atom_intern("text/rtf", FALSE));
 #endif
 }
 

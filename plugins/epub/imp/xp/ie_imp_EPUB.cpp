@@ -377,6 +377,13 @@ UT_Error IE_Imp_EPUB::uncompress()
             continue;
         }
         gsf_input_seek(itemInput, 0, G_SEEK_SET);
+        if (gsf_input_size(itemInput) < 0 || gsf_input_size(itemInput) > (gsf_off_t)(256 * 1024 * 1024))
+        {
+            g_object_unref(G_OBJECT(itemInput));
+            gsf_output_close(itemOutput);
+            g_object_unref(G_OBJECT(itemOutput));
+            continue;
+        }
         gsf_input_copy(itemInput, itemOutput);
         g_object_unref(G_OBJECT(itemInput));
         gsf_output_close(itemOutput);

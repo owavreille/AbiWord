@@ -158,10 +158,8 @@ bool XAP_CocoaClipboard::getClipboardData(const char** formatAccepted, void ** p
 
 bool XAP_CocoaClipboard::clearClipboard(void)
 {
-	NSPasteboard* pb = _getPasteboard();
-	if (!pb)
-		return false;
-	[pb clearContents];
+	// The general pasteboard is shared with other applications, and a
+	// copied item must survive closing the AbiWord window that produced it.
 	return true;
 }
 

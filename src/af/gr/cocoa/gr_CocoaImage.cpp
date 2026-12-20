@@ -202,6 +202,9 @@ bool GR_CocoaImage::convertFromBuffer(const UT_ConstByteBufPtr& pBB, const std::
         NSData* data = [NSData dataWithBytesNoCopy:(void*)pBB->getPointer(0) length:pBB->getLength() freeWhenDone:NO];
         NSImage* image = [[NSImage alloc] initWithData:data];
         if (image && [image isValid]) {
+            NSBitmapImageRep * rep = cocoa_image_bitmap(image);
+            if (rep && ([rep pixelsWide] > 16384 || [rep pixelsHigh] > 16384))
+                return false;
             m_grtype = GRT_Raster;
             m_image = image;
             if (iDisplayWidth <= 0 || iDisplayHeight <= 0) {

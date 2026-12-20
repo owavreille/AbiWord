@@ -113,7 +113,13 @@ UT_Error IE_Imp_XML::_loadFile(GsfInput * input)
 	if (m_pReader) parser->setReader (m_pReader);
 
 	// hack!!!
-	size_t num_bytes = gsf_input_size(input);
+	gsf_off_t inputSize = gsf_input_size(input);
+	if (inputSize < 0 || inputSize > (gsf_off_t)(256 * 1024 * 1024))
+	{
+		m_error = UT_IE_BOGUSDOCUMENT;
+		return m_error;
+	}
+	size_t num_bytes = static_cast<size_t>(inputSize);
 	char * bytes = (char *)gsf_input_read(input, num_bytes, nullptr);
 
 	UT_Error err = parser->parse (bytes, num_bytes);

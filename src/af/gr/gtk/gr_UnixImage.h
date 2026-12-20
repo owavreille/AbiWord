@@ -53,7 +53,6 @@ protected:
 	virtual GR_UnixImage *makeSubimage(const std::string & n,
 											  UT_sint32 x, UT_sint32 y,
 											  UT_sint32 w, UT_sint32 h) const override;
-private:
 	GdkPixbuf * m_image;
     GR_Image::GRType m_ImageType;
 	mutable cairo_surface_t * m_cairoSurface;

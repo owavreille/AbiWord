@@ -262,11 +262,16 @@ UT_Error OXML_Element_Paragraph::addToPT(PD_Document * pDocument)
 		const int iLevel = atoi(pListLevel);
 		char padded[8];
 		g_snprintf(padded, sizeof(padded), "%02d", iLevel < 0 ? 0 : iLevel);
-		parentid += "00";
 		listid += padded;
 		if(iLevel <= 0)
 		{	
 			parentid = "0";		
+		}
+		else
+		{
+			char parentPadded[8];
+			g_snprintf(parentPadded, sizeof(parentPadded), "%02d", iLevel - 1);
+			parentid += parentPadded;
 		}
 		
 		ret = setAttribute("level", pListLevel);

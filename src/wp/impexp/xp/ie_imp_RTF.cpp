@@ -3546,6 +3546,8 @@ bool IE_Imp_RTF::StuffCurrentGroup(UT_ByteBuf & buf)
 		{
 			--nesting;
 		}
+		if (buf.getLength() >= 64 * 1024 * 1024)
+			return false;
 		buf.append(&ch, 1);
 	} while (nesting > 0);
 
@@ -9683,6 +9685,8 @@ bool IE_Imp_RTF::ReadColourTable()
 		else if(ch!= '}' || bValidColor)
 		{
 			UT_DEBUGMSG(("Add colour %d to table \n",colour));
+			if (m_colourTable.size() >= 4096)
+				return false;
 			m_colourTable.push_back(colour);
 
 			// Read in the next char
@@ -10012,6 +10016,8 @@ bool IE_Imp_RTF::HandleAbiMathml(void)
 	PopRTFState();
 	while (ch != '}') // Outer loop
 	{
+		if (sProps.size() >= 1024 * 1024)
+			return false;
 		sProps += ch;
 		if (!ReadCharFromFile(&ch))
 			return false;
@@ -10181,6 +10187,8 @@ bool IE_Imp_RTF::CreateDataItemfromStream(void)
 		// if we have a complete byte, we put it in the buffer
 		if (--chLeft == 0)
 		{
+			if (BinData->getLength() >= 64 * 1024 * 1024)
+				return false;
 			BinData->append(&bin_byte, 1);
 			chLeft = chars_per_byte;
 			bin_byte = 0;
@@ -10228,6 +10236,8 @@ bool IE_Imp_RTF::HandleAbiEmbed(void)
 	PopRTFState();
 	while (ch != '}') // Outer loop
 	{
+		if (sProps.size() >= 1024 * 1024)
+			return false;
 		sProps += ch;
 		if (!ReadCharFromFile(&ch))
 			return false;
@@ -12097,7 +12107,7 @@ bool IE_Imp_RTF::HandleStyleDefinition(void)
 		}
 
 		// if the stylesheet is malformed there might be nothing in the table ...
-		if (nesting == 1 && static_cast<UT_sint32>(m_styleTable.size()) > styleNumber )
+		if (nesting == 1 && styleNumber >= 0 && static_cast<UT_sint32>(m_styleTable.size()) > styleNumber )
 		{
 			// Reached the end of a single style definition.
 			// Use it.
@@ -12132,7 +12142,18 @@ bool IE_Imp_RTF::HandleStyleDefinition(void)
 			// Reset
 			styleCount++;
 			if (styleCount >= kMaxRtfStyles)
+			{
+				while (nesting > 0)
+				{
+					if (!ReadCharFromFile(&ch))
+						return false;
+					if (ch == '{')
+						nesting++;
+					else if (ch == '}')
+						nesting--;
+				}
 				break;
+			}
 			attribs.clear();
 			styleNumber = 0;
 			styleName = "";

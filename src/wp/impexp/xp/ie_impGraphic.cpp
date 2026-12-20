@@ -558,6 +558,9 @@ UT_Error IE_ImpGraphic::importGraphic(GsfInput * input,
 	if (pBB == nullptr)
 		return UT_IE_NOMEMORY;
 
+	if (gsf_input_size(input) < 0 || gsf_input_size(input) > (gsf_off_t)(256 * 1024 * 1024))
+		return UT_IE_BOGUSDOCUMENT;
+
 	if (!pBB->insertFromInput(0, input))
 		{
 			return UT_IE_FILENOTFOUND;

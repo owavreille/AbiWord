@@ -68,8 +68,12 @@ XAP_Frame* AP_App::openFile(const char* uri, const char* file)
 		}
 	} else {
 		errorMsgBadFile (pFrame, file ? file : uri, error);
-		if (getFrameCount() > 1 && pFrame->close())
-			return getLastFocussedFrame();
+		if (getFrameCount() > 1) {
+			forgetFrame(pFrame);
+			pFrame->close();
+			delete pFrame;
+			return nullptr;
+		}
 
 		pFrame->loadDocument((const char *)nullptr, IEFT_Unknown);
 		pFrame->raise();
@@ -105,9 +109,10 @@ bool AP_App::openCmdLineFiles(const AP_Args * args)
 
 		kWindowsOpened++;
 
-		if (args->m_sMerge) {
+		if (args->m_sMerge && pFrame) {
 			PD_Document * pDoc = static_cast<PD_Document*>(pFrame->getCurrentDoc());
-			pDoc->setMailMergeLink(args->m_sMerge);
+			if (pDoc)
+				pDoc->setMailMergeLink(args->m_sMerge);
 		}
 	}
 
@@ -119,7 +124,8 @@ bool AP_App::openCmdLineFiles(const AP_Args * args)
 		pFrame->loadDocument((const char *)nullptr, IEFT_Unknown);
 		if (args->m_sMerge) {
 			PD_Document * pDoc = static_cast<PD_Document*>(pFrame->getCurrentDoc());
-			pDoc->setMailMergeLink(args->m_sMerge);
+			if (pDoc)
+				pDoc->setMailMergeLink(args->m_sMerge);
 		}
 	}
 

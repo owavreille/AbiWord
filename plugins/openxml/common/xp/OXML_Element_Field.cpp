@@ -700,6 +700,36 @@ void OXML_Element_Field::setFieldType(const std::string & typ)
 		fieldType = fd_Field::FD_Time_AMPM;
 	else if(!type.compare("TIME \\@ \"MM/dd/yy HH:mm:ss am/pm\""))
 		fieldType = fd_Field::FD_DateTime_Custom;
+	else if(type.compare(0, 5, "DATE ") == 0 || type.compare(0, 5, "TIME ") == 0)
+	{
+		const bool timeField = type.compare(0, 4, "TIME") == 0;
+		if(type.find("MM/dd/yy HH:mm:ss am/pm") != std::string::npos)
+			fieldType = fd_Field::FD_DateTime_Custom;
+		else if(type.find("ddd dd MMM yyyy HH:mm:ss am/pm") != std::string::npos)
+			fieldType = fd_Field::FD_Date_DFL;
+		else if(type.find("dddd MMMM dd, yyyy") != std::string::npos)
+			fieldType = fd_Field::FD_Date;
+		else if(type.find("MMMM d, yyyy") != std::string::npos)
+			fieldType = fd_Field::FD_Date_MDY;
+		else if(type.find("MMM d, yyyy") != std::string::npos)
+			fieldType = fd_Field::FD_Date_MthDY;
+		else if(type.find("MM/dd/yyyy") != std::string::npos)
+			fieldType = fd_Field::FD_Date_NTDFL;
+		else if(type.find("MM/dd/yy") != std::string::npos)
+			fieldType = fd_Field::FD_Date_MMDDYY;
+		else if(type.find("dd/MM/yy") != std::string::npos)
+			fieldType = fd_Field::FD_Date_DDMMYY;
+		else if(type.find("dddd") != std::string::npos)
+			fieldType = fd_Field::FD_Date_Wkday;
+		else if(type.find("HH:mm:ss am/pm") != std::string::npos)
+			fieldType = fd_Field::FD_Time;
+		else if(type.find("HH:mm:ss") != std::string::npos)
+			fieldType = fd_Field::FD_Time_MilTime;
+		else if(type.find("am/pm") != std::string::npos)
+			fieldType = fd_Field::FD_Time_AMPM;
+		else
+			fieldType = timeField ? fd_Field::FD_Time : fd_Field::FD_Date;
+	}
 
 	//application fields
 	else if(type == "FILENAME" || type.compare(0, 9, "FILENAME ") == 0)

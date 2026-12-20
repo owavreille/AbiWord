@@ -768,11 +768,12 @@ std::string OXMLi_PackageManager::getPartName(const char * id)
 	if (!target)
 		return std::string();
 	std::string part(target);
-	if (part.find("..") != std::string::npos)
+	std::string decoded = abi_percent_decode(part);
+	if (part.find("..") != std::string::npos || decoded.find("..") != std::string::npos)
 		return std::string();
-	if (part.compare(0, 5, "file:") == 0)
+	if (part.compare(0, 5, "file:") == 0 || decoded.compare(0, 5, "file:") == 0)
 		return std::string();
-	return part;
+	return decoded;
 }
 
 UT_ConstByteBufPtr OXMLi_PackageManager::parseRelatedImage(const char * id)

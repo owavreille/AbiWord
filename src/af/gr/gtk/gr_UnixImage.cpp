@@ -37,6 +37,7 @@ public:
 	GR_UnixCroppedImage(const char* pszName, GdkPixbuf * pPixbuf);
 
 	virtual void cairoSetSource(cairo_t *) override;
+	virtual cairo_surface_t* getCairoSurface() const override;
 	void crop(double left, double top, double right, double bottom);
 private:
 	 double m_CropLeft, m_CropRight, m_CropTop, m_CropBottom;
@@ -92,6 +93,66 @@ void GR_UnixCroppedImage::crop(double left, double top, double right, double bot
 	m_CropTop = top;
 	m_CropRight = right;
 	m_CropBottom = bottom;
+	if (m_cairoSurface)
+	{
+		cairo_surface_destroy(m_cairoSurface);
+		m_cairoSurface = nullptr;
+	}
+}
+
+cairo_surface_t* GR_UnixCroppedImage::getCairoSurface() const
+{
+	if (m_cairoSurface)
+		return m_cairoSurface;
+	GdkPixbuf * image = getData();
+	if (!image)
+		return nullptr;
+
+	const int fullW = gdk_pixbuf_get_width(image);
+	const int fullH = gdk_pixbuf_get_height(image);
+	if (fullW <= 0 || fullH <= 0)
+		return nullptr;
+
+	int x = static_cast<int>(m_CropLeft * fullW);
+	int y = static_cast<int>(m_CropTop * fullH);
+	int w = static_cast<int>((1.0 - m_CropLeft - m_CropRight) * fullW);
+	int h = static_cast<int>((1.0 - m_CropTop - m_CropBottom) * fullH);
+	if (x < 0)
+		x = 0;
+	if (y < 0)
+		y = 0;
+	if (w < 1)
+		w = 1;
+	if (h < 1)
+		h = 1;
+	if (x + w > fullW)
+		w = fullW - x;
+	if (y + h > fullH)
+		h = fullH - y;
+	if (w <= 0 || h <= 0)
+		return nullptr;
+
+	GdkPixbuf * cropped = gdk_pixbuf_new_subpixbuf(image, x, y, w, h);
+	if (!cropped)
+		return nullptr;
+
+	m_cairoSurface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h);
+	if (!m_cairoSurface || cairo_surface_status(m_cairoSurface) != CAIRO_STATUS_SUCCESS)
+	{
+		if (m_cairoSurface)
+			cairo_surface_destroy(m_cairoSurface);
+		m_cairoSurface = nullptr;
+		g_object_unref(cropped);
+		return nullptr;
+	}
+
+	cairo_t * cr = cairo_create(m_cairoSurface);
+	gdk_cairo_set_source_pixbuf(cr, cropped, 0, 0);
+	cairo_paint(cr);
+	cairo_destroy(cr);
+	cairo_surface_flush(m_cairoSurface);
+	g_object_unref(cropped);
+	return m_cairoSurface;
 }
 
 /*!
@@ -366,6 +427,14 @@ are in device units. Setting this to -1 will cause the image not to be scaled.
 are in device units. Setting this to -1 will cause the image not to be scaled.
 @return true if successful, false otherwise
 */
+struct PixbufLimit { gboolean tooBig; };
+
+static void s_limitPixbufSize(GdkPixbufLoader *, gint width, gint height, gpointer data)
+{
+	if (width <= 0 || height <= 0 || width > 16384 || height > 16384)
+		static_cast<PixbufLimit *>(data)->tooBig = TRUE;
+}
+
 bool GR_UnixImage::convertFromBuffer(const UT_ConstByteBufPtr & pBB,
                                      const std::string & /*mimetype */,
                                      UT_sint32 iDisplayWidth,
@@ -392,6 +461,11 @@ bool GR_UnixImage::convertFromBuffer(const UT_ConstByteBufPtr & pBB,
 	// in bugs like #12183.
 	// So simply remember the display size for drawing later.
 	setDisplaySize(iDisplayWidth, iDisplayHeight);
+
+	PixbufLimit limit = { FALSE };
+	g_signal_connect(ldr, "size-prepared",
+					 G_CALLBACK(s_limitPixbufSize),
+					 &limit);
 	
 	if ( !gdk_pixbuf_loader_write (ldr, static_cast<const guchar *>(pBB->getPointer (0)),static_cast<gsize>(pBB->getLength ()), &err) )
 	{
@@ -426,10 +500,12 @@ bool GR_UnixImage::convertFromBuffer(const UT_ConstByteBufPtr & pBB,
 		m_cairoSurface = nullptr;
 	}
 	m_image = gdk_pixbuf_loader_get_pixbuf (ldr);
-	if (!m_image)
+	if (!m_image || limit.tooBig
+		|| gdk_pixbuf_get_width(m_image) > 16384
+		|| gdk_pixbuf_get_height(m_image) > 16384)
 	{
 		UT_DEBUGMSG (("GdkPixbuf: couldn't get image from loader!\n"));
-		gdk_pixbuf_loader_close (ldr, nullptr);
+		m_image = nullptr;
 		g_object_unref(G_OBJECT(ldr));
 		return false;
 	}

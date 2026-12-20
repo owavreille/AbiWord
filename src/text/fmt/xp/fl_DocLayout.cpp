@@ -3566,7 +3566,7 @@ void FL_DocLayout::queueAll(UT_uint32 iReason)
 		const UT_sint32 iLimit = 5;
 		fp_Page * pVisiblePage = pView ? pView->getCurrentPage() : nullptr;
 		
-		fl_BlockLayout * pCurBL = pView->getBlockAtPosition(pView->getPoint());
+		fl_BlockLayout * pCurBL = pView ? pView->getBlockAtPosition(pView->getPoint()) : nullptr;
 
 		if(pCurBL)
 		{

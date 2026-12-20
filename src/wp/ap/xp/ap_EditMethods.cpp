@@ -2484,6 +2484,12 @@ UT_Error fileOpen(XAP_Frame * pFrame, const char * pNewFile, IEFileType ieft)
 		{
 			s_CouldNotLoadFileMessage(pNewFrame, pNewFile, errorCode);
 		}
+		if (!UT_IS_IE_SUCCESS(errorCode))
+		{
+			pApp->forgetFrame(pNewFrame);
+			pNewFrame->close();
+			delete pNewFrame;
+		}
 		s_StartStopLoadingCursor( false,nullptr);
 		return errorCode;
 	}

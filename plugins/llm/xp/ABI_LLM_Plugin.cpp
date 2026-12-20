@@ -821,6 +821,7 @@ FV_View * live_view(FV_View * candidate, PD_Document * expectedDoc)
 	if (!app || !expectedDoc)
 		return nullptr;
 	const int count = app->getFrameCount();
+	FV_View * fallback = nullptr;
 	for (int i = 0; i < count; ++i)
 	{
 		XAP_Frame * frame = app->getFrame(i);
@@ -831,8 +832,10 @@ FV_View * live_view(FV_View * candidate, PD_Document * expectedDoc)
 			continue;
 		if (!candidate || view == candidate)
 			return view;
+		if (!fallback)
+			fallback = view;
 	}
-	return nullptr;
+	return fallback;
 }
 
 void apply_pending(PendingInsert * pending)

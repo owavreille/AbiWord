@@ -1640,6 +1640,12 @@ void GR_Win32USPGraphics::renderChars(GR_RenderInfo & ri)
 		const FLOAT s = static_cast<FLOAT>(iFontScale) / 100.0f;
 		XFORM xf = { s, 0.0f, 0.0f, 1.0f, static_cast<FLOAT>(xoff) * (1.0f - s), 0.0f };
 		SetWorldTransform(m_hdc, &xf);
+		for (UT_sint32 i = 0; i < iGlyphCount; ++i)
+		{
+			RI.s_pAdvances[iGlyphOffset + i] = (RI.s_pAdvances[iGlyphOffset + i] * 100) / iFontScale;
+			if (pJustify)
+				pJustify[i] = (pJustify[i] * 100) / iFontScale;
+		}
 	}
 	
 	HRESULT hRes = fScriptTextOut(m_hdc, pFont->getScriptCache(), xoff, yoff,
@@ -1654,6 +1660,12 @@ void GR_Win32USPGraphics::renderChars(GR_RenderInfo & ri)
 								  RI.s_pGoffsets + iGlyphOffset);
 	if (bFontScale)
 	{
+		for (UT_sint32 i = 0; i < iGlyphCount; ++i)
+		{
+			RI.s_pAdvances[iGlyphOffset + i] = (RI.s_pAdvances[iGlyphOffset + i] * iFontScale) / 100;
+			if (pJustify)
+				pJustify[i] = (pJustify[i] * iFontScale) / 100;
+		}
 		SetWorldTransform(m_hdc, &oldXform);
 		if (oldGraphicsMode)
 			SetGraphicsMode(m_hdc, oldGraphicsMode);
@@ -2695,6 +2707,13 @@ void GR_Win32USPGraphics::_drawChars(const UT_UCS4Char* pChars,
 		pDx[before] = UT_utf16_unit_advance(0, cell);
 		if (units > 1)
 			pDx[before + 1] = UT_utf16_unit_advance(1, cell);
+	}
+
+	if (pDx && getFontScale() != 100 && getFontScale() > 0)
+	{
+		const UT_sint32 iScale = getFontScale();
+		for (UT_uint32 i = 0; i < nUtf16; ++i)
+			pDx[i] = (pDx[i] * 100) / iScale;
 	}
 
 	// The ruler labels are plain text. ScriptStringAnalyse / ScriptStringOut /

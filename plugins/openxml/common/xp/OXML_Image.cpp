@@ -86,13 +86,33 @@ UT_Error OXML_Image::serialize(IE_Exp_OpenXML* exporter)
 	{
 		filename += ".png";
 	}
-	else if(mimeType == "image/jpeg")
+	else if(mimeType == "image/jpeg" || mimeType == "image/jpg")
 	{
 		filename += ".jpg";
 	}
 	else if(mimeType == "image/svg+xml")
 	{
 		filename += ".svg";
+	}
+	else if(mimeType == "image/gif")
+	{
+		filename += ".gif";
+	}
+	else if(mimeType == "image/bmp" || mimeType == "image/x-ms-bmp")
+	{
+		filename += ".bmp";
+	}
+	else if(mimeType == "image/tiff" || mimeType == "image/tif")
+	{
+		filename += ".tif";
+	}
+	else if(mimeType == "image/emf" || mimeType == "image/x-emf")
+	{
+		filename += ".emf";
+	}
+	else if(mimeType == "image/wmf" || mimeType == "image/x-wmf")
+	{
+		filename += ".wmf";
 	}
 	else
 	{

@@ -6309,9 +6309,7 @@ void IE_Imp_MsWord_97::_handlePictureBullets(wvParseStruct *ps)
 		return;
 
 	UT_uint32 iEnd = m_iPictureBulletsEnd;
-	const UT_uint32 kMaxPictureBulletSpan = 8192;
-	if (iEnd - m_iPictureBulletsStart > kMaxPictureBulletSpan)
-		iEnd = m_iPictureBulletsStart + kMaxPictureBulletSpan;
+	const size_t kMaxPictureBullets = 4096;
 
 	for (UT_uint32 cp = m_iPictureBulletsStart; cp < iEnd; ++cp)
 	{
@@ -6337,6 +6335,8 @@ void IE_Imp_MsWord_97::_handlePictureBullets(wvParseStruct *ps)
 			item.iBullet = static_cast<UT_sint32>(cp);
 			item.sDataId = sDataId;
 			m_vecPictureBullets.push_back(item);
+			if (m_vecPictureBullets.size() >= kMaxPictureBullets)
+				break;
 		}
 	}
 }
