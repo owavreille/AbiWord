@@ -968,7 +968,7 @@ fl_Squiggles::recheckIgnoredWords(const UT_UCS4Char* pBlockText)
 	{
 		const fl_PartOfBlockPtr& pPOB = getNth((UT_uint32) i);
 
-		if (m_pOwner->_doCheckWord(pPOB, pBlockText, false))
+		if (m_pOwner->checkWord(pPOB))
 		{
 			// Word squiggled
 			bUpdate = true;

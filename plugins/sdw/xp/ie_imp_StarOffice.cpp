@@ -211,6 +211,8 @@ void streamRead(GsfInput* aStream, TextAttr& aAttr, gsf_off_t aEoa)
 	if (curPos < aEoa) {
 		// there is data
 		aAttr.dataLen = aEoa - curPos;
+		if (aAttr.dataLen > 16 * 1024 * 1024)
+			throw UT_IE_BOGUSDOCUMENT;
 		aAttr.data = new UT_uint8[aAttr.dataLen];
 		streamRead(aStream, aAttr.data, aAttr.dataLen);
 	}

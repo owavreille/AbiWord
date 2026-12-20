@@ -43,6 +43,7 @@ public:
 	virtual UT_Error serialize(IE_Exp_OpenXML* exporter) override;
 	virtual UT_Error addToPT(PD_Document * pDocument) override;
 	void setFieldType(const std::string & type);
+	fd_Field::FieldType getFieldType() const { return fieldType; }
 
 private:
 	static std::string removeExtraSpaces(const std::string & str);

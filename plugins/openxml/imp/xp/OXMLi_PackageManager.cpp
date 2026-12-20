@@ -767,7 +767,12 @@ std::string OXMLi_PackageManager::getPartName(const char * id)
 	const char* target = gsf_open_pkg_rel_get_target(rel);
 	if (!target)
 		return std::string();
-	return std::string(target);
+	std::string part(target);
+	if (part.find("..") != std::string::npos)
+		return std::string();
+	if (part.compare(0, 5, "file:") == 0)
+		return std::string();
+	return part;
 }
 
 UT_ConstByteBufPtr OXMLi_PackageManager::parseRelatedImage(const char * id)

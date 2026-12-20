@@ -1691,10 +1691,12 @@ void GR_CocoaGraphics::drawImage(GR_Image* pImg, UT_sint32 xDest, UT_sint32 yDes
     NSGraphicsContext *saved = [NSGraphicsContext currentContext];
     NSGraphicsContext *flatNS = [NSGraphicsContext graphicsContextWithCGContext:flat flipped:NO];
     [NSGraphicsContext setCurrentContext:flatNS];
+    ::CGContextSetRGBFillColor(flat, 1.0, 1.0, 1.0, 1.0);
+    ::CGContextFillRect(flat, CGRectMake(0, 0, drawW, drawH));
     // AppKit fromRect uses non-flipped coordinates (origin at bottom-left).
     [image drawInRect:NSMakeRect(0, 0, drawW, drawH)
              fromRect:NSMakeRect(cropL, cropB, srcW, srcH)
-            operation:NSCompositingOperationCopy
+            operation:NSCompositingOperationSourceOver
              fraction:1.0f];
     [NSGraphicsContext setCurrentContext:saved];
 

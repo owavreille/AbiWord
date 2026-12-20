@@ -20,16 +20,19 @@
 #import <Cocoa/Cocoa.h>
 
 #include "xap_CocoaAppImpl.h"
+#include "ut_go_file.h"
 
 bool XAP_CocoaAppImpl::openURL(const char * url)
 {
-	NSString* str = [[NSString alloc] initWithUTF8String:url];
-	NSURL *URL = [[NSURL alloc] initWithString:str];		
-	
-	NSWorkspace * space = [NSWorkspace sharedWorkspace];
-	[space openURL:URL];
+	if (!url || !*url || !UT_go_url_may_open(url))
+		return false;
 
-	
-	return true;
+	NSString* str = [[NSString alloc] initWithUTF8String:url];
+	NSURL *URL = str ? [NSURL URLWithString:str] : nil;
+	if (!URL)
+		return false;
+
+	NSWorkspace * space = [NSWorkspace sharedWorkspace];
+	return [space openURL:URL] ? true : false;
 }
 

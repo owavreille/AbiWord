@@ -1587,7 +1587,7 @@ UT_go_url_may_open (gchar const *url)
 	if (!dot || !dot[1])
 	{
 		g_free(decoded);
-		return TRUE;
+		return FALSE;
 	}
 
 	static const char * blocked[] = {

@@ -6308,8 +6308,28 @@ void IE_Imp_MsWord_97::_handlePictureBullets(wvParseStruct *ps)
 	if (m_iPictureBulletsStart == 0xffffffff || m_iPictureBulletsEnd <= m_iPictureBulletsStart)
 		return;
 
-	for (UT_uint32 cp = m_iPictureBulletsStart; cp < m_iPictureBulletsEnd; ++cp)
+	UT_uint32 iEnd = m_iPictureBulletsEnd;
+	const UT_uint32 kMaxPictureBulletSpan = 8192;
+	if (iEnd - m_iPictureBulletsStart > kMaxPictureBulletSpan)
+		iEnd = m_iPictureBulletsStart + kMaxPictureBulletSpan;
+
+	for (UT_uint32 cp = m_iPictureBulletsStart; cp < iEnd; ++cp)
 	{
+		U32 iPiece = wvGetPieceFromCP(cp, &ps->clx);
+		U32 beginfc = 0, endfc = 0;
+		int iCharType = wvGetPieceBoundsFC(&beginfc, &endfc, &ps->clx, iPiece);
+		if (iCharType < 0)
+			continue;
+		U32 fc = wvConvertCPToFC(cp, &ps->clx);
+		int iFlag = 0;
+		fc = wvNormFC(fc, &iFlag);
+		long iSavedMain = wvStream_tell(ps->mainfd);
+		wvStream_goto(ps->mainfd, fc);
+		U16 ch = wvGetChar(ps->mainfd, static_cast<U8>(iCharType));
+		wvStream_goto(ps->mainfd, iSavedMain);
+		if (ch != 0x01 && ch != 0x08)
+			continue;
+
 		std::string sDataId;
 		if (_extractPictureAtCp(ps, cp, sDataId))
 		{

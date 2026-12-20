@@ -296,7 +296,9 @@ void XAP_UnixDialog_Print::setupPrint()
 	double width, height;
 	bool portrait;
 
-	m_pView = static_cast<FV_View*>(m_pFrame->getCurrentView());
+	m_pView = m_pFrame ? static_cast<FV_View*>(m_pFrame->getCurrentView()) : nullptr;
+	if (!m_pView || !m_pView->getDocument())
+		return;
 	m_pPO = gtk_print_operation_new();
 	//
 	// Set filename if it's not present already
@@ -511,6 +513,8 @@ void XAP_UnixDialog_Print::runModal(XAP_Frame * pFrame)
 {
 	m_pFrame = pFrame;
 	setupPrint();
+	if (!m_pPO || !m_pView)
+		return;
     gtk_print_operation_set_show_progress(m_pPO, TRUE);
 
 	XAP_UnixFrameImpl * pUnixFrameImpl = static_cast<XAP_UnixFrameImpl *>(m_pFrame->getFrameImpl());
@@ -534,14 +538,17 @@ void XAP_UnixDialog_Print::cleanup(void)
 	//
 	// Get the filename we printed to
 	//
-	GtkPrintSettings *  pSettings = gtk_print_operation_get_print_settings(m_pPO);
-	const gchar * szFname =  gtk_print_settings_get(pSettings,GTK_PRINT_SETTINGS_OUTPUT_URI);
-	if((szFname != nullptr) && (strcmp(szFname, "output.pdf") != 0))
+	if (m_pPO)
 	{
-		m_pView->getDocument()->setPrintFilename(szFname);
+		GtkPrintSettings *  pSettings = gtk_print_operation_get_print_settings(m_pPO);
+		const gchar * szFname =  gtk_print_settings_get(pSettings,GTK_PRINT_SETTINGS_OUTPUT_URI);
+		if(m_pView && (szFname != nullptr) && (strcmp(szFname, "output.pdf") != 0))
+		{
+			m_pView->getDocument()->setPrintFilename(szFname);
+		}
+		g_object_unref(m_pPO);
+		m_pPO = nullptr;
 	}
-	g_object_unref(m_pPO);
-	m_pPO = nullptr;
 	if(!m_bDidQuickPrint)
 	{
 		UT_DEBUGMSG(("Deleting PrintView %p \n",m_pPrintView));
@@ -560,8 +567,11 @@ void XAP_UnixDialog_Print::cleanup(void)
 			m_pView->setShowPara(true);
 		m_pDL->incrementGraphicTick();
 	}
-	UT_DEBUGMSG(("Reset fontmap m_pView %p Graphics %p \n",m_pView,m_pView->getGraphics()));
-	static_cast<GR_CairoGraphics *>(m_pView->getGraphics())->resetFontMapResolution();
+	if (m_pView && m_pView->getGraphics())
+	{
+		UT_DEBUGMSG(("Reset fontmap m_pView %p Graphics %p \n",m_pView,m_pView->getGraphics()));
+		static_cast<GR_CairoGraphics *>(m_pView->getGraphics())->resetFontMapResolution();
+	}
 	DELETEP(m_pPrintGraphics);
 	//
 	// Finish pending expose events.
@@ -573,6 +583,8 @@ void XAP_UnixDialog_Print::PrintDirectly(XAP_Frame * pFrame, const char * szFile
 {
 	m_pFrame = pFrame;
 	setupPrint();
+	if (!m_pPO || !m_pView)
+		return;
 	if(szFilename)
     {
 		 gtk_print_operation_set_export_filename(m_pPO, szFilename);

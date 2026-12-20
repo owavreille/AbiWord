@@ -1365,7 +1365,12 @@ UT_Error IE_Exp_OpenXML_Listener::addImages()
 			continue;
 		}
 
-		if(!((mimeType == "image/png") || (mimeType == "image/jpeg") || (mimeType == "image/svg+xml")))
+		if(!((mimeType == "image/png") || (mimeType == "image/jpeg") || (mimeType == "image/jpg")
+			|| (mimeType == "image/svg+xml") || (mimeType == "image/gif")
+			|| (mimeType == "image/bmp") || (mimeType == "image/x-ms-bmp")
+			|| (mimeType == "image/tiff") || (mimeType == "image/tif")
+			|| (mimeType == "image/emf") || (mimeType == "image/x-emf")
+			|| (mimeType == "image/wmf") || (mimeType == "image/x-wmf")))
 		{
 			// If you add a mime type, make sure to update the extension code in
 			// PD_Document::getDataItemFileExtension()

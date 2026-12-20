@@ -181,6 +181,7 @@ wvInitBstoreContainer (BstoreContainer * item)
 }
 
 #define WV_MAX_ESCHER_DEPTH 64
+#define WV_MAX_ESCHER_ITEMS 4096
 
 static U32
 wvGetSpgrContainer_depth (SpgrContainer * item, MSOFBH * msofbh, wvStream * fd, int depth);
@@ -204,6 +205,12 @@ wvGetBstoreContainer (BstoreContainer * item, MSOFBH * msofbh, wvStream * fd,
 	      {
 		Blip *new_blip;
 		wvTrace (("Blip at %x\n", wvStream_tell (fd)));
+		if (item->no_fbse >= WV_MAX_ESCHER_ITEMS)
+		  {
+		      wvError (("Escher blip count exceeds %d\n", WV_MAX_ESCHER_ITEMS));
+		      count += wvEatmsofbt (&amsofbh, fd);
+		      break;
+		  }
 		new_blip = (Blip *) realloc (item->blip,
 					     sizeof (Blip) * (item->no_fbse + 1));
 		if (!new_blip)
@@ -252,6 +259,12 @@ wvGetDgContainer (DgContainer * item, MSOFBH * msofbh, wvStream * fd)
 		break;
 	    case msofbtSpgrContainer:
 	      {
+		if (item->no_spgrcontainer >= WV_MAX_ESCHER_ITEMS)
+		  {
+		      wvError (("Escher shape group count exceeds %d\n", WV_MAX_ESCHER_ITEMS));
+		      count += wvEatmsofbt (&amsofbh, fd);
+		      break;
+		  }
 		SpgrContainer *new_spgr = (SpgrContainer *) realloc (
 		    item->spgrcontainer,
 		    sizeof (SpgrContainer) * (item->no_spgrcontainer + 1));
@@ -266,6 +279,12 @@ wvGetDgContainer (DgContainer * item, MSOFBH * msofbh, wvStream * fd)
 	      }
 	    case msofbtSpContainer:
 	      {
+		if (item->no_spcontainer >= WV_MAX_ESCHER_ITEMS)
+		  {
+		      wvError (("Escher shape count exceeds %d\n", WV_MAX_ESCHER_ITEMS));
+		      count += wvEatmsofbt (&amsofbh, fd);
+		      break;
+		  }
 		FSPContainer *new_sp = (FSPContainer *) realloc (
 		    item->spcontainer,
 		    sizeof (FSPContainer) * (item->no_spcontainer + 1));
@@ -355,6 +374,12 @@ wvGetSpgrContainer_depth (SpgrContainer * item, MSOFBH * msofbh, wvStream * fd, 
 	    {
 	    case msofbtSpContainer:
 	      {
+		if (item->no_spcontainer >= WV_MAX_ESCHER_ITEMS)
+		  {
+		      wvError (("Escher shape count exceeds %d\n", WV_MAX_ESCHER_ITEMS));
+		      count += wvEatmsofbt (&amsofbh, fd);
+		      break;
+		  }
 		FSPContainer *new_sp = (FSPContainer *) realloc (
 		    item->spcontainer,
 		    sizeof (FSPContainer) * (item->no_spcontainer + 1));
@@ -369,6 +394,12 @@ wvGetSpgrContainer_depth (SpgrContainer * item, MSOFBH * msofbh, wvStream * fd, 
 	      }
 	    case msofbtSpgrContainer:
 	      {
+		if (item->no_spgrcontainer >= WV_MAX_ESCHER_ITEMS)
+		  {
+		      wvError (("Escher shape group count exceeds %d\n", WV_MAX_ESCHER_ITEMS));
+		      count += wvEatmsofbt (&amsofbh, fd);
+		      break;
+		  }
 		SpgrContainer *new_spgr = (SpgrContainer *) realloc (
 		    item->spgrcontainer,
 		    sizeof (SpgrContainer) * (item->no_spgrcontainer + 1));

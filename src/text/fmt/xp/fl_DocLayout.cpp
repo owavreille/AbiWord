@@ -3547,9 +3547,9 @@ void FL_DocLayout::dequeueAll(void)
 	{
 		m_pBackgroundCheckTimer->stop();
 		// Wait for checking to complete before returning.
-		while(m_bImSpellCheckingNow == true)
+		while(m_bImSpellCheckingNow.load())
 		{
-			// TODO shouldn't we have a little sleep here?
+			std::this_thread::yield();
 		}
 	}
 }
@@ -3564,6 +3564,7 @@ void FL_DocLayout::queueAll(UT_uint32 iReason)
 		FV_View * pView = getView();
 		UT_GenericVector<fl_BlockLayout*> vBL;
 		const UT_sint32 iLimit = 5;
+		fp_Page * pVisiblePage = pView ? pView->getCurrentPage() : nullptr;
 		
 		fl_BlockLayout * pCurBL = pView->getBlockAtPosition(pView->getPoint());
 
@@ -3591,8 +3592,15 @@ void FL_DocLayout::queueAll(UT_uint32 iReason)
 			// for now, destructively recheck the whole thing
 			if(b->getContainerType() == FL_CONTAINER_BLOCK)
 			{
-				bool bHead = (vBL.findItem(static_cast<fl_BlockLayout *>(b)) >= 0);
-				queueBlockForBackgroundCheck(iReason, static_cast<fl_BlockLayout *>(b), bHead);
+				fl_BlockLayout * pBlock = static_cast<fl_BlockLayout *>(b);
+				bool bHead = (vBL.findItem(pBlock) >= 0);
+				if (!bHead && pVisiblePage)
+				{
+					fp_Run * pRun = pBlock->getFirstRun();
+					if (pRun && pRun->getLine() && pRun->getLine()->getPage() == pVisiblePage)
+						bHead = true;
+				}
+				queueBlockForBackgroundCheck(iReason, pBlock, bHead);
 				b = static_cast<fl_BlockLayout *>(b)->getNextBlockInDocument();
 			}
 			else

@@ -26,6 +26,22 @@
 
 #if GTK_CHECK_VERSION(4, 0, 0)
 
+static gboolean s_quitClipboardLoop(gpointer data)
+{
+	GMainLoop * loop = static_cast<GMainLoop *>(data);
+	if (loop && g_main_loop_is_running(loop))
+		g_main_loop_quit(loop);
+	return G_SOURCE_REMOVE;
+}
+
+static void s_runClipboardLoop(GMainLoop * loop)
+{
+	const guint timeout = g_timeout_add(5000, s_quitClipboardLoop, loop);
+	g_main_loop_run(loop);
+	if (timeout)
+		g_source_remove(timeout);
+}
+
 GdkClipboard * XAP_UnixClipboard::gdkClipboardForTarget(XAP_UnixClipboard::T_AllowGet get) const
 {
 	if (XAP_UnixClipboard::TAG_ClipboardOnly == get)
@@ -169,7 +185,7 @@ bool XAP_UnixClipboard::getTextData(T_AllowGet tFrom, void ** ppData, UT_uint32 
 	};
 
 	gdk_clipboard_read_text_async(clip, nullptr, cb, &ctx);
-	g_main_loop_run(ctx.loop);
+	s_runClipboardLoop(ctx.loop);
 	g_main_loop_unref(ctx.loop);
 
 	if (!ctx.text)
@@ -234,7 +250,7 @@ bool XAP_UnixClipboard::_getDataFromServer(T_AllowGet tFrom, const char** format
 	};
 
 	gdk_clipboard_read_async(clip, formatList, G_PRIORITY_DEFAULT, nullptr, cb, &ctx);
-	g_main_loop_run(ctx.loop);
+	s_runClipboardLoop(ctx.loop);
 	g_main_loop_unref(ctx.loop);
 
 	if (!ctx.stream)
@@ -265,8 +281,39 @@ bool XAP_UnixClipboard::_getDataFromServer(T_AllowGet tFrom, const char** format
 
 bool XAP_UnixClipboard::canPaste(T_AllowGet tFrom) const
 {
-	UT_UNUSED(tFrom);
-	return true;
+	GdkClipboard * clip = gdkClipboardForTarget(tFrom);
+	if (!clip)
+		return false;
+
+	XAP_UnixClipboard * self = const_cast<XAP_UnixClipboard *>(this);
+	XAP_FakeClipboard & fakeClip = (tFrom == TAG_PrimaryOnly ? self->m_fakePrimaryClipboard : self->m_fakeClipboard);
+	if (gdk_clipboard_is_local(clip))
+	{
+		if (fakeClip.hasFormat("text/plain") || fakeClip.hasFormat("text/html")
+			|| fakeClip.hasFormat("text/rtf") || fakeClip.hasFormat("image/png"))
+			return true;
+		for (const char * fmt : m_vecFormat_AP_Name)
+		{
+			if (fmt && fakeClip.hasFormat(fmt))
+				return true;
+		}
+	}
+
+	GdkContentFormats * formats = gdk_clipboard_get_formats(clip);
+	if (!formats)
+		return false;
+	if (gdk_content_formats_contain_gtype(formats, G_TYPE_STRING)
+		|| gdk_content_formats_contain_mime_type(formats, "text/plain")
+		|| gdk_content_formats_contain_mime_type(formats, "text/html")
+		|| gdk_content_formats_contain_mime_type(formats, "text/rtf")
+		|| gdk_content_formats_contain_mime_type(formats, "image/png"))
+		return true;
+	for (const char * fmt : m_vecFormat_AP_Name)
+	{
+		if (fmt && gdk_content_formats_contain_mime_type(formats, fmt))
+			return true;
+	}
+	return false;
 }
 
 #else /* GTK 3 */
@@ -652,8 +699,11 @@ bool XAP_UnixClipboard::canPaste(T_AllowGet tFrom) const
 	
 	return found;
 #else
-	UT_UNUSED(tFrom);
-	return true;
+	GtkClipboard * clipboard = gtkClipboardForTarget(tFrom);
+	if (!clipboard)
+		return false;
+	return gtk_clipboard_wait_is_text_available(clipboard)
+		|| gtk_clipboard_wait_is_image_available(clipboard);
 #endif
 }
 

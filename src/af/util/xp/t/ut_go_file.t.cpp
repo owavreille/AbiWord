@@ -53,4 +53,6 @@ TFTEST_MAIN("UT_go_url_may_open allows documents and refuses programs")
 	TFPASS(!UT_go_url_may_open("file:///tmp/mail.mhtml"));
 	TFPASS(!UT_go_url_may_open("file:///tmp/mail.mht"));
 	TFPASS(UT_go_url_may_open("file:///tmp/notes.HTML.txt"));
+	TFPASS(!UT_go_url_may_open("file:///etc/passwd"));
+	TFPASS(!UT_go_url_may_open("file:///tmp/notes"));
 }

@@ -254,14 +254,17 @@ UT_Error OXML_Element_Paragraph::addToPT(PD_Document * pDocument)
 	//update list id and parent id here
 	const gchar* pListId = getListId();
 	const gchar* pListLevel = getListLevel();
-	if(pListId && pListLevel)
+	if(pListId && pListLevel && strcmp(pListId, "0") != 0)
 	{
 		std::string listid(pListId);
 		std::string level(pListLevel);
 		std::string parentid(pListId);
-		parentid += "0";
-		listid += level;
-		if(!level.compare("0"))
+		const int iLevel = atoi(pListLevel);
+		char padded[8];
+		g_snprintf(padded, sizeof(padded), "%02d", iLevel < 0 ? 0 : iLevel);
+		parentid += "00";
+		listid += padded;
+		if(iLevel <= 0)
 		{	
 			parentid = "0";		
 		}

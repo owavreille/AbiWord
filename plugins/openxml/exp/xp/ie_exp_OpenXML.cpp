@@ -3001,6 +3001,8 @@ UT_Error IE_Exp_OpenXML::startContentTypes()
 	str += "<Default Extension=\"tiff\" ContentType=\"image/tiff\"/>";
 	str += "<Default Extension=\"svg\" ContentType=\"image/svg+xml\"/>";
 	str += "<Default Extension=\"bmp\" ContentType=\"image/bmp\"/>";
+	str += "<Default Extension=\"emf\" ContentType=\"image/x-emf\"/>";
+	str += "<Default Extension=\"wmf\" ContentType=\"image/x-wmf\"/>";
 	str += "<Override PartName=\"/word/document.xml\" ";
 	str += "ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>";
 	str += "<Override PartName=\"/word/styles.xml\" ";
@@ -3933,6 +3935,10 @@ void IE_Exp_OpenXML::ensureMedia(const char* filename)
 				extension = ".tiff";
 			else if (mime == "image/png" || mime.empty())
 				extension = ".png";
+			else if (mime == "image/emf" || mime == "image/x-emf")
+				extension = ".emf";
+			else if (mime == "image/wmf" || mime == "image/x-wmf")
+				extension = ".wmf";
 			else
 				continue;
 		}

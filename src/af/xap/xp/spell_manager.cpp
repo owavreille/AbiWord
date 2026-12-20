@@ -108,7 +108,7 @@ SpellChecker::SpellCheckResult SpellChecker::checkWord(const UT_UCS4Char* word, 
 		}
 
 		if(iWordCount >= iMaxWords - 1)
-			break;
+			return _checkWord(word, len);
 	}
 
 	// compute the length of the last word

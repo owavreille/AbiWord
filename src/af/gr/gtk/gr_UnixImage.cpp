@@ -26,6 +26,7 @@
 #include "gr_Graphics.h"
 #include "ut_string_class.h"
 #include <gdk-pixbuf/gdk-pixbuf-loader.h>
+#include <gdk/gdk.h>
 
 /* quick implementation of cropped images, thecrop rectangle should go 
  * to GR_Image in next versions. */
@@ -66,8 +67,16 @@ void GR_UnixCroppedImage::cairoSetSource(cairo_t *cr)
 	double w, h;
 	w = gdk_pixbuf_get_width(image);
 	h = gdk_pixbuf_get_height(image);
-	double scaleX = (double)getDisplayWidth() / w / (1 - m_CropLeft - m_CropRight);
-	double scaleY = (double)getDisplayHeight() / h / (1 - m_CropTop - m_CropBottom);
+	if (w <= 0.0 || h <= 0.0)
+		return;
+	double cropW = 1. - m_CropLeft - m_CropRight;
+	double cropH = 1. - m_CropTop - m_CropBottom;
+	if (cropW < 0.01)
+		cropW = 0.01;
+	if (cropH < 0.01)
+		cropH = 0.01;
+	double scaleX = (double)getDisplayWidth() / w / cropW;
+	double scaleY = (double)getDisplayHeight() / h / cropH;
 	cairo_scale(cr, scaleX, scaleY);
 	cairo_rectangle(cr, 0., 0.,
 	                (1 - m_CropLeft - m_CropRight) * w,
@@ -96,7 +105,8 @@ void GR_UnixCroppedImage::crop(double left, double top, double right, double bot
  * reference count on the GdkPixbuf's and keep the liberal asserts I've placed.
  */
 GR_UnixImage::GR_UnixImage(const char* szName)
-  : m_image(nullptr)
+  : m_image(nullptr),
+    m_cairoSurface(nullptr)
 {
   if (szName)
   {
@@ -110,7 +120,8 @@ GR_UnixImage::GR_UnixImage(const char* szName)
 }
 
 GR_UnixImage::GR_UnixImage(const char* szName,GdkPixbuf * pPixbuf )
-  : m_image(pPixbuf)
+  : m_image(pPixbuf),
+    m_cairoSurface(nullptr)
 {
   if (szName)
   {
@@ -127,7 +138,8 @@ GR_UnixImage::GR_UnixImage(const char* szName,GdkPixbuf * pPixbuf )
 
 
 GR_UnixImage::GR_UnixImage(const char* szName, GR_Image::GRType imageType)
-  : m_image(nullptr)
+  : m_image(nullptr),
+    m_cairoSurface(nullptr)
 {
   if (szName)
   {
@@ -142,11 +154,45 @@ GR_UnixImage::GR_UnixImage(const char* szName, GR_Image::GRType imageType)
 
 GR_UnixImage::~GR_UnixImage()
 {
+	if (m_cairoSurface)
+	{
+		cairo_surface_destroy(m_cairoSurface);
+		m_cairoSurface = nullptr;
+	}
 	if(m_image != nullptr)
 	{
 		UT_ASSERT(G_OBJECT(m_image)->ref_count == 1);
 		g_object_unref(G_OBJECT(m_image));
 	}
+}
+
+cairo_surface_t* GR_UnixImage::getCairoSurface() const
+{
+	if (m_cairoSurface)
+		return m_cairoSurface;
+	if (!m_image)
+		return nullptr;
+
+	const int width = gdk_pixbuf_get_width(m_image);
+	const int height = gdk_pixbuf_get_height(m_image);
+	if (width <= 0 || height <= 0)
+		return nullptr;
+
+	m_cairoSurface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, width, height);
+	if (!m_cairoSurface || cairo_surface_status(m_cairoSurface) != CAIRO_STATUS_SUCCESS)
+	{
+		if (m_cairoSurface)
+			cairo_surface_destroy(m_cairoSurface);
+		m_cairoSurface = nullptr;
+		return nullptr;
+	}
+
+	cairo_t * cr = cairo_create(m_cairoSurface);
+	gdk_cairo_set_source_pixbuf(cr, m_image, 0, 0);
+	cairo_paint(cr);
+	cairo_destroy(cr);
+	cairo_surface_flush(m_cairoSurface);
+	return m_cairoSurface;
 }
 
 GR_Image::GRType GR_UnixImage::getType(void) const
@@ -159,7 +205,7 @@ GR_UnixImage *GR_UnixImage::makeSubimage(const std::string & name,
                            UT_sint32 x, UT_sint32 y,
                            UT_sint32 width, UT_sint32 height) const
 {
-    if(m_image == nullptr)
+    if(m_image == nullptr || getDisplayWidth() <= 0 || getDisplayHeight() <= 0)
 	    return nullptr;
 	GR_UnixCroppedImage * pImage = new GR_UnixCroppedImage(name.c_str());
 
@@ -374,6 +420,11 @@ bool GR_UnixImage::convertFromBuffer(const UT_ConstByteBufPtr & pBB,
 // This is just pointer to the buffer in the loader. This can be deleted
 // when we close the loader.
 //
+	if (m_cairoSurface)
+	{
+		cairo_surface_destroy(m_cairoSurface);
+		m_cairoSurface = nullptr;
+	}
 	m_image = gdk_pixbuf_loader_get_pixbuf (ldr);
 	if (!m_image)
 	{
@@ -420,8 +471,12 @@ bool GR_UnixImage::convertFromBuffer(const UT_ConstByteBufPtr & pBB,
 void GR_UnixImage::cairoSetSource(cairo_t * cr)
 {
 	UT_return_if_fail(m_image);
-	double scaleX = (double)getDisplayWidth() / (double)gdk_pixbuf_get_width (m_image);
-	double scaleY = (double)getDisplayHeight() / (double)gdk_pixbuf_get_height(m_image);
+	const int pixW = gdk_pixbuf_get_width(m_image);
+	const int pixH = gdk_pixbuf_get_height(m_image);
+	if (pixW <= 0 || pixH <= 0)
+		return;
+	double scaleX = (double)getDisplayWidth() / (double)pixW;
+	double scaleY = (double)getDisplayHeight() / (double)pixH;
 	cairo_scale(cr, scaleX, scaleY);
 	gdk_cairo_set_source_pixbuf(cr, m_image, 0, 0);
 }

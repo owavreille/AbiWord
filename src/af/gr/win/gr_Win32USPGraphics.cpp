@@ -1628,6 +1628,19 @@ void GR_Win32USPGraphics::renderChars(GR_RenderInfo & ri)
 		pItem->m_si.a.eScript = GRScriptType_Undefined;
 
 	SetTextAlign(m_hdc, TA_LEFT | TA_TOP);
+
+	const UT_sint32 iFontScale = getFontScale();
+	const bool bFontScale = (iFontScale != 100 && iFontScale > 0);
+	XFORM oldXform;
+	int oldGraphicsMode = 0;
+	if (bFontScale)
+	{
+		oldGraphicsMode = SetGraphicsMode(m_hdc, GM_ADVANCED);
+		GetWorldTransform(m_hdc, &oldXform);
+		const FLOAT s = static_cast<FLOAT>(iFontScale) / 100.0f;
+		XFORM xf = { s, 0.0f, 0.0f, 1.0f, static_cast<FLOAT>(xoff) * (1.0f - s), 0.0f };
+		SetWorldTransform(m_hdc, &xf);
+	}
 	
 	HRESULT hRes = fScriptTextOut(m_hdc, pFont->getScriptCache(), xoff, yoff,
 								  dFlags, /*option flags*/
@@ -1639,6 +1652,12 @@ void GR_Win32USPGraphics::renderChars(GR_RenderInfo & ri)
 								  RI.s_pAdvances + iGlyphOffset,
 								  pJustify,
 								  RI.s_pGoffsets + iGlyphOffset);
+	if (bFontScale)
+	{
+		SetWorldTransform(m_hdc, &oldXform);
+		if (oldGraphicsMode)
+			SetGraphicsMode(m_hdc, oldGraphicsMode);
+	}
 
 	pItem->m_si.a.eScript = eScript;
 	//RI.m_bRejustify = false; -- the docs are misleading; rejustification is always needed
@@ -1994,6 +2013,16 @@ void GR_Win32USPGraphics::measureRenderedCharWidths(GR_RenderInfo & ri)
 									((double)getDeviceResolution() * (double)GR_WIN32_USP_FONT_SCALING*m_fXYRatio) + 0.5);
 	}
 	
+	if (getFontScale() != 100)
+	{
+		const UT_sint32 iScale = getFontScale();
+		for (UT_uint32 i = 0; i < RI.m_iIndicesCount; ++i)
+			RI.m_pAdvances[i] = (RI.m_pAdvances[i] * iScale) / 100;
+		RI.m_ABC.abcA = (RI.m_ABC.abcA * iScale) / 100;
+		RI.m_ABC.abcB = (RI.m_ABC.abcB * iScale) / 100;
+		RI.m_ABC.abcC = (RI.m_ABC.abcC * iScale) / 100;
+	}
+
 	RI.m_bRejustify = true;
 
 	delete[] pHeapAdvances;
@@ -2681,11 +2710,29 @@ void GR_Win32USPGraphics::_drawChars(const UT_UCS4Char* pChars,
 
 	UT_sint32 x = (UT_sint32)((double)_tduX(xoff) * m_fXYRatio);
 	UT_sint32 y = _tduY(yoff);
+	const UT_sint32 iFontScale = getFontScale();
+	const bool bFontScale = (iFontScale != 100 && iFontScale > 0);
+	XFORM oldXform;
+	int oldGraphicsMode = 0;
+	if (bFontScale)
+	{
+		oldGraphicsMode = SetGraphicsMode(m_hdc, GM_ADVANCED);
+		GetWorldTransform(m_hdc, &oldXform);
+		const FLOAT s = static_cast<FLOAT>(iFontScale) / 100.0f;
+		XFORM xf = { s, 0.0f, 0.0f, 1.0f, static_cast<FLOAT>(x) * (1.0f - s), 0.0f };
+		SetWorldTransform(m_hdc, &xf);
+	}
 
 	UT_Win32TraceF("chars x=%d y=%d len=%d hdc=%p c0=%u",
 				   x, y, (int)nUtf16, (void*)m_hdc,
 				   (nUtf16 > 0) ? (unsigned)pwChars[0] : 0);
 	BOOL drew = ExtTextOutW(m_hdc, x, y, 0, nullptr, pwChars, nUtf16, pDx);
+	if (bFontScale)
+	{
+		SetWorldTransform(m_hdc, &oldXform);
+		if (oldGraphicsMode)
+			SetGraphicsMode(m_hdc, oldGraphicsMode);
+	}
 	UT_Win32TraceF("chars-end drew=%d err=%lu", drew ? 1 : 0, (unsigned long)GetLastError());
 	UT_Win32TraceHeap("chars-end");
 

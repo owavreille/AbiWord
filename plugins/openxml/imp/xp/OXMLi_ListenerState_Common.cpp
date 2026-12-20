@@ -56,6 +56,7 @@ OXMLi_ListenerState_Common::OXMLi_ListenerState_Common() :
 	m_eqField(false),
 	m_pageNumberField(false),
 	m_fldChar(false),
+	m_skipFieldResult(false),
 	m_nextRevision(0),
 	m_nextControl(0)
 {
@@ -105,12 +106,40 @@ void OXMLi_ListenerState_Common::startElement (OXMLi_StartElementRequest * rqst)
 			m_eqField = false;
 			m_pageNumberField = false;
 			m_fldChar = true;
+			m_skipFieldResult = false;
+			m_fieldInstr.clear();
+		}
+		else if(!strcmp(fldCharType, "separate"))
+		{
+			if(m_fldChar && !m_eqField && !m_pageNumberField && !m_fieldInstr.empty())
+			{
+				OXML_Element_Field probe("", m_fieldInstr, "");
+				if(probe.getFieldType() != fd_Field::FD_None)
+				{
+					OXML_SharedElement fieldElem(new OXML_Element_Field("", m_fieldInstr, ""));
+					rqst->stck->push(fieldElem);
+					m_skipFieldResult = true;
+					UT_return_if_fail( this->_error_if_fail( UT_OK == _flushTopLevel(rqst->stck, rqst->sect_stck) ) );
+				}
+			}
 		}
 		else if(!strcmp(fldCharType, "end"))
 		{
+			if(m_fldChar && !m_eqField && !m_pageNumberField && !m_skipFieldResult && !m_fieldInstr.empty())
+			{
+				OXML_Element_Field probe("", m_fieldInstr, "");
+				if(probe.getFieldType() != fd_Field::FD_None)
+				{
+					OXML_SharedElement fieldElem(new OXML_Element_Field("", m_fieldInstr, ""));
+					rqst->stck->push(fieldElem);
+					UT_return_if_fail( this->_error_if_fail( UT_OK == _flushTopLevel(rqst->stck, rqst->sect_stck) ) );
+				}
+			}
 			m_eqField = false;
 			m_pageNumberField = false;
 			m_fldChar = false;
+			m_skipFieldResult = false;
+			m_fieldInstr.clear();
 		}
 	} else if(nameMatches(rqst->pName, NS_W_KEY, "p")) {
 		//New paragraph...
@@ -130,7 +159,7 @@ void OXMLi_ListenerState_Common::startElement (OXMLi_StartElementRequest * rqst)
 
 	} else if (nameMatches(rqst->pName, NS_W_KEY, "t") ||
 			   nameMatches(rqst->pName, NS_W_KEY, "delText")) {
-		if(m_fldChar && m_pageNumberField) // page number is already set with field element correctly.
+		if(m_fldChar && (m_pageNumberField || m_skipFieldResult))
 		{
 			rqst->handled = true;
 			return;
@@ -393,11 +422,19 @@ void OXMLi_ListenerState_Common::startElement (OXMLi_StartElementRequest * rqst)
 			if(!val || !*val)
 				return;
 			std::string numId(val);
-
-			OXML_Document* doc = OXML_Document::getInstance();
-			std::string absNumId = doc->getMappedNumberingId(numId);
-			if(!absNumId.empty())
-				para->setAttribute("listid", absNumId.c_str());					
+			if(numId == "0")
+			{
+				para->setAttribute("listid", "0");
+				para->setAttribute("level", "0");
+				para->setAttribute("parentid", "0");
+			}
+			else
+			{
+				OXML_Document* doc = OXML_Document::getInstance();
+				std::string absNumId = doc->getMappedNumberingId(numId);
+				if(!absNumId.empty())
+					para->setAttribute("listid", absNumId.c_str());
+			}
 		}		
 		rqst->handled = true;
 	} else if ( nameMatches(rqst->pName, NS_W_KEY, "jc") ||
@@ -1040,7 +1077,7 @@ void OXMLi_ListenerState_Common::endElement (OXMLi_EndElementRequest * rqst)
 		rqst->handled = true;
 	} else if (nameMatches(rqst->pName, NS_W_KEY, "t") ||
 			   nameMatches(rqst->pName, NS_W_KEY, "delText")) {
-		if(m_fldChar && m_pageNumberField) // page number is already set with field element correctly.
+		if(m_fldChar && (m_pageNumberField || m_skipFieldResult))
 		{
 			rqst->handled = true;
 			return;
@@ -1049,7 +1086,7 @@ void OXMLi_ListenerState_Common::endElement (OXMLi_EndElementRequest * rqst)
 		UT_return_if_fail( this->_error_if_fail( UT_OK == _flushTopLevel(rqst->stck, rqst->sect_stck) ) );
 		rqst->handled = true;
 	} else if(nameMatches(rqst->pName, NS_W_KEY, "instrText")) {
-		if(m_eqField || m_pageNumberField)
+		if(m_eqField || m_pageNumberField || m_skipFieldResult)
 		{
 			//instrText including equation or page number field is done, appending it.
 			UT_return_if_fail( this->_error_if_fail( UT_OK == _flushTopLevel(rqst->stck, rqst->sect_stck) ) );
@@ -1173,7 +1210,9 @@ void OXMLi_ListenerState_Common::charData (OXMLi_CharDataRequest * rqst)
 		std::string overline = "\\to";
 		std::string underline = "\\bo";
 		std::string eq = "EQ";
-		std::string v(rqst->buffer);
+		if(rqst->buffer && rqst->length > 0)
+			m_fieldInstr.append(rqst->buffer, rqst->length);
+		std::string v(m_fieldInstr);
 		std::string value = "";
 		size_t isOverline = v.find(overline);
 		size_t isUnderline = v.find(underline);
@@ -1199,6 +1238,11 @@ void OXMLi_ListenerState_Common::charData (OXMLi_CharDataRequest * rqst)
 		size_t openingParenthesis;
 		size_t closingParenthesis;
 		UT_Error err;
+		if(m_eqField)
+		{
+			rqst->handled = true;
+			return;
+		}
 		if(isEQ != std::string::npos && v.find("SEQ") == std::string::npos) // handle EQ fields
 		{
 			if(isOverline != std::string::npos && isUnderline == std::string::npos)
@@ -1238,10 +1282,13 @@ void OXMLi_ListenerState_Common::charData (OXMLi_CharDataRequest * rqst)
 		}
 		else if(isPageNumber != std::string::npos) // handle page number fields
 		{
-			m_pageNumberField = true;
-			m_eqField = false;
-			OXML_SharedElement fieldElem(new OXML_Element_Field("", v, ""));
-			rqst->stck->push(fieldElem);
+			if(!m_pageNumberField)
+			{
+				m_pageNumberField = true;
+				m_eqField = false;
+				OXML_SharedElement fieldElem(new OXML_Element_Field("", v, ""));
+				rqst->stck->push(fieldElem);
+			}
 		}
 		else
 		{

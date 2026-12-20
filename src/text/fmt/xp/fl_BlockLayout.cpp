@@ -26,6 +26,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <string>
 #include <ctype.h>
 #include <math.h>
 
@@ -131,7 +132,7 @@ fl_BlockLayout::_getSpellChecker (UT_uint32 blockPos) const
 	// occasions and remember the language, not the APs (bug #9562)
 
 	static SpellChecker * checker = nullptr;
-	static char szPrevLang[9] = {0};
+	static std::string sPrevLang;
 
 	const PP_AttrProp * pSpanAP = nullptr;
 	const PP_AttrProp * pBlockAP = nullptr;
@@ -147,12 +148,10 @@ fl_BlockLayout::_getSpellChecker (UT_uint32 blockPos) const
 		return checker;
 	}
 
-	if(!szPrevLang[0] || strcmp(pszLang,szPrevLang))
+	if(sPrevLang.empty() || sPrevLang != pszLang)
 	{
 		checker = SpellManager::instance().requestDictionary(pszLang);
-
-		strncpy(szPrevLang, pszLang, sizeof(szPrevLang) - 1);
-		szPrevLang[sizeof(szPrevLang) - 1] = 0;
+		sPrevLang = pszLang;
 	}
 
 	return checker;

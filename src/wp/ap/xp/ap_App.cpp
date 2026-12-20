@@ -67,17 +67,12 @@ XAP_Frame* AP_App::openFile(const char* uri, const char* file)
 								   XAP_Dialog_MessageBox::a_OK);
 		}
 	} else {
-		// TODO we crash if we just delete this without putting something
-		// TODO in it, so let's go ahead and open an untitled document
-		// TODO for now.  this would cause us to get 2 untitled documents
-		// TODO if the user gave us 2 bogus pathnames....
+		errorMsgBadFile (pFrame, file ? file : uri, error);
+		if (getFrameCount() > 1 && pFrame->close())
+			return getLastFocussedFrame();
 
-		// Because of the incremental loader, we should not crash anymore;
-		// I've got other things to do now though.
 		pFrame->loadDocument((const char *)nullptr, IEFT_Unknown);
 		pFrame->raise();
-
-		errorMsgBadFile (pFrame, file ? file : uri, error);
 	}
 	return pFrame;
 }

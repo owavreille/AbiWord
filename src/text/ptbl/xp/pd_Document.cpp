@@ -5282,6 +5282,10 @@ bool PD_Document::getDataItemFileExtension(const char *szDataID, std::string &sE
 			ext = "webp";
 		else if(mimeType == "image/svg+xml" || mimeType == "image/svg" || mimeType == "image/svg-xml")
 			ext = "svg";
+		else if(mimeType == "image/emf" || mimeType == "image/x-emf")
+			ext = "emf";
+		else if(mimeType == "image/wmf" || mimeType == "image/x-wmf")
+			ext = "wmf";
 		else
 		{
 			UT_DEBUGMSG(("getDataItemFileExtension(): unhandled/ignored mime type: %s\n", mimeType.c_str()));

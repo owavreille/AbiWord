@@ -240,19 +240,24 @@ void OXMLi_ListenerState_Numbering::handleLevel(const gchar* ilvl)
 	m_currentList = new OXML_List();
 	m_currentList->setLevel(atoi(ilvl)+1); //levels start with index 1
 	//create a new list with the list id and parent id
-	//all lists are encoded as id=parentId+ilvl
+	//all lists are encoded as id=parentId+ilvl, with ilvl padded to two digits
+	const int iIlvl = atoi(ilvl);
+	char padded[8];
+	g_snprintf(padded, sizeof(padded), "%02d", iIlvl < 0 ? 0 : iIlvl);
 	std::string listId(m_parentListId);
-	listId += ilvl;
+	listId += padded;
 	m_currentList->setId(atoi(listId.c_str()));
-	if(!strcmp(ilvl, "0"))
+	if(iIlvl <= 0)
 	{
 		//this is the first level
 		m_currentList->setParentId(0); //no parent
 	}
 	else
 	{
+		char parentPadded[8];
+		g_snprintf(parentPadded, sizeof(parentPadded), "%02d", iIlvl - 1);
 		std::string parentListId(m_parentListId);
-		parentListId += ('0'+(atoi(ilvl)-1));				
+		parentListId += parentPadded;
 		m_currentList->setParentId(atoi(parentListId.c_str())); //has parent (ilvl-1)
 	}
 }

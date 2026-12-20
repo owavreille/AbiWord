@@ -818,14 +818,19 @@ void insert_proposal_page(FV_View * view, const std::string & proposal)
 FV_View * live_view(FV_View * candidate, PD_Document * expectedDoc)
 {
 	XAP_App * app = XAP_App::getApp();
-	if (!app || !candidate || !expectedDoc)
+	if (!app || !expectedDoc)
 		return nullptr;
 	const int count = app->getFrameCount();
 	for (int i = 0; i < count; ++i)
 	{
 		XAP_Frame * frame = app->getFrame(i);
-		if (frame && frame->getCurrentView() == candidate && candidate->getDocument() == expectedDoc)
-			return candidate;
+		if (!frame)
+			continue;
+		FV_View * view = static_cast<FV_View *>(frame->getCurrentView());
+		if (!view || view->getDocument() != expectedDoc)
+			continue;
+		if (!candidate || view == candidate)
+			return view;
 	}
 	return nullptr;
 }
@@ -846,6 +851,8 @@ void apply_pending(PendingInsert * pending)
 	}
 	if (frame)
 		frame->setStatusMessage("");
+	if (!view)
+		clear_document_history(pending->doc);
 	if (view && pending->error.empty())
 	{
 		record_history_turn(pending->doc, pending->userTurn, pending->text);

@@ -1910,6 +1910,11 @@ FG_ConstGraphicPtr IE_Imp_XHTML::importDataURLImage (const gchar * szData)
 			UT_DEBUGMSG(("importDataURLImage: URL-embedded data has no data?\n"));
 			return nullptr;
 		}
+	if (b64length > 90 * 1024 * 1024)
+		{
+			UT_DEBUGMSG(("importDataURLImage: URL-embedded data exceeds 64 MiB\n"));
+			return nullptr;
+		}
 
 	size_t binmaxlen = ((b64length >> 2) + 1) * 3;
 	size_t binlength = binmaxlen;

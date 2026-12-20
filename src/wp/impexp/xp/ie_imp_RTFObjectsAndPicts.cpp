@@ -118,6 +118,11 @@ bool IE_Imp_RTF::LoadPictData(PictFormat format, const char * image_name,
 			// if we have a complete byte, we put it in the buffer
 			if (--chLeft == 0)
 			{
+				if (pictData->getLength() >= 64 * 1024 * 1024)
+				{
+					retval = false;
+					goto cleanup;
+				}
 				pictData->append(&pic_byte, 1);
 				chLeft = chars_per_byte;
 				pic_byte = 0;

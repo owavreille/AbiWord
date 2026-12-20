@@ -21,6 +21,44 @@
 #include "ie_imp_EPUB.h"
 #include <glib/gstdio.h>
 
+static const size_t kMaxEpubXmlBytes = 8 * 1024 * 1024;
+
+static bool epubHrefUnsafe(const std::string& href)
+{
+    if (href.empty())
+        return true;
+    gchar * decoded = g_uri_unescape_string(href.c_str(), "/");
+    if (!decoded)
+        return true;
+    const std::string path(decoded);
+    g_free(decoded);
+    if (path.empty() || path[0] == '/' || path[0] == '\\')
+        return true;
+    if (path.find("..") != std::string::npos)
+        return true;
+    if (path.find(':') != std::string::npos)
+        return true;
+    return false;
+}
+
+static bool epubPathInsideDir(const char * path, const char * dir)
+{
+    if (!path || !*path || !dir || !*dir)
+        return false;
+    gchar * canonPath = g_canonicalize_filename(path, nullptr);
+    gchar * canonDir = g_canonicalize_filename(dir, nullptr);
+    bool inside = false;
+    if (canonPath && canonDir)
+    {
+        const size_t dirLen = strlen(canonDir);
+        inside = g_str_has_prefix(canonPath, canonDir)
+            && (canonPath[dirLen] == '\0' || canonPath[dirLen] == G_DIR_SEPARATOR);
+    }
+    g_free(canonPath);
+    g_free(canonDir);
+    return inside;
+}
+
 static void removePathRecursive(const std::string& path)
 {
     if (g_file_test(path.c_str(), G_FILE_TEST_IS_DIR))
@@ -181,6 +219,11 @@ UT_Error IE_Imp_EPUB::readMetadata()
         UT_DEBUGMSG(("Container metadata file is empty\n"));
         return UT_ERROR;
     }
+    if (metaSize > kMaxEpubXmlBytes)
+    {
+        UT_DEBUGMSG(("Container metadata file is too large\n"));
+        return UT_ERROR;
+    }
 
     gchar* metaXml = (gchar*) gsf_input_read(meta, metaSize, NULL);
 
@@ -228,6 +271,12 @@ UT_Error IE_Imp_EPUB::readPackage()
     UT_DEBUGMSG(("OPS dir: %s\n", m_opsDir.c_str()));
 
     size_t opfSize = gsf_input_size(opf);
+    if (opfSize == 0 || opfSize > kMaxEpubXmlBytes)
+    {
+        UT_DEBUGMSG(("OPF file is empty or too large\n"));
+        g_object_unref(G_OBJECT(opf));
+        return UT_ERROR;
+    }
     gchar* opfXml = (gchar*) gsf_input_read(opf, opfSize, NULL);
 
     UT_XML opfParser;
@@ -292,14 +341,25 @@ UT_Error IE_Imp_EPUB::uncompress()
             m_manifestItems.begin(); i != m_manifestItems.end(); i++)
     {
         const std::string& href = (*i).second;
-        if (href.empty() || href[0] == '/' || href[0] == '\\'
-            || href.find("..") != std::string::npos
-            || href.find(':') != std::string::npos)
+        if (epubHrefUnsafe(href))
+            continue;
+        gchar * decodedHref = g_uri_unescape_string(href.c_str(), "/");
+        if (!decodedHref)
             continue;
         gchar *itemFileName = UT_go_filename_from_uri(
-                (m_tmpDir + G_DIR_SEPARATOR_S + href).c_str());
+                (m_tmpDir + G_DIR_SEPARATOR_S + decodedHref).c_str());
+        gchar * tmpPath = UT_go_filename_from_uri(m_tmpDir.c_str());
+        if (!itemFileName || !tmpPath || !epubPathInsideDir(itemFileName, tmpPath))
+        {
+            g_free(decodedHref);
+            g_free(itemFileName);
+            g_free(tmpPath);
+            continue;
+        }
+        g_free(tmpPath);
         gchar** aname =
-                g_strsplit((*i).second.c_str(), G_DIR_SEPARATOR_S, 0);
+                g_strsplit(decodedHref, G_DIR_SEPARATOR_S, 0);
+        g_free(decodedHref);
 
         GsfInput* itemInput = gsf_infile_child_by_aname(
                 GSF_INFILE(opsDirInput), (const char**) aname);
@@ -344,7 +404,26 @@ UT_Error IE_Imp_EPUB::readStructure()
             UT_DEBUGMSG(("Manifest item with id %s not found\n", (*i).c_str()));
             return UT_ERROR;
         }
-	std::string itemPath = m_tmpDir + G_DIR_SEPARATOR_S + (iter->second);
+	if (epubHrefUnsafe(iter->second))
+	{
+		UT_DEBUGMSG(("Unsafe EPUB spine href skipped\n"));
+		return UT_ERROR;
+	}
+	gchar * decodedSpine = g_uri_unescape_string(iter->second.c_str(), "/");
+	if (!decodedSpine)
+		return UT_ERROR;
+	std::string itemPath = m_tmpDir + G_DIR_SEPARATOR_S + decodedSpine;
+	gchar * spineFile = UT_go_filename_from_uri(itemPath.c_str());
+	gchar * tmpPath = UT_go_filename_from_uri(m_tmpDir.c_str());
+	const bool spineInside = spineFile && tmpPath && epubPathInsideDir(spineFile, tmpPath);
+	g_free(decodedSpine);
+	g_free(spineFile);
+	g_free(tmpPath);
+	if (!spineInside)
+	{
+		UT_DEBUGMSG(("EPUB spine path escaped the temporary directory\n"));
+		return UT_ERROR;
+	}
         PT_DocPosition posEnd = 0;
         getDoc()->getBounds(true, posEnd);
 

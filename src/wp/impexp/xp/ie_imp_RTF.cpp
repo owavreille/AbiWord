@@ -2898,6 +2898,9 @@ bool IE_Imp_RTF::AddChar(UT_UCS4Char ch)
 	if(!m_gbBlock.ins(m_gbBlock.getLength(), reinterpret_cast<UT_GrowBufElement*>(&ch), 1))
 		return false;
 
+	if (m_gbBlock.getLength() >= 65536)
+		return FlushStoredChars(false);
+
 	return true;
 }
 
@@ -11941,9 +11944,10 @@ bool IE_Imp_RTF::HandleStyleDefinition(void)
 	const char styleTypeC[] = "C";
 	const char * styleType = styleTypeP;
 	
-	UT_sint32 BasedOn[2000]; // 2000 styles. I know this should be a Vector.
-	UT_sint32 FollowedBy[2000]; // 2000 styles. I know this should be a Vector.
+	std::vector<UT_sint32> BasedOn;
+	std::vector<UT_sint32> FollowedBy;
 	UT_sint32 styleCount = 0;
+	const UT_sint32 kMaxRtfStyles = 4096;
 	UT_GenericVector<UT_GenericVector<const gchar*>*> vecStyles;
 	std::unique_ptr<RTFProps_ParaProps> pParas(new RTFProps_ParaProps);
 	std::unique_ptr<RTFProps_CharProps> pChars(new RTFProps_CharProps);
@@ -11987,6 +11991,8 @@ bool IE_Imp_RTF::HandleStyleDefinition(void)
 //
 // So remember it and fill it later..
 //
+					if (styleCount >= static_cast<UT_sint32>(BasedOn.size()))
+						BasedOn.resize(static_cast<size_t>(styleCount) + 1, RTF_BASEDON_NONE);
 					BasedOn[styleCount] = static_cast<UT_sint32>(parameter);
 					attribs.push_back(PT_BASEDON_ATTRIBUTE_NAME);
 					attribs.push_back("");
@@ -12002,6 +12008,8 @@ bool IE_Imp_RTF::HandleStyleDefinition(void)
 //
 // So remember it and fill it later..
 //
+					if (styleCount >= static_cast<UT_sint32>(FollowedBy.size()))
+						FollowedBy.resize(static_cast<size_t>(styleCount) + 1, -1);
 					FollowedBy[styleCount] = static_cast<UT_sint32>(parameter);
 					attribs.push_back(PT_FOLLOWEDBY_ATTRIBUTE_NAME);
 					attribs.push_back("");
@@ -12077,7 +12085,7 @@ bool IE_Imp_RTF::HandleStyleDefinition(void)
 					nesting--;
 				}
 			}
-			if(styleNumber >= 0)
+			if(styleNumber >= 0 && styleNumber < kMaxRtfStyles)
 			{
 				std::vector<std::string>::size_type newSize = styleNumber + 1;
 				if(m_styleTable.size() < newSize) {
@@ -12123,6 +12131,8 @@ bool IE_Imp_RTF::HandleStyleDefinition(void)
 
 			// Reset
 			styleCount++;
+			if (styleCount >= kMaxRtfStyles)
+				break;
 			attribs.clear();
 			styleNumber = 0;
 			styleName = "";
@@ -12170,7 +12180,7 @@ bool IE_Imp_RTF::HandleStyleDefinition(void)
 			{
 				if(nullptr == szValue)
 				{
-					UT_sint32 istyle = BasedOn[i];
+					UT_sint32 istyle = (i < static_cast<UT_sint32>(BasedOn.size())) ? BasedOn[i] : RTF_BASEDON_NONE;
 					if (istyle >= 0 && static_cast<UT_uint32>(istyle) < m_styleTable.size()) {
 						attribs.push_back(m_styleTable[istyle]);
 					} else {
@@ -12188,7 +12198,7 @@ bool IE_Imp_RTF::HandleStyleDefinition(void)
 			{
 				if(nullptr == szValue)
 				{
-					UT_sint32 istyle = FollowedBy[i];
+					UT_sint32 istyle = (i < static_cast<UT_sint32>(FollowedBy.size())) ? FollowedBy[i] : -1;
 					if (istyle >= 0 && static_cast<UT_uint32>(istyle) < m_styleTable.size()) {
 						attribs.push_back(m_styleTable[istyle]);
 					} else {

@@ -730,6 +730,18 @@ void GR_Win32Graphics::drawChars(const UT_UCS4Char* pChars,
 	
 	xoff = (UT_sint32)((double)_tduX(xoff) * m_fXYRatio);
 	yoff = _tduY(yoff);
+	const UT_sint32 iFontScale = getFontScale();
+	const bool bFontScale = (iFontScale != 100 && iFontScale > 0);
+	XFORM oldXform;
+	int oldGraphicsMode = 0;
+	if (bFontScale)
+	{
+		oldGraphicsMode = SetGraphicsMode(m_hdc, GM_ADVANCED);
+		GetWorldTransform(m_hdc, &oldXform);
+		const FLOAT s = static_cast<FLOAT>(iFontScale) / 100.0f;
+		XFORM xf = { s, 0.0f, 0.0f, 1.0f, static_cast<FLOAT>(xoff) * (1.0f - s), 0.0f };
+		SetWorldTransform(m_hdc, &xf);
+	}
 	int *pCharAdvances = nullptr;
 	
 	// iLength can be modified by _remapGlyphs
@@ -839,6 +851,13 @@ void GR_Win32Graphics::drawChars(const UT_UCS4Char* pChars,
 		if (pCharAdvances && pCharAdvances != duCharWidths)
 			delete[] pCharAdvances;
 	}
+
+	if (bFontScale)
+	{
+		SetWorldTransform(m_hdc, &oldXform);
+		if (oldGraphicsMode)
+			SetGraphicsMode(m_hdc, oldGraphicsMode);
+	}
 }
 
 void GR_Win32Graphics::setFont(const GR_Font* pFont)
@@ -945,6 +964,8 @@ UT_sint32 GR_Win32Graphics::measureUnRemappedChar(const UT_UCS4Char c, UT_uint32
 	iWidth *= (UT_sint32)getResolution();
 	iWidth /= (UT_sint32)getDeviceResolution();
 	iWidth = (UT_sint32)((double)iWidth * m_fXYRatio);
+	if (getFontScale() != 100)
+		iWidth = (iWidth * getFontScale()) / 100;
 	return iWidth;	
 }
 

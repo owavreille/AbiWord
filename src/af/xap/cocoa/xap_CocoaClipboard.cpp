@@ -158,10 +158,11 @@ bool XAP_CocoaClipboard::getClipboardData(const char** formatAccepted, void ** p
 
 bool XAP_CocoaClipboard::clearClipboard(void)
 {
-	// User requested us to clear the clipboard.
-
-	UT_DEBUGMSG(("Clipboard: explicit clear\n"));
-	return false;
+	NSPasteboard* pb = _getPasteboard();
+	if (!pb)
+		return false;
+	[pb clearContents];
+	return true;
 }
 
 

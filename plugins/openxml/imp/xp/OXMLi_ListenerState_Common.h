@@ -65,6 +65,8 @@ private:
 	bool m_eqField;
 	bool m_pageNumberField;
 	bool m_fldChar;
+	bool m_skipFieldResult;
+	std::string m_fieldInstr;
 	std::stack<OXMLi_RevisionMark> m_revisions;
 	std::stack<OXMLi_ContentControl> m_controls;
 	std::stack<bool> m_pushedInlineStack;

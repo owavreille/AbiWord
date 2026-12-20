@@ -1609,6 +1609,8 @@ try
 			{
 				// Fire idle functions when no pending messages
 		    	UT_Win32Idle::_fireall();
+				if (!PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE))
+					Sleep(1);
 			}
 	    }
 		abi_win32_note("quit");

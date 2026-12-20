@@ -20,6 +20,7 @@
 #pragma once
 
 #include <gdk-pixbuf/gdk-pixbuf.h>
+#include <cairo.h>
 
 #include "gr_CairoGraphics.h"
 
@@ -47,6 +48,7 @@ public:
 	virtual bool isTransparentAt(UT_sint32 x, UT_sint32 y) override;
     void scale (UT_sint32 iDisplayWidth, UT_sint32 iDisplayHeight);
 	virtual void cairoSetSource(cairo_t *) override;
+	virtual cairo_surface_t* getCairoSurface() const override;
 protected:
 	virtual GR_UnixImage *makeSubimage(const std::string & n,
 											  UT_sint32 x, UT_sint32 y,
@@ -54,4 +56,5 @@ protected:
 private:
 	GdkPixbuf * m_image;
     GR_Image::GRType m_ImageType;
+	mutable cairo_surface_t * m_cairoSurface;
 };

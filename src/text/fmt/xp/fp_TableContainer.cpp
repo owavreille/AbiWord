@@ -5772,7 +5772,10 @@ void  fp_TableContainer::_size_allocate_pass1(void)
 				  if (pCol->shrink)
 				  {
 					  UT_sint32 allocation = pCol->allocation;
-					  pCol->allocation = UT_MAX (1, static_cast<UT_sint32>(pCol->allocation) - extra / nshrink);
+					  UT_sint32 share = extra / nshrink;
+					  if (share < 1)
+						  share = 1;
+					  pCol->allocation = UT_MAX (1, static_cast<UT_sint32>(pCol->allocation) - share);
 					  extra -= allocation - pCol->allocation;
 					  nshrink -= 1;
 					  if (pCol->allocation < 2)
@@ -5842,8 +5845,10 @@ void  fp_TableContainer::_size_allocate_pass1(void)
 				  if (pRow->shrink)
 				  {
 					  UT_sint32 allocation = pRow->allocation;
-		    
-					  pRow->allocation = UT_MAX (1, static_cast<UT_sint32>(pRow->allocation) - extra / nshrink);
+					  UT_sint32 share = extra / nshrink;
+					  if (share < 1)
+						  share = 1;
+					  pRow->allocation = UT_MAX (1, static_cast<UT_sint32>(pRow->allocation) - share);
 					  extra -= allocation - pRow->allocation;
 					  nshrink -= 1;
 					  if (pRow->allocation < 2)

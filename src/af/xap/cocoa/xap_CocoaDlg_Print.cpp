@@ -202,6 +202,16 @@ void XAP_CocoaDialog_Print::runModal(XAP_Frame * pFrame)
 	GR_Graphics * graphics = getPrinterGraphicsContext();
 	if (!graphics)
 		return;
+	{
+		fp_PageSize ps = screen->getPageSize();
+		const CGFloat pageWidth = static_cast<CGFloat>(ps.Width(DIM_PT));
+		const CGFloat pageHeight = static_cast<CGFloat>(ps.Height(DIM_PT));
+		graphics->setPortrait(ps.isPortrait());
+		GR_CocoaGraphics * cocoaGraphics = static_cast<GR_CocoaGraphics *>(graphics);
+		XAP_PrintingNSView * printingView = (XAP_PrintingNSView *)cocoaGraphics->_getView();
+		if (printingView && pageWidth >= 1.0 && pageHeight >= 1.0)
+			[printingView setFrame:NSMakeRect(0, 0, pageWidth, pageHeight)];
+	}
 	PD_Document * doc = screen->getLayout()->getDocument();
 	FL_DocLayout * layout = nullptr;
 	FV_View * printView = nullptr;
@@ -220,6 +230,7 @@ void XAP_CocoaDialog_Print::runModal(XAP_Frame * pFrame)
 		layout = new FL_DocLayout(doc, graphics);
 		printView = new FV_View(XAP_App::getApp(), nullptr, layout);
 		printView->getLayout()->fillLayouts();
+		printView->getLayout()->recalculateTOCFields();
 	}
 
 	GR_CocoaGraphics * cocoaGraphics = static_cast<GR_CocoaGraphics *>(graphics);
@@ -392,6 +403,20 @@ bool s_doPrint(FV_View * pView, bool bTryToSuppressDialog,bool bPrintDirectly)
 	GR_Graphics * pGraphics = dynamic_cast<XAP_CocoaDialog_Print*>(pDialog)->getPrinterGraphicsContext();
 	UT_ASSERT(pGraphics->queryProperties(GR_Graphics::DGP_PAPER));
 
+	{
+		fp_PageSize ps = pView->getPageSize();
+		const CGFloat pageWidth = static_cast<CGFloat>(ps.Width(DIM_PT));
+		const CGFloat pageHeight = static_cast<CGFloat>(ps.Height(DIM_PT));
+		pGraphics->setPortrait(ps.isPortrait());
+		GR_CocoaGraphics * cocoaGraphics = dynamic_cast<GR_CocoaGraphics *>(pGraphics);
+		if (cocoaGraphics)
+		{
+			XAP_PrintingNSView * printingView = (XAP_PrintingNSView *)cocoaGraphics->_getView();
+			if (printingView && pageWidth >= 1.0 && pageHeight >= 1.0)
+				[printingView setFrame:NSMakeRect(0, 0, pageWidth, pageHeight)];
+		}
+	}
+
 	FL_DocLayout * pDocLayout = nullptr;
 	FV_View * pPrintView = nullptr;
 	bool bQuickPrint = false;
@@ -409,6 +434,7 @@ bool s_doPrint(FV_View * pView, bool bTryToSuppressDialog,bool bPrintDirectly)
 		pDocLayout = new FL_DocLayout(doc,pGraphics);
 		pPrintView = new FV_View(XAP_App::getApp(), nullptr, pDocLayout);
 		pPrintView->getLayout()->fillLayouts();
+		pPrintView->getLayout()->recalculateTOCFields();
 	}
 
 
