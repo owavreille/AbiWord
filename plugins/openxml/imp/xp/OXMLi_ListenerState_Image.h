@@ -29,6 +29,8 @@
 #include <OXML_Types.h>
 #include <OXML_Element_Image.h>
 
+#include <vector>
+
 /* \class OXMLi_ListenerState_Image
  * \brief This ListenerState parses the Images.
 */
@@ -39,6 +41,21 @@ public:
 	virtual void startElement (OXMLi_StartElementRequest * rqst) override;
 	virtual void endElement (OXMLi_EndElementRequest * rqst) override;
 	virtual void charData (OXMLi_CharDataRequest * rqst) override;
+
+	struct VmlGroup
+	{
+		double widthIn;
+		double heightIn;
+		double coordW;
+		double coordH;
+		bool hasWidth;
+		bool hasHeight;
+		VmlGroup()
+			: widthIn(0.0), heightIn(0.0), coordW(1000.0), coordH(1000.0),
+			  hasWidth(false), hasHeight(false)
+		{
+		}
+	};
 
 private:
 	bool addImage(const std::string & rawId, const std::string & storedId);
@@ -70,6 +87,7 @@ private:
 	bool m_vmlImagedataPushed;
 	bool m_vmlFillPushed;
 	bool m_vmlImagePushed;
+	std::vector<VmlGroup> m_vmlGroups;
 };
 
 #endif //_OXMLI_LISTENERSTATE_IMAGE_H_

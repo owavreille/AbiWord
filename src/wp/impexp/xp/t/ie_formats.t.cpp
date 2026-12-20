@@ -37,6 +37,7 @@
 #include "pf_Frag_Object.h"
 #include "pp_AttrProp.h"
 #include "xap_ModuleManager.h"
+#include "ut_units.h"
 
 #define TFSUITE "core.wp.impexp.formats"
 
@@ -3517,4 +3518,169 @@ TFTEST_MAIN("DOCX import renders anchored and VML header images inline without r
 		for (size_t j = i + 1; j < hdrDataIds.size(); ++j)
 			TFPASS(hdrDataIds[i] != hdrDataIds[j]);
 	}
+}
+
+TFTEST_MAIN("DOCX import keeps the displayed size of a VML grouped image")
+{
+	ensure_plugin(".docx", "openxml");
+	if (!TFPASS(exporter_known(".docx")))
+		return;
+
+	const UT_ConstByteBufPtr png = tiny_png();
+	if (!TFPASS(png && png->getLength() > 0))
+		return;
+	const std::string pngBytes(reinterpret_cast<const char *>(png->getPointer(0)), png->getLength());
+
+	const std::string path = UT_createTmpFile("fmtvmlgrp", ".docx");
+	if (!TFPASS(!path.empty()))
+		return;
+
+	GError * error = nullptr;
+	GsfOutput * sink = gsf_output_stdio_new(path.c_str(), &error);
+	if (error)
+	{
+		g_error_free(error);
+		error = nullptr;
+	}
+	GsfOutfile * zip = sink ? gsf_outfile_zip_new(sink, &error) : nullptr;
+	if (error)
+	{
+		g_error_free(error);
+		error = nullptr;
+	}
+	if (!TFPASS(zip != nullptr))
+	{
+		if (sink)
+			g_object_unref(sink);
+		std::remove(path.c_str());
+		return;
+	}
+
+	const std::string contentTypes =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+		"<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
+		"<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+		"<Default Extension=\"png\" ContentType=\"image/png\"/>"
+		"<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>"
+		"</Types>";
+	const std::string rootRels =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+		"<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/>"
+		"</Relationships>";
+	const std::string docRels =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+		"<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/image1.png\"/>"
+		"</Relationships>";
+	const std::string documentXml =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" "
+		"xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" "
+		"xmlns:v=\"urn:schemas-microsoft-com:vml\" "
+		"xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" "
+		"xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" "
+		"xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" "
+		"xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\" "
+		"xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\">"
+		"<w:body><w:p><w:r>"
+		"<mc:AlternateContent>"
+		"<mc:Choice Requires=\"wpg\"><w:drawing>"
+		"<wp:inline><wp:extent cx=\"914400\" cy=\"914400\"/>"
+		"<a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\">"
+		"<wpg:wgp><pic:pic><pic:blipFill><a:blip r:embed=\"rId1\"/></pic:blipFill>"
+		"<pic:spPr><a:xfrm><a:ext cx=\"914400\" cy=\"914400\"/></a:xfrm></pic:spPr></pic:pic>"
+		"</wpg:wgp></a:graphicData></a:graphic></wp:inline>"
+		"</w:drawing></mc:Choice>"
+		"<mc:Fallback><w:pict>"
+		"<v:group style=\"width:220.0pt;height:164.0pt\" coordsize=\"2794000,2082666\">"
+		"<v:shape style=\"position:absolute;left:0;top:0;width:2794000;height:1667986;\">"
+		"<v:imagedata r:id=\"rId1\"/>"
+		"</v:shape></v:group>"
+		"</w:pict></mc:Fallback>"
+		"</mc:AlternateContent>"
+		"</w:r></w:p></w:body></w:document>";
+
+	bool ok = zip_store(zip, "[Content_Types].xml", contentTypes);
+	if (GsfOutfile * reldir = ok ? zip_dir(zip, "_rels") : nullptr)
+	{
+		ok = zip_store(reldir, ".rels", rootRels) && ok;
+		ok = gsf_output_close(GSF_OUTPUT(reldir)) && ok;
+		g_object_unref(reldir);
+	}
+	else
+		ok = false;
+
+	if (GsfOutfile * word = ok ? zip_dir(zip, "word") : nullptr)
+	{
+		ok = zip_store(word, "document.xml", documentXml) && ok;
+		if (GsfOutfile * wreldir = ok ? zip_dir(word, "_rels") : nullptr)
+		{
+			ok = zip_store(wreldir, "document.xml.rels", docRels) && ok;
+			ok = gsf_output_close(GSF_OUTPUT(wreldir)) && ok;
+			g_object_unref(wreldir);
+		}
+		else
+			ok = false;
+		if (GsfOutfile * media = ok ? zip_dir(word, "media") : nullptr)
+		{
+			ok = zip_store(media, "image1.png", pngBytes) && ok;
+			ok = gsf_output_close(GSF_OUTPUT(media)) && ok;
+			g_object_unref(media);
+		}
+		else
+			ok = false;
+		ok = gsf_output_close(GSF_OUTPUT(word)) && ok;
+		g_object_unref(word);
+	}
+	else
+		ok = false;
+
+	ok = gsf_output_close(GSF_OUTPUT(zip)) && ok;
+	g_object_unref(zip);
+	g_object_unref(sink);
+	if (!TFPASS(ok))
+	{
+		std::remove(path.c_str());
+		return;
+	}
+
+	PD_Document * loaded = new PD_Document();
+	const UT_Error loadErr = loaded->readFromFile(path.c_str(), IEFT_Unknown);
+	std::remove(path.c_str());
+	if (!TFPASS(loadErr == UT_OK))
+	{
+		loaded->unref();
+		return;
+	}
+
+	const gchar * width = nullptr;
+	const gchar * height = nullptr;
+	int images = 0;
+	pt_PieceTable * table = loaded->getPieceTable();
+	for (pf_Frag * frag = table ? table->getFragments().getFirst() : nullptr; frag; frag = frag->getNext())
+	{
+		if (frag->getType() != pf_Frag::PFT_Object)
+			continue;
+		pf_Frag_Object * obj = static_cast<pf_Frag_Object *>(frag);
+		if (obj->getObjectType() != PTO_Image)
+			continue;
+		const PP_AttrProp * ap = nullptr;
+		if (!loaded->getAttrProp(obj->getIndexAP(), &ap) || !ap)
+			continue;
+		ap->getProperty("width", width);
+		ap->getProperty("height", height);
+		++images;
+	}
+
+	const double widthIn = width ? UT_convertToInches(width) : 0.0;
+	const double heightIn = height ? UT_convertToInches(height) : 0.0;
+	const double expectW = 220.0 / 72.0;
+	const double expectH = (164.0 / 72.0) * (1667986.0 / 2082666.0);
+	loaded->unref();
+
+	TFPASS(images == 1);
+	TFPASS(widthIn > expectW - 0.01 && widthIn < expectW + 0.01);
+	TFPASS(heightIn > expectH - 0.01 && heightIn < expectH + 0.01);
 }

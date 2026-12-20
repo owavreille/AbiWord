@@ -32,6 +32,7 @@
 // AbiWord includes
 #include "ut_assert.h"
 #include "ut_misc.h"
+#include "ut_units.h"
 #include "ie_impGraphic.h"
 #include "fg_GraphicRaster.h"
 
@@ -78,10 +79,21 @@ static std::string abi_qualify_image_id(const std::string & rawId)
 	return prefix + "_" + rawId;
 }
 
-static void abi_apply_vml_style(const OXML_SharedElement & imgElem, const std::string & style)
+static bool abi_vml_length_has_unit(const std::string & value)
 {
-	if (!imgElem || style.empty())
-		return;
+	char * end = nullptr;
+	g_ascii_strtod(value.c_str(), &end);
+	if (!end || end == value.c_str())
+		return false;
+	while (*end && std::isspace(static_cast<unsigned char>(*end)))
+		++end;
+	return *end != '\0';
+}
+
+static std::string abi_vml_style_value(const std::string & style, const char * wanted)
+{
+	if (style.empty() || !wanted)
+		return std::string();
 	size_t attrStart = 0;
 	while (attrStart < style.length())
 	{
@@ -95,17 +107,81 @@ static void abi_apply_vml_style(const OXML_SharedElement & imgElem, const std::s
 			std::string attrName = abi_trim_ws(pair.substr(0, sep));
 			for (char & c : attrName)
 				c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-			std::string attrValue = abi_trim_ws(pair.substr(sep + 1));
-			if (!attrValue.empty())
-			{
-				if (attrName == "width")
-					imgElem->setProperty("width", attrValue);
-				else if (attrName == "height")
-					imgElem->setProperty("height", attrValue);
-			}
+			if (attrName == wanted)
+				return abi_trim_ws(pair.substr(sep + 1));
 		}
 		attrStart = attrEnd + 1;
 	}
+	return std::string();
+}
+
+// Word writes child sizes inside v:group in the group's coordinate space,
+// without a unit. Scale those values by the group's displayed size.
+static std::string abi_vml_length_to_display(const std::string & value, bool horizontal,
+											 const OXMLi_ListenerState_Image::VmlGroup * group)
+{
+	if (value.empty() || abi_vml_length_has_unit(value) || !group)
+		return value;
+	const double coord = horizontal ? group->coordW : group->coordH;
+	const bool hasDisplay = horizontal ? group->hasWidth : group->hasHeight;
+	const double displayIn = horizontal ? group->widthIn : group->heightIn;
+	if (!hasDisplay || coord <= 0.0 || displayIn <= 0.0)
+		return value;
+	const double inches = displayIn * UT_convertDimensionless(value.c_str()) / coord;
+	if (inches <= 0.0)
+		return value;
+	std::string out(UT_convertToDimensionlessString(inches));
+	out += "in";
+	return out;
+}
+
+static void abi_read_vml_group(const gchar * style, const gchar * coordsize,
+							   const OXMLi_ListenerState_Image::VmlGroup * parent,
+							   OXMLi_ListenerState_Image::VmlGroup & group)
+{
+	group = OXMLi_ListenerState_Image::VmlGroup();
+	if (coordsize && *coordsize)
+	{
+		const std::string cs(coordsize);
+		const size_t comma = cs.find(',');
+		if (comma != std::string::npos)
+		{
+			const double coordW = UT_convertDimensionless(abi_trim_ws(cs.substr(0, comma)).c_str());
+			const double coordH = UT_convertDimensionless(abi_trim_ws(cs.substr(comma + 1)).c_str());
+			if (coordW > 0.0)
+				group.coordW = coordW;
+			if (coordH > 0.0)
+				group.coordH = coordH;
+		}
+	}
+	if (!style || !*style)
+		return;
+	const std::string styleText(style);
+	const std::string width = abi_vml_length_to_display(abi_vml_style_value(styleText, "width"), true, parent);
+	const std::string height = abi_vml_length_to_display(abi_vml_style_value(styleText, "height"), false, parent);
+	if (!width.empty())
+	{
+		group.widthIn = UT_convertToInches(width.c_str());
+		group.hasWidth = group.widthIn > 0.0;
+	}
+	if (!height.empty())
+	{
+		group.heightIn = UT_convertToInches(height.c_str());
+		group.hasHeight = group.heightIn > 0.0;
+	}
+}
+
+static void abi_apply_vml_style(const OXML_SharedElement & imgElem, const std::string & style,
+								const OXMLi_ListenerState_Image::VmlGroup * group)
+{
+	if (!imgElem || style.empty())
+		return;
+	const std::string width = abi_vml_length_to_display(abi_vml_style_value(style, "width"), true, group);
+	const std::string height = abi_vml_length_to_display(abi_vml_style_value(style, "height"), false, group);
+	if (!width.empty())
+		imgElem->setProperty("width", width);
+	if (!height.empty())
+		imgElem->setProperty("height", height);
 }
 
 static std::string abi_xml_local_name(const std::string& name)
@@ -795,6 +871,16 @@ void OXMLi_ListenerState_Image::startElement (OXMLi_StartElementRequest * rqst)
 			}
 		}
 	}	
+	else if(nameMatches(rqst->pName, NS_V_KEY, "group"))
+	{
+		const gchar* style = attrMatches(NS_V_KEY, "style", rqst->ppAtts);
+		const gchar* coordsize = attrMatches(NS_V_KEY, "coordsize", rqst->ppAtts);
+		VmlGroup group;
+		const VmlGroup * parent = m_vmlGroups.empty() ? nullptr : &m_vmlGroups.back();
+		abi_read_vml_group(style, coordsize, parent, group);
+		m_vmlGroups.push_back(group);
+		rqst->handled = true;
+	}
 	else if(nameMatches(rqst->pName, NS_V_KEY, "shape") ||
 			nameMatches(rqst->pName, NS_V_KEY, "rect") ||
 			nameMatches(rqst->pName, NS_V_KEY, "roundrect") ||
@@ -836,7 +922,8 @@ void OXMLi_ListenerState_Image::startElement (OXMLi_StartElementRequest * rqst)
 			if(addImage(rawId, storedId))
 			{
 				const gchar* ownStyle = isVmlImage ? attrMatches(NS_V_KEY, "style", rqst->ppAtts) : nullptr;
-				abi_apply_vml_style(imgElem, (ownStyle && *ownStyle) ? std::string(ownStyle) : m_style);
+				const VmlGroup * group = m_vmlGroups.empty() ? nullptr : &m_vmlGroups.back();
+				abi_apply_vml_style(imgElem, (ownStyle && *ownStyle) ? std::string(ownStyle) : m_style, group);
 				if (rqst->ppAtts)
 				{
 					int cl = abi_vml_crop_pct(attrMatches(NS_V_KEY, "cropleft", rqst->ppAtts));
@@ -1096,6 +1183,12 @@ void OXMLi_ListenerState_Image::endElement (OXMLi_EndElementRequest * rqst)
 		m_hFrom.clear();
 		m_vFrom.clear();
 		m_isInlineImage = false;
+		rqst->handled = true;
+	}
+	else if(nameMatches(rqst->pName, NS_V_KEY, "group"))
+	{
+		if (!m_vmlGroups.empty())
+			m_vmlGroups.pop_back();
 		rqst->handled = true;
 	}
 	else if(nameMatches(rqst->pName, NS_V_KEY, "shape") ||
