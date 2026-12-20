@@ -156,6 +156,7 @@ static void abi_read_vml_group(const gchar * style, const gchar * coordsize,
 	}
 	if (!style || !*style)
 		return;
+	group.style = style;
 	const std::string styleText(style);
 	const std::string width = abi_vml_length_to_display(abi_vml_style_value(styleText, "width"), true, parent);
 	const std::string height = abi_vml_length_to_display(abi_vml_style_value(styleText, "height"), false, parent);
@@ -169,19 +170,175 @@ static void abi_read_vml_group(const gchar * style, const gchar * coordsize,
 		group.heightIn = UT_convertToInches(height.c_str());
 		group.hasHeight = group.heightIn > 0.0;
 	}
+	const std::string marginLeft = abi_vml_length_to_display(abi_vml_style_value(styleText, "margin-left"), true, parent);
+	const std::string marginTop = abi_vml_length_to_display(abi_vml_style_value(styleText, "margin-top"), false, parent);
+	if (!marginLeft.empty())
+	{
+		group.marginLeftIn = UT_convertToInches(marginLeft.c_str());
+		group.hasMarginLeft = true;
+	}
+	if (!marginTop.empty())
+	{
+		group.marginTopIn = UT_convertToInches(marginTop.c_str());
+		group.hasMarginTop = true;
+	}
+}
+
+static std::string abi_lower_copy(std::string value)
+{
+	for (char & c : value)
+		c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+	return value;
+}
+
+static bool abi_vml_style_is_absolute(const std::string & style)
+{
+	return abi_lower_copy(abi_vml_style_value(style, "position")) == "absolute";
+}
+
+static const char * abi_vml_wrap_to_mode(const std::string & wrapType)
+{
+	const std::string type = abi_lower_copy(wrapType);
+	if (type == "none")
+		return "above-text";
+	if (type == "topandbottom" || type == "top-and-bottom")
+		return "wrapped-topbot";
+	return "wrapped-both";
+}
+
+static std::string abi_map_vml_h_relative(const std::string & relative)
+{
+	const std::string rel = abi_lower_copy(relative);
+	if (rel == "page")
+		return "page";
+	if (rel == "text" || rel == "char" || rel == "column")
+		return "column";
+	return "margin";
+}
+
+static std::string abi_map_vml_v_relative(const std::string & relative)
+{
+	const std::string rel = abi_lower_copy(relative);
+	if (rel == "page")
+		return "page";
+	if (rel == "margin")
+		return "margin";
+	if (rel == "line")
+		return "line";
+	return "paragraph";
+}
+
+static double abi_vml_offset_inches(const std::string & value, bool horizontal,
+									const OXMLi_ListenerState_Image::VmlGroup * group)
+{
+	if (value.empty())
+		return 0.0;
+	const std::string display = abi_vml_length_to_display(value, horizontal, group);
+	return display.empty() ? 0.0 : UT_convertToInches(display.c_str());
+}
+
+static std::string abi_vml_inches_prop(double inches)
+{
+	char buf[G_ASCII_DTOSTR_BUF_SIZE];
+	g_ascii_formatd(buf, sizeof(buf), "%.6f", inches);
+	std::string s(buf);
+	s += "in";
+	return s;
+}
+
+static void abi_position_vml_image(OXML_Element_Image * img,
+								   const std::string & shapeStyle,
+								   const OXMLi_ListenerState_Image::VmlGroup * group,
+								   const std::string & wrapMode)
+{
+	if (!img)
+		return;
+
+	const std::string & anchorStyle = (group && !group->style.empty()) ? group->style : shapeStyle;
+	std::string hFrom = abi_map_vml_h_relative(abi_vml_style_value(anchorStyle, "mso-position-horizontal-relative"));
+	std::string vFrom = abi_map_vml_v_relative(abi_vml_style_value(anchorStyle, "mso-position-vertical-relative"));
+	std::string hAlign = abi_lower_copy(abi_vml_style_value(anchorStyle, "mso-position-horizontal"));
+	std::string vAlign = abi_lower_copy(abi_vml_style_value(anchorStyle, "mso-position-vertical"));
+	if (hAlign == "absolute")
+		hAlign.clear();
+	if (vAlign == "absolute")
+		vAlign.clear();
+
+	double hOffset = 0.0;
+	double vOffset = 0.0;
+	bool hasHOffset = false;
+	bool hasVOffset = false;
+	if (group)
+	{
+		if (group->hasMarginLeft)
+		{
+			hOffset = group->marginLeftIn;
+			hasHOffset = true;
+		}
+		if (group->hasMarginTop)
+		{
+			vOffset = group->marginTopIn;
+			hasVOffset = true;
+		}
+		hOffset += abi_vml_offset_inches(abi_vml_style_value(shapeStyle, "left"), true, group);
+		vOffset += abi_vml_offset_inches(abi_vml_style_value(shapeStyle, "top"), false, group);
+		if (!abi_vml_style_value(shapeStyle, "left").empty())
+			hasHOffset = true;
+		if (!abi_vml_style_value(shapeStyle, "top").empty())
+			hasVOffset = true;
+	}
+	else
+	{
+		const std::string marginLeft = abi_vml_style_value(shapeStyle, "margin-left");
+		const std::string marginTop = abi_vml_style_value(shapeStyle, "margin-top");
+		const std::string left = abi_vml_style_value(shapeStyle, "left");
+		const std::string top = abi_vml_style_value(shapeStyle, "top");
+		if (!marginLeft.empty() || !left.empty())
+		{
+			hOffset = abi_vml_offset_inches(!marginLeft.empty() ? marginLeft : left, true, nullptr);
+			hasHOffset = true;
+		}
+		if (!marginTop.empty() || !top.empty())
+		{
+			vOffset = abi_vml_offset_inches(!marginTop.empty() ? marginTop : top, false, nullptr);
+			hasVOffset = true;
+		}
+	}
+
+	img->setForceInline(false);
+	img->setAnchorLayout(hFrom, vFrom, hAlign, vAlign, hasHOffset, hOffset, hasVOffset, vOffset);
+	img->setProperty("wrap-mode", wrapMode.empty() ? "wrapped-both" : wrapMode.c_str());
+
+	const std::string distL = abi_vml_style_value(anchorStyle, "mso-wrap-distance-left");
+	const std::string distR = abi_vml_style_value(anchorStyle, "mso-wrap-distance-right");
+	const std::string distT = abi_vml_style_value(anchorStyle, "mso-wrap-distance-top");
+	const std::string distB = abi_vml_style_value(anchorStyle, "mso-wrap-distance-bottom");
+	if (!distL.empty() || !distR.empty())
+	{
+		const double xpad = std::max(abi_vml_offset_inches(distL, true, nullptr),
+									 abi_vml_offset_inches(distR, true, nullptr));
+		img->setProperty("xpad", abi_vml_inches_prop(xpad));
+	}
+	if (!distT.empty() || !distB.empty())
+	{
+		const double ypad = std::max(abi_vml_offset_inches(distT, false, nullptr),
+									 abi_vml_offset_inches(distB, false, nullptr));
+		img->setProperty("ypad", abi_vml_inches_prop(ypad));
+	}
 }
 
 static void abi_apply_vml_style(const OXML_SharedElement & imgElem, const std::string & style,
-								const OXMLi_ListenerState_Image::VmlGroup * group)
+								const OXMLi_ListenerState_Image::VmlGroup * group,
+								bool asFrame)
 {
 	if (!imgElem || style.empty())
 		return;
 	const std::string width = abi_vml_length_to_display(abi_vml_style_value(style, "width"), true, group);
 	const std::string height = abi_vml_length_to_display(abi_vml_style_value(style, "height"), false, group);
 	if (!width.empty())
-		imgElem->setProperty("width", width);
+		imgElem->setProperty(asFrame ? "frame-width" : "width", width);
 	if (!height.empty())
-		imgElem->setProperty("height", height);
+		imgElem->setProperty(asFrame ? "frame-height" : "height", height);
 }
 
 static std::string abi_xml_local_name(const std::string& name)
@@ -228,7 +385,8 @@ OXMLi_ListenerState_Image::OXMLi_ListenerState_Image(bool forceInline)
 	m_forceInline(forceInline),
 	m_vmlImagedataPushed(false),
 	m_vmlFillPushed(false),
-	m_vmlImagePushed(false)
+	m_vmlImagePushed(false),
+	m_vmlWrapMode("")
 {
 
 }
@@ -878,7 +1036,17 @@ void OXMLi_ListenerState_Image::startElement (OXMLi_StartElementRequest * rqst)
 		VmlGroup group;
 		const VmlGroup * parent = m_vmlGroups.empty() ? nullptr : &m_vmlGroups.back();
 		abi_read_vml_group(style, coordsize, parent, group);
+		if (!m_vmlWrapMode.empty())
+			group.wrapMode = m_vmlWrapMode;
 		m_vmlGroups.push_back(group);
+		rqst->handled = true;
+	}
+	else if(nameMatches(rqst->pName, NS_W10_KEY, "wrap"))
+	{
+		const gchar* type = rqst->ppAtts ? attrMatches(NS_W10_KEY, "type", rqst->ppAtts) : nullptr;
+		m_vmlWrapMode = abi_vml_wrap_to_mode(type ? type : "square");
+		if (!m_vmlGroups.empty())
+			m_vmlGroups.back().wrapMode = m_vmlWrapMode;
 		rqst->handled = true;
 	}
 	else if(nameMatches(rqst->pName, NS_V_KEY, "shape") ||
@@ -909,7 +1077,25 @@ void OXMLi_ListenerState_Image::startElement (OXMLi_StartElementRequest * rqst)
 			std::string rawId(id);
 			std::string storedId = abi_qualify_image_id(rawId);
 			OXML_Element_Image * rawImg = new OXML_Element_Image(storedId);
-			rawImg->setForceInline(true);
+			const VmlGroup * group = m_vmlGroups.empty() ? nullptr : &m_vmlGroups.back();
+			const gchar* ownStyle = isVmlImage ? attrMatches(NS_V_KEY, "style", rqst->ppAtts) : nullptr;
+			const std::string shapeStyle = (ownStyle && *ownStyle) ? std::string(ownStyle) : m_style;
+			bool inTableCell = false;
+			if (rqst->context)
+			{
+				for (const std::string& ctx : *rqst->context)
+				{
+					if (contextMatches(ctx, NS_W_KEY, "tc"))
+					{
+						inTableCell = true;
+						break;
+					}
+				}
+			}
+			const bool absolute = abi_vml_style_is_absolute(shapeStyle) ||
+				(group && abi_vml_style_is_absolute(group->style));
+			const bool positioned = !m_forceInline && !inTableCell && absolute;
+			rawImg->setForceInline(!positioned);
 			OXML_SharedElement imgElem(rawImg);
 			rqst->stck->push(imgElem);
 			if(isFill)
@@ -921,9 +1107,14 @@ void OXMLi_ListenerState_Image::startElement (OXMLi_StartElementRequest * rqst)
 
 			if(addImage(rawId, storedId))
 			{
-				const gchar* ownStyle = isVmlImage ? attrMatches(NS_V_KEY, "style", rqst->ppAtts) : nullptr;
-				const VmlGroup * group = m_vmlGroups.empty() ? nullptr : &m_vmlGroups.back();
-				abi_apply_vml_style(imgElem, (ownStyle && *ownStyle) ? std::string(ownStyle) : m_style, group);
+				abi_apply_vml_style(imgElem, shapeStyle, group, positioned);
+				if (positioned)
+				{
+					std::string wrapMode = m_vmlWrapMode;
+					if (group && !group->wrapMode.empty())
+						wrapMode = group->wrapMode;
+					abi_position_vml_image(rawImg, shapeStyle, group, wrapMode);
+				}
 				if (rqst->ppAtts)
 				{
 					int cl = abi_vml_crop_pct(attrMatches(NS_V_KEY, "cropleft", rqst->ppAtts));
@@ -1189,6 +1380,8 @@ void OXMLi_ListenerState_Image::endElement (OXMLi_EndElementRequest * rqst)
 	{
 		if (!m_vmlGroups.empty())
 			m_vmlGroups.pop_back();
+		if (m_vmlGroups.empty())
+			m_vmlWrapMode.clear();
 		rqst->handled = true;
 	}
 	else if(nameMatches(rqst->pName, NS_V_KEY, "shape") ||

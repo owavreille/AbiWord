@@ -3583,7 +3583,8 @@ TFTEST_MAIN("DOCX import keeps the displayed size of a VML grouped image")
 		"xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" "
 		"xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" "
 		"xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\" "
-		"xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\">"
+		"xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\" "
+		"xmlns:w10=\"urn:schemas-microsoft-com:office:word\">"
 		"<w:body><w:p><w:r>"
 		"<mc:AlternateContent>"
 		"<mc:Choice Requires=\"wpg\"><w:drawing>"
@@ -3594,7 +3595,8 @@ TFTEST_MAIN("DOCX import keeps the displayed size of a VML grouped image")
 		"</wpg:wgp></a:graphicData></a:graphic></wp:inline>"
 		"</w:drawing></mc:Choice>"
 		"<mc:Fallback><w:pict>"
-		"<v:group style=\"width:220.0pt;height:164.0pt\" coordsize=\"2794000,2082666\">"
+		"<v:group style=\"position:absolute;margin-left:259.0pt;margin-top:12.9pt;width:220.0pt;height:164.0pt;mso-position-horizontal-relative:margin;mso-position-vertical-relative:line;mso-wrap-distance-left:12.0pt;mso-wrap-distance-right:12.0pt;mso-wrap-distance-top:12.0pt;mso-wrap-distance-bottom:12.0pt\" coordsize=\"2794000,2082666\">"
+		"<w10:wrap type=\"square\" side=\"bothSides\" anchorx=\"margin\"/>"
 		"<v:shape style=\"position:absolute;left:0;top:0;width:2794000;height:1667986;\">"
 		"<v:imagedata r:id=\"rId1\"/>"
 		"</v:shape></v:group>"
@@ -3657,30 +3659,59 @@ TFTEST_MAIN("DOCX import keeps the displayed size of a VML grouped image")
 
 	const gchar * width = nullptr;
 	const gchar * height = nullptr;
-	int images = 0;
+	const gchar * xpos = nullptr;
+	const gchar * ypos = nullptr;
+	std::string wrap;
+	int frames = 0;
+	int inlineImages = 0;
 	pt_PieceTable * table = loaded->getPieceTable();
 	for (pf_Frag * frag = table ? table->getFragments().getFirst() : nullptr; frag; frag = frag->getNext())
 	{
-		if (frag->getType() != pf_Frag::PFT_Object)
+		if (frag->getType() == pf_Frag::PFT_Object)
+		{
+			pf_Frag_Object * obj = static_cast<pf_Frag_Object *>(frag);
+			if (obj->getObjectType() == PTO_Image)
+				++inlineImages;
 			continue;
-		pf_Frag_Object * obj = static_cast<pf_Frag_Object *>(frag);
-		if (obj->getObjectType() != PTO_Image)
+		}
+		if (frag->getType() != pf_Frag::PFT_Strux)
+			continue;
+		pf_Frag_Strux * sx = static_cast<pf_Frag_Strux *>(frag);
+		if (sx->getStruxType() != PTX_SectionFrame)
 			continue;
 		const PP_AttrProp * ap = nullptr;
-		if (!loaded->getAttrProp(obj->getIndexAP(), &ap) || !ap)
+		const gchar * dataId = nullptr;
+		if (!loaded->getAttrProp(sx->getIndexAP(), &ap) || !ap)
 			continue;
-		ap->getProperty("width", width);
-		ap->getProperty("height", height);
-		++images;
+		ap->getAttribute("strux-image-dataid", dataId);
+		if (!dataId || !*dataId)
+			continue;
+		ap->getProperty("frame-width", width);
+		ap->getProperty("frame-height", height);
+		ap->getProperty("xpos", xpos);
+		ap->getProperty("ypos", ypos);
+		const gchar * wrapMode = nullptr;
+		ap->getProperty("wrap-mode", wrapMode);
+		if (wrapMode)
+			wrap = wrapMode;
+		++frames;
 	}
 
 	const double widthIn = width ? UT_convertToInches(width) : 0.0;
 	const double heightIn = height ? UT_convertToInches(height) : 0.0;
+	const double xposIn = xpos ? UT_convertToInches(xpos) : -1.0;
+	const double yposIn = ypos ? UT_convertToInches(ypos) : -1.0;
 	const double expectW = 220.0 / 72.0;
 	const double expectH = (164.0 / 72.0) * (1667986.0 / 2082666.0);
+	const double expectX = 259.0 / 72.0;
+	const double expectY = 12.9 / 72.0;
 	loaded->unref();
 
-	TFPASS(images == 1);
+	TFPASS(inlineImages == 0);
+	TFPASS(frames == 1);
 	TFPASS(widthIn > expectW - 0.01 && widthIn < expectW + 0.01);
 	TFPASS(heightIn > expectH - 0.01 && heightIn < expectH + 0.01);
+	TFPASS(xposIn > expectX - 0.01 && xposIn < expectX + 0.01);
+	TFPASS(yposIn > expectY - 0.01 && yposIn < expectY + 0.01);
+	TFPASS(wrap == "wrapped-both");
 }

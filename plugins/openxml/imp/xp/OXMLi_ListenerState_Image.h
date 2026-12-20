@@ -29,6 +29,7 @@
 #include <OXML_Types.h>
 #include <OXML_Element_Image.h>
 
+#include <string>
 #include <vector>
 
 /* \class OXMLi_ListenerState_Image
@@ -48,11 +49,19 @@ public:
 		double heightIn;
 		double coordW;
 		double coordH;
+		double marginLeftIn;
+		double marginTopIn;
 		bool hasWidth;
 		bool hasHeight;
+		bool hasMarginLeft;
+		bool hasMarginTop;
+		std::string style;
+		std::string wrapMode;
 		VmlGroup()
 			: widthIn(0.0), heightIn(0.0), coordW(1000.0), coordH(1000.0),
-			  hasWidth(false), hasHeight(false)
+			  marginLeftIn(0.0), marginTopIn(0.0),
+			  hasWidth(false), hasHeight(false),
+			  hasMarginLeft(false), hasMarginTop(false)
 		{
 		}
 	};
@@ -87,6 +96,7 @@ private:
 	bool m_vmlImagedataPushed;
 	bool m_vmlFillPushed;
 	bool m_vmlImagePushed;
+	std::string m_vmlWrapMode;
 	std::vector<VmlGroup> m_vmlGroups;
 };
 
