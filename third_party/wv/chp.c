@@ -25,6 +25,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "wv.h"
+#include "wvinternal.h"
 #include "bintree.h"
 
 /*
@@ -50,15 +51,23 @@ wvAddCHPXFromBucket (CHP * achp, UPXF * upxf, STSH * stsh)
     fprintf (stderr, "\n");
     i = 0;
 #endif
-    while (i + 2 < upxf->cbUPX) /* is this check sufficient ?? */
+    if (upxf->upx.chpx.grpprl == NULL)
+	return;
+    while (i + 2 <= upxf->cbUPX)
       {
+	  U16 prev;
 	  sprm = bread_16ubit (upxf->upx.chpx.grpprl + i, &i);
 #ifdef SPRMTEST
 	  wvError (("sprm is %x, i is %d\n", sprm, i));
 #endif
 	  pointer = upxf->upx.chpx.grpprl + i;
+	  if (!wvSprmFits (WORD8, sprm, pointer, upxf->cbUPX - i))
+	      break;
+	  prev = i;
 	  wvApplySprmFromBucket (WORD8, sprm, NULL, achp, NULL, stsh, pointer,
 				 &i, NULL);
+	  if (i <= prev && sprm != sprmNoop)
+	      break;
       }
 }
 
@@ -79,13 +88,22 @@ wvApplyCHPXFromBucket (CHP * achp, CHPX * chpx, STSH * stsh)
     fprintf (stderr, "\n");
     i = 0;
 #endif
-    while (i < chpx->cbGrpprl)
+    if (chpx->grpprl != NULL)
       {
-	  sprm = bread_16ubit (chpx->grpprl + i, &i);
-	  wvTrace (("the sprm is %d\n", sprm));
-	  pointer = chpx->grpprl + i;
-	  wvApplySprmFromBucket (WORD8, sprm, NULL, achp, NULL, stsh, pointer,
-				 &i, NULL);
+	  while (i + 2 <= chpx->cbGrpprl)
+	    {
+		U16 prev;
+		sprm = bread_16ubit (chpx->grpprl + i, &i);
+		wvTrace (("the sprm is %d\n", sprm));
+		pointer = chpx->grpprl + i;
+		if (!wvSprmFits (WORD8, sprm, pointer, chpx->cbGrpprl - i))
+		    break;
+		prev = i;
+		wvApplySprmFromBucket (WORD8, sprm, NULL, achp, NULL, stsh,
+				       pointer, &i, NULL);
+		if (i <= prev && sprm != sprmNoop)
+		    break;
+	    }
       }
     achp->istd = chpx->istd;
 }
@@ -110,8 +128,11 @@ wvAddCHPXFromBucket6 (CHP * achp, UPXF * upxf, STSH * stsh)
     fprintf (stderr, "\n");
     i = 0;
 #endif
+    if (upxf->upx.chpx.grpprl == NULL)
+	return;
     while (i < upxf->cbUPX)
       {
+	  U16 prev;
 	  sprm8 = bread_8ubit (upxf->upx.chpx.grpprl + i, &i);
 #ifdef SPRMTEST
 	  wvError (("chp word 6 sprm is %x (%d)\n", sprm8, sprm8));
@@ -122,8 +143,13 @@ wvAddCHPXFromBucket6 (CHP * achp, UPXF * upxf, STSH * stsh)
 #endif
 
 	  pointer = upxf->upx.chpx.grpprl + i;
+	  if (!wvSprmFits (WORD6, sprm, pointer, upxf->cbUPX - i))
+	      break;
+	  prev = i;
 	  wvApplySprmFromBucket (WORD6, sprm, NULL, achp, NULL, stsh, pointer,
 				 &i, NULL);
+	  if (i <= prev && sprm != sprmNoop)
+	      break;
       }
 }
 

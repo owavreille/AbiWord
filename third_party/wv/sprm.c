@@ -26,6 +26,7 @@
 #include <stdlib.h>
 #include <ctype.h>
 #include "wv.h"
+#include "wvinternal.h"
 
 /*
 void wvToggle(int ret,CHP *in,STSH *stsh,U8 toggle,type)
@@ -141,6 +142,91 @@ wvGetSprmFromU16 (Sprm * aSprm, U16 sprm)
     aSprm->spra = (sprm & 0xe000) >> 13;
 }
 
+int
+wvSprmFits (wvVersion ver, U16 sprm, const U8 * pointer, U32 avail)
+{
+    Sprm aSprm;
+    int len;
+
+    if (sprm == sprmNoop)
+	return (1);
+    if (pointer == NULL)
+	return (0);
+
+    if (sprm == sprmPChgTabs)
+      {
+	  U8 cch;
+	  if (avail < 1)
+	      return (0);
+	  cch = pointer[0];
+	  if (cch < 255)
+	      return (avail >= (U32) 1 + cch);
+	  else
+	    {
+		U8 itbdDelMax, itbdAddMax;
+		U32 add_idx, total;
+		if (avail < 2)
+		    return (0);
+		itbdDelMax = pointer[1];
+		add_idx = 2 + (U32) itbdDelMax * 4;
+		if (avail <= add_idx)
+		    return (0);
+		itbdAddMax = pointer[add_idx];
+		total = add_idx + 1 + (U32) itbdAddMax * 3;
+		return (avail >= total);
+	    }
+      }
+
+    if ((sprm == sprmTDefTable) || (sprm == sprmTDefTable10))
+      {
+	  U16 cb, payload;
+	  if (avail < 2)
+	      return (0);
+	  cb = (U16) pointer[0] | ((U16) pointer[1] << 8);
+	  payload = (cb > 0) ? (U16) (cb - 1) : 0;
+	  return (avail >= (U32) 2 + payload);
+      }
+
+    if (ver != WORD8)
+      {
+	  switch (sprm)
+	    {
+	    case sprmCPicLocation:
+		return (avail >= 5);
+	    case sprmTTableBorders:
+		return (avail >= (U32) 6 * cb6BRC);
+	    case sprmTSetBrc:
+		return (avail >= (U32) 3 + cb6BRC);
+	    case sprmPBrcTop:
+	    case sprmPBrcLeft:
+	    case sprmPBrcBottom:
+	    case sprmPBrcRight:
+	    case sprmPBrcBetween:
+	    case sprmPBrcBar:
+	    case sprmCBrc:
+	    case sprmSBrcTop:
+	    case sprmSBrcLeft:
+	    case sprmSBrcBottom:
+	    case sprmSBrcRight:
+		return (avail >= cb6BRC);
+	    default:
+		break;
+	    }
+      }
+
+    wvGetSprmFromU16 (&aSprm, sprm);
+    len = wvSprmLen (aSprm.spra);
+    if (len >= 0)
+	return (avail >= (U32) len);
+    if (len == -1)
+      {
+	  if (avail < 1)
+	      return (0);
+	  return (avail >= (U32) 1 + pointer[0]);
+      }
+    return (0);
+}
+
 #undef EXAMINE_SPRM
 U8
 wvEatSprm (U16 sprm, U8 * pointer, U16 * pos)
@@ -166,7 +252,10 @@ wvEatSprm (U16 sprm, U8 * pointer, U16 * pos)
       {
 	  wvTrace (("sprmTDefTable\\sprmTDefTable10\n"));
 	  len = bread_16ubit (pointer, pos);
-	  len--;
+	  if (len > 0)
+	      len--;
+	  else
+	      len = 0;
       }
 	else
       {
@@ -238,9 +327,7 @@ wvApplySprmFromBucket (wvVersion ver, U16 sprm, PAP * apap, CHP * achp,
       }
     if (asep == NULL)
       {
-#ifdef PURIFY
-	  wvInitSEP (&tempsep);
-#endif
+	  memset (&tempsep, 0, sizeof (tempsep));
 	  asep = &tempsep;
       }
 #ifdef SPRMTEST
@@ -306,8 +393,7 @@ wvApplySprmFromBucket (wvVersion ver, U16 sprm, PAP * apap, CHP * achp,
 	     added to pap.dxaLeft. If the result of the addition is less than 0, 0 is
 	     stored into pap.dxaLeft.
 	   */
-	  temp16 = (S16) bread_16ubit (pointer, pos);
-	  apap->dxaLeft += temp16;
+	  apap->dxaLeft += (S16) bread_16ubit (pointer, pos);
 	  if (apap->dxaLeft < 0)
 	      apap->dxaLeft = 0;
 	  break;
@@ -467,9 +553,9 @@ wvApplySprmFromBucket (wvVersion ver, U16 sprm, PAP * apap, CHP * achp,
 	  wvApplysprmPPropRMark (apap, pointer, pos);
 	  break;
       case sprmPOutLvl:
-	  /*has no effect if pap.istd is < 1 or is > 9 */
+	  /* [MS-DOC] 2.6.2: only applies when pap.istd is outside Heading 1..9 (1..9) */
 	  temp8 = bread_8ubit (pointer, pos);
-	  if ((apap->istd >= 1) && (apap->istd <= 9))
+	  if ((apap->istd < 1) || (apap->istd > 9))
 	      apap->lvl = temp8;
 	  break;
       case sprmPFBiDi:
@@ -579,6 +665,7 @@ wvApplySprmFromBucket (wvVersion ver, U16 sprm, PAP * apap, CHP * achp,
 	  break;
       case sprmCPlain:
 	  wvApplysprmCPlain (achp, stsh);
+	  (*pos)++;
 	  break;
       case sprmCFBold:
 	  toggle = bread_8ubit (pointer, pos);
@@ -610,8 +697,12 @@ wvApplySprmFromBucket (wvVersion ver, U16 sprm, PAP * apap, CHP * achp,
 	  toggle = bread_8ubit (pointer, pos);
 	  wvTOGGLE (achp->fVanish, achp, stsh, toggle, fVanish) break;
       case sprmCFtcDefault:
-	  toggle = bread_8ubit (pointer, pos);
-	  wvTOGGLE (achp->fBold, achp, stsh, toggle, fBold) break;
+	  /* [MS-DOC] 2.6.1: 2-byte ftc setting ftcAscii, ftcFE, ftcOther */
+	  temp16 = bread_16ubit (pointer, pos);
+	  achp->ftcAscii = temp16;
+	  achp->ftcFE = temp16;
+	  achp->ftcOther = temp16;
+	  break;
       case sprmCKul:
 	  achp->kul = bread_8ubit (pointer, pos);
 	  break;
@@ -645,8 +736,11 @@ wvApplySprmFromBucket (wvVersion ver, U16 sprm, PAP * apap, CHP * achp,
 	  achp->iss = bread_8ubit (pointer, pos);
 	  break;
       case sprmCHpsNew50:
-	  bread_8ubit (pointer, pos);
-	  achp->hps = bread_16ubit (pointer, pos);
+	  temp8 = dread_8ubit (NULL, &pointer);
+	  (*pos)++;
+	  if (temp8 >= 2)
+	      achp->hps = dread_16ubit (NULL, &pointer);
+	  (*pos) += temp8;
 	  break;
       case sprmCHpsInc1:
 	  wvApplysprmCHpsInc1 (achp, pointer, pos);
@@ -663,8 +757,8 @@ wvApplySprmFromBucket (wvVersion ver, U16 sprm, PAP * apap, CHP * achp,
 	  achp->hps = achp->hps * bread_16ubit (pointer, pos) / 100;
 	  break;
       case sprmCYsri:
-	  /* ???? achp->ysri */
-	  bread_8ubit (pointer, pos);
+	  /* spra = 2 (2-byte operand) */
+	  bread_16ubit (pointer, pos);
 	  break;
       case sprmCRgFtc0:
 	  achp->ftcAscii = bread_16ubit (pointer, pos);
@@ -712,6 +806,7 @@ wvApplySprmFromBucket (wvVersion ver, U16 sprm, PAP * apap, CHP * achp,
       case sprmCShd:
 	  wvGetSHDFromBucket (&achp->shd, pointer);
 	  (*pos) += 2;
+	  break;
       case sprmCIdslRMarkDel:
 	  /* achp->idslRMReasonDel ???? */
 	  (S16) bread_16ubit (pointer, pos);
@@ -753,8 +848,8 @@ wvApplySprmFromBucket (wvVersion ver, U16 sprm, PAP * apap, CHP * achp,
 	  achp->fBidi = bread_8ubit (pointer, pos);
 	  break;
 
-      case sprmCFDiacColor: /* ???? */
-	bread_16ubit (pointer, pos);
+      case sprmCFDiacColor: /* spra = 0 (1-byte operand) */
+	bread_8ubit (pointer, pos);
 	break;
 
       case sprmCFBoldBi:	
@@ -774,7 +869,7 @@ wvApplySprmFromBucket (wvVersion ver, U16 sprm, PAP * apap, CHP * achp,
 	break;
 
       case sprmCIcoBi:
-	achp->icoBidi = bread_8ubit (pointer, pos);
+	achp->icoBidi = (U8) bread_16ubit (pointer, pos);
 	break;
 
       case sprmCHpsBi:
@@ -813,7 +908,7 @@ wvApplySprmFromBucket (wvVersion ver, U16 sprm, PAP * apap, CHP * achp,
 	  asep->dmBinFirst = bread_16ubit (pointer, pos);
 	  break;
       case sprmSDmBinOther:
-	  asep->dmBinFirst = bread_16ubit (pointer, pos);
+	  asep->dmBinOther = bread_16ubit (pointer, pos);
 	  break;
       case sprmSBkc:
 	  asep->bkc = bread_8ubit (pointer, pos);
@@ -867,7 +962,7 @@ wvApplySprmFromBucket (wvVersion ver, U16 sprm, PAP * apap, CHP * achp,
 	  asep->fLBetween = bread_8ubit (pointer, pos);
 	  break;
       case sprmSVjc:
-	  asep->fLBetween = bread_8ubit (pointer, pos);
+	  asep->vjc = bread_8ubit (pointer, pos);
 	  break;
       case sprmSLnnMin:
 	  asep->lnnMin = (S16) bread_16ubit (pointer, pos);
@@ -957,11 +1052,12 @@ wvApplySprmFromBucket (wvVersion ver, U16 sprm, PAP * apap, CHP * achp,
       case sprmTTableHeader:
 	  apap->ptap.fTableHeader = bread_8ubit (pointer, pos);
 	  break;
-      case sprmTDyaRowHeight:	/* check len */
-	  asep->dyaLinePitch = (S16) bread_16ubit (pointer, pos);
+      case sprmTDyaRowHeight:
+	  apap->ptap.dyaRowHeight = (S16) bread_16ubit (pointer, pos);
 	  break;
       case sprmTDiagLine:	/* ????? */
 	  wvError (("huh, show me this document\n"));
+	  wvEatSprm (sprm, pointer, pos);
 	  break;
       case sprmTHTMLProps:	/* ???? */
 	  apap->ptap.lwHTMLProps = (S32) bread_32ubit (pointer, pos);
@@ -1037,8 +1133,7 @@ wvApplySprmFromBucket (wvVersion ver, U16 sprm, PAP * apap, CHP * achp,
 	  /* read wv.h and word 6 sprm 204
 	     further down in this file to understand this
 	   */
-	  bread_8ubit (pointer, pos);
-	  bread_16ubit (pointer, pos);
+	  wvEatSprm (sprm, pointer, pos);
 	  break;
       case sprmTVertAlign:
 	  wvApplysprmTVertAlign (&apap->ptap, pointer, pos);
@@ -1054,6 +1149,8 @@ wvApplySprmFromBucket (wvVersion ver, U16 sprm, PAP * apap, CHP * achp,
       case sprmCIdCharType:	/* obsolete */
       case sprmCKcd:		/* ???? */
       case sprmCCharScale:	/* ???? */
+	  wvEatSprm (sprm, pointer, pos);
+	  break;
       case sprmNoop:		/* no operand */
 	  break;
       default:
@@ -1079,33 +1176,39 @@ wvApplysprmPIstdPermute (PAP * apap, U8 * pointer, U16 * pos)
 
     cch = dread_8ubit (NULL, &pointer);
     (*pos)++;
-    fLongg = dread_8ubit (NULL, &pointer);
-    (*pos)++;
-    fSpare = dread_8ubit (NULL, &pointer);
-    (*pos)++;
-    istdFirst = dread_16ubit (NULL, &pointer);
-    (*pos) += 2;
-    istdLast = dread_16ubit (NULL, &pointer);
-    (*pos) += 2;
-
-    if ( cch > 6)
+    if (cch < 6)
       {
-	  rgistd = (U16 *) wvMalloc (sizeof (U16) * ((cch - 6) / 2));
+	  (*pos) += cch;
+	  return;
+      }
+    fLongg = dread_8ubit (NULL, &pointer);
+    fSpare = dread_8ubit (NULL, &pointer);
+    istdFirst = dread_16ubit (NULL, &pointer);
+    istdLast = dread_16ubit (NULL, &pointer);
+    (void) fLongg;
+    (void) fSpare;
+
+    if (cch >= 8)
+      {
+	  U16 count = (cch - 6) / 2;
+	  rgistd = (U16 *) wvMalloc (sizeof (U16) * count);
 	  if (rgistd == NULL)
 	    {
 		wvError (
 			 ("Could not allocate %d\n",
-			  sizeof (U16) * ((cch - 6) / 2)));
+			  (int) (sizeof (U16) * count)));
+		(*pos) += cch;
 		return;
 	    }
-	  for (i = 0; i < (cch - 6) / 2; i++)
-	    {
-		rgistd[i] = dread_16ubit (NULL, &pointer);
-		(*pos) += 2;
-	    }
+	  for (i = 0; i < count; i++)
+	      rgistd[i] = dread_16ubit (NULL, &pointer);
       }
     else
-      return;
+      {
+	  (*pos) += cch;
+	  return;
+      }
+    (*pos) += cch;
 
     /*
        First check if pap.istd is greater than the istdFirst recorded in the sprm
@@ -1116,7 +1219,7 @@ wvApplysprmPIstdPermute (PAP * apap, U8 * pointer, U16 * pos)
     if ((apap->istd > istdFirst) && (apap->istd <= istdLast))
       {
 	  wvTrace (("%d %d %d\n", apap->istd, istdFirst, istdLast));
-	  if (cch > 6 && (apap->istd - istdFirst) < (cch - 6) / 2)
+	  if ((apap->istd - istdFirst) < (cch - 6) / 2)
 	      apap->istd = rgistd[apap->istd - istdFirst];
       }
     wvFree (rgistd);
@@ -1176,59 +1279,82 @@ wvApplysprmPChgTabsPapx (PAP * apap, U8 * pointer, U16 * pos)
 {
     S16 temp_rgdxaTab[itbdMax];
     TBD temp_rgtbd[itbdMax];
-    int i, j, k = 0, oldpos;
+    int i, j, k = 0;
+    U16 oldpos, rem;
     U8 cch, itbdDelMax;
-    S16 *rgdxaDel;
+    S16 *rgdxaDel = NULL;
     U8 itbdAddMax;
-    S16 *rgdxaAdd;
+    S16 *rgdxaAdd = NULL;
     int add = 0;
-    TBD *rgtbdAdd;
+    TBD *rgtbdAdd = NULL;
 
     oldpos = *pos;
     cch = dread_8ubit (NULL, &pointer);
-    (*pos)++;
+    rem = cch;
+    if (rem < 1)
+      {
+	  *pos = (U16) (oldpos + 1 + cch);
+	  return;
+      }
     itbdDelMax = dread_8ubit (NULL, &pointer);
-    (*pos)++;
+    rem--;
+    if (rem < (U16) itbdDelMax * 2)
+      {
+	  *pos = (U16) (oldpos + 1 + cch);
+	  return;
+      }
     if (itbdDelMax != 0)
       {
 	  rgdxaDel = (S16 *) wvMalloc (sizeof (U16) * itbdDelMax);
-	  for (i = 0; i < itbdDelMax; i++)
+	  if (rgdxaDel == NULL)
 	    {
-		rgdxaDel[i] = (S16) dread_16ubit (NULL, &pointer);
-		(*pos) += 2;
+		*pos = (U16) (oldpos + 1 + cch);
+		return;
 	    }
+	  for (i = 0; i < itbdDelMax; i++)
+	      rgdxaDel[i] = (S16) dread_16ubit (NULL, &pointer);
+	  rem -= (U16) itbdDelMax * 2;
       }
-    else
-	rgdxaDel = NULL;
+    if (rem < 1)
+      {
+	  wvFree (rgdxaDel);
+	  *pos = (U16) (oldpos + 1 + cch);
+	  return;
+      }
     itbdAddMax = dread_8ubit (NULL, &pointer);
     wvTrace (("itbdAddMax is %d\n", itbdAddMax));
-    (*pos)++;
+    rem--;
+    if (rem < (U16) itbdAddMax * 3)
+      {
+	  wvFree (rgdxaDel);
+	  *pos = (U16) (oldpos + 1 + cch);
+	  return;
+      }
     if (itbdAddMax != 0)
       {
 	  rgdxaAdd = (S16 *) wvMalloc (sizeof (U16) * itbdAddMax);
+	  rgtbdAdd = (TBD *) wvMalloc (itbdAddMax * sizeof (TBD));
+	  if (rgdxaAdd == NULL || rgtbdAdd == NULL)
+	    {
+		wvFree (rgtbdAdd);
+		wvFree (rgdxaAdd);
+		wvFree (rgdxaDel);
+		*pos = (U16) (oldpos + 1 + cch);
+		return;
+	    }
 	  for (i = 0; i < itbdAddMax; i++)
 	    {
 		rgdxaAdd[i] = (S16) dread_16ubit (NULL, &pointer);
 		wvTrace (("stops are %d\n", rgdxaAdd[i]));
-		(*pos) += 2;
 	    }
-	  rgtbdAdd = (TBD *) wvMalloc (itbdAddMax * sizeof (TBD));
 	  for (i = 0; i < itbdAddMax; i++)
 	    {
 		wvGetTBDFromBucket (&rgtbdAdd[i], pointer);
-		(*pos)++;
+		pointer++;
 	    }
       }
-    else
-      {
-	  rgdxaAdd = NULL;
-	  rgtbdAdd = NULL;
-      }
 
-#ifdef DEBUG
-    if (*pos - oldpos != cch + 1)
-	wvTrace (("Offset Problem in wvApplysprmPChgTabsPapx\n"));
-#endif
+    *pos = (U16) (oldpos + 1 + cch);
 
     /*
        When sprmPChgTabsPapx is interpreted, the rgdxaDel of the sprm is applied
@@ -1242,7 +1368,7 @@ wvApplysprmPChgTabsPapx (PAP * apap, U8 * pointer, U16 * pos)
        and rgtbd arrays so that the resulting pap rgdxaTab is sorted in ascending
        order with no duplicates.
      */
-    for (j = 0; j < apap->itbdMac && k < itbdMax; j++)
+    for (j = 0; j < apap->itbdMac && j < itbdMax && k < itbdMax; j++)
       {
 	  add = 1;
 	  for (i = 0; i < itbdDelMax; i++)
@@ -1264,7 +1390,7 @@ wvApplysprmPChgTabsPapx (PAP * apap, U8 * pointer, U16 * pos)
     k = 0;
     j = 0;
     i = 0;
-    while ((j < apap->itbdMac) || (i < itbdAddMax))
+    while (((j < apap->itbdMac) || (i < itbdAddMax)) && k < itbdMax)
       {
 #if 0
 	  wvTrace (("i %d j apap->itbdMac %d %d\n", i, j, apap->itbdMac));
@@ -1315,12 +1441,14 @@ wvApplysprmPChgTabs (PAP * apap, U8 * pointer, U16 * pos)
     S16 temp_rgdxaTab[itbdMax];
     TBD temp_rgtbd[itbdMax];
     U8 cch;
+    int total_len;
+    U16 oldpos;
     U8 itbdDelMax;
-    S16 *rgdxaDel;
-    S16 *rgdxaClose;
+    S16 *rgdxaDel = NULL;
+    S16 *rgdxaClose = NULL;
     U8 itbdAddMax;
-    S16 *rgdxaAdd;
-    TBD *rgtbdAdd;
+    S16 *rgdxaAdd = NULL;
+    TBD *rgtbdAdd = NULL;
     int add = 0;
     U8 i, j, k = 0;
 
@@ -1333,60 +1461,94 @@ wvApplysprmPChgTabs (PAP * apap, U8 * pointer, U16 * pos)
        follows: length = 2 + itbdDelMax * 4 + itbdAddMax * 3.
      */
 
+    oldpos = *pos;
     cch = dread_8ubit (NULL, &pointer);
     wvTrace (("cch is %d\n", cch));
-    (*pos)++;
+    if (cch < 255 && cch < 1)
+      {
+	  *pos = (U16) (oldpos + 1 + cch);
+	  return (cch);
+      }
     itbdDelMax = dread_8ubit (NULL, &pointer);
-    (*pos)++;
 
     wvTrace (("itbdDelMax is %d\n", itbdDelMax));
+    if (cch < 255 && (int) cch < 1 + (int) itbdDelMax * 4)
+      {
+	  *pos = (U16) (oldpos + 1 + cch);
+	  return (cch);
+      }
     if (itbdDelMax != 0)
       {
 	  rgdxaDel = (S16 *) wvMalloc (sizeof (S16) * itbdDelMax);
 	  rgdxaClose = (S16 *) wvMalloc (sizeof (S16) * itbdDelMax);
-	  for (i = 0; i < itbdDelMax; i++)
+	  if (rgdxaDel == NULL || rgdxaClose == NULL)
 	    {
-		rgdxaDel[i] = (S16) dread_16ubit (NULL, &pointer);
-		(*pos) += 2;
+		wvFree (rgdxaDel);
+		wvFree (rgdxaClose);
+		if (cch < 255)
+		  {
+		      *pos = (U16) (oldpos + 1 + cch);
+		      return (cch);
+		  }
+		pointer += (int) itbdDelMax * 4;
+		itbdAddMax = dread_8ubit (NULL, &pointer);
+		total_len = 2 + (int) itbdDelMax * 4 + (int) itbdAddMax * 3;
+		*pos = (U16) (oldpos + 1 + total_len);
+		return (total_len);
 	    }
 	  for (i = 0; i < itbdDelMax; i++)
-	    {
-		rgdxaClose[i] = dread_16ubit (NULL, &pointer);
-		(*pos) += 2;
-	    }
+	      rgdxaDel[i] = (S16) dread_16ubit (NULL, &pointer);
+	  for (i = 0; i < itbdDelMax; i++)
+	      rgdxaClose[i] = (S16) dread_16ubit (NULL, &pointer);
       }
-    else
+    if (cch < 255 && (int) cch < 2 + (int) itbdDelMax * 4)
       {
-	  rgdxaDel = NULL;
-	  rgdxaClose = NULL;
+	  wvFree (rgdxaDel);
+	  wvFree (rgdxaClose);
+	  *pos = (U16) (oldpos + 1 + cch);
+	  return (cch);
       }
     itbdAddMax = dread_8ubit (NULL, &pointer);
     wvTrace (("itbdAddMax is %d\n", itbdAddMax));
-    (*pos)++;
+    if (cch == 255)
+	total_len = 2 + (int) itbdDelMax * 4 + (int) itbdAddMax * 3;
+    else
+	total_len = cch;
+
+    if (cch < 255 && (int) cch < 2 + (int) itbdDelMax * 4 + (int) itbdAddMax * 3)
+      {
+	  wvFree (rgdxaDel);
+	  wvFree (rgdxaClose);
+	  *pos = (U16) (oldpos + 1 + total_len);
+	  return (total_len);
+      }
+
     if (itbdAddMax != 0)
       {
 	  rgdxaAdd = (S16 *) wvMalloc (sizeof (S16) * itbdAddMax);
 	  rgtbdAdd = (TBD *) wvMalloc (itbdAddMax * sizeof (TBD));
+	  if (rgdxaAdd == NULL || rgtbdAdd == NULL)
+	    {
+		wvFree (rgdxaDel);
+		wvFree (rgdxaClose);
+		wvFree (rgdxaAdd);
+		wvFree (rgtbdAdd);
+		*pos = (U16) (oldpos + 1 + total_len);
+		return (total_len);
+	    }
 	  for (i = 0; i < itbdAddMax; i++)
 	    {
 		rgdxaAdd[i] = (S16) dread_16ubit (NULL, &pointer);
 		wvTrace (("rgdxaAdd %d is %x\n", i, rgdxaAdd[i]));
-		(*pos) += 2;
 	    }
 	  for (i = 0; i < itbdAddMax; i++)
 	    {
 		wvGetTBDFromBucket (&rgtbdAdd[i], pointer);
-		(*pos)++;
+		pointer++;
 	    }
       }
-    else
-      {
-	  rgdxaAdd = NULL;
-	  rgtbdAdd = NULL;
-      }
 
-    if (cch == 225)
-	cch = 2 + itbdDelMax * 4 + itbdAddMax * 3;
+    *pos = (U16) (oldpos + 1 + total_len);
 
     /*
        When sprmPChgTabs is interpreted, the rgdxaDel of the sprm is applied first
@@ -1406,11 +1568,11 @@ wvApplysprmPChgTabs (PAP * apap, U8 * pointer, U16 * pos)
 	  wvFree (rgtbdAdd);
 	  wvFree (rgdxaAdd);
 	  wvFree (rgdxaClose);
-	  return (cch);
+	  return (total_len);
       }
 
     wvTrace (("here %d\n", apap->itbdMac));
-    for (j = 0; j < apap->itbdMac && k < itbdMax; j++)
+    for (j = 0; j < apap->itbdMac && j < itbdMax && k < itbdMax; j++)
       {
 	  add = 1;
 	  for (i = 0; i < itbdDelMax; i++)
@@ -1438,7 +1600,7 @@ wvApplysprmPChgTabs (PAP * apap, U8 * pointer, U16 * pos)
     k = 0;
     j = 0;
     i = 0;
-    while ((j < apap->itbdMac) || (i < itbdAddMax))
+    while (((j < apap->itbdMac) || (i < itbdAddMax)) && k < itbdMax)
       {
 	  if ((j < apap->itbdMac)
 	      && (i >= itbdAddMax || temp_rgdxaTab[j] < rgdxaAdd[i]))
@@ -1478,7 +1640,7 @@ wvApplysprmPChgTabs (PAP * apap, U8 * pointer, U16 * pos)
     wvFree (rgdxaClose);
     wvTrace (("Exiting Successfully\n"));
 
-    return (cch);
+    return (total_len);
 }
 
 void
@@ -1497,8 +1659,8 @@ wvApplysprmPPc (PAP * apap, U8 * pointer, U16 * pos)
     temp.pcVert = 0;
     temp.pcHorz = 0;
 #endif
-    temp.pcVert = (temp8 & 0x0C) >> 4;
-    temp.pcHorz = (temp8 & 0x03) >> 6;
+    temp.pcVert = (temp8 & 0x30) >> 4;
+    temp.pcHorz = (temp8 & 0xC0) >> 6;
 
     /*
        sprmPPc is interpreted by moving pcVert to pap.pcVert if pcVert != 3 and by
@@ -1524,39 +1686,41 @@ wvApplysprmPFrameTextFlow (PAP * apap, U8 * pointer, U16 * pos)
 void
 wvApplysprmPAnld (wvVersion ver, PAP * apap, U8 * pointer, U16 * pos)
 {
-    dread_8ubit (NULL, &pointer);
+    U8 len = dread_8ubit (NULL, &pointer);
+    U8 expected = (ver == WORD8) ? cbANLD : cb6ANLD;
     (*pos)++;
-    wvGetANLD_FromBucket (ver, &apap->anld, pointer);
-    if (ver == WORD8)
-	(*pos) += cbANLD;
-    else
-	(*pos) += cb6ANLD;
+    if (len >= expected)
+	wvGetANLD_FromBucket (ver, &apap->anld, pointer);
+    (*pos) += len;
 }
 
 void
 wvApplysprmPPropRMark (PAP * apap, U8 * pointer, U16 * pos)
 {
-    dread_8ubit (NULL, &pointer);
+    U8 len = dread_8ubit (NULL, &pointer);
+    (*pos)++;
     /*
        sprmPPropRMark is interpreted by moving the first parameter
        byte to pap.fPropRMark, the next two bytes to pap.ibstPropRMark, and the
        remaining four bytes to pap.dttmPropRMark.
      */
-    apap->fPropRMark = dread_8ubit (NULL, &pointer);
-    (*pos)++;
-    apap->ibstPropRMark = dread_16ubit (NULL, &pointer);
-    (*pos) += 2;
-    wvGetDTTMFromBucket (&apap->dttmPropRMark, pointer);
-    (*pos) += 4;
+    if (len >= 7)
+      {
+	  apap->fPropRMark = dread_8ubit (NULL, &pointer);
+	  apap->ibstPropRMark = dread_16ubit (NULL, &pointer);
+	  wvGetDTTMFromBucket (&apap->dttmPropRMark, pointer);
+      }
+    (*pos) += len;
 }
 
 void
 wvApplysprmPNumRM (PAP * apap, U8 * pointer, U16 * pos)
 {
-    dread_8ubit (NULL, &pointer);
+    U8 len = dread_8ubit (NULL, &pointer);
     (*pos)++;
-    wvGetNUMRMFromBucket (&apap->numrm, pointer);
-    (*pos) += cbNUMRM;
+    if (len >= cbNUMRM)
+	wvGetNUMRMFromBucket (&apap->numrm, pointer);
+    (*pos) += len;
 }
 
 void
@@ -1583,35 +1747,45 @@ wvApplysprmPHugePapx (PAP * apap, U8 * pointer, U16 * pos, wvStream * data,
 	  wvError (("No data stream!!\n"));
 	  return;
       }
-    if (0 > wvStream_goto (data, offset))
+    if (wvStream_goto (data, offset) == (U32) - 1)
       {
 	  wvError (("Couldn't seek data stream!!\n"));
 	  apap->fTtp++;
 	  return;
       }
     len = read_16ubit (data);
-    if (!len)
+    if (!len || wvStream_eof (data))
       {
 	  wvWarning ("sprmPHugePapx len is 0, seems unlikely\n");
 	  return;
       }
 
     grpprl = (U8 *) wvMalloc (len);
+    if (grpprl == NULL)
+	return;
 
-    for (i = 0; i < len; i++)
-	grpprl[i] = read_8ubit (data);
+    if (wvStream_read (grpprl, sizeof (U8), len, data) < len)
+      {
+	  wvFree (grpprl);
+	  return;
+      }
 
     i = 0;
-    while (i < len - 2)
+    while (i + 2 <= len)
       {
+	  U16 prev;
 	  sprm = bread_16ubit (grpprl + i, &i);
 #ifdef SPRMTEST
 	  wvError (("sprm is %x\n", sprm));
 #endif
 	  pointer2 = grpprl + i;
-	  if (i < len)
-	      wvApplySprmFromBucket (WORD8, sprm, apap, NULL, NULL, stsh,
-				     pointer2, &i, data);
+	  if (!wvSprmFits (WORD8, sprm, pointer2, len - i))
+	      break;
+	  prev = i;
+	  wvApplySprmFromBucket (WORD8, sprm, apap, NULL, NULL, stsh,
+				 pointer2, &i, data);
+	  if (i <= prev && sprm != sprmNoop)
+	      break;
       }
     wvFree (grpprl);
 }
@@ -1684,26 +1858,33 @@ wvApplysprmCIstdPermute (CHP * achp, U8 * pointer, U16 * pos)
 
     cch = dread_8ubit (NULL, &pointer);
     (*pos)++;
-    fLongg = dread_8ubit (NULL, &pointer);
-    (*pos)++;
-    fSpare = dread_8ubit (NULL, &pointer);
-    (*pos)++;
-    istdFirst = dread_16ubit (NULL, &pointer);
-    (*pos) += 2;
-    istdLast = dread_16ubit (NULL, &pointer);
-    (*pos) += 2;
-
-    if (cch > 6)
+    if (cch < 6)
       {
-	  rgistd = (U16 *) wvMalloc (sizeof (U16) * ((cch - 6) / 2));
-	  for (i = 0; i < (cch - 6) / 2; i++)
+	  (*pos) += cch;
+	  return;
+      }
+    fLongg = dread_8ubit (NULL, &pointer);
+    fSpare = dread_8ubit (NULL, &pointer);
+    istdFirst = dread_16ubit (NULL, &pointer);
+    istdLast = dread_16ubit (NULL, &pointer);
+    (void) fLongg;
+    (void) fSpare;
+
+    if (cch >= 8)
+      {
+	  U16 count = (cch - 6) / 2;
+	  rgistd = (U16 *) wvMalloc (sizeof (U16) * count);
+	  if (rgistd == NULL)
 	    {
-		rgistd[i] = dread_16ubit (NULL, &pointer);
-		(*pos) += 2;
+		(*pos) += cch;
+		return;
 	    }
+	  for (i = 0; i < count; i++)
+	      rgistd[i] = dread_16ubit (NULL, &pointer);
       }
     else
 	rgistd = NULL;
+    (*pos) += cch;
     /*
        first check if chp.istd is greater than the
        istdFirst recorded in the sprm and less than or equal to the istdLast
@@ -1718,7 +1899,7 @@ wvApplysprmCIstdPermute (CHP * achp, U8 * pointer, U16 * pos)
 
     if ((achp->istd > istdFirst) && (achp->istd <= istdLast))
       {
-	  if (cch > 6 && (achp->istd - istdFirst) < (cch - 6) / 2)
+	  if (rgistd != NULL && (achp->istd - istdFirst) < (cch - 6) / 2)
 	      achp->istd = rgistd[achp->istd - istdFirst];
 	  /*
 	     if really a chp style
@@ -1906,6 +2087,7 @@ wvApplysprmCHpsInc (CHP * achp, U8 * pointer, U16 * pos)
     wvError (("get any examples of it so as to figure out how to handle it\n"));
 
     param = dread_8ubit (NULL, &pointer);
+    (*pos)++;
 
     /*
        Now for christ sake !!, how on earth would i have an "ordered array of the
@@ -2004,13 +2186,22 @@ wvApplysprmCMajority (CHP * achp, STSH * stsh, U8 * pointer, U16 * pos)
 
     upxf.cbUPX = dread_8ubit (NULL, &pointer);
     (*pos)++;
-    upxf.upx.chpx.grpprl = (U8 *) wvMalloc (upxf.cbUPX);
-
-    for (i = 0; i < upxf.cbUPX; i++)
+    if (upxf.cbUPX > 0)
       {
-	  upxf.upx.chpx.grpprl[i] = dread_8ubit (NULL, &pointer);
-	  (*pos)++;
+	  upxf.upx.chpx.grpprl = (U8 *) wvMalloc (upxf.cbUPX);
+	  if (upxf.upx.chpx.grpprl == NULL)
+	    {
+		(*pos) += upxf.cbUPX;
+		return;
+	    }
+	  for (i = 0; i < upxf.cbUPX; i++)
+	    {
+		upxf.upx.chpx.grpprl[i] = dread_8ubit (NULL, &pointer);
+		(*pos)++;
+	    }
       }
+    else
+	upxf.upx.chpx.grpprl = NULL;
 
     wvTrace (("achp istd is %d\n", achp->istd));
 
@@ -2076,20 +2267,24 @@ wvApplysprmCMajority (CHP * achp, STSH * stsh, U8 * pointer, U16 * pos)
 void
 wvApplysprmCHpsInc1 (CHP * achp, U8 * pointer, U16 * pos)
 {
+    U8 len;
     /*
        This sprm is interpreted by adding the two byte increment
        stored as the opcode of the sprm to chp.hps. If this result is less than 8,
        the chp.hps is set to 8. If the result is greater than 32766, the chp.hps is
        set to 32766.
      */
-    dread_8ubit (NULL, &pointer);
+    len = dread_8ubit (NULL, &pointer);
     (*pos)++;
-    achp->hps += dread_16ubit (NULL, &pointer);
-    (*pos) += 2;
-    if (achp->hps < 8)
-	achp->hps = 8;
-    else if (achp->hps > 32766)
-	achp->hps = 32766;
+    if (len >= 2)
+      {
+	  achp->hps += dread_16ubit (NULL, &pointer);
+	  if (achp->hps < 8)
+	      achp->hps = 8;
+	  else if (achp->hps > 32766)
+	      achp->hps = 32766;
+      }
+    (*pos) += len;
 }
 
 
@@ -2127,13 +2322,22 @@ wvApplysprmCMajority50 (CHP * achp, STSH * stsh, U8 * pointer, U16 * pos)
 
     upxf.cbUPX = dread_8ubit (NULL, &pointer);
     (*pos)++;
-    upxf.upx.chpx.grpprl = (U8 *) wvMalloc (upxf.cbUPX);
-
-    for (i = 0; i < upxf.cbUPX; i++)
+    if (upxf.cbUPX > 0)
       {
-	  upxf.upx.chpx.grpprl[i] = dread_8ubit (NULL, &pointer);
-	  (*pos)++;
+	  upxf.upx.chpx.grpprl = (U8 *) wvMalloc (upxf.cbUPX);
+	  if (upxf.upx.chpx.grpprl == NULL)
+	    {
+		(*pos) += upxf.cbUPX;
+		return;
+	    }
+	  for (i = 0; i < upxf.cbUPX; i++)
+	    {
+		upxf.upx.chpx.grpprl[i] = dread_8ubit (NULL, &pointer);
+		(*pos)++;
+	    }
       }
+    else
+	upxf.upx.chpx.grpprl = NULL;
 
     wvAddCHPXFromBucket (&base, &upxf, stsh);
 
@@ -2172,14 +2376,15 @@ wvApplysprmCMajority50 (CHP * achp, STSH * stsh, U8 * pointer, U16 * pos)
 void
 wvApplysprmCPropRMark (CHP * achp, U8 * pointer, U16 * pos)
 {
-    dread_8ubit (NULL, &pointer);	/*len */
+    U8 len = dread_8ubit (NULL, &pointer);	/*len */
     (*pos)++;
-    achp->fPropRMark = dread_8ubit (NULL, &pointer);
-    (*pos)++;
-    achp->ibstPropRMark = (S16) dread_16ubit (NULL, &pointer);
-    (*pos) += 2;
-    wvGetDTTMFromBucket (&achp->dttmPropRMark, pointer);
-    (*pos) += 4;
+    if (len >= 7)
+      {
+	  achp->fPropRMark = dread_8ubit (NULL, &pointer);
+	  achp->ibstPropRMark = (S16) dread_16ubit (NULL, &pointer);
+	  wvGetDTTMFromBucket (&achp->dttmPropRMark, pointer);
+      }
+    (*pos) += len;
 }
 
 void
@@ -2193,20 +2398,18 @@ wvApplysprmCDispFldRMark (CHP * achp, U8 * pointer, U16 * pos)
      */
 
     int i;
-    dread_8ubit (NULL, &pointer);	/*len */
+    U8 len = dread_8ubit (NULL, &pointer);	/*len */
     (*pos)++;
-    achp->fDispFldRMark = dread_8ubit (NULL, &pointer);
-    (*pos)++;
-    achp->ibstDispFldRMark = (S16) dread_16ubit (NULL, &pointer);
-    (*pos) += 2;
-    wvGetDTTMFromBucket (&achp->dttmDispFldRMark, pointer);
-    (*pos) += 4;
-    pointer += 4;
-    for (i = 0; i < 16; i++)
+    if (len >= 39)
       {
-	  achp->xstDispFldRMark[i] = dread_16ubit (NULL, &pointer);
-	  (*pos) += 2;
+	  achp->fDispFldRMark = dread_8ubit (NULL, &pointer);
+	  achp->ibstDispFldRMark = (S16) dread_16ubit (NULL, &pointer);
+	  wvGetDTTMFromBucket (&achp->dttmDispFldRMark, pointer);
+	  pointer += 4;
+	  for (i = 0; i < 16; i++)
+	      achp->xstDispFldRMark[i] = dread_16ubit (NULL, &pointer);
       }
+    (*pos) += len;
 }
 
 
@@ -2214,7 +2417,9 @@ void
 wvApplysprmSOlstAnm (wvVersion ver, SEP * asep, U8 * pointer, U16 * pos)
 {
     U8 len = dread_8ubit (NULL, &pointer);
-    wvGetOLSTFromBucket (ver, &asep->olstAnm, pointer);
+    (*pos)++;
+    if (len >= cbOLST)
+	wvGetOLSTFromBucket (ver, &asep->olstAnm, pointer);
     if (len != cbOLST)
 	wvError (("OLST len is different from expected\n"));
     (*pos) += len;
@@ -2223,19 +2428,20 @@ wvApplysprmSOlstAnm (wvVersion ver, SEP * asep, U8 * pointer, U16 * pos)
 void
 wvApplysprmSPropRMark (SEP * asep, U8 * pointer, U16 * pos)
 {
-    dread_8ubit (NULL, &pointer);
+    U8 len = dread_8ubit (NULL, &pointer);
     (*pos)++;
     /*
        sprmPPropRMark is interpreted by moving the first parameter
        byte to pap.fPropRMark, the next two bytes to pap.ibstPropRMark, and the
        remaining four bytes to pap.dttmPropRMark.
      */
-    asep->fPropRMark = dread_8ubit (NULL, &pointer);
-    (*pos)++;
-    asep->ibstPropRMark = dread_16ubit (NULL, &pointer);
-    (*pos) += 2;
-    wvGetDTTMFromBucket (&asep->dttmPropRMark, pointer);
-    (*pos) += 4;
+    if (len >= 7)
+      {
+	  asep->fPropRMark = dread_8ubit (NULL, &pointer);
+	  asep->ibstPropRMark = dread_16ubit (NULL, &pointer);
+	  wvGetDTTMFromBucket (&asep->dttmPropRMark, pointer);
+      }
+    (*pos) += len;
 }
 
 
@@ -2257,7 +2463,7 @@ wvApplysprmTDxaLeft (TAP * aTap, U8 * pointer, U16 * pos)
     int i;
     (*pos) += 2;
     dxaNew = dxaNew - (aTap->rgdxaCenter[0] + aTap->dxaGapHalf);
-    for (i = 0; i < aTap->itcMac; i++)
+    for (i = 0; i < aTap->itcMac && i < itcMax; i++)
 	aTap->rgdxaCenter[i] += dxaNew;
 }
 
@@ -2291,17 +2497,26 @@ void
 wvApplysprmTTableBorders (wvVersion ver, TAP * aTap, U8 * pointer, U16 * pos)
 {
     int i, d;
+    U8 len = 0;
     if (ver == WORD8)
       {
-	  dread_8ubit (NULL, &pointer);
+	  len = dread_8ubit (NULL, &pointer);
 	  (*pos)++;
+	  if (len < 6 * cbBRC)
+	    {
+		(*pos) += len;
+		return;
+	    }
       }
     for (i = 0; i < 6; i++)
       {
 	  d = wvGetBRCFromBucket (ver, &(aTap->rgbrcTable[i]), pointer);
 	  pointer += d;
-	  (*pos) += d;
+	  if (ver != WORD8)
+	      (*pos) += d;
       }
+    if (ver == WORD8)
+	(*pos) += len;
 }
 
 /*
@@ -2320,64 +2535,61 @@ is moved to tap.rgtc. sprmTDefTable is only stored in PAPXs.
 void
 wvApplysprmTDefTable (TAP * aTap, U8 * pointer, U16 * pos)
 {
-    U16 len;
-    int i, t, oldpos;
+    U16 len, payload, consumed;
+    U8 rawItcMac;
+    int i, t;
     wvVersion type;
     len = dread_16ubit (NULL, &pointer);
     (*pos) += 2;
+    payload = (len > 0) ? (U16) (len - 1) : 0;
     wvTrace (("wvApplysprmTDefTable\n"));
-    aTap->itcMac = dread_8ubit (NULL, &pointer);
-    (*pos)++;
-    oldpos = (*pos) - 2;
-    wvTrace (("oldpos is %x\n", oldpos));
-    wvTrace (("C: there are %d cells\n", aTap->itcMac));
-    for (i = 0; i < aTap->itcMac + 1; i++)
+    if (payload < 1)
       {
-	  aTap->rgdxaCenter[i] = (S16) dread_16ubit (NULL, &pointer);
-	  wvTrace (("C: cell boun is %d\n", aTap->rgdxaCenter[i]));
-	  (*pos) += 2;
+	  aTap->itcMac = 0;
+	  return;
+      }
+    rawItcMac = dread_8ubit (NULL, &pointer);
+    consumed = 1;
+    aTap->itcMac = (rawItcMac > itcMax) ? itcMax : rawItcMac;
+    wvTrace (("C: there are %d cells\n", rawItcMac));
+    if ((U32) consumed + (U32) (rawItcMac + 1) * 2 > payload)
+      {
+	  aTap->itcMac = 0;
+	  (*pos) += payload;
+	  return;
+      }
+    for (i = 0; i < (int) rawItcMac + 1; i++)
+      {
+	  S16 dxa = (S16) dread_16ubit (NULL, &pointer);
+	  if (i <= itcMax)
+	      aTap->rgdxaCenter[i] = dxa;
+	  consumed += 2;
       }
 
-    wvTrace (
-	     ("HERE-->pos is now %d, the len was %d, there is %d left\n",
-	      *pos, len, len - (*pos - oldpos)));
-
-    if ((len - (*pos - oldpos)) < (cb6TC * aTap->itcMac))
+    if ((U32) (payload - consumed) < (U32) cb6TC * rawItcMac)
       {
-	  pointer += len - (*pos - oldpos);
-	  (*pos) += len - (*pos - oldpos);
+	  (*pos) += payload;
 	  return;
       }
 
-    if ((len - (*pos - oldpos)) < (cbTC * aTap->itcMac))
+    if ((U32) (payload - consumed) < (U32) cbTC * rawItcMac)
 	type = WORD6;
     else
 	type = WORD8;
 
     wvTrace (("type is %d\n", type));
 
-    wvTrace (("left over is %d\n", len - (*pos - oldpos)));
-
-    for (i = 0; i < aTap->itcMac; i++)
+    for (i = 0; i < (int) rawItcMac; i++)
       {
-	  t = wvGetTCFromBucket (type, &(aTap->rgtc[i]), pointer);
-	  wvTrace (("DefTable merge is %d\n", aTap->rgtc[i].fVertMerge));
+	  TC dummy;
+	  TC *target = (i < itcMax) ? &(aTap->rgtc[i]) : &dummy;
+	  t = wvGetTCFromBucket (type, target, pointer);
 	  /* for christ sake !!, word 8 stores word 6 sized TC's in this sprm ! */
-	  (*pos) += t;
+	  consumed += (U16) t;
 	  pointer += t;
-	  wvTrace (("t is %d, under is %x\n", t, *pointer));
       }
 
-    wvTrace (("left over is %d\n", len - (*pos - oldpos)));
-
-    while (len - (*pos - oldpos))
-      {
-	  wvTrace (("Eating byte %x\n", dread_8ubit (NULL, &pointer)));
-	  (*pos)++;
-      }
-    wvTrace (
-	     ("oldpos is %x, pos is %x, diff is %d\n", oldpos, *pos,
-	      *pos - oldpos - 2));
+    (*pos) += payload;
 }
 
 /*
@@ -2390,23 +2602,44 @@ structures BRC10s.
 void
 wvApplysprmTDefTable10 (TAP * aTap, U8 * pointer, U16 * pos)
 {
-    U16 len;
+    U16 len, payload, consumed;
+    U8 rawItcMac;
     int i, t;
     len = dread_16ubit (NULL, &pointer);
     (*pos) += 2;
-    aTap->itcMac = dread_8ubit (NULL, &pointer);
-    (*pos)++;
-    for (i = 0; i < aTap->itcMac + 1; i++)
+    payload = (len > 0) ? (U16) (len - 1) : 0;
+    if (payload < 1)
       {
-	  aTap->rgdxaCenter[i] = (S16) dread_16ubit (NULL, &pointer);
-	  (*pos) += 2;
+	  aTap->itcMac = 0;
+	  return;
       }
-    for (i = 0; i < aTap->itcMac; i++)
+    rawItcMac = dread_8ubit (NULL, &pointer);
+    consumed = 1;
+    aTap->itcMac = (rawItcMac > itcMax) ? itcMax : rawItcMac;
+    if ((U32) consumed + (U32) (rawItcMac + 1) * 2 > payload)
       {
-	  t = wvGetTCFromBucket (WORD6, &(aTap->rgtc[i]), pointer);
-	  (*pos) += t;
-	  pointer += t;
+	  aTap->itcMac = 0;
+	  (*pos) += payload;
+	  return;
       }
+    for (i = 0; i < (int) rawItcMac + 1; i++)
+      {
+	  S16 dxa = (S16) dread_16ubit (NULL, &pointer);
+	  if (i <= itcMax)
+	      aTap->rgdxaCenter[i] = dxa;
+	  consumed += 2;
+      }
+    if ((U32) (payload - consumed) >= (U32) cb6TC * rawItcMac)
+      {
+	  for (i = 0; i < (int) rawItcMac; i++)
+	    {
+		TC dummy;
+		TC *target = (i < itcMax) ? &(aTap->rgtc[i]) : &dummy;
+		t = wvGetTCFromBucket (WORD6, target, pointer);
+		pointer += t;
+	    }
+      }
+    (*pos) += payload;
 }
 
 void
@@ -2423,12 +2656,12 @@ wv2ApplysprmTDefTableShd (TAP * aTap, U8 * pointer, U16 * pos)
 	     ("len in 2sprmTDefTableShd is %d, no of cells is %d\n", len,
 	      itcMac));
 
-    for (i = 0; i < itcMac; i++)
+    for (i = 0; i < itcMac && i < itcMax; i++)
       {
 	  wvGetSHDFromBucket (&(aTap->rgshd[i]), pointer);
 	  pointer += cbSHD;
-	  (*pos) += cbSHD;
       }
+    (*pos) += len;
 }
 
 
@@ -2545,7 +2778,7 @@ to be set to new values. It has the following format:
 void
 wvApplysprmTSetBrc (wvVersion ver, TAP * aTap, U8 * pointer, U16 * pos)
 {
-    U8 itcFirst, itcLim, len, temp8;
+    U8 itcFirst, itcLim, len = 0, temp8;
     BRC abrc;
     int i;
     if (ver == WORD8)
@@ -2553,14 +2786,22 @@ wvApplysprmTSetBrc (wvVersion ver, TAP * aTap, U8 * pointer, U16 * pos)
 	  len = dread_8ubit (NULL, &pointer);
 	  (*pos)++;
 	  wvTrace (("the len is %d", len));
+	  if (len < 3 + cbBRC)
+	    {
+		(*pos) += len;
+		return;
+	    }
       }
     itcFirst = dread_8ubit (NULL, &pointer);
     itcLim = dread_8ubit (NULL, &pointer);
     temp8 = dread_8ubit (NULL, &pointer);
-    (*pos) += 3;
-    (*pos) += wvGetBRCFromBucket (ver, &abrc, pointer);
+    wvGetBRCFromBucket (ver, &abrc, pointer);
+    if (ver == WORD8)
+	(*pos) += len;
+    else
+	(*pos) += 3 + cb6BRC;
 
-    for (i = itcFirst; i < itcLim; i++)
+    for (i = itcFirst; i < itcLim && i < itcMax; i++)
       {
 	  if (temp8 & 0x08)
 	      wvCopyBRC (&aTap->rgtc[i].brcRight, &abrc);
@@ -2617,32 +2858,45 @@ wvApplysprmTInsert (TAP * aTap, U8 * pointer, U16 * pos)
     int i;
     (*pos) += 4;
 
-    if (itcInsert <= aTap->itcMac + 1)
+    if (aTap->itcMac < 0)
+	aTap->itcMac = 0;
+    if (aTap->itcMac > itcMax)
+	aTap->itcMac = itcMax;
+    if (itcInsert > itcMax || ctc == 0 || (int) itcInsert + (int) ctc > itcMax)
+	return;
+
+    if (itcInsert <= aTap->itcMac)
       {
-	  for (i = aTap->itcMac + 1; i >= itcInsert; i--)
+	  int shiftEnd = aTap->itcMac;
+	  if (shiftEnd + ctc > itcMax)
+	      shiftEnd = itcMax - ctc;
+	  for (i = shiftEnd; i >= (int) itcInsert; i--)
 	    {
 		aTap->rgdxaCenter[i + ctc] =
 		    aTap->rgdxaCenter[i] + ctc * dxaCol;
-		aTap->rgtc[i + ctc] = aTap->rgtc[i];
+		if (i < itcMax && i + ctc < itcMax)
+		    aTap->rgtc[i + ctc] = aTap->rgtc[i];
 	    }
       }
-
-    if (itcInsert > aTap->itcMac)
+    else
       {
-	  for (i = aTap->itcMac; i < aTap->itcMac + itcInsert - ctc; i++)
+	  for (i = aTap->itcMac; i < (int) itcInsert && i < itcMax; i++)
 	    {
-		aTap->rgdxaCenter[i] = aTap->rgdxaCenter[i - 1] + dxaCol;
+		aTap->rgdxaCenter[i + 1] = aTap->rgdxaCenter[i] + dxaCol;
 		wvInitTC (&(aTap->rgtc[i]));
 	    }
       }
 
-    for (i = itcInsert; i < ctc + itcInsert; i++)
+    for (i = itcInsert; i < (int) itcInsert + (int) ctc && i < itcMax; i++)
       {
-	  aTap->rgdxaCenter[i] = aTap->rgdxaCenter[i - 1] + dxaCol;
+	  aTap->rgdxaCenter[i + 1] = aTap->rgdxaCenter[i] + dxaCol;
 	  wvInitTC (&(aTap->rgtc[i]));
       }
 
-    aTap->itcMac += ctc;
+    aTap->itcMac =
+	(aTap->itcMac < (int) itcInsert ? (int) itcInsert : aTap->itcMac) + ctc;
+    if (aTap->itcMac > itcMax)
+	aTap->itcMac = itcMax;
 }
 
 
@@ -2665,10 +2919,20 @@ wvApplysprmTDelete (TAP * aTap, U8 * pointer, U16 * pos)
     int i;
     (*pos) += 2;
 
-    for (i = itcLim; i < aTap->itcMac + 1; i++)
+    if (aTap->itcMac < 0)
+	aTap->itcMac = 0;
+    if (aTap->itcMac > itcMax)
+	aTap->itcMac = itcMax;
+    if (itcFirst < itcLim && itcLim <= aTap->itcMac)
       {
-	  aTap->rgdxaCenter[i - (itcLim - itcFirst)] = aTap->rgdxaCenter[i];
-	  wvCopyTC (&(aTap->rgtc[i - (itcLim - itcFirst)]), &(aTap->rgtc[i]));
+	  int delta = itcLim - itcFirst;
+	  for (i = itcLim; i <= aTap->itcMac && i <= itcMax; i++)
+	    {
+		aTap->rgdxaCenter[i - delta] = aTap->rgdxaCenter[i];
+		if (i < itcMax)
+		    wvCopyTC (&(aTap->rgtc[i - delta]), &(aTap->rgtc[i]));
+	    }
+	  aTap->itcMac -= delta;
       }
 }
 
@@ -2694,13 +2958,17 @@ wvApplysprmTDxaCol (TAP * aTap, U8 * pointer, U16 * pos)
     S16 diff = 0;
     int i;
     (*pos) += 4;
-    for (i = itcFirst; i < itcLim; i++)
+    if (aTap->itcMac < 0)
+	aTap->itcMac = 0;
+    if (aTap->itcMac > itcMax)
+	aTap->itcMac = itcMax;
+    for (i = itcFirst; i < itcLim && i < itcMax; i++)
       {
-	  diff += aTap->rgdxaCenter[i + 1] - (aTap->rgdxaCenter[i] + dxaCol);
+	  diff += (S16) ((aTap->rgdxaCenter[i] + dxaCol) - aTap->rgdxaCenter[i + 1]);
 	  aTap->rgdxaCenter[i + 1] = aTap->rgdxaCenter[i] + dxaCol;
       }
-    for (i = itcLim; i < aTap->itcMac + 1; i++);
-    aTap->rgdxaCenter[i + 1] += diff;
+    for (i = itcLim; i < aTap->itcMac && i < itcMax; i++)
+	aTap->rgdxaCenter[i + 1] += diff;
 }
 
 /*
@@ -2724,8 +2992,9 @@ wvApplysprmTMerge (TAP * aTap, U8 * pointer, U16 * pos)
     int i;
     (*pos) += 2;
 
-    aTap->rgtc[itcFirst].fFirstMerged = 1;
-    for (i = itcFirst + 1; i < itcLim; i++)
+    if (itcFirst < itcMax)
+	aTap->rgtc[itcFirst].fFirstMerged = 1;
+    for (i = itcFirst + 1; i < itcLim && i < itcMax; i++)
 	aTap->rgtc[i].fMerged = 1;
 }
 
@@ -2749,10 +3018,10 @@ wvApplysprmTSplit (TAP * aTap, U8 * pointer, U16 * pos)
     int i;
     (*pos) += 2;
 
-    for (i = itcFirst; i < itcLim; i++)
+    for (i = itcFirst; i < itcLim && i < itcMax; i++)
       {
 	  aTap->rgtc[i].fMerged = 0;
-	  aTap->rgtc[itcFirst].fFirstMerged = 0;
+	  aTap->rgtc[i].fFirstMerged = 0;
       }
 }
 
@@ -2766,13 +3035,19 @@ wvApplysprmTSetBrc10 (TAP * aTap, U8 * pointer, U16 * pos)
     BRC10 abrc;
     int i;
     len = dread_8ubit (NULL, &pointer);
+    (*pos)++;
+    if (len < 3 + cbBRC10)
+      {
+	  (*pos) += len;
+	  return;
+      }
     itcFirst = dread_8ubit (NULL, &pointer);
     itcLim = dread_8ubit (NULL, &pointer);
     temp8 = dread_8ubit (NULL, &pointer);
-    (*pos) += 3;
-    (*pos) += wvGetBRC10FromBucket (&abrc, pointer);
+    wvGetBRC10FromBucket (&abrc, pointer);
+    (*pos) += len;
 
-    for (i = itcFirst; i < itcLim; i++)
+    for (i = itcFirst; i < itcLim && i < itcMax; i++)
       {
 	  if (temp8 & 0x08)
 	      wvConvertBRC10ToBRC (&aTap->rgtc[i].brcRight, &abrc);
@@ -2807,7 +3082,7 @@ wvApplysprmTSetShd (TAP * aTap, U8 * pointer, U16 * pos)
     wvGetSHDFromBucket (&shd, pointer);
     (*pos) += cbSHD;
 
-    for (i = itcFirst; i < itcLim; i++)
+    for (i = itcFirst; i < itcLim && i < itcMax; i++)
 	wvCopySHD (&aTap->rgshd[i], &shd);
 }
 
@@ -2828,27 +3103,28 @@ wvApplysprmTSetShdOdd (TAP * aTap, U8 * pointer, U16 * pos)
     wvGetSHDFromBucket (&shd, pointer);
     (*pos) += cbSHD;
 
-    for (i = itcFirst; i < itcLim; i++)
+    for (i = itcFirst; i < itcLim && i < itcMax; i++)
       {
 	  if ((i / 2) != (i + 1) / 2)
 	      wvCopySHD (&aTap->rgshd[i], &shd);
       }
 }
 
-/* guess */
+/* [MS-DOC] 2.6.3 sprmTTextFlow (0x7629): itcFirst (1), itcLim (1), grpfTFl (2) */
 void
 wvApplysprmTTextFlow (TAP * aTap, U8 * pointer, U16 * pos)
 {
-    U8 val = dread_8ubit (NULL, &pointer);
+    U8 itcFirst = dread_8ubit (NULL, &pointer);
+    U8 itcLim = dread_8ubit (NULL, &pointer);
+    U16 grpfTFl = dread_16ubit (NULL, &pointer);
     int i;
-    (*pos)++;
+    (*pos) += 4;
 
-    for (i = 0; i < aTap->itcMac; i++)
+    for (i = itcFirst; i < itcLim && i < itcMax; i++)
       {
-	  /* just a complete guess who knows */
-	  aTap->rgtc[i].fVertical = val & 0x0001;
-	  aTap->rgtc[i].fBackward = (val & 0x0002) >> 1;
-	  aTap->rgtc[i].fRotateFont = (val & 0x0004) >> 2;
+	  aTap->rgtc[i].fVertical = grpfTFl & 0x0001;
+	  aTap->rgtc[i].fBackward = (grpfTFl & 0x0002) >> 1;
+	  aTap->rgtc[i].fRotateFont = (grpfTFl & 0x0004) >> 2;
       }
 }
 
@@ -2868,10 +3144,19 @@ wvApplysprmTVertMerge (TAP * aTap, U8 * pointer, U16 * pos)
     wvTrace (("doing Vertical merge\n"));
 
     count = dread_8ubit (NULL, &pointer);
+    (*pos)++;
     wvTrace (("count is %d\n", count));	/* check against word 8 please */
+    if (count < 2)
+      {
+	  (*pos) += count;
+	  return;
+      }
     index = dread_8ubit (NULL, &pointer);
     props = dread_8ubit (NULL, &pointer);
-    (*pos) += 3;
+    (*pos) += count;
+
+    if (index >= itcMax)
+	return;
 
     switch (props)
       {
@@ -2893,23 +3178,28 @@ wvApplysprmTVertMerge (TAP * aTap, U8 * pointer, U16 * pos)
 /*
 sprmTVertAlign (opcode 0xD62C) changes the vertical alignment property in
 the tap.rgtc[]. Bytes 0 and 1 of the sprm contain the opcode. Byte 2
-contains the index of the first cell whose shading is to be changed, call it
-itcFirst. Byte 3 contains the index of the cell that follows the last cell
-whose shading is to be changed, call it itcLim. This sprm causes the
-vertAlign properties of the itcLim - itcFirst entries of tap.rgtc[] to be
-set to the new vertical alignment property contained in Byte 4.
+contains the length (3), Byte 3 itcFirst, Byte 4 itcLim, Byte 5 vertAlign.
 sprmTVertAlign is stored only in grpprls linked to piece table entries.
 */
 void
 wvApplysprmTVertAlign (TAP * aTap, U8 * pointer, U16 * pos)
 {
-    U8 itcFirst = dread_8ubit (NULL, &pointer);
-    U8 itcLim = dread_8ubit (NULL, &pointer);
-    U8 props = dread_8ubit (NULL, &pointer);
+    U8 count = dread_8ubit (NULL, &pointer);
+    U8 itcFirst, itcLim, props;
     int i;
-    (*pos) += 3;
+    (*pos)++;
 
-    for (i = itcFirst; i < itcLim; i++)
+    if (count < 3)
+      {
+	  (*pos) += count;
+	  return;
+      }
+    itcFirst = dread_8ubit (NULL, &pointer);
+    itcLim = dread_8ubit (NULL, &pointer);
+    props = dread_8ubit (NULL, &pointer);
+    (*pos) += count;
+
+    for (i = itcFirst; i < itcLim && i < itcMax; i++)
 	aTap->rgtc[i].vertAlign = props;
 }
 

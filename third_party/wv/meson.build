@@ -188,4 +188,11 @@ if get_option('tests') and not meson.is_cross_build()
     dependencies: [wv_dep, zlib_dep],
   )
   test('wv-hardening', wv_hardening_test)
+
+  wv_sprm_test = executable(
+    'test_wv_sprm',
+    files('tests/test_wv_sprm.c'),
+    dependencies: [wv_dep],
+  )
+  test('wv-sprm', wv_sprm_test)
 endif

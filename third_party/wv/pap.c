@@ -25,6 +25,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "wv.h"
+#include "wvinternal.h"
 
 /*
 To apply a UPX.papx to a UPE.pap, set UPE.pap.istd equal to UPX.papx.istd, and
@@ -37,7 +38,7 @@ wvAddPAPXFromBucket (PAP * apap, UPXF * upxf, STSH * stsh, wvStream * data)
     U16 i = 0;
     U16 sprm;
     apap->istd = upxf->upx.papx.istd;
-    if (upxf->cbUPX <= 2)
+    if (upxf->cbUPX <= 2 || upxf->upx.papx.grpprl == NULL)
 	return;
     wvTrace (("no is %d\n", upxf->cbUPX));
 #ifdef SPRMTEST
@@ -51,21 +52,25 @@ wvAddPAPXFromBucket (PAP * apap, UPXF * upxf, STSH * stsh, wvStream * data)
     fprintf (stderr, "\n");
     i = 0;
 #endif
-    /*
-       while (i < upxf->cbUPX-2)
-     */
-    while (i < upxf->cbUPX - 4)	/* the end of the list is at -2, but there has to be a full sprm of
-				   len 2 as well */
-      {
-	  sprm = bread_16ubit (upxf->upx.papx.grpprl + i, &i);
+    {
+	U16 grpprl_len = upxf->cbUPX - 2;
+	while (i + 2 <= grpprl_len)
+	  {
+	      U16 prev;
+	      sprm = bread_16ubit (upxf->upx.papx.grpprl + i, &i);
 #ifdef SPRMTEST
-	  wvError (("sprm is %x\n", sprm));
+	      wvError (("sprm is %x\n", sprm));
 #endif
-	  pointer = upxf->upx.papx.grpprl + i;
-	  if (i < upxf->cbUPX - 2)
+	      pointer = upxf->upx.papx.grpprl + i;
+	      if (!wvSprmFits (WORD8, sprm, pointer, grpprl_len - i))
+		  break;
+	      prev = i;
 	      wvApplySprmFromBucket (WORD8, sprm, apap, NULL, NULL, stsh,
 				     pointer, &i, data);
-      }
+	      if (i <= prev && sprm != sprmNoop)
+		  break;
+	  }
+    }
 }
 
 void
@@ -76,7 +81,7 @@ wvAddPAPXFromBucket6 (PAP * apap, UPXF * upxf, STSH * stsh)
     U16 sprm;
     U8 sprm8;
     apap->istd = upxf->upx.papx.istd;
-    if (upxf->cbUPX <= 2)
+    if (upxf->cbUPX <= 2 || upxf->upx.papx.grpprl == NULL)
 	return;
     wvTrace (("no is %d\n", upxf->cbUPX));
 
@@ -92,25 +97,32 @@ wvAddPAPXFromBucket6 (PAP * apap, UPXF * upxf, STSH * stsh)
     i = 0;
 #endif
 
-    while (i < upxf->cbUPX - 3)	/* the end of the list is at -2, but there has to be a full sprm of
-				   len 1 as well */
-      {
-	  sprm8 = bread_8ubit (upxf->upx.papx.grpprl + i, &i);
+    {
+	U16 grpprl_len = upxf->cbUPX - 2;
+	while (i < grpprl_len)
+	  {
+	      U16 prev;
+	      sprm8 = bread_8ubit (upxf->upx.papx.grpprl + i, &i);
 #ifdef SPRMTEST
-	  wvError (("pap word 6 sprm is %x (%d)\n", sprm8, sprm8));
+	      wvError (("pap word 6 sprm is %x (%d)\n", sprm8, sprm8));
 #endif
-	  sprm = (U16) wvGetrgsprmWord6 (sprm8);
+	      sprm = (U16) wvGetrgsprmWord6 (sprm8);
 #ifdef SPRMTEST
-	  wvError (("pap word 6 sprm is converted to %x\n", sprm));
+	      wvError (("pap word 6 sprm is converted to %x\n", sprm));
 #endif
-	  pointer = upxf->upx.papx.grpprl + i;
-	  /* hmm, maybe im wrong here, but there appears to be corrupt
-	   * word 6 sprm lists being stored in the file
-	   */
-	  if (i < upxf->cbUPX - 2)
+	      pointer = upxf->upx.papx.grpprl + i;
+	      /* hmm, maybe im wrong here, but there appears to be corrupt
+	       * word 6 sprm lists being stored in the file
+	       */
+	      if (!wvSprmFits (WORD6, sprm, pointer, grpprl_len - i))
+		  break;
+	      prev = i;
 	      wvApplySprmFromBucket (WORD6, sprm, apap, NULL, NULL, stsh,
 				     pointer, &i, NULL);
-      }
+	      if (i <= prev && sprm != sprmNoop)
+		  break;
+	  }
+    }
 }
 
 

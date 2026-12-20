@@ -24,6 +24,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include "wv.h"
+#include "wvinternal.h"
 
 /*
 To find the beginning of the paragraph containing a character in a complex
@@ -946,6 +947,9 @@ wvGetComplexSEP (wvVersion ver, SEP * sep, U32 cpiece, STSH * stsh, CLX * clx)
     U8 val;
     Sprm RetSprm;
 
+    if (clx == NULL || clx->pcd == NULL || cpiece >= clx->nopcd)
+	return (ret);
+
     if (clx->pcd[cpiece].prm.fComplex == 0)
       {
 	  val = clx->pcd[cpiece].prm.para.var1.val;
@@ -953,17 +957,22 @@ wvGetComplexSEP (wvVersion ver, SEP * sep, U32 cpiece, STSH * stsh, CLX * clx)
 #ifdef SPRMTEST
 	  wvError (("singleton\n", clx->pcd[cpiece].prm.para.var1.isprm));
 #endif
-	  RetSprm =
-	      wvApplySprmFromBucket (ver,
-				     (U16) wvGetrgsprmPrm ( (U16) clx->pcd[cpiece].prm.
-						     para.var1.isprm), NULL,
-				     NULL, sep, stsh, pointer, &pos, NULL);
-	  if (RetSprm.sgc == sgcSep)
-	      ret = 1;
+	  sprm = (U16) wvGetrgsprmPrm ((U16) clx->pcd[cpiece].prm.para.var1.isprm);
+	  if (wvSprmFits (ver, sprm, pointer, 1))
+	    {
+		RetSprm =
+		    wvApplySprmFromBucket (ver, sprm, NULL, NULL, sep, stsh,
+					   pointer, &pos, NULL);
+		if (RetSprm.sgc == sgcSep)
+		    ret = 1;
+	    }
       }
     else
       {
 	  index = clx->pcd[cpiece].prm.para.var2.igrpprl;
+	  if (index >= clx->grpprl_count || clx->cbGrpprl == NULL
+	      || clx->grpprl == NULL || clx->grpprl[index] == NULL)
+	      return (ret);
 #ifdef SPRMTEST
 	  fprintf (stderr, "\n");
 	  while (i < clx->cbGrpprl[index])
@@ -977,19 +986,29 @@ wvGetComplexSEP (wvVersion ver, SEP * sep, U32 cpiece, STSH * stsh, CLX * clx)
 #endif
 	  while (i < clx->cbGrpprl[index])
 	    {
+		U16 prev;
 		if (ver == WORD8)
-		    sprm = bread_16ubit (clx->grpprl[index] + i, &i);
+		  {
+		      if (i + 2 > clx->cbGrpprl[index])
+			  break;
+		      sprm = bread_16ubit (clx->grpprl[index] + i, &i);
+		  }
 		else
 		  {
 		      sprm = bread_8ubit (clx->grpprl[index] + i, &i);
-		      sprm = (U8) wvGetrgsprmWord6 ( (U8) sprm);
+		      sprm = (U16) wvGetrgsprmWord6 ((U8) sprm);
 		  }
 		pointer = clx->grpprl[index] + i;
+		if (!wvSprmFits (ver, sprm, pointer, clx->cbGrpprl[index] - i))
+		    break;
+		prev = i;
 		RetSprm =
 		    wvApplySprmFromBucket (ver, sprm, NULL, NULL, sep, stsh,
 					   pointer, &i, NULL);
 		if (RetSprm.sgc == sgcSep)
 		    ret = 1;
+		if (i <= prev && sprm != sprmNoop)
+		    break;
 	    }
       }
     return (ret);
@@ -1020,6 +1039,9 @@ wvAssembleComplexPAP (wvVersion ver, PAP * apap, U32 cpiece, wvParseStruct *ps)
     U8 val;
     Sprm RetSprm;
 
+    if (ps == NULL || ps->clx.pcd == NULL || cpiece >= ps->clx.nopcd)
+	return (ret);
+
     if (ps->clx.pcd[cpiece].prm.fComplex == 0)
       {
 	  val = ps->clx.pcd[cpiece].prm.para.var1.val;
@@ -1027,17 +1049,22 @@ wvAssembleComplexPAP (wvVersion ver, PAP * apap, U32 cpiece, wvParseStruct *ps)
 #ifdef SPRMTEST
 	  wvError (("singleton\n", ps->clx.pcd[cpiece].prm.para.var1.isprm));
 #endif
-	  RetSprm =
-	      wvApplySprmFromBucket (ver,
-				     (U16) wvGetrgsprmPrm ( (U16) ps->clx.pcd[cpiece].prm.
-						     para.var1.isprm), apap,
-				     NULL, NULL, &ps->stsh, pointer, &pos, ps->data);
-	  if (RetSprm.sgc == sgcPara)
-	      ret = 1;
+	  sprm = (U16) wvGetrgsprmPrm ((U16) ps->clx.pcd[cpiece].prm.para.var1.isprm);
+	  if (wvSprmFits (ver, sprm, pointer, 1))
+	    {
+		RetSprm =
+		    wvApplySprmFromBucket (ver, sprm, apap, NULL, NULL,
+					   &ps->stsh, pointer, &pos, ps->data);
+		if (RetSprm.sgc == sgcPara)
+		    ret = 1;
+	    }
       }
     else
       {
 	  index = ps->clx.pcd[cpiece].prm.para.var2.igrpprl;
+	  if (index >= ps->clx.grpprl_count || ps->clx.cbGrpprl == NULL
+	      || ps->clx.grpprl == NULL || ps->clx.grpprl[index] == NULL)
+	      return (ret);
 #ifdef SPRMTEST
 	  wvError (("HERE-->\n"));
 	  fprintf (stderr, "\n");
@@ -1048,8 +1075,13 @@ wvAssembleComplexPAP (wvVersion ver, PAP * apap, U32 cpiece, wvParseStruct *ps)
 #endif
 	  while (i < ps->clx.cbGrpprl[index])
 	    {
+		U16 prev;
 		if (ver == WORD8)
-		    sprm = bread_16ubit (ps->clx.grpprl[index] + i, &i);
+		  {
+		      if (i + 2 > ps->clx.cbGrpprl[index])
+			  break;
+		      sprm = bread_16ubit (ps->clx.grpprl[index] + i, &i);
+		  }
 		else
 		  {
 		      sprm8 = bread_8ubit (ps->clx.grpprl[index] + i, &i);
@@ -1057,11 +1089,17 @@ wvAssembleComplexPAP (wvVersion ver, PAP * apap, U32 cpiece, wvParseStruct *ps)
 		      wvTrace (("sprm is %x\n", sprm));
 		  }
 		pointer = ps->clx.grpprl[index] + i;
+		if (!wvSprmFits (ver, sprm, pointer,
+				 ps->clx.cbGrpprl[index] - i))
+		    break;
+		prev = i;
 		RetSprm =
-		    wvApplySprmFromBucket (ver, sprm, apap, NULL, NULL, &ps->stsh,
-					   pointer, &i, ps->data);
+		    wvApplySprmFromBucket (ver, sprm, apap, NULL, NULL,
+					   &ps->stsh, pointer, &i, ps->data);
 		if (RetSprm.sgc == sgcPara)
 		    ret = 1;
+		if (i <= prev && sprm != sprmNoop)
+		    break;
 	    }
       }
     return (ret);
@@ -1080,6 +1118,9 @@ wvAssembleComplexCHP (wvVersion ver, CHP * achp, U32 cpiece, STSH * stsh,
     U8 val;
     Sprm RetSprm;
 
+    if (clx == NULL || clx->pcd == NULL || cpiece >= clx->nopcd)
+	return (ret);
+
     if (clx->pcd[cpiece].prm.fComplex == 0)
       {
 	  val = clx->pcd[cpiece].prm.para.var1.val;
@@ -1087,17 +1128,22 @@ wvAssembleComplexCHP (wvVersion ver, CHP * achp, U32 cpiece, STSH * stsh,
 #ifdef SPRMTEST
 	  wvError (("singleton %d\n", clx->pcd[cpiece].prm.para.var1.isprm));
 #endif
-	  RetSprm =
-	      wvApplySprmFromBucket (ver,
-				     (U16) wvGetrgsprmPrm ( (U16) clx->pcd[cpiece].prm.
-						     para.var1.isprm), NULL,
-				     achp, NULL, stsh, pointer, &pos, NULL);
-	  if (RetSprm.sgc == sgcChp)
-	      ret = 1;
+	  sprm = (U16) wvGetrgsprmPrm ((U16) clx->pcd[cpiece].prm.para.var1.isprm);
+	  if (wvSprmFits (ver, sprm, pointer, 1))
+	    {
+		RetSprm =
+		    wvApplySprmFromBucket (ver, sprm, NULL, achp, NULL, stsh,
+					   pointer, &pos, NULL);
+		if (RetSprm.sgc == sgcChp)
+		    ret = 1;
+	    }
       }
     else
       {
 	  index = clx->pcd[cpiece].prm.para.var2.igrpprl;
+	  if (index >= clx->grpprl_count || clx->cbGrpprl == NULL
+	      || clx->grpprl == NULL || clx->grpprl[index] == NULL)
+	      return (ret);
 #ifdef SPRMTEST
 	  fprintf (stderr, "\n");
 	  for (i = 0; i < clx->cbGrpprl[index]; i++)
@@ -1107,19 +1153,29 @@ wvAssembleComplexCHP (wvVersion ver, CHP * achp, U32 cpiece, STSH * stsh,
 #endif
 	  while (i < clx->cbGrpprl[index])
 	    {
+		U16 prev;
 		if (ver == WORD8)
-		    sprm = bread_16ubit (clx->grpprl[index] + i, &i);
+		  {
+		      if (i + 2 > clx->cbGrpprl[index])
+			  break;
+		      sprm = bread_16ubit (clx->grpprl[index] + i, &i);
+		  }
 		else
 		  {
 		      sprm8 = bread_8ubit (clx->grpprl[index] + i, &i);
 		      sprm = (U16) wvGetrgsprmWord6 (sprm8);
 		  }
 		pointer = clx->grpprl[index] + i;
+		if (!wvSprmFits (ver, sprm, pointer, clx->cbGrpprl[index] - i))
+		    break;
+		prev = i;
 		RetSprm =
 		    wvApplySprmFromBucket (ver, sprm, NULL, achp, NULL, stsh,
 					   pointer, &i, NULL);
 		if (RetSprm.sgc == sgcChp)
 		    ret = 1;
+		if (i <= prev && sprm != sprmNoop)
+		    break;
 	    }
       }
     return (ret);
