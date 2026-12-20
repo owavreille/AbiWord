@@ -26,6 +26,7 @@
 #include <stdio.h>
 #include <errno.h>
 #include "wv.h"
+#include "wvinternal.h"
 
 
 void
@@ -179,30 +180,44 @@ wvInitBstoreContainer (BstoreContainer * item)
     item->blip = NULL;
 }
 
+#define WV_MAX_ESCHER_DEPTH 64
+
+static U32
+wvGetSpgrContainer_depth (SpgrContainer * item, MSOFBH * msofbh, wvStream * fd, int depth);
+
 U32
 wvGetBstoreContainer (BstoreContainer * item, MSOFBH * msofbh, wvStream * fd,
 		      wvStream * delay)
 {
     MSOFBH amsofbh;
     U32 count = 0;
-    while (count < msofbh->cbLength)
+    while (count < msofbh->cbLength && !wvStream_eof (fd))
       {
-	  count += wvGetMSOFBH (&amsofbh, fd);
+	  U32 hdr = wvGetMSOFBH (&amsofbh, fd);
+	  count += hdr;
+	  if (wvStream_eof (fd) && amsofbh.cbLength == 0 && amsofbh.fbt == 0)
+	      break;
 	  wvTrace (("type is %x\n	", amsofbh.fbt));
 	  switch (amsofbh.fbt)
 	    {
 	    case msofbtBSE:
+	      {
+		Blip *new_blip;
 		wvTrace (("Blip at %x\n", wvStream_tell (fd)));
+		new_blip = (Blip *) realloc (item->blip,
+					     sizeof (Blip) * (item->no_fbse + 1));
+		if (!new_blip)
+		    return count;
+		item->blip = new_blip;
 		item->no_fbse++;
-		item->blip =
-		    (Blip *) realloc (item->blip,
-				      sizeof (Blip) * item->no_fbse);
+		memset (&item->blip[item->no_fbse - 1], 0, sizeof (Blip));
 		count +=
 		    wvGetBlip ((&item->blip[item->no_fbse - 1]), fd, delay);
 		wvTrace (
 			 ("type is %d (number is %d\n",
 			  item->blip[item->no_fbse - 1].type, item->no_fbse));
 		break;
+	      }
 	    default:
 		count += wvEatmsofbt (&amsofbh, fd);
 		wvError (("Eating type 0x%x\n", amsofbh.fbt));
@@ -221,9 +236,11 @@ wvGetDgContainer (DgContainer * item, MSOFBH * msofbh, wvStream * fd)
     item->spcontainer = NULL;
     item->no_spcontainer = 0;
 
-    while (count < msofbh->cbLength)
+    while (count < msofbh->cbLength && !wvStream_eof (fd))
       {
 	  count += wvGetMSOFBH (&amsofbh, fd);
+	  if (wvStream_eof (fd) && amsofbh.cbLength == 0 && amsofbh.fbt == 0)
+	      break;
 	  wvTrace (
 		   ("len is %x, type is %x, count %x,fullen %x\n",
 		    amsofbh.cbLength, amsofbh.fbt, count, msofbh->cbLength));
@@ -234,27 +251,33 @@ wvGetDgContainer (DgContainer * item, MSOFBH * msofbh, wvStream * fd)
 		count += wvGetFDG (&item->fdg, fd);
 		break;
 	    case msofbtSpgrContainer:
+	      {
+		SpgrContainer *new_spgr = (SpgrContainer *) realloc (
+		    item->spgrcontainer,
+		    sizeof (SpgrContainer) * (item->no_spgrcontainer + 1));
+		if (!new_spgr)
+		    return count;
+		item->spgrcontainer = new_spgr;
 		item->no_spgrcontainer++;
-		item->spgrcontainer =
-		    (SpgrContainer *) realloc (item->spgrcontainer,
-					       sizeof (SpgrContainer) *
-					       item->no_spgrcontainer);
-		count +=
-		    wvGetSpgrContainer (&
-					(item->spgrcontainer
-					 [item->no_spgrcontainer - 1]), &amsofbh, fd);
+		count += wvGetSpgrContainer_depth (
+		    &(item->spgrcontainer[item->no_spgrcontainer - 1]),
+		    &amsofbh, fd, 1);
 		break;
-		case msofbtSpContainer:
-	      	item->no_spcontainer++; 
-		item->spcontainer =
-		    (FSPContainer *) realloc (item->spcontainer,
-					       sizeof (FSPContainer) *
-					       item->no_spcontainer);
-		count +=
-		    wvGetFSPContainer (&
-	        			(item->spcontainer
-					 [item->no_spcontainer - 1]), &amsofbh, fd);
-		break; 
+	      }
+	    case msofbtSpContainer:
+	      {
+		FSPContainer *new_sp = (FSPContainer *) realloc (
+		    item->spcontainer,
+		    sizeof (FSPContainer) * (item->no_spcontainer + 1));
+		if (!new_sp)
+		    return count;
+		item->spcontainer = new_sp;
+		item->no_spcontainer++;
+		count += wvGetFSPContainer (
+		    &(item->spcontainer[item->no_spcontainer - 1]),
+		    &amsofbh, fd);
+		break;
+	      }
 	    default:
 		count += wvEatmsofbt (&amsofbh, fd);
 		wvError (("Eating type 0x%x\n", amsofbh.fbt));
@@ -302,8 +325,8 @@ wvReleaseSpgrContainer (SpgrContainer * item)
 }
 
 
-U32
-wvGetSpgrContainer (SpgrContainer * item, MSOFBH * msofbh, wvStream * fd)
+static U32
+wvGetSpgrContainer_depth (SpgrContainer * item, MSOFBH * msofbh, wvStream * fd, int depth)
 {
     MSOFBH amsofbh;
     U32 count = 0;
@@ -313,9 +336,17 @@ wvGetSpgrContainer (SpgrContainer * item, MSOFBH * msofbh, wvStream * fd)
     item->spcontainer = NULL;
     item->no_spcontainer = 0;
 
-    while (count < msofbh->cbLength)
+    if (depth > WV_MAX_ESCHER_DEPTH)
+      {
+	  wvError (("Escher SpgrContainer nesting exceeds %d\n", WV_MAX_ESCHER_DEPTH));
+	  return wvEatmsofbt (msofbh, fd);
+      }
+
+    while (count < msofbh->cbLength && !wvStream_eof (fd))
       {
 	  count += wvGetMSOFBH (&amsofbh, fd);
+	  if (wvStream_eof (fd) && amsofbh.cbLength == 0 && amsofbh.fbt == 0)
+	      break;
 	  wvTrace (
 		   ("len is %x, type is %x, count %x,fullen %x\n",
 		    amsofbh.cbLength, amsofbh.fbt, count, msofbh->cbLength));
@@ -323,25 +354,33 @@ wvGetSpgrContainer (SpgrContainer * item, MSOFBH * msofbh, wvStream * fd)
 	  switch (amsofbh.fbt)
 	    {
 	    case msofbtSpContainer:
+	      {
+		FSPContainer *new_sp = (FSPContainer *) realloc (
+		    item->spcontainer,
+		    sizeof (FSPContainer) * (item->no_spcontainer + 1));
+		if (!new_sp)
+		    return count;
+		item->spcontainer = new_sp;
 		item->no_spcontainer++;
-		item->spcontainer =
-		    realloc (item->spcontainer,
-			     sizeof (FSPContainer) * item->no_spcontainer);
-		count +=
-		    wvGetFSPContainer (&
-				       (item->spcontainer[item->no_spcontainer -
-							  1]), &amsofbh, fd);
+		count += wvGetFSPContainer (
+		    &(item->spcontainer[item->no_spcontainer - 1]),
+		    &amsofbh, fd);
 		break;
+	      }
 	    case msofbtSpgrContainer:
+	      {
+		SpgrContainer *new_spgr = (SpgrContainer *) realloc (
+		    item->spgrcontainer,
+		    sizeof (SpgrContainer) * (item->no_spgrcontainer + 1));
+		if (!new_spgr)
+		    return count;
+		item->spgrcontainer = new_spgr;
 		item->no_spgrcontainer++;
-		item->spgrcontainer =
-		    realloc (item->spgrcontainer,
-			     sizeof (SpgrContainer) * item->no_spgrcontainer);
-		count +=
-		    wvGetSpgrContainer (&
-					(item->spgrcontainer
-					 [item->no_spgrcontainer - 1]), &amsofbh, fd);
+		count += wvGetSpgrContainer_depth (
+		    &(item->spgrcontainer[item->no_spgrcontainer - 1]),
+		    &amsofbh, fd, depth + 1);
 		break;
+	      }
 	    default:
 		count += wvEatmsofbt (&amsofbh, fd);
 		wvError (("Eating type 0x%x\n", amsofbh.fbt));
@@ -349,6 +388,12 @@ wvGetSpgrContainer (SpgrContainer * item, MSOFBH * msofbh, wvStream * fd)
 	    }
       }
     return (count);
+}
+
+U32
+wvGetSpgrContainer (SpgrContainer * item, MSOFBH * msofbh, wvStream * fd)
+{
+    return wvGetSpgrContainer_depth (item, msofbh, fd, 0);
 }
 
 

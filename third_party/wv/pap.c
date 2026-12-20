@@ -676,24 +676,49 @@ void
 wvGetPAPX (wvVersion ver, PAPX * item, U8 * page, U16 * pos)
 {
     U16 cw;
+    U16 avail;
+    U16 copy_len;
+
+    wvInitPAPX (item);
+    if (!page || !pos || *pos >= WV_PAGESIZE)
+	return;
+
     cw = bread_8ubit (&(page[*pos]), pos);
     if ((cw == 0) && (ver == WORD8))	/* only do this for word 97 */
       {
 	  wvTrace (("cw was pad %d\n", cw));
+	  if (*pos >= WV_PAGESIZE)
+	      return;
 	  cw = bread_8ubit (&(page[*pos]), pos);
 	  wvTrace (("cw was %d\n", cw));
       }
     item->cb = cw * 2;
+    if (*pos + 2 > WV_PAGESIZE)
+      {
+	  item->cb = 0;
+	  return;
+      }
     item->istd = bread_16ubit (&(page[*pos]), pos);
     wvTrace (("papx istd is %x\n", item->istd));
     wvTrace (("no of bytes is %d\n", item->cb));
     if (item->cb > 2)
       {
-	  item->grpprl = (U8 *) wvMalloc (item->cb - 2);
-	  memcpy (item->grpprl, &(page[*pos]), (item->cb) - 2);
+	  avail = (U16) (WV_PAGESIZE - *pos);
+	  copy_len = (U16) (item->cb - 2);
+	  if (copy_len > avail)
+	    {
+		copy_len = avail;
+		item->cb = (U16) (copy_len + 2);
+	    }
+	  if (copy_len > 0)
+	    {
+		item->grpprl = (U8 *) wvMalloc (copy_len);
+		if (item->grpprl)
+		    memcpy (item->grpprl, &(page[*pos]), copy_len);
+		else
+		    item->cb = 2;
+	    }
       }
-    else
-	item->grpprl = NULL;
 }
 
 

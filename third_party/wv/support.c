@@ -190,23 +190,33 @@ wvStream_create (wvStream ** in, wvStreamKind kind, wvInternalStream inner)
 
 static size_t memorystream_read(MemoryStream *stream, void *buf, size_t count)
 {
-  size_t ret;
+  size_t avail;
 
-  if ( stream->current + count <= stream->size)
-    {  
+  if (!stream || !buf || count == 0)
+    return 0;
+
+  if (stream->current >= stream->size)
+    {
+      memset(buf, 0, count);
+      return 0;
+    }
+
+  avail = stream->size - stream->current;
+  if (count <= avail)
+    {
       memcpy(buf, stream->mem + stream->current, count);
       stream->current += count;
-      ret = count;
+      return count;
     }
   else
     {
-      ret = stream->size - stream->current;
-      memcpy(buf, stream->mem + stream->current, ret);
-      memset( (void *) ((size_t)buf + ret), 0, count - ret);
+      if (avail > 0)
+        memcpy(buf, stream->mem + stream->current, avail);
+      memset((U8 *)buf + avail, 0, count - avail);
       stream->current = stream->size;
       wvTrace(("read out of bounds\n"));
+      return avail;
     }
-  return ret;
 }
 
 U32
@@ -239,15 +249,20 @@ read_16ubit (wvStream * in)
 U8
 read_8ubit (wvStream * in)
 {
+    if (!in)
+      return 0;
+
     if (in->kind == GSF_STREAM)
       {
 	  U8 ret = 0;
-	  gsf_input_read (GSF_INPUT (in->stream.gsf_stream), 1, &ret);
+	  if (!gsf_input_read (GSF_INPUT (in->stream.gsf_stream), 1, &ret))
+	      return 0;
 	  return (ret);
       }
     else if (in->kind == FILE_STREAM)
       {
-	  return (getc (in->stream.file_stream));
+	  int c = getc (in->stream.file_stream);
+	  return (c == EOF) ? 0 : (U8) c;
       }
     else
       {
@@ -260,24 +275,56 @@ read_8ubit (wvStream * in)
 U32
 wvStream_read (void *ptr, size_t size, size_t nmemb, wvStream * in)
 {
+    size_t total;
+
+    if (!in || !ptr || size == 0 || nmemb == 0)
+      return 0;
+
+    if (size > ((size_t)-1) / nmemb)
+      return 0;
+
+    total = size * nmemb;
+
     if (in->kind == GSF_STREAM)
       {
-	gsf_input_read (GSF_INPUT (in->stream.gsf_stream), size*nmemb, ptr);
-	return size*nmemb;
+	  GsfInput *gsf = GSF_INPUT (in->stream.gsf_stream);
+	  gsf_off_t rem = gsf_input_remaining (gsf);
+	  size_t to_read;
+
+	  if (rem <= 0)
+	    {
+		memset (ptr, 0, total);
+		return 0;
+	    }
+	  to_read = ((size_t) rem < total) ? (size_t) rem : total;
+	  if (!gsf_input_read (gsf, to_read, (guint8 *) ptr))
+	    {
+		memset (ptr, 0, total);
+		return 0;
+	    }
+	  if (to_read < total)
+	      memset ((U8 *) ptr + to_read, 0, total - to_read);
+	  return (U32) to_read;
       }
     else if (in->kind == FILE_STREAM)
       {
-	  return (fread (ptr, size, nmemb, in->stream.file_stream));
+	  size_t got = fread (ptr, size, nmemb, in->stream.file_stream);
+	  if (got < nmemb)
+	      memset ((U8 *) ptr + got * size, 0, (nmemb - got) * size);
+	  return (U32) got;
       }
     else
       {
-	return memorystream_read(in->stream.memory_stream, ptr, size * nmemb);
+	  return (U32) memorystream_read(in->stream.memory_stream, ptr, total);
       }
 }
 
 void
 wvStream_rewind (wvStream * in)
 {
+    if (!in)
+      return;
+
     if (in->kind == GSF_STREAM)
       {
 	gsf_input_seek (GSF_INPUT (in->stream.gsf_stream), 0, G_SEEK_SET);
@@ -295,28 +342,51 @@ wvStream_rewind (wvStream * in)
 U32
 wvStream_goto (wvStream * in, long position)
 {
+    if (!in)
+      return (U32) -1;
+
     if (in->kind == GSF_STREAM)
       {
-	gsf_input_seek (GSF_INPUT (in->stream.gsf_stream), position, G_SEEK_SET);
+	if (position < 0)
+	    return (U32) -1;
+	if (gsf_input_seek (GSF_INPUT (in->stream.gsf_stream), position, G_SEEK_SET))
+	    return (U32) -1;
 	return (U32)gsf_input_tell(GSF_INPUT (in->stream.gsf_stream));
       }
     else if (in->kind == FILE_STREAM)
       {
+	  if (position < 0)
+	      return (U32) -1;
 	  return ((U32) fseek (in->stream.file_stream, position, SEEK_SET));
       }
     else
       {
-	in->stream.memory_stream->current = position;
-        return in->stream.memory_stream->current;
+	MemoryStream *ms = in->stream.memory_stream;
+	if (position < 0)
+	  {
+	      ms->current = 0;
+	      return (U32) -1;
+	  }
+	if ((unsigned long) position > ms->size)
+	  {
+	      ms->current = ms->size;
+	      return (U32) -1;
+	  }
+	ms->current = (unsigned long) position;
+        return (U32) ms->current;
       }
 }
 
 U32
 wvStream_offset (wvStream * in, long offset)
 {
+    if (!in)
+      return (U32) -1;
+
     if (in->kind == GSF_STREAM)
       {
-	gsf_input_seek (GSF_INPUT (in->stream.gsf_stream), offset, G_SEEK_CUR);
+	if (gsf_input_seek (GSF_INPUT (in->stream.gsf_stream), offset, G_SEEK_CUR))
+	    return (U32) -1;
 	return (U32)gsf_input_tell(GSF_INPUT (in->stream.gsf_stream));
       }
     else if (in->kind == FILE_STREAM)
@@ -325,17 +395,32 @@ wvStream_offset (wvStream * in, long offset)
       }
     else
       {
-	in->stream.memory_stream->current += offset;
-	return  in->stream.memory_stream->current;
+	MemoryStream *ms = in->stream.memory_stream;
+	if (offset < 0 && (unsigned long) (-offset) > ms->current)
+	  {
+	      ms->current = 0;
+	      return (U32) -1;
+	  }
+	if (offset > 0 && (unsigned long) offset > ms->size - ms->current)
+	  {
+	      ms->current = ms->size;
+	      return (U32) -1;
+	  }
+	ms->current = (unsigned long) ((long) ms->current + offset);
+	return (U32) ms->current;
       }
 }
 
 U32
 wvStream_offset_from_end (wvStream * in, long offset)
 {
+    if (!in)
+      return (U32) -1;
+
     if (in->kind == GSF_STREAM)
       {
-	gsf_input_seek (GSF_INPUT (in->stream.gsf_stream), offset, G_SEEK_END);
+	if (gsf_input_seek (GSF_INPUT (in->stream.gsf_stream), offset, G_SEEK_END))
+	    return (U32) -1;
 	return (U32)gsf_input_tell(GSF_INPUT (in->stream.gsf_stream));
       }
     else if(in->kind == FILE_STREAM)
@@ -344,27 +429,57 @@ wvStream_offset_from_end (wvStream * in, long offset)
       }
     else
       {
-	in->stream.memory_stream->current = 
-	in->stream.memory_stream->size + offset;
-        return in->stream.memory_stream->current;
+	MemoryStream *ms = in->stream.memory_stream;
+	if (offset >= 0)
+	  {
+	      ms->current = ms->size;
+	  }
+	else if ((unsigned long) (-offset) > ms->size)
+	  {
+	      ms->current = 0;
+	      return (U32) -1;
+	  }
+	else
+	  {
+	      ms->current = ms->size - (unsigned long) (-offset);
+	  }
+        return (U32) ms->current;
       }
 }
 
 U32
 wvStream_tell (wvStream * in)
 {
+    if (!in)
+      return 0;
+
     if (in->kind == GSF_STREAM)
       {
 	return (U32)gsf_input_tell(GSF_INPUT (in->stream.gsf_stream));
       }
     else if(in->kind == FILE_STREAM)
       {
-	  return ((U32) ftell (in->stream.file_stream));
+	  long pos = ftell (in->stream.file_stream);
+	  return (pos < 0) ? 0 : (U32) pos;
       }
     else
       {
-	return (in->stream.memory_stream->current);
+	return (U32) (in->stream.memory_stream->current);
       }
+}
+
+int
+wvStream_eof (wvStream * in)
+{
+    if (!in)
+      return 1;
+
+    if (in->kind == GSF_STREAM)
+      return gsf_input_eof (GSF_INPUT (in->stream.gsf_stream)) ? 1 : 0;
+    else if (in->kind == FILE_STREAM)
+      return feof (in->stream.file_stream) ? 1 : 0;
+    else
+      return (in->stream.memory_stream->current >= in->stream.memory_stream->size) ? 1 : 0;
 }
 
 U32
@@ -372,12 +487,21 @@ wvStream_size (wvStream * in)
 {
   U32 size;
 
-  long offset = wvStream_tell(in);
-  wvStream_offset_from_end(in,0);
-  size = wvStream_tell(in);
-  wvStream_goto(in,offset);
+  if (!in)
+    return 0;
 
-  return size;
+  if (in->kind == GSF_STREAM)
+    return (U32) gsf_input_size (GSF_INPUT (in->stream.gsf_stream));
+  else if (in->kind == MEMORY_STREAM)
+    return (U32) in->stream.memory_stream->size;
+  else
+    {
+      long offset = wvStream_tell(in);
+      wvStream_offset_from_end(in,0);
+      size = wvStream_tell(in);
+      wvStream_goto(in,offset);
+      return size;
+    }
 }
 
 

@@ -763,11 +763,24 @@ void
 wvGetCHPX (wvVersion ver, CHPX * item, U8 * page, U16 * pos)
 {
     U8 i;
+    U16 avail;
+
+    wvInitCHPX (item);
+    if (!page || !pos || *pos >= WV_PAGESIZE)
+	return;
+
     item->cbGrpprl = bread_8ubit (&(page[*pos]), pos);
+    avail = (U16) (WV_PAGESIZE - *pos);
+    if (item->cbGrpprl > avail)
+	item->cbGrpprl = (U8) avail;
+
     if (item->cbGrpprl > 0)
       {
 	  item->grpprl = (U8 *) wvMalloc (item->cbGrpprl);
-	  memcpy (item->grpprl, &(page[*pos]), item->cbGrpprl);
+	  if (item->grpprl)
+	      memcpy (item->grpprl, &(page[*pos]), item->cbGrpprl);
+	  else
+	      item->cbGrpprl = 0;
       }
     else
 	item->grpprl = NULL;
@@ -776,5 +789,5 @@ wvGetCHPX (wvVersion ver, CHPX * item, U8 * page, U16 * pos)
 						   nothing; the istd is contained in the grpprl*/
 
     for (i = 0; i < item->cbGrpprl; i++)
-	wvTrace (("chpx byte is %x\n", item->grpprl[i]));
+	wvTrace (("chpx byte is %x\n", item->grpprl ? item->grpprl[i] : 0));
 }

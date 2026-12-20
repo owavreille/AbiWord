@@ -27,19 +27,9 @@
 #include <string.h>
 #include "wv.h"
 
-#if defined WIN32
-#define HAVE_MMAP 1 /* have mmap replacement in winmmap.[ch] */
-#endif
-
-#if defined(HAVE_ZLIB) && defined(HAVE_MMAP)
+#ifdef HAVE_ZLIB
 #include <zlib.h>
-#if defined WIN32 /*lvm007@aha.ru fix for mmap realization in Win*/
-#include "winmmap.h"
-#include <io.h>
-#else
-#include <sys/mman.h>
 #endif
-#endif 
 
 /*lvm007@aha.ru fix */
 #ifndef WIN32
@@ -71,96 +61,75 @@ setdecom (void)
 int
 decompress (FILE * inputfile, FILE * outputfile, U32 inlen, U32 outlen)
 {
-#if defined(HAVE_ZLIB) && defined(HAVE_MMAP)
-    unsigned char *compr;
-    unsigned char *uncompr;
+#ifdef HAVE_ZLIB
+    unsigned char *compr = NULL;
+    unsigned char *uncompr = NULL;
     int err;
-    unsigned long uncomprLen, comprLen;
+    uLongf uncomprLen;
+    size_t got;
+    const U32 max_len = 64u * 1024u * 1024u;
 
-
-    unsigned char *input, *output;
-    int out;
-    int in;
-
-
-
-    if (inputfile == NULL)
+    if (inputfile == NULL || outputfile == NULL)
       {
 	  wvError (("danger, file to decompress is NULL\n"));
 	  return (-1);
       }
 
-    in = fileno (inputfile);
-
-    input = mmap (0, inlen, PROT_READ | PROT_WRITE, MAP_SHARED, in, 0);
-
-    if (input == (unsigned char *) -1)
+    if (inlen == 0 || outlen == 0 || inlen > max_len || outlen > max_len)
       {
-	  wvError (("unable to mmap inputfile\n"));
+	  wvError (("invalid WMF decompress lengths: in=%u out=%u\n", inlen, outlen));
 	  return (-1);
       }
 
-    out = fileno (outputfile);
-    lseek (out, outlen, SEEK_SET);
-    if (out == -1)
-      {
-	  wvError (("unable to create outputfile\n"));
-	  munmap (input, inlen);
-	  return (-1);
-      }
-    if (-1 == write (out, "0", 1))
-      {
-	  wvError (("unable to write to outputfile\n"));
-	  munmap (input, inlen);
-	  close (out);
-	  return (-1);
-      }
-    lseek (out, 0, SEEK_SET);
-
-    output = mmap (0, outlen, PROT_READ | PROT_WRITE, MAP_SHARED, out, 0);
-
-    if (output == (unsigned char *) -1)
-      {
-	  wvError (("map out failed\n"));
-	  munmap (input, inlen);
-	  close (out);
-	  return (-1);
-      }
-
-    /* set the size of the file */
-    comprLen = inlen;
-
-    /* Read in the file contents */
-    compr = input;
-    uncompr = output;
-    if (compr == NULL)
+    compr = (unsigned char *) wvMalloc (inlen);
+    uncompr = (unsigned char *) wvMalloc (outlen);
+    if (compr == NULL || uncompr == NULL)
       {
 	  wvError (("no mem to decompress wmf files\n"));
+	  wvFree (compr);
+	  wvFree (uncompr);
 	  return (-1);
       }
-    if (uncompr == NULL)
+
+    rewind (inputfile);
+    got = fread (compr, 1, inlen, inputfile);
+    if (got != inlen)
       {
-	  wvError (("no mem to decompress wmf files\n"));
+	  wvError (("short read in decompresswmf: got %zu expected %u\n", got, inlen));
+	  wvFree (compr);
+	  wvFree (uncompr);
 	  return (-1);
       }
 
-    uncomprLen = outlen;	/* This was the trick :( */
+    uncomprLen = (uLongf) outlen;
+    wvTrace (("len is %lu %u\n", (unsigned long) uncomprLen, inlen));
 
-    wvTrace (("len is %d %d\n", uncomprLen, comprLen));
-
-    err = uncompress (uncompr, &uncomprLen, compr, comprLen);
-
-    munmap (input, inlen);
-    munmap (output, outlen);
+    err = uncompress (uncompr, &uncomprLen, compr, (uLong) inlen);
+    wvFree (compr);
 
     if (err != Z_OK)
       {
 	  wvError (("decompress error: %d\n", err));
+	  wvFree (uncompr);
 	  return (-1);
       }
-#else
-    wvError (
-	     ("System does not have mmap, if you are so inclined rewrite decompresswmf to not require this\n"));
-#endif
+
+    rewind (outputfile);
+    if (fwrite (uncompr, 1, uncomprLen, outputfile) != uncomprLen)
+      {
+	  wvError (("unable to write decompressed wmf output\n"));
+	  wvFree (uncompr);
+	  return (-1);
+      }
+    fflush (outputfile);
+    wvFree (uncompr);
     return 0;
+#else
+    (void) inputfile;
+    (void) outputfile;
+    (void) inlen;
+    (void) outlen;
+    wvError (("libwv was not compiled against zlib, so wmf files cannot be decompressed\n"));
+    return (-1);
+#endif
 }

@@ -45,18 +45,24 @@ wvCopyLVL (LVL * dest, LVL * src)
     wvCopyLVLF (&(dest->lvlf), &(src->lvlf));
 
 
-    if (src->lvlf.cbGrpprlPapx > 0)
+    if (src->lvlf.cbGrpprlPapx > 0 && src->grpprlPapx != NULL)
       {
 	  dest->grpprlPapx = (U8 *) wvMalloc (src->lvlf.cbGrpprlPapx);
-	  memcpy (dest->grpprlPapx, src->grpprlPapx, src->lvlf.cbGrpprlPapx);
+	  if (dest->grpprlPapx)
+	      memcpy (dest->grpprlPapx, src->grpprlPapx, src->lvlf.cbGrpprlPapx);
+	  else
+	      dest->lvlf.cbGrpprlPapx = 0;
       }
     else
 	dest->grpprlPapx = NULL;
 
-    if (src->lvlf.cbGrpprlChpx > 0)
+    if (src->lvlf.cbGrpprlChpx > 0 && src->grpprlChpx != NULL)
       {
 	  dest->grpprlChpx = (U8 *) wvMalloc (src->lvlf.cbGrpprlChpx);
-	  memcpy (dest->grpprlChpx, src->grpprlChpx, src->lvlf.cbGrpprlChpx);
+	  if (dest->grpprlChpx)
+	      memcpy (dest->grpprlChpx, src->grpprlChpx, src->lvlf.cbGrpprlChpx);
+	  else
+	      dest->lvlf.cbGrpprlChpx = 0;
       }
     else
 	dest->grpprlChpx = NULL;
@@ -67,7 +73,8 @@ wvCopyLVL (LVL * dest, LVL * src)
       {
 	  len = src->numbertext[0];
 	  dest->numbertext = (U16 *) wvMalloc (sizeof (U16) * (len + 2));
-	  memcpy (dest->numbertext, src->numbertext, len + 2);
+	  if (dest->numbertext)
+	      memcpy (dest->numbertext, src->numbertext, sizeof (U16) * (len + 2));
       }
 }
 
@@ -79,16 +86,22 @@ wvGetLVL (LVL * lvl, wvStream * fd)
     if (lvl->lvlf.cbGrpprlPapx > 0)
       {
 	  lvl->grpprlPapx = (U8 *) wvMalloc (lvl->lvlf.cbGrpprlPapx);
-	  wvStream_read (lvl->grpprlPapx, sizeof (U8), lvl->lvlf.cbGrpprlPapx,
-			 fd);
+	  if (lvl->grpprlPapx)
+	      wvStream_read (lvl->grpprlPapx, sizeof (U8), lvl->lvlf.cbGrpprlPapx,
+			     fd);
+	  else
+	      lvl->lvlf.cbGrpprlPapx = 0;
       }
     else
 	lvl->grpprlPapx = NULL;
     if (lvl->lvlf.cbGrpprlChpx > 0)
       {
 	  lvl->grpprlChpx = (U8 *) wvMalloc (lvl->lvlf.cbGrpprlChpx);
-	  wvStream_read (lvl->grpprlChpx, sizeof (U8), lvl->lvlf.cbGrpprlChpx,
-			 fd);
+	  if (lvl->grpprlChpx)
+	      wvStream_read (lvl->grpprlChpx, sizeof (U8), lvl->lvlf.cbGrpprlChpx,
+			     fd);
+	  else
+	      lvl->lvlf.cbGrpprlChpx = 0;
       }
     else
 	lvl->grpprlChpx = NULL;
@@ -97,10 +110,13 @@ wvGetLVL (LVL * lvl, wvStream * fd)
       {
 	  int i = 0;
 	  lvl->numbertext = (U16 *) wvMalloc (sizeof (U16) * (len + 2));
-	  lvl->numbertext[0] = len;
-	  for(i = 0; i < len; i++)
-	    lvl->numbertext[i + 1] = read_16ubit (fd);
-	  lvl->numbertext[len + 1] = 0;
+	  if (lvl->numbertext)
+	    {
+		lvl->numbertext[0] = (U16) len;
+		for (i = 0; i < len; i++)
+		    lvl->numbertext[i + 1] = read_16ubit (fd);
+		lvl->numbertext[len + 1] = 0;
+	    }
       }
     else
 	lvl->numbertext = NULL;

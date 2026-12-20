@@ -664,22 +664,28 @@ wvGetSimpleParaBounds (wvVersion ver, PAPX_FKP * fkp, U32 * fcFirst,
 
     wvTrace (("pn is %d\n", entry.pn));
     wvGetPAPX_FKP (ver, fkp, entry.pn, fd);
-    wvTrace (("last entry is %x\n", fkp->rgfc[fkp->crun]));
-    while (fkp->rgfc[fkp->crun] <= currentfc)
-      {
-	  if ((fkp->rgfc[fkp->crun] == currentfc) && (currentfc == pos[nobte]))
-	      break;
-	  
-	  /* Bad things man... */
-	  wvError (("Alert, insane repeat \"insane\" paragraph structure,"
-		    "making wild stab in the dark to attempt to continue\n"));
-	  wvReleasePAPX_FKP (fkp);
-	  entry.pn++;
-	  wvGetPAPX_FKP (ver, fkp, entry.pn, fd);
-      }
+    {
+	U32 max_pn = wvStream_size (fd) / WV_PAGESIZE;
+	while (fkp->rgfc && fkp->crun > 0 && fkp->rgfc[fkp->crun] <= currentfc)
+	  {
+	      if ((fkp->rgfc[fkp->crun] == currentfc) && (currentfc == pos[nobte]))
+		  break;
+	      if (entry.pn >= max_pn)
+		  break;
+
+	      /* Bad things man... */
+	      wvError (("Alert, insane repeat \"insane\" paragraph structure,"
+			"making wild stab in the dark to attempt to continue\n"));
+	      wvReleasePAPX_FKP (fkp);
+	      entry.pn++;
+	      wvGetPAPX_FKP (ver, fkp, entry.pn, fd);
+	  }
+    }
 
     wvStream_goto (fd, currentpos);
 
+    if (!fkp->rgfc)
+	return (1);
     return (wvGetIntervalBounds
 	    (fcFirst, fcLim, currentfc, fkp->rgfc, fkp->crun + 1));
 }
@@ -714,21 +720,28 @@ wvGetSimpleCharBounds (wvVersion ver, CHPX_FKP * fkp, U32 * fcFirst,
     wvTrace (("pn is %d\n", entry.pn));
     wvGetCHPX_FKP (ver, fkp, entry.pn, fd);
 
-    while (fkp->rgfc[fkp->crun] <= currentfc)
-      {
-	  if ((fkp->rgfc[fkp->crun] == currentfc) && (currentfc == pos[nobte]))
-	      break;
+    {
+	U32 max_pn = wvStream_size (fd) / WV_PAGESIZE;
+	while (fkp->rgfc && fkp->crun > 0 && fkp->rgfc[fkp->crun] <= currentfc)
+	  {
+	      if ((fkp->rgfc[fkp->crun] == currentfc) && (currentfc == pos[nobte]))
+		  break;
+	      if (entry.pn >= max_pn)
+		  break;
 
-	  /* Bad things man... */
-	  wvError (("Alert, insane repeat \"insane\" character run structure,"
-		    "making wild stab in the dark to attempt to continue\n"));
-	  wvReleaseCHPX_FKP (fkp);
-	  entry.pn++;
-	  wvGetCHPX_FKP (ver, fkp, entry.pn, fd);
-      }
+	      /* Bad things man... */
+	      wvError (("Alert, insane repeat \"insane\" character run structure,"
+			"making wild stab in the dark to attempt to continue\n"));
+	      wvReleaseCHPX_FKP (fkp);
+	      entry.pn++;
+	      wvGetCHPX_FKP (ver, fkp, entry.pn, fd);
+	  }
+    }
 
     wvStream_goto (fd, currentpos);
 
+    if (!fkp->rgfc)
+	return (1);
     return (wvGetIntervalBounds
 	    (fcFirst, fcLim, currentfc, fkp->rgfc, fkp->crun + 1));
 }

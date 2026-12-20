@@ -77,12 +77,16 @@ wvGetRowTap (wvParseStruct * ps, PAP * dpap, U32 para_intervals,
     wvTrace (("RowTab begin\n"));
     do
       {
+	  U32 prev_i = i;
 	  wvReleasePAPX_FKP (&para_fkp);
-	  wvGetSimpleParaBounds (ver, &para_fkp,
-				 &para_fcFirst, &para_fcLim, i, btePapx,
-				 posPapx, para_intervals, ps->mainfd);
+	  if (0 != wvGetSimpleParaBounds (ver, &para_fkp,
+					  &para_fcFirst, &para_fcLim, i, btePapx,
+					  posPapx, para_intervals, ps->mainfd))
+	      break;
 	  wvTrace (("2: para from %x to %x\n", para_fcFirst, para_fcLim));
 	  wvAssembleSimplePAP (ver, &apap, para_fcLim, &para_fkp, ps);
+	  if (para_fcLim <= prev_i)
+	      break;
 	  i = para_fcLim;
       }
     while ((apap.fTtp == 0) && apap.fInTable); /* placing '&& apap.fInTable' here fixes #11433. I can't find any regressions */
@@ -115,12 +119,16 @@ wvGetFullTableInit (wvParseStruct * ps, U32 para_intervals, BTE * btePapx,
     wvTrace (("TOP\n"));
     do
       {
+	  U32 prev_i = i;
 	  wvReleasePAPX_FKP (&para_fkp);
-	  wvGetSimpleParaBounds (ver, &para_fkp,
-				 &para_fcFirst, &para_fcLim, i, btePapx,
-				 posPapx, para_intervals, ps->mainfd);
+	  if (0 != wvGetSimpleParaBounds (ver, &para_fkp,
+					  &para_fcFirst, &para_fcLim, i, btePapx,
+					  posPapx, para_intervals, ps->mainfd))
+	      break;
 	  wvAssembleSimplePAP (ver, &apap, para_fcLim, &para_fkp, ps);
 	  wvTrace (("para from %x to %x\n", para_fcFirst, para_fcLim));
+	  if (para_fcLim <= prev_i)
+	      break;
 	  i = para_fcLim;
 
 	  /* ignore the row end markers */
@@ -129,7 +137,10 @@ wvGetFullTableInit (wvParseStruct * ps, U32 para_intervals, BTE * btePapx,
 		 markers. NB: a row marker can have a 0 itcMac*/
 	  if (apap.fTtp)
 	    {
-		test = (TAP *) realloc (test, sizeof (TAP) * (j + 1));
+		TAP *new_test = (TAP *) realloc (test, sizeof (TAP) * (j + 1));
+		if (!new_test)
+		    break;
+		test = new_test;
 		wvCopyTAP (&(test[j]), &apap.ptap);
 		wvTrace (("Row %d\n", j));
 		j++;
@@ -809,6 +820,8 @@ wvGetComplexFullTableInit (wvParseStruct * ps, U32 para_intervals,
     wvTrace (("TOP\n"));
     do
       {
+	  U32 prev_i = i;
+	  U32 prev_piece = piece;
 	  wvTrace (("cycle again\n"));
 	  wvReleasePAPX_FKP (&para_fkp);
 
@@ -831,6 +844,8 @@ wvGetComplexFullTableInit (wvParseStruct * ps, U32 para_intervals,
 				piece, ps);
 
 	  wvTrace (("para from %x to %x\n", para_fcFirst, para_fcLim));
+	  if (para_fcLim == prev_i && piece == prev_piece)
+	      break;
 	  i = para_fcLim;
 
 	  /* ignore the row end markers */
@@ -839,7 +854,10 @@ wvGetComplexFullTableInit (wvParseStruct * ps, U32 para_intervals,
 		 markers. NB: a row marker can have a 0 itcMac*/
 	  if (apap.fTtp)
 	    {
-		test = (TAP *) realloc (test, sizeof (TAP) * (j + 1));
+		TAP *new_test = (TAP *) realloc (test, sizeof (TAP) * (j + 1));
+		if (!new_test)
+		    break;
+		test = new_test;
 		wvCopyTAP (&(test[j]), &apap.ptap);
 		for (l = 0; l < apap.ptap.itcMac + 1; l++)
 		    wvTrace (("In This Row-->%d\n", apap.ptap.rgdxaCenter[l]));
@@ -882,6 +900,8 @@ wvGetComplexRowTap (wvParseStruct * ps, PAP * dpap, U32 para_intervals,
 
     do
       {
+	  U32 prev_i = i;
+	  U32 prev_piece = piece;
 	  wvReleasePAPX_FKP (&para_fkp);
 
 	  wvTrace (
@@ -898,9 +918,11 @@ wvGetComplexRowTap (wvParseStruct * ps, PAP * dpap, U32 para_intervals,
 	  wvTrace (
 		   ("para from %x to %x, table is %d\n", para_fcFirst,
 		    para_fcLim, apap.fInTable));
+	  if (para_fcLim == prev_i && piece == prev_piece)
+	      break;
 	  i = para_fcLim;
       }
-    while (apap.fTtp == 0);
+    while (apap.fTtp == 0 && apap.fInTable);
 
     wvReleasePAPX_FKP (&para_fkp);
     wvCopyTAP (&(dpap->ptap), &apap.ptap);
