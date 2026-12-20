@@ -427,6 +427,8 @@
 	<string>com.AbiSource.AbiWord</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
+	<key>CFBundleGetInfoString</key>
+	<string>AbiWord @VERSION@, unofficial port</string>
 	<key>CFBundleShortVersionString</key>
 	<string>@VERSION@</string>
 	<key>CFBundleVersion</key>

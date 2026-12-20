@@ -27,12 +27,12 @@
 // NOTE: we need to be sure that legal text is built into the app
 
 #define XAP_ABOUT_TITLE "About %s"
-#define XAP_ABOUT_DESCRIPTION "%s is an Open Source application licensed under the GNU GPL.\nYou are free to redistribute this application."
-#define XAP_ABOUT_COPYRIGHT "Copyright (C) 1998-2011 Dom Lachowicz, and others"
+#define XAP_ABOUT_DESCRIPTION "%s is an unofficial AbiWord 3.1 port, licensed under the GNU GPL.\nYou are free to redistribute this application."
+#define XAP_ABOUT_COPYRIGHT "Copyright (C) 1998-2011 Dom Lachowicz, and others. Unofficial 3.1 port."
 #define XAP_ABOUT_GPL "%s is available for use under the the terms\nof the GNU General Public License"
 #define XAP_ABOUT_VERSION "Version: %s"
 #define XAP_ABOUT_BUILD "Build options: %s"
-#define XAP_ABOUT_URL "For more information: http://www.abisource.com/"
+#define XAP_ABOUT_URL "For more information: https://github.com/owavreille/AbiWord"
 #define XAP_ABOUT_GPL_LONG "AbiWord and AbiSource are trademarks of AbiSource, Inc.\r\n\r\n%s is free software; you can redistribute it and/or \
 modify it under the terms of the GNU General Public License \
 as published by the Free Software Foundation; either version 2 \

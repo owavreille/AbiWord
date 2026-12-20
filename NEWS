@@ -1,3 +1,14 @@
+3.1.0 -
+
+Unofficial AbiWord 3.1 port for 64-bit Windows, Linux, and macOS.
+This is not an official AbiSource or GNOME release.
+
+- Import Word 97–2003 documents through the in-tree wv library, including
+  Word 2000+ SPRMs, comments, and OLE version 3 files whose directory
+  sizes still carry an uninitialized high DWORD.
+- Package a Windows x64 installer, a Debian amd64 package, and a macOS
+  arm64 disk image from this tree.
+
 3.1.90 -
 
 oldest revision 9ddd1529ca49e734d4fd6914029c709baab8f948

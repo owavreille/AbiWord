@@ -3,7 +3,7 @@ Testing AbiWord
 
 ## Built-in test suite
 
-AbiWord has a built-in testsuite.
+AbiWord 3.1, an unofficial port, has a built-in testsuite.
 
 It is build as the `AbiTest` plugin. Its code is in
 `plugins/testharness/xp`

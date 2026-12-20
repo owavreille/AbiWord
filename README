@@ -1,10 +1,11 @@
-This is the source tree for the AbiSource desktop productivity tools,
-namely the AbiWord word processor.
+This is the source tree of an unofficial AbiWord 3.1 port for Windows,
+Linux, and macOS. It is not an official AbiSource or GNOME release.
 Everything contained here is copyrighted and is available for your use
 and redistribution under certain license terms.  Please read
 COPYRIGHT.TXT and TRADEMARK.TXT for more information.
 
-Current information is available at https://www.abisource.com/.
+Build and release information for this port is in README.md.
+The original project site remains https://www.abisource.com/.
 
 This tree contains the following top-level subdirectories:
 

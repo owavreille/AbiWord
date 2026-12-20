@@ -745,7 +745,7 @@ UT_Confidence_t IE_Imp_MsWord_97_Sniffer::recognizeContents (GsfInput * input)
 {
 	GsfInfile * ole;
 
-	ole = gsf_infile_msole_new (input, nullptr);
+	ole = wvOpenMsole (input);
 
 	// invokes the old recognizeContents below, in hopes of identifying
 	// pre-OLE files
@@ -985,7 +985,9 @@ IE_Imp_MsWord_97::IE_Imp_MsWord_97(PD_Document * pDocument)
 	m_bSymbolFont(false),
 	m_dim(DIM_IN),
 	m_dSectLeftMarginIn(1.25),
+	m_dSectRightMarginIn(1.25),
 	m_dSectTopMarginIn(1.0),
+	m_iPageWidthTwips(12240),
 	m_iLeft(0),
 	m_iRight(0),
 	m_iTextboxesStart(0xffffffff),
@@ -2482,7 +2484,10 @@ int IE_Imp_MsWord_97::_beginSect (wvParseStruct * /*ps*/, UT_uint32 /*tag*/,
 	if (asep)
 	{
 		m_dSectLeftMarginIn = static_cast<double>(asep->dxaLeft) / 1440.0;
+		m_dSectRightMarginIn = static_cast<double>(asep->dxaRight) / 1440.0;
 		m_dSectTopMarginIn = static_cast<double>(asep->dyaTop) / 1440.0;
+		if (asep->xaPage > 0)
+			m_iPageWidthTwips = asep->xaPage;
 	}
 
 	const gchar * propsArray[15];  
@@ -5059,10 +5064,32 @@ void IE_Imp_MsWord_97::_table_close (const wvParseStruct * ps, const PAP *apap)
 //
 // FIXME: Put in left position here!!!!
 //
-	  UT_String_sprintf(propBuffer,"table-column-leftpos:%s; ",
+	  {
+		  UT_sint32 leftPos = m_iLeftCellPos;
+		  UT_sint32 tableWidth = 0;
+		  UT_sint32 i;
+		  for (i = 0; i < colWidths.size(); i++)
+			  tableWidth += colWidths.getNthItem(i);
+		  if (apap->ptap.dxaAbs != 0)
+			  leftPos = apap->ptap.dxaAbs;
+		  else if ((apap->ptap.jc == 1 || apap->ptap.jc == 2) && tableWidth > 0)
+		    {
+			  UT_sint32 content = m_iPageWidthTwips
+				  - static_cast<UT_sint32>(m_dSectLeftMarginIn * 1440.0)
+				  - static_cast<UT_sint32>(m_dSectRightMarginIn * 1440.0);
+			  if (content > tableWidth)
+			    {
+				  if (apap->ptap.jc == 1)
+					  leftPos = (content - tableWidth) / 2;
+				  else
+					  leftPos = content - tableWidth;
+			    }
+		    }
+		  UT_String_sprintf(propBuffer,"table-column-leftpos:%s; ",
 							UT_convertInchesToDimensionString(m_dim,
-															  (static_cast<double>(m_iLeftCellPos)/1440.0)));
-	  props += propBuffer;
+															  (static_cast<double>(leftPos)/1440.0)));
+		  props += propBuffer;
+	  }
 	  UT_VECTOR_PURGEALL(MsColSpan *,m_vecColumnWidths);
 	  m_vecColumnWidths.clear ();
   }

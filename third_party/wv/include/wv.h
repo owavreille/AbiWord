@@ -5,6 +5,7 @@
 #include <time.h>
 
 #include <gsf/gsf-input.h>
+#include <gsf/gsf-infile.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -5075,6 +5076,7 @@ has got
 			 GsfInput *path, wvStream ** mafd, wvStream ** tablefd0,
 			 wvStream ** tablefd1, wvStream ** data,
 			 wvStream ** summary);
+    GsfInfile * wvOpenMsole (GsfInput * input);
     int wvOLESummaryStream (char *filename, wvStream ** summary);
 
     long get_picture_header (U32 fcPic, wvStream * data, U32 * len,

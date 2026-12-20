@@ -88,10 +88,11 @@ Homepage: https://github.com/owavreille/AbiWord
 Installed-Size: ${INSTALLED_SIZE}
 Depends: ${DEPENDS}
 Recommends: hunspell-fr | hunspell-en-us | hunspell-dictionary
-Description: Traitement de texte léger AbiWord (GTK4)
+Description: Traitement de texte léger AbiWord 3.1 (GTK4, port non officiel)
  AbiWord est un traitement de texte complet prenant en charge les formats
  ABW, DOC, DOCX, ODT, RTF, HTML et SDW, avec correction orthographique
  Enchant/Hunspell, collaboration TCP et assistant LLM intégré.
+ Ce paquet est un port non officiel d'AbiWord 3.1.
 EOF
 
 cat > "$STAGE/DEBIAN/postinst" <<'EOF'

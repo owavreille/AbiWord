@@ -17,12 +17,16 @@
       AbiWord is meant to remain relatively lightweight and support
       many file formats.
     </p>
+    <p>
+      This package is an unofficial AbiWord 3.1 port. It is not an
+      official AbiSource or GNOME release.
+    </p>
     <!-- FIXME: Probably needs another paragraph -->
   </description>
   <launchable type="desktop-id">com.abisource.AbiWord.desktop</launchable>
   <developer_name>AbiWord contributors</developer_name>
-  <url type="homepage">https://www.abisource.com/</url>
-  <url type="vcs-browser">https://gitlab.gnome.org/World/AbiWord/</url>
+  <url type="homepage">https://github.com/owavreille/AbiWord</url>
+  <url type="vcs-browser">https://github.com/owavreille/AbiWord</url>
   <screenshots>
     <screenshot type="default">
       <image>https://gitlab.gnome.org/World/AbiWord/-/raw/9cb12d0442a399c4ae1a5f334225d7d2eb0f9280/docs/AbiWord-screenshot-302.png</image>
@@ -30,7 +34,15 @@
     </screenshot>
   </screenshots>
   <releases>
-    <release version="@VERSION@" date="2026-07-01" />
+    <release version="@VERSION@" date="2026-12-20">
+      <description>
+        <p>Unofficial AbiWord 3.1 port for Windows, Linux, and macOS.</p>
+        <ul>
+          <li>Continue the 3.1 series independently of the last upstream 3.0.8 sources.</li>
+          <li>Import Word 97–2003 documents, including Word 2000+ formatting and comments.</li>
+        </ul>
+      </description>
+    </release>
     <release version="3.0.8" date="2026-02-17">
       <description>
         <ul>

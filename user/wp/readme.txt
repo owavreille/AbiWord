@@ -1,6 +1,7 @@
 Release Notes
 
-Thank you for your interest in this release of AbiWord!
+Thank you for your interest in this unofficial AbiWord 3.1 port.
+This is not an official AbiSource or GNOME release.
 
 
 About AbiWord

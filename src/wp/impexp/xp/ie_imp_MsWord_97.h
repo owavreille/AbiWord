@@ -379,7 +379,9 @@ private:
 	bool        m_bSymbolFont;
 	UT_Dimension m_dim;
 	double       m_dSectLeftMarginIn;
+	double       m_dSectRightMarginIn;
 	double       m_dSectTopMarginIn;
+	UT_sint32    m_iPageWidthTwips;
 	UT_sint32    m_iLeft;
 	UT_sint32    m_iRight;
 	UT_uint32    m_iTextboxesStart;

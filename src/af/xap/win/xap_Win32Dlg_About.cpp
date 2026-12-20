@@ -242,7 +242,7 @@ void XAP_Win32Dialog_About::runModal(XAP_Frame * pFrame)
 		strUSP.fromASCII(pUSP->getUSPVersion());
 	}
 
-	const wchar_t * const kUrlLabel = L"www.abisource.com";
+	const wchar_t * const kUrlLabel = L"github.com/owavreille/AbiWord";
 	int headingH   = MulDiv(36, scale, 96);
 	int versionH   = MulDiv(24, scale, 96);
 	int copyrightH = MulDiv(36, scale, 96);
@@ -772,7 +772,7 @@ BOOL XAP_Win32Dialog_About::_onCommand(HWND /*hWnd*/, WPARAM wParam, LPARAM /*lP
 		return 0;
 
 	case ID_BUTTON_URL:
-		XAP_App::getApp()->openURL("http://www.abisource.com/");
+		XAP_App::getApp()->openURL("https://github.com/owavreille/AbiWord");
 		return 0;
 		
 	default:							// we did not handle this notification

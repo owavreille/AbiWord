@@ -66,9 +66,9 @@ void XAP_UnixDialog_About::runModal(XAP_Frame * pFrame)
 	static const gchar *documenters[] = {"David Chart <linux@dchart.demon.co.uk>",
 										 nullptr};
 
-	static const gchar *copyright = "(c) 1998-2012 Dom Lachowicz and other contributors, GNU GPL v2.0";
+	static const gchar *copyright = "(c) 1998-2012 Dom Lachowicz and other contributors, GNU GPL v2.0. Unofficial AbiWord 3.1 port.";
 
-	static const gchar *website = "http://www.abisource.com";
+	static const gchar *website = "https://github.com/owavreille/AbiWord";
 
 	static GdkPixbuf * logo = nullptr;
 	static GtkWidget * dlg = nullptr;

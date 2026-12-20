@@ -1,8 +1,10 @@
 # AbiWord 3.1 for Windows, Linux, and macOS
 
-Unofficial port of AbiWord for 64-bit Windows (including Windows 11), Linux, and macOS.
-The program remains licensed under GPL-2.0-or-later. The AbiWord name belongs
-to the original project at [abisource.com](https://www.abisource.com/).
+This repository is an **unofficial port** of AbiWord 3.1 for 64-bit Windows
+(including Windows 11), Linux, and macOS. It is not a release of AbiSource,
+GNOME, or the historical AbiWord project. The program remains licensed under
+GPL-2.0-or-later. The AbiWord name belongs to the original project at
+[abisource.com](https://www.abisource.com/).
 
 Windows installer: [AbiWord 3.1 for Windows](https://github.com/owavreille/AbiWord/releases/tag/v3.1-windows)
 
@@ -51,10 +53,10 @@ This series is **3.1**. `meson.build` sets the version to 3.1.0. The package
 and shared library carry the series name, `abiword-3.1` and `libabiword-3.1`.
 The Windows manifest declares `3.1.0.0`, 64-bit, with execution level `asInvoker`.
 
-The last upstream AbiWord release was **3.0.5**, whose sources and packages
-mainly targeted Linux. This repository continues the 3.1 series and builds
-the Windows x64 installer, the Debian package, and the Cocoa application for
-macOS arm64.
+The last upstream AbiWord release recorded in this tree is **3.0.8**.
+This unofficial port continues the **3.1** series (`meson.build` version
+3.1.0) and builds the Windows x64 installer, the Debian package, and the
+Cocoa application for macOS arm64.
 
 The currently published Windows installer was built from the commit listed
 below. A push to `main` replaces it and automatically updates the file name,
@@ -82,8 +84,10 @@ This binary bundles the application, Cairo PDF export, the OpenDocument,
 OpenXML, StarOffice (`.sdw`), EPUB, TCP collaboration, and LLM assistant
 (`libcurl`) plugins, clipart images, Enchant/Hunspell spell checking, and
 embedded dictionaries. Saving as `.doc` writes a Word 97 document (OLE streams
-`WordDocument` and `1Table`). Importing `.doc` reads those documents through
-wv 1.2.9. The API floor remains Windows 2000: the program does not require
+`WordDocument` and `1Table`). Importing `.doc` reads Word 97–2003 files through
+the in-tree wv 1.2.9 library, including Word 2000+ SPRMs, comments, and
+compound files whose version 3 directory sizes still carry an uninitialized
+high DWORD. The API floor remains Windows 2000: the program does not require
 Windows 11-only APIs. The installer requests administrator privileges because
 it copies files into `Program Files`.
 
@@ -157,8 +161,9 @@ This port has four goals:
 3. **Keep the application usable in both French and English**, with dictionaries, icons, and direct TCP-only collaboration between two AbiWord instances.
 4. **Prevent format regressions.** Every CI run compiles the native test suite and the installer. The `core.wp.impexp.formats` suite checks reference ABW, RTF, and DOC files, plus text round-trips across ABW, RTF, DOC, DOCX, and ODT.
 
-This is not an official AbiSource release. WordPerfect, Psion, and legacy
-non-TCP collaboration backends are not included in the installer.
+This is an unofficial port, not an official AbiSource or GNOME release.
+WordPerfect, Psion, and legacy non-TCP collaboration backends are not included
+in the installer.
 
 ## Building
 

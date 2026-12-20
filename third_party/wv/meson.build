@@ -195,4 +195,12 @@ if get_option('tests') and not meson.is_cross_build()
     dependencies: [wv_dep],
   )
   test('wv-sprm', wv_sprm_test)
+
+  wv_ole_test = executable(
+    'test_wv_ole',
+    files('tests/test_wv_ole.c'),
+    dependencies: [wv_dep],
+  )
+  test('wv-ole', wv_ole_test,
+       args: [meson.project_source_root() / 'test/wp/Word97Test.doc'])
 endif

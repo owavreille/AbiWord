@@ -83,7 +83,7 @@ void XAP_CocoaDialog_About::event_OK(void)
 
 void XAP_CocoaDialog_About::event_URL(void)
 {
-	XAP_App::getApp()->openURL("http://www.abisource.com/");
+	XAP_App::getApp()->openURL("https://github.com/owavreille/AbiWord");
 }
 
 /*****************************************************************/

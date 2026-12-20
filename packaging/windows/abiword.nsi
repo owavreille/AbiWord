@@ -42,7 +42,7 @@ ManifestDPIAware true
 
 ${UnStrStr}
 
-Name "AbiWord ${VERSION}"
+Name "AbiWord ${VERSION} (unofficial port)"
 OutFile "${OUTFILE}"
 InstallDir "$PROGRAMFILES64\AbiWord"
 InstallDirRegKey HKLM "Software\AbiWord" "InstallDir"
