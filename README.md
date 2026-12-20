@@ -137,9 +137,9 @@ and SPARQL.
 | | |
 | --- | --- |
 | macOS file | `AbiWord-3.1.0-macos-arm64.dmg` |
-| Image size | 16 418 931 bytes |
-| Image SHA-256 | `0982ee3e0e4109a99a38dcdd41071f7c77cea6d4570bf9b07d16f8530defb6f2` |
-| Image source commit | `519d671b9b71e2540efaad7faee19dcd6beb81fc` |
+| Image size | 16 426 659 bytes |
+| Image SHA-256 | `1c5f13093c3f72a5b6e21e2abe46c0aba6cfcd20a8ddbc3454e675082663261a` |
+| Image source commit | `d1c890e5992558c7c13cae123b08ccd616d03aef` |
 
 The same digest is attached to the release in `AbiWord-3.1.0-macos-arm64.dmg.sha256`.
 
