@@ -63,6 +63,19 @@ static BOOL xap_viewIsDark(NSView *view)
 	return [match isEqualToString:NSAppearanceNameDarkAqua];
 }
 
+/* NSButton is a flipped view. AppKit keeps the stock image upright, but
+ * drawInRect: follows the flipped context and turns the icon upside down.
+ */
+static void xap_drawIconUpright(NSImage *image, NSRect dest, CGFloat fraction)
+{
+	[image drawInRect:dest
+			 fromRect:NSZeroRect
+			operation:NSCompositingOperationSourceOver
+			 fraction:fraction
+	   respectFlipped:YES
+				hints:nil];
+}
+
 /* The inactive icon keeps its silhouette. Saturation drops, and the
  * lightness stays in a band that reads on a dark titlebar, below the
  * colored active icon.
@@ -81,7 +94,7 @@ static void xap_drawQuietIcon(NSImage *image, NSRect dest, NSView *view)
 		bytesPerRow:0 bitsPerPixel:0];
 	NSGraphicsContext *ctx = rep ? [NSGraphicsContext graphicsContextWithBitmapImageRep:rep] : nil;
 	if (!ctx) {
-		[image drawInRect:dest fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:0.55];
+		xap_drawIconUpright(image, dest, 0.55);
 		return;
 	}
 
@@ -99,7 +112,7 @@ static void xap_drawQuietIcon(NSImage *image, NSRect dest, NSView *view)
 	unsigned char *base = [rep bitmapData];
 	const NSInteger rowBytes = [rep bytesPerRow];
 	if (!base || [rep samplesPerPixel] != 4) {
-		[image drawInRect:dest fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:0.55];
+		xap_drawIconUpright(image, dest, 0.55);
 		return;
 	}
 
@@ -159,7 +172,7 @@ static void xap_drawQuietIcon(NSImage *image, NSRect dest, NSView *view)
 
 	NSImage *quiet = [[NSImage alloc] initWithSize:dest.size];
 	[quiet addRepresentation:rep];
-	[quiet drawInRect:dest fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1.0];
+	xap_drawIconUpright(quiet, dest, 1.0);
 }
 
 @implementation XAP_CocoaToolbarButton
