@@ -363,6 +363,9 @@ public:
 
 	void _scaleCharacterMetrics(GR_PangoRenderInfo & RI);
 	void _scaleJustification(GR_PangoRenderInfo & RI);
+	UT_sint32 _applyFontScale(UT_sint32 iWidth) const;
+	void _showGlyphString(PangoFont * pf, PangoGlyphString * pGlyphs,
+						  double xoff, double yoff);
 
 	inline UT_uint32 _measureExtent (PangoGlyphString * pg,
 									 PangoFont * pf,

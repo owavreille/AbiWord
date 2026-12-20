@@ -24,6 +24,7 @@
 #endif
 
 #include <cstdint>
+#include <cstring>
 #include <limits>
 #include <string>
 #include <unordered_map>
@@ -591,10 +592,14 @@ UT_sint32 GR_CairoGraphics::measureUnRemappedChar(const UT_UCS4Char c, UT_uint32
 	{
 		const UT_sint32 cached = m_pPFont->getCachedAsciiWidth(c);
 		if (cached >= 0)
-			return cached;
+			return _applyFontScale(cached);
 		const UT_sint32 w = measureString(&c, 0, 1, nullptr, nullptr);
 		if (w >= 0)
-			m_pPFont->setCachedAsciiWidth(c, w);
+		{
+			const UT_sint32 iScale = getFontScale();
+			const UT_sint32 unscaled = (iScale != 100) ? (w * 100) / iScale : w;
+			m_pPFont->setCachedAsciiWidth(c, unscaled);
+		}
 		return w;
 	}
 	UT_sint32 w = measureString(&c, 0, 1, nullptr, height);
@@ -1072,6 +1077,7 @@ UT_sint32 GR_CairoGraphics::getTextWidth(GR_RenderInfo & ri)
 						   RI.m_pLogOffsets, iStart, iEnd);
 	const UT_uint32 maxSint = static_cast<UT_uint32>(std::numeric_limits<UT_sint32>::max());
 	UT_sint32 iWidth = static_cast<UT_sint32>(rawWidth > maxSint ? maxSint : rawWidth);
+	iWidth = _applyFontScale(iWidth);
 	xxx_UT_DEBUGMSG(("TextWidths Pango Font %x height %d text width %d \n",
 					 pFont, pFont->getAscent(), iWidth));
 	return iWidth;
@@ -1333,10 +1339,7 @@ void GR_CairoGraphics::renderChars(GR_RenderInfo & ri)
 	   (RI.m_iLength == (UT_sint32)RI.m_iCharCount || !RI.m_iCharCount))
 	{
 		xxx_UT_DEBUGMSG(("Doing Cairo Render now.\n")); 
-		cairo_save(m_cr);
-		cairo_translate(m_cr, xoff, yoff);
-		pango_cairo_show_glyph_string(m_cr, pf, RI.m_pScaledGlyphs);
-		cairo_restore(m_cr);
+		_showGlyphString(pf, RI.m_pScaledGlyphs, xoff, yoff);
 	}
 	else
 	{
@@ -1450,10 +1453,7 @@ void GR_CairoGraphics::renderChars(GR_RenderInfo & ri)
 				RI.m_pGlyphs->log_clusters + iGlyphsStart;
 
 		// finally we can render the substring
-		cairo_save(m_cr);
-		cairo_translate(m_cr, xoff, yoff);
-		pango_cairo_show_glyph_string(m_cr, pf, &gs);
-		cairo_restore(m_cr);
+		_showGlyphString(pf, &gs, xoff, yoff);
 	}
 }
 
@@ -1614,6 +1614,53 @@ void GR_CairoGraphics::_scaleCharacterMetrics(GR_PangoRenderInfo & RI)
 				(RI.m_pScaledGlyphs->glyphs[i].geometry.width * getFontScale()) / 100;
 	}
 	RI.m_iZoom = iZoom;
+}
+
+UT_sint32 GR_CairoGraphics::_applyFontScale(UT_sint32 iWidth) const
+{
+	const UT_sint32 iScale = getFontScale();
+	if (iScale == 100 || iWidth == 0)
+		return iWidth;
+	return (iWidth * iScale) / 100;
+}
+
+void GR_CairoGraphics::_showGlyphString(PangoFont * pf, PangoGlyphString * pGlyphs,
+										double xoff, double yoff)
+{
+	UT_return_if_fail(m_cr && pf && pGlyphs);
+
+	const UT_sint32 iScale = getFontScale();
+	if (iScale == 100 || pGlyphs->num_glyphs <= 0)
+	{
+		cairo_save(m_cr);
+		cairo_translate(m_cr, xoff, yoff);
+		pango_cairo_show_glyph_string(m_cr, pf, pGlyphs);
+		cairo_restore(m_cr);
+		return;
+	}
+
+	/* Advances are already scaled. Stretch each glyph around its origin so
+	 * the outline fills the slot, matching the Cocoa font-scale path. */
+	const double s = static_cast<double>(iScale) / 100.0;
+	double x = 0.0;
+	PangoGlyphInfo gi;
+	gint cluster = 0;
+	PangoGlyphString one;
+	memset(&one, 0, sizeof(one));
+	one.num_glyphs = 1;
+	one.glyphs = &gi;
+	one.log_clusters = &cluster;
+
+	for (int i = 0; i < pGlyphs->num_glyphs; ++i)
+	{
+		gi = pGlyphs->glyphs[i];
+		cairo_save(m_cr);
+		cairo_translate(m_cr, xoff + x, yoff);
+		cairo_scale(m_cr, s, 1.0);
+		pango_cairo_show_glyph_string(m_cr, pf, &one);
+		cairo_restore(m_cr);
+		x += static_cast<double>(gi.geometry.width) / static_cast<double>(PANGO_SCALE);
+	}
 }
 
 
@@ -2133,6 +2180,8 @@ UT_uint32 GR_CairoGraphics::XYToPosition(const GR_RenderInfo & ri, UT_sint32 x,
 	// we need to convert from layout units
 
 	int x_pos = ltpunz(x);
+	if (getFontScale() != 100)
+		x_pos = (x_pos * 100) / getFontScale();
 	int len = utf8.byteLength();
 	int iPos = len;
 	int iTrailing;
@@ -2247,6 +2296,7 @@ void GR_CairoGraphics::positionToXY(const GR_RenderInfo & ri,
 	// Since the glyphs are measured in pango units we need to convert to layout
 	//
 	x = ptlunz(x);
+	x = _applyFontScale(x);
 	x2 = x;
 }
 
@@ -2374,17 +2424,20 @@ void GR_CairoGraphics::drawChars(const UT_UCS4Char* pChars,
 				pGstring->glyphs[j].geometry.width = _tduX(pCharWidth[j]*PANGO_SCALE);
 			}
 		}
+		else if (getFontScale() != 100)
+		{
+			for(int j=0; j<pGstring->num_glyphs; j++)
+			{
+				pGstring->glyphs[j].geometry.width =
+					(pGstring->glyphs[j].geometry.width * getFontScale()) / 100;
+			}
+		}
 
-		cairo_save(m_cr);
-		cairo_translate(m_cr, xoffD, yoffD);
-		if (getFontScale() != 100)
-			cairo_scale(m_cr, static_cast<double>(getFontScale()) / 100.0, 1.0);
-		pango_cairo_show_glyph_string(m_cr, pf, pGstring);
-		cairo_restore(m_cr);
+		_showGlyphString(pf, pGstring, xoffD, yoffD);
 
 		// now advance xoff
 		pango_glyph_string_extents(pGstring, pf, nullptr, &LR);
-		xoffD += PANGO_PIXELS(LR.width) * static_cast<double>(getFontScale()) / 100.0;
+		xoffD += PANGO_PIXELS(LR.width);
 		l = l->next;
 	}
 
@@ -2553,7 +2606,7 @@ UT_uint32 GR_CairoGraphics::measureString(const UT_UCS4Char * pChars,
 				if (iEnd == j + 1)
 				{
 					/* this should be the case most of the time */
-					pWidths[iOffset++] = iMyWidth;
+					pWidths[iOffset++] = _applyFontScale(static_cast<UT_sint32>(iMyWidth));
 				}
 				else if (iEnd > j+1)
 				{
@@ -2561,7 +2614,7 @@ UT_uint32 GR_CairoGraphics::measureString(const UT_UCS4Char * pChars,
 						 k < iOffset + (iEnd - (j + 1)) + 1;
 						 ++k)
 					{
-						pWidths[k] = iMyWidth / (iEnd - (j + 1) + 1);
+						pWidths[k] = _applyFontScale(static_cast<UT_sint32>(iMyWidth / (iEnd - (j + 1) + 1)));
 					}
 					iOffset += iEnd - (j + 1) + 1;
 				}
@@ -2611,7 +2664,7 @@ cleanup:
 		g_object_unref(pf);
 	}
 
-
+	iWidth = static_cast<UT_uint32>(_applyFontScale(static_cast<UT_sint32>(iWidth)));
 	return iWidth;
 }
 
