@@ -1845,6 +1845,22 @@ or overline set the underline and overline locations with the current data.
 	}
 	m_iLineWidth = getLinethickness();
 	pG->setLineWidth(m_iLineWidth);
+	{
+		const PP_AttrProp * pSpanAP = nullptr;
+		const PP_AttrProp * pBlockAP = nullptr;
+		getSpanAP(pSpanAP);
+		getBlockAP(pBlockAP);
+		const gchar * pszDecorColor = PP_evalProperty("text-decoration-color",
+			pSpanAP, pBlockAP, nullptr, getBlock()->getDocument(), true);
+		if (pszDecorColor && *pszDecorColor)
+		{
+			UT_RGBColor clrDecor;
+			UT_parseColor(pszDecorColor, clrDecor);
+			pG->setColor(clrDecor);
+		}
+		else
+			pG->setColor(getFGColor());
+	}
 	/*
 	  If the next run returns nullptr or if we are on the last run
  we've reached the of the line of text so the overlines and underlines must
@@ -1914,6 +1930,7 @@ text so we can keep the original code.
 	*/
 	_setLineWidth(old_LineWidth);
 	pG->setLineWidth(_getLineWidth());
+	pG->setColor(getFGColor());
 	if(!b_Topline && !b_Bottomline)
 		return;
 	/*

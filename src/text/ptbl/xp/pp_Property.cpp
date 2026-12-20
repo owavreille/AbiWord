@@ -100,6 +100,7 @@ static PP_Property _props[] =
 	{ "column-gap",	           "0.25in",          false, PP_LEVEL_SECT},
 	{ "column-line",           "off",	          false, PP_LEVEL_SECT},
 	{ "columns",               "1",               false, PP_LEVEL_SECT},
+	{ "contextual-spacing",    "no",              false, PP_LEVEL_BLOCK},
 
 	{ "default-tab-interval",  "0.5in",           false, PP_LEVEL_BLOCK},
 	{ "dir-override",          nullptr,              true,  PP_LEVEL_CHAR},
@@ -109,6 +110,8 @@ static PP_Property _props[] =
 	{ "field-color",           "dcdcdc",          true,  PP_LEVEL_FIELD},
 	{ "field-font",	           "NULL",	          true,  PP_LEVEL_FIELD},
 	{ "font-family",           "Times New Roman", true,  PP_LEVEL_CHAR},
+	{ "font-kerning",          "normal",          true,  PP_LEVEL_CHAR},
+	{ "font-scale",            "100%",            true,  PP_LEVEL_CHAR},
 	{ "font-size",	           "12pt",	          true,  PP_LEVEL_CHAR},	// MS word defaults to 10pt, but it just seems too small
 	{ "font-stretch",          "normal",          true,  PP_LEVEL_CHAR},
 	{ "font-style",	           "normal",          true,  PP_LEVEL_CHAR},
@@ -153,7 +156,10 @@ static PP_Property _props[] =
 	{ "left-style",            "1",           false, PP_LEVEL_TABLE},
 	{ "left-thickness",        "1px",             false, PP_LEVEL_TABLE},
 
+	{ "letter-spacing",        "0pt",             true,  PP_LEVEL_CHAR},
 	{ "line-height",           "1.0",             false, PP_LEVEL_BLOCK},
+	{ "list-bullet-image",     "",                false, PP_LEVEL_BLOCK},
+	{ "list-bullet-no-autosize","no",             false, PP_LEVEL_BLOCK},
 	{ "list-decimal",          ".",               true,  PP_LEVEL_BLOCK},
 	{ "list-delim",            "%L",              true,  PP_LEVEL_BLOCK},
 	{ "list-style",            "None",            true,  PP_LEVEL_CHAR},
@@ -208,6 +214,8 @@ static PP_Property _props[] =
 	{ "tabstops",              "",                false, PP_LEVEL_BLOCK},
 	{ "text-align",            text_align,	      true,  PP_LEVEL_BLOCK},
 	{ "text-decoration",       "none",            true,  PP_LEVEL_CHAR},
+	{ "text-decoration-color", "",                true,  PP_LEVEL_CHAR},
+	{ "text-effect",           "none",            true,  PP_LEVEL_CHAR},
 	{ "text-folded",           "0",               false, PP_LEVEL_BLOCK},
 	{ "text-folded-id",        "0",               false, PP_LEVEL_BLOCK},
 	{ "text-indent",           "0in",             false, PP_LEVEL_BLOCK},

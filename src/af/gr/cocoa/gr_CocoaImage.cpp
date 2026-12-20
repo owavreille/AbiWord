@@ -204,6 +204,11 @@ bool GR_CocoaImage::convertFromBuffer(const UT_ConstByteBufPtr& pBB, const std::
         if (image && [image isValid]) {
             m_grtype = GRT_Raster;
             m_image = image;
+            if (iDisplayWidth <= 0 || iDisplayHeight <= 0) {
+                NSSize native = [image size];
+                setDisplaySize((UT_sint32)lrintl(native.width),
+                               (UT_sint32)lrintl(native.height));
+            }
         }
     } else {
         m_grtype = GRT_Vector;

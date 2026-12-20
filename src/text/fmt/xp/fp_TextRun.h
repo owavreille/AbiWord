@@ -133,6 +133,9 @@ private:
 
 	bool				_refreshDrawBuffer();
 	bool				_addupCharWidths(void);
+	void				_applyLetterSpacing();
+	UT_sint32			_spacedCharWidth(UT_uint32 iOffset) const;
+	UT_sint32			_letterSpacingExtra(UT_uint32 iOffset, UT_uint32 iCount) const;
 	virtual void        _lookupProperties(const PP_AttrProp * pSpanAP,
 										   const PP_AttrProp * pBlockAP,
 										   const PP_AttrProp * pSectionAP,
@@ -207,6 +210,9 @@ private:
 	bool					m_bIsOverhanging;
 
 	bool                    m_bKeepWidths;
+	UT_sint32               m_iLetterSpacing;
+	UT_sint32               m_iFontScale;
+	bool                    m_bFontKerning;
 
 	const GR_Item *               m_pItem;
 	GR_RenderInfo   *       m_pRenderInfo;

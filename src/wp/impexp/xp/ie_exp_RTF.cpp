@@ -1518,6 +1518,11 @@ void IE_Exp_RTF::_write_parafmt(const PP_AttrProp * pSpanAP, const PP_AttrProp *
 		_rtf_keyword_ifnotdefault_twips("ri",static_cast<const char*>(szRightIndent),0);
 		_rtf_keyword_ifnotdefault_twips("sb",static_cast<const char*>(szTopMargin),0);
 		_rtf_keyword_ifnotdefault_twips("sa",static_cast<const char*>(szBottomMargin),0);
+		{
+			const gchar * szContextual = PP_evalProperty("contextual-spacing", pSpanAP, pBlockAP, pSectionAP, getDoc(), true);
+			if (szContextual && strcmp(szContextual, "yes") == 0)
+				_rtf_keyword("contextualspace");
+		}
 
 		fl_AutoNumConstPtr pAuto = pListAuto;
 		if(pAuto->getType()==BULLETED_LIST)
@@ -1594,6 +1599,11 @@ void IE_Exp_RTF::_write_parafmt(const PP_AttrProp * pSpanAP, const PP_AttrProp *
 	_rtf_keyword_ifnotdefault_twips("ri",static_cast<const char*>(szRightIndent),0);
 	_rtf_keyword_ifnotdefault_twips("sb",static_cast<const char*>(szTopMargin),0);
 	_rtf_keyword_ifnotdefault_twips("sa",static_cast<const char*>(szBottomMargin),0);
+	{
+		const gchar * szContextual = PP_evalProperty("contextual-spacing", pSpanAP, pBlockAP, pSectionAP, getDoc(), true);
+		if (szContextual && strcmp(szContextual, "yes") == 0)
+			_rtf_keyword("contextualspace");
+	}
 
 	const gchar * szStyle = nullptr;
 	if (pBlockAP && pBlockAP->getAttribute("style", szStyle))
@@ -2056,6 +2066,46 @@ void IE_Exp_RTF::_write_charfmt(const s_RTF_AttrPropAdapter & apa)
 			_rtf_keyword("super");
 		else if (!strcmp(szFontPosition,"subscript"))
 			_rtf_keyword("sub");
+	}
+
+	const gchar * szLetterSpacing = _getStyleProp(pADStyle, &apa, "letter-spacing");
+	if (szLetterSpacing && *szLetterSpacing)
+	{
+		double dPoints = UT_convertToPoints(szLetterSpacing);
+		UT_sint32 iQuarterPoints = static_cast<UT_sint32>(dPoints * 4.0 + (dPoints >= 0.0 ? 0.5 : -0.5));
+		if (iQuarterPoints)
+			_rtf_keyword("expnd", iQuarterPoints);
+	}
+
+	const gchar * szFontScale = _getStyleProp(pADStyle, &apa, "font-scale");
+	if (szFontScale && *szFontScale)
+	{
+		UT_sint32 iScale = atoi(szFontScale);
+		if (iScale > 0 && iScale != 100)
+			_rtf_keyword("charscalex", iScale);
+	}
+
+	const gchar * szKerning = _getStyleProp(pADStyle, &apa, "font-kerning");
+	if (szKerning && strcmp(szKerning, "none") == 0)
+		_rtf_keyword("kerning", 0);
+	else if (szFontSize && *szFontSize)
+		_rtf_keyword("kerning", d);
+
+	const gchar * szDecorColor = _getStyleProp(pADStyle, &apa, "text-decoration-color");
+	if (szDecorColor && *szDecorColor)
+		_rtf_keyword("ulc", _findOrAddColor(szDecorColor));
+
+	const gchar * szEffect = _getStyleProp(pADStyle, &apa, "text-effect");
+	if (szEffect && *szEffect)
+	{
+		if (strcmp(szEffect, "emboss") == 0)
+			_rtf_keyword("embo");
+		else if (strcmp(szEffect, "imprint") == 0)
+			_rtf_keyword("impr");
+		else if (strcmp(szEffect, "outline") == 0)
+			_rtf_keyword("outl");
+		else if (strcmp(szEffect, "shadow") == 0)
+			_rtf_keyword("shad");
 	}
 
 	// export the language of the run of text

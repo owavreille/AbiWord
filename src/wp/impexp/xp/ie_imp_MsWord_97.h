@@ -27,6 +27,8 @@
 // The importer/reader for Microsoft Word Documents
 
 #include <stack>
+#include <string>
+#include <vector>
 
 #include "ie_imp.h"
 #include "ut_string_class.h"
@@ -40,6 +42,7 @@ typedef struct _wvParseStruct wvParseStruct;
 typedef struct _Blip Blip;
 typedef struct _CHP CHP;
 typedef struct _PAP PAP;
+typedef struct _FSPContainer FSPContainer;
 class PD_Document;
 class pf_Frag;
 
@@ -64,6 +67,8 @@ struct footnote
 struct annotation
 {
 	UT_uint32  ref_pos;
+	UT_uint32  start_pos;
+	UT_uint32  end_pos;
 	UT_uint32  txt_pos;
 	UT_uint32  txt_len;
 	UT_uint32  pid;
@@ -71,6 +76,7 @@ struct annotation
 	gchar *    title;
 	gchar *    date;
 	bool       inserted;
+	bool       ended;
 };
 
 
@@ -213,8 +219,10 @@ private:
 	gchar * _getBookmarkName(const wvParseStruct * ps, UT_uint32 pos);
 	bool	   _insertBookmarkIfAppropriate(UT_uint32 iPos);
 	bool	   _insertBookmark(bookmark * bm);
-	UT_Error   _handleImage (Blip *, long width, long height, long cropt, long cropb, long cropl, long cropr);
+	UT_Error   _handleImage (Blip *, long width, long height, long cropt, long cropb, long cropl, long cropr, const char * szAlt = nullptr);
 	UT_Error   _handlePositionedImage (Blip *, UT_String & sImageName);
+	std::string _shapeDescription(FSPContainer * answer) const;
+	void        _handleFactoids(wvParseStruct *ps);
 	bool	   _handleCommandField (char *command);
 	bool	   _handleFieldEnd (char * command, UT_uint32 iPos);
 	int 	   _fieldProc (wvParseStruct *ps, UT_uint16 eachchar,
@@ -234,6 +242,12 @@ private:
 	void        _generateCharProps(UT_String &s, const CHP * achp, wvParseStruct *ps);
 	void        _generateParaProps(UT_String &s, const PAP * apap, wvParseStruct *ps);
 	int         _handleBookmarks(const wvParseStruct *ps);
+	void        _handleSdtBookmarks(wvParseStruct *ps);
+	void        _handleCustomXml(wvParseStruct *ps);
+	void        _handlePictureBullets(wvParseStruct *ps);
+	bool        _isPictureBulletCp(UT_uint32 iCp) const;
+	const char *_pictureBulletDataId(UT_sint32 iBullet) const;
+	bool        _extractPictureAtCp(wvParseStruct *ps, UT_uint32 iCp, std::string & sDataId);
 	void        _handleNotes(const wvParseStruct *ps);
 	void        _handleAnnotations(const wvParseStruct *ps);
 	void        _handleTextBoxes(const wvParseStruct *ps);
@@ -242,6 +256,8 @@ private:
 	bool        _insertFootnote(const footnote * f, UT_UCS4Char c);
 	bool        _insertEndnote(const footnote * f, UT_UCS4Char c);
 	bool        _insertAnnotation(const annotation * a);
+	bool        _insertAnnotationEnd(const annotation * a);
+	void        _resolveAnnotationRanges(const wvParseStruct *ps);
 	bool        _handleNotesText(UT_uint32 iPos);
 	bool        _handleAnnotationsText(UT_uint32 iPos);
 	bool        _handleTextboxesText(UT_uint32 iPos);
@@ -296,6 +312,15 @@ private:
 	bool m_bInLink;
 	bookmark * m_pBookmarks;
 	UT_uint32  m_iBookmarksCount;
+	UT_uint32  m_iPictureBulletsStart;
+	UT_uint32  m_iPictureBulletsEnd;
+	std::string m_sPendingImageAlt;
+	struct PictureBulletItem
+	{
+		UT_sint32 iBullet;
+		std::string sDataId;
+	};
+	std::vector<PictureBulletItem> m_vecPictureBullets;
 	footnote * m_pFootnotes;
 	UT_uint32  m_iFootnotesCount;
 	footnote * m_pEndnotes;

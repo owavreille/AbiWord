@@ -211,6 +211,9 @@ public:
 		UT_Byte fPosition;
 		bool bDisplayNone;
 		bool bIsOverhanging;
+		UT_sint32 iLetterSpacing;
+		UT_sint32 iFontScale;
+		bool bFontKerning;
 	};
 	const FillTextRunProps * findFillTextRunProps(const PP_AttrProp * pSpanAP,
 												  const PP_AttrProp * pBlockAP,

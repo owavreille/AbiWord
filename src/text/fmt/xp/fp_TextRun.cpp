@@ -76,6 +76,9 @@ fp_TextRun::fp_TextRun(fl_BlockLayout* pBL,
 	m_pLanguage(nullptr),
 	m_bIsOverhanging(false),
 	m_bKeepWidths(false),
+	m_iLetterSpacing(0),
+	m_iFontScale(100),
+	m_bFontKerning(true),
 	m_pItem(nullptr),
 	m_pRenderInfo(nullptr),
 	m_pFillNoMergeNext(nullptr)
@@ -363,6 +366,54 @@ void fp_TextRun::_lookupProperties(const PP_AttrProp * pSpanAP,
 		markWidthDirty();
 	}
 
+	const gchar * pszLetterSpacing = PP_evalProperty("letter-spacing", pSpanAP, pBlockAP,
+													 pSectionAP, pDoc, true);
+	UT_sint32 iLetterSpacing = 0;
+	if (pszLetterSpacing && *pszLetterSpacing)
+		iLetterSpacing = UT_convertToLogicalUnits(pszLetterSpacing);
+	if (iLetterSpacing != m_iLetterSpacing)
+	{
+		m_iLetterSpacing = iLetterSpacing;
+		bChanged = true;
+		markDrawBufferDirty();
+		markWidthDirty();
+	}
+
+	const gchar * pszFontScale = PP_evalProperty("font-scale", pSpanAP, pBlockAP,
+												 pSectionAP, pDoc, true);
+	UT_sint32 iFontScale = 100;
+	if (pszFontScale && *pszFontScale)
+	{
+		iFontScale = atoi(pszFontScale);
+		if (iFontScale < 1)
+			iFontScale = 1;
+		if (iFontScale > 600)
+			iFontScale = 600;
+	}
+	if (iFontScale != m_iFontScale)
+	{
+		m_iFontScale = iFontScale;
+		bChanged = true;
+		markDrawBufferDirty();
+		markWidthDirty();
+	}
+
+	const gchar * pszKerning = PP_evalProperty("font-kerning", pSpanAP, pBlockAP,
+											   pSectionAP, pDoc, true);
+	bool bFontKerning = !(pszKerning && strcmp(pszKerning, "none") == 0);
+	if (bFontKerning != m_bFontKerning)
+	{
+		m_bFontKerning = bFontKerning;
+		bChanged = true;
+		markDrawBufferDirty();
+		markWidthDirty();
+	}
+	if (pG)
+	{
+		pG->setFontScale(m_iFontScale);
+		pG->setFontKerning(m_bFontKerning);
+	}
+
 	if(bChanged && !bDontClear)
 		clearScreen();
 	xxx_UT_DEBUGMSG(("fp_TextRun::lookupProperties: bChanged %d\n", static_cast<UT_uint32>(bChanged)));
@@ -439,6 +490,21 @@ bool fp_TextRun::_tryApplyFillPropsCache(const PP_AttrProp * pSpanAP,
 		markWidthDirty();
 	}
 
+	if (m_iLetterSpacing != pCached->iLetterSpacing)
+	{
+		m_iLetterSpacing = pCached->iLetterSpacing;
+		markDrawBufferDirty();
+		markWidthDirty();
+	}
+
+	m_iFontScale = pCached->iFontScale;
+	m_bFontKerning = pCached->bFontKerning;
+	if (pG)
+	{
+		pG->setFontScale(m_iFontScale);
+		pG->setFontKerning(m_bFontKerning);
+	}
+
 	return true;
 }
 
@@ -466,6 +532,9 @@ void fp_TextRun::_storeFillPropsCache(const PP_AttrProp * pSpanAP,
 	props.fPosition = m_fPosition;
 	props.bDisplayNone = bDisplayNone;
 	props.bIsOverhanging = m_bIsOverhanging;
+	props.iLetterSpacing = m_iLetterSpacing;
+	props.iFontScale = m_iFontScale;
+	props.bFontKerning = m_bFontKerning;
 	pLayout->storeFillTextRunProps(pSpanAP, pBlockAP, pSectionAP, pG, props);
 }
 
@@ -723,9 +792,7 @@ bool	fp_TextRun::findMaxLeftFitSplitPoint(UT_sint32 iMaxLeftWidth, fp_RunSplitIn
 	for(UT_uint32 i = 0; i < getLength() && text.getStatus() == UTIter_OK; i++, ++text)
 	{
 		// getTextWidth() takes LOGICAL offset
-		m_pRenderInfo->m_iOffset = i;
-		m_pRenderInfo->m_iLength = 1;
-		UT_sint32 iCW2 = getGraphics()->getTextWidth(*m_pRenderInfo);
+		UT_sint32 iCW2 = _spacedCharWidth(i);
 		iLeftWidth += iCW2;
 		iRightWidth -= iCW2;
 
@@ -771,9 +838,7 @@ bool	fp_TextRun::findMaxLeftFitSplitPoint(UT_sint32 iMaxLeftWidth, fp_RunSplitIn
 						  && text2.getChar() == UCS_SPACE)
 					{
 						// getTextWidth() takes LOGICAL offset
-						m_pRenderInfo->m_iOffset = j;
-						m_pRenderInfo->m_iLength = 1;
-						iSpaceW += getGraphics()->getTextWidth(*m_pRenderInfo);
+						iSpaceW += _spacedCharWidth(j);
 						j--;
 						--text2;
 					}
@@ -802,6 +867,8 @@ bool	fp_TextRun::findMaxLeftFitSplitPoint(UT_sint32 iMaxLeftWidth, fp_RunSplitIn
 			m_pRenderInfo->m_iOffset = i + 1;
 			m_pRenderInfo->m_iLength = iAdvance;
 			UT_sint32 iCW = getGraphics()->getTextWidth(*m_pRenderInfo);
+			if (m_pRenderInfo->getType() != GRRI_XP)
+				iCW += _letterSpacingExtra(i + 1, iAdvance);
 			iLeftWidth += iCW;
 			iRightWidth -= iCW;
 
@@ -972,7 +1039,23 @@ void fp_TextRun::mapXYToPosition(UT_sint32 x, UT_sint32 y,
 		
 		bBOL = false;
 		bEOL = false;
-		pos = getGraphics()->XYToPosition(*m_pRenderInfo, x, y);
+		if (m_iLetterSpacing)
+		{
+			UT_sint32 iWidth = 0;
+			UT_uint32 i = 0;
+			for (; i < getLength(); ++i)
+			{
+				UT_sint32 iCW = _spacedCharWidth(i);
+				if (x < iWidth + iCW / 2)
+					break;
+				iWidth += iCW;
+			}
+			pos = i;
+		}
+		else
+		{
+			pos = getGraphics()->XYToPosition(*m_pRenderInfo, x, y);
+		}
 		pos += getBlock()->getPosition() + getBlockOffset();
 
 #ifdef WITH_CAIRO
@@ -1112,6 +1195,15 @@ void fp_TextRun::findPointCoords(UT_uint32 iOffset, UT_sint32& x, UT_sint32& y, 
 #endif
 		
 		getGraphics()->positionToXY(*m_pRenderInfo, x, y, x2, y2, height, bDirection);
+		if (m_iLetterSpacing)
+		{
+			UT_uint32 iCaret = 0;
+			if (iOffset > getBlockOffset())
+				iCaret = UT_MIN(iOffset - getBlockOffset(), getLength());
+			UT_sint32 iExtra = _letterSpacingExtra(0, iCaret);
+			x += iExtra;
+			x2 += iExtra;
+		}
 		x += xoff;
 		x2 += xoff;
 		
@@ -1180,6 +1272,9 @@ bool fp_TextRun::canMergeWithNext(void) const
 		// we also want to test the override, because we do not want runs that have the same
 		// visual direction but different override merged
 		|| (pNext->m_iDirOverride != m_iDirOverride)
+		|| (pNext->m_iLetterSpacing != m_iLetterSpacing)
+		|| (pNext->m_iFontScale != m_iFontScale)
+		|| (pNext->m_bFontKerning != m_bFontKerning)
 		// cannot merge two runs within different hyperlinks, but than
 		// this can never happen, since between them alwasy will be at
 		// least two hyperlink runs.
@@ -1422,6 +1517,10 @@ UT_sint32 fp_TextRun::simpleRecalcWidth(UT_sint32 iLength)
 	m_pRenderInfo->m_iLength = static_cast<UT_uint32>(iLength);
 	UT_sint32 iWidth = getGraphics()->getTextWidth(*m_pRenderInfo);
 	m_pRenderInfo->m_iLength = savedLength;
+	if (m_pRenderInfo->getType() != GRRI_XP)
+		iWidth += _letterSpacingExtra(0, static_cast<UT_uint32>(iLength));
+	if (iWidth < 0)
+		iWidth = 0;
 
 	return iWidth;
 }
@@ -1441,10 +1540,76 @@ void fp_TextRun::measureCharWidths()
 	m_pRenderInfo->m_pFont = _getFont();
 
 	getGraphics()->setFont(_getFont());
+	getGraphics()->setFontScale(m_iFontScale);
+	getGraphics()->setFontKerning(m_bFontKerning);
 	getGraphics()->measureRenderedCharWidths(*m_pRenderInfo);
+	_applyLetterSpacing();
 	
 	_addupCharWidths();
 	_setRecalcWidth(false);
+}
+
+void fp_TextRun::_applyLetterSpacing()
+{
+	if (!m_iLetterSpacing || !m_pRenderInfo || m_pRenderInfo->getType() != GRRI_XP)
+		return;
+
+	GR_XPRenderInfo * pRI = static_cast<GR_XPRenderInfo *>(m_pRenderInfo);
+	if (!pRI->m_pWidths)
+		return;
+
+	for (UT_uint32 i = 0; i < getLength(); ++i)
+	{
+		UT_sint32 iWidth = pRI->m_pWidths[i] + m_iLetterSpacing;
+		pRI->m_pWidths[i] = (iWidth > 0) ? iWidth : 0;
+	}
+}
+
+UT_sint32 fp_TextRun::_letterSpacingExtra(UT_uint32 iOffset, UT_uint32 iCount) const
+{
+	if (!m_iLetterSpacing || iCount == 0)
+		return 0;
+	if (m_iLetterSpacing > 0)
+		return m_iLetterSpacing * static_cast<UT_sint32>(iCount);
+
+	// Negative spacing beyond the character width is ignored.
+	UT_sint32 iExtra = 0;
+	for (UT_uint32 i = 0; i < iCount; ++i)
+	{
+		const UT_sint32 iSavedOffset = m_pRenderInfo ? m_pRenderInfo->m_iOffset : 0;
+		const UT_uint32 iSavedLength = m_pRenderInfo ? m_pRenderInfo->m_iLength : 0;
+		if (m_pRenderInfo)
+		{
+			m_pRenderInfo->m_iOffset = iOffset + i;
+			m_pRenderInfo->m_iLength = 1;
+		}
+		UT_sint32 iWidth = m_pRenderInfo ? getGraphics()->getTextWidth(*m_pRenderInfo) : 0;
+		if (m_pRenderInfo)
+		{
+			m_pRenderInfo->m_iOffset = iSavedOffset;
+			m_pRenderInfo->m_iLength = iSavedLength;
+		}
+		UT_sint32 iSpaced = iWidth + m_iLetterSpacing;
+		if (iSpaced < 0)
+			iSpaced = 0;
+		iExtra += iSpaced - iWidth;
+	}
+	return iExtra;
+}
+
+UT_sint32 fp_TextRun::_spacedCharWidth(UT_uint32 iOffset) const
+{
+	UT_return_val_if_fail(m_pRenderInfo, 0);
+	const UT_sint32 iSavedOffset = m_pRenderInfo->m_iOffset;
+	const UT_uint32 iSavedLength = m_pRenderInfo->m_iLength;
+	m_pRenderInfo->m_iOffset = iOffset;
+	m_pRenderInfo->m_iLength = 1;
+	UT_sint32 iWidth = getGraphics()->getTextWidth(*m_pRenderInfo);
+	if (m_pRenderInfo->getType() != GRRI_XP)
+		iWidth += m_iLetterSpacing;
+	m_pRenderInfo->m_iOffset = iSavedOffset;
+	m_pRenderInfo->m_iLength = iSavedLength;
+	return (iWidth > 0) ? iWidth : 0;
 }
 
 /*!
@@ -1501,6 +1666,10 @@ bool fp_TextRun::_addupCharWidths(void)
 	m_pRenderInfo->m_pFont = _getFont();
 	
 	iWidth = getGraphics()->getTextWidth(*m_pRenderInfo);
+	if (m_pRenderInfo->getType() != GRRI_XP)
+		iWidth += _letterSpacingExtra(0, getLength());
+	if (iWidth < 0)
+		iWidth = 0;
 	
 	if(iWidth != getWidth())
 	{
@@ -2000,6 +2169,8 @@ void fp_TextRun::_draw(dg_DrawArgs* pDA)
 	
 	pG->prepareToRenderChars(*m_pRenderInfo);
 	pG->setFont(_getFont());
+	pG->setFontScale(m_iFontScale);
+	pG->setFontKerning(m_bFontKerning);
 
 	// if there is a selection, we will need to draw the text in
 	// segments due to different colour of the foreground
@@ -2038,7 +2209,31 @@ void fp_TextRun::_draw(dg_DrawArgs* pDA)
 		m_pRenderInfo->m_yoff = yTopOfRun;
 		xxx_UT_DEBUGMSG((" _drawText yTopOfRun %d \n",yTopOfRun));
 		xxx_UT_DEBUGMSG(("_drawText segment %d off %d length %d width %d \n",iSegment,iMyOffset,m_pRenderInfo->m_iLength ,iSegmentWidth[iSegment]));
-		painter.renderChars(*m_pRenderInfo);
+		if (m_iLetterSpacing && m_pRenderInfo->getType() != GRRI_XP)
+		{
+			UT_uint32 iSegLen = m_pRenderInfo->m_iLength;
+			UT_sint32 iCharX = iX;
+			for (UT_uint32 iChar = 0; iChar < iSegLen; ++iChar)
+			{
+				UT_uint32 iLogical = (iVisDir == UT_BIDI_RTL)
+					? (iMyOffset + iSegLen - 1 - iChar)
+					: (iMyOffset + iChar);
+				text.setPosition(iIterPos);
+				m_pRenderInfo->m_iOffset = iLogical;
+				m_pRenderInfo->m_iLength = 1;
+				m_pRenderInfo->m_xoff = iCharX;
+				m_pRenderInfo->m_yoff = yTopOfRun;
+				pG->prepareToRenderChars(*m_pRenderInfo);
+				painter.renderChars(*m_pRenderInfo);
+				iCharX += _spacedCharWidth(iLogical);
+			}
+			m_pRenderInfo->m_iOffset = iMyOffset;
+			m_pRenderInfo->m_iLength = iSegLen;
+		}
+		else
+		{
+			painter.renderChars(*m_pRenderInfo);
+		}
 		
 #if 0 
 		//DEBUG
@@ -2143,6 +2338,8 @@ void fp_TextRun::_getPartRect(UT_Rect* pRect,
 		m_pRenderInfo->m_iOffset = 0;
 		m_pRenderInfo->m_iLength = iStart - getBlockOffset();
 		pRect->left = getGraphics()->getTextWidth(*m_pRenderInfo);
+		if (m_pRenderInfo->getType() != GRRI_XP)
+			pRect->left += _letterSpacingExtra(0, iStart - getBlockOffset());
 	}
 	
 	if(getVisDirection() == UT_BIDI_LTR)
@@ -2153,6 +2350,8 @@ void fp_TextRun::_getPartRect(UT_Rect* pRect,
 	m_pRenderInfo->m_iOffset = iStart - getBlockOffset();
 	m_pRenderInfo->m_iLength = iLen;
 	pRect->width = getGraphics()->getTextWidth(*m_pRenderInfo);
+	if (m_pRenderInfo->getType() != GRRI_XP)
+		pRect->width += _letterSpacingExtra(iStart - getBlockOffset(), iLen);
 	UT_ASSERT(pRect->left < 10000000);
 	UT_ASSERT(pRect->width >= 0);
 
@@ -2748,9 +2947,7 @@ UT_sint32 fp_TextRun::findTrailingSpaceDistance(void) const
 			if(UCS_SPACE == text.getChar())
 			{
 				xxx_UT_DEBUGMSG(("For i %d char is |%c| trail %d \n",i,c,iTrailingDistance));
-				m_pRenderInfo->m_iOffset = i;
-				m_pRenderInfo->m_iLength = 1;
-				iTrailingDistance += getGraphics()->getTextWidth(*m_pRenderInfo);
+				iTrailingDistance += _spacedCharWidth(i);
 			}
 			else
 			{

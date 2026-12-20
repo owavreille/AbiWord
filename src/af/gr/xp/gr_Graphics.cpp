@@ -266,6 +266,8 @@ void		AllCarets::forceDraw(void)
 GR_Graphics::GR_Graphics()
 	: m_iZoomPercentage(100),
 	  m_iFontAllocNo(0),
+	  m_iFontScale(100),
+	  m_bFontKerning(true),
 	  m_bHave3DColors(false),
 	  m_paintCount(0),
 	  m_bDoubleBufferingActive(false),

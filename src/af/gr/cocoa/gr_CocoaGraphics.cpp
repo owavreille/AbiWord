@@ -701,7 +701,18 @@ void GR_CocoaGraphics::_drawSpacedTextLine(CTLineRef ctLine,
             points[inRun] = ::CGPointMake(x, y);
             x += TDUX(charWidths[i + static_cast<int>(inRun)]);
         }
-        ::CTFontDrawGlyphs((CTFontRef)m_fontForGraphics, glyphs, points, runGlyphCount, m_CGContext);
+        if (getFontScale() != 100) {
+            const CGFloat s = static_cast<CGFloat>(getFontScale()) / 100.0;
+            for (CFIndex inRun = 0; inRun < runGlyphCount; ++inRun) {
+                GR_CGStateSave glyphState(m_CGContext);
+                ::CGContextTranslateCTM(m_CGContext, points[inRun].x, 0);
+                ::CGContextScaleCTM(m_CGContext, s, 1.0);
+                ::CGContextTranslateCTM(m_CGContext, -points[inRun].x, 0);
+                ::CTFontDrawGlyphs((CTFontRef)m_fontForGraphics, glyphs + inRun, points + inRun, 1, m_CGContext);
+            }
+        } else {
+            ::CTFontDrawGlyphs((CTFontRef)m_fontForGraphics, glyphs, points, runGlyphCount, m_CGContext);
+        }
         i += static_cast<int>(runGlyphCount);
     }
 }
@@ -771,7 +782,18 @@ void GR_CocoaGraphics::drawChars(const UT_UCS4Char* pChars, int iCharOffset,
                 points[k] = ::CGPointMake(x, y);
                 x += TDUX(widths[k]);
             }
-            ::CTFontDrawGlyphs((CTFontRef)font, glyphs, points, iLength, m_CGContext);
+            if (getFontScale() != 100) {
+                const CGFloat s = static_cast<CGFloat>(getFontScale()) / 100.0;
+                for (int k = 0; k < iLength; ++k) {
+                    GR_CGStateSave glyphState(m_CGContext);
+                    ::CGContextTranslateCTM(m_CGContext, points[k].x, 0);
+                    ::CGContextScaleCTM(m_CGContext, s, 1.0);
+                    ::CGContextTranslateCTM(m_CGContext, -points[k].x, 0);
+                    ::CTFontDrawGlyphs((CTFontRef)font, glyphs + k, points + k, 1, m_CGContext);
+                }
+            } else {
+                ::CTFontDrawGlyphs((CTFontRef)font, glyphs, points, iLength, m_CGContext);
+            }
             return;
         }
     }
@@ -782,7 +804,7 @@ void GR_CocoaGraphics::drawChars(const UT_UCS4Char* pChars, int iCharOffset,
     CTLineRef ctLine = nullptr;
     bool ownedLine = true;
 
-    if (iLength <= 256) {
+    if (iLength <= 256 && getFontKerning()) {
         const size_t byteLen = static_cast<size_t>(iLength) * sizeof(UT_UCS4Char);
         const void* fontPtr = (__bridge const void*)font;
         m_ctLineKeyScratch.resize(sizeof(fontPtr) + 1 + byteLen);
@@ -801,9 +823,12 @@ void GR_CocoaGraphics::drawChars(const UT_UCS4Char* pChars, int iCharOffset,
                      encoding:NSUTF32LittleEndianStringEncoding];
             if (!string)
                 return;
+            NSMutableDictionary* drawAttrs = [attributes mutableCopy];
+            if (!getFontKerning())
+                drawAttrs[(__bridge NSString*)kCTKernAttributeName] = @0;
             NSAttributedString* attrString = [[NSAttributedString alloc]
                 initWithString:string
-                    attributes:attributes];
+                    attributes:drawAttrs];
             ctLine = ::CTLineCreateWithAttributedString((CFAttributedStringRef)attrString);
             if (!ctLine)
                 return;
@@ -820,9 +845,12 @@ void GR_CocoaGraphics::drawChars(const UT_UCS4Char* pChars, int iCharOffset,
                  encoding:NSUTF32LittleEndianStringEncoding];
         if (!string)
             return;
+        NSMutableDictionary* drawAttrs = [attributes mutableCopy];
+        if (!getFontKerning())
+            drawAttrs[(__bridge NSString*)kCTKernAttributeName] = @0;
         NSAttributedString* attrString = [[NSAttributedString alloc]
             initWithString:string
-                attributes:attributes];
+                attributes:drawAttrs];
         ctLine = ::CTLineCreateWithAttributedString((CFAttributedStringRef)attrString);
         if (!ctLine)
             return;
@@ -950,7 +978,10 @@ UT_sint32 GR_CocoaGraphics::measureUnRemappedChar(const UT_UCS4Char c, UT_uint32
     if (c < 256) {
         const double cached = m_pFont->getCachedLatin1Advance(c);
         if (cached >= 0.0) {
-            return static_cast<UT_sint32>(lrint(ftluD(cached)));
+            UT_sint32 iWidth = static_cast<UT_sint32>(lrint(ftluD(cached)));
+            if (getFontScale() != 100)
+                iWidth = (iWidth * getFontScale()) / 100;
+            return iWidth;
         }
         UniChar ch = static_cast<UniChar>(c);
         CGGlyph glyph = 0;
@@ -960,11 +991,20 @@ UT_sint32 GR_CocoaGraphics::measureUnRemappedChar(const UT_UCS4Char c, UT_uint32
         if (advance >= 0.0) {
             m_pFont->setCachedLatin1Advance(c, advance);
         }
-        return static_cast<UT_sint32>(lrint(ftluD(advance)));
+        {
+            UT_sint32 iWidth = static_cast<UT_sint32>(lrint(ftluD(advance)));
+            if (getFontScale() != 100)
+                iWidth = (iWidth * getFontScale()) / 100;
+            return iWidth;
+        }
     }
     /* CTFont maps one UTF-16 unit. Above U+FFFF that is a surrogate, not the character. */
-    if (c > 0xFFFF)
-        return static_cast<UT_uint32>(lrint(ftluD(m_pFont->advanceOfCharacter(c))));
+    if (c > 0xFFFF) {
+        UT_sint32 iWidth = static_cast<UT_sint32>(lrint(ftluD(m_pFont->advanceOfCharacter(c))));
+        if (getFontScale() != 100)
+            iWidth = (iWidth * getFontScale()) / 100;
+        return iWidth;
+    }
     UT_UCS2Char units[2];
     const int count = UT_Unicode::UCS4_to_UTF16(c, units, false);
     if (count <= 0)
@@ -977,7 +1017,12 @@ UT_sint32 GR_CocoaGraphics::measureUnRemappedChar(const UT_UCS4Char c, UT_uint32
     CGSize size;
     double advance = ::CTFontGetAdvancesForGlyphs((CTFontRef)font, kCTFontOrientationDefault, glyphs, &size, 1);
 
-    return static_cast<UT_uint32>(lrint(ftluD(advance)));
+    {
+        UT_sint32 iWidth = static_cast<UT_sint32>(lrint(ftluD(advance)));
+        if (getFontScale() != 100)
+            iWidth = (iWidth * getFontScale()) / 100;
+        return iWidth;
+    }
 }
 
 void GR_CocoaGraphics::getCoverage(UT_NumberVector& coverage)

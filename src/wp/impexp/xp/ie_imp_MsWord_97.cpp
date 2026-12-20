@@ -71,6 +71,7 @@
 #include "ut_Language.h"
 
 #include <gsf/gsf-input-memory.h>
+#include <gsf/gsf-infile.h>
 
 #ifdef DEBUG
 #define IE_IMP_MSWORD_DUMP
@@ -934,6 +935,8 @@ IE_Imp_MsWord_97::IE_Imp_MsWord_97(PD_Document * pDocument)
 	m_bInLink(false),
 	m_pBookmarks(nullptr),
 	m_iBookmarksCount(0),
+	m_iPictureBulletsStart(0xffffffff),
+	m_iPictureBulletsEnd(0xffffffff),
 	m_pFootnotes(nullptr),
 	m_iFootnotesCount(0),
 	m_pEndnotes(nullptr),
@@ -1670,6 +1673,10 @@ int IE_Imp_MsWord_97::_docProc (wvParseStruct * ps, UT_uint32 tag)
 
 		// deal with bookmarks
 		_handleBookmarks(ps);
+		_handleSdtBookmarks(ps);
+		_handlePictureBullets(ps);
+		_handleCustomXml(ps);
+		_handleFactoids(ps);
 
 		// deal with footnotes and endnotes, headers
 		// first, get the doc offsets of the foot/endnote text
@@ -1889,6 +1896,9 @@ int IE_Imp_MsWord_97::_charProc (wvParseStruct *ps, U16 eachchar, U8 chartype, U
 	if(!ps->fieldstate)
 		_insertBookmarkIfAppropriate(ps->currentcp);
 
+	if(_isPictureBulletCp(ps->currentcp))
+		return 0;
+
 	if(_insertNoteIfAppropriate(ps->currentcp,eachchar))
 		return 0;
 	if(_insertAnnotationIfAppropriate(ps->currentcp))
@@ -2069,10 +2079,16 @@ int IE_Imp_MsWord_97::_specCharProc (wvParseStruct *ps, U16 eachchar, CHP *achp)
 	// field ...
 	if(!ps->fieldstate)
 		_insertBookmarkIfAppropriate(ps->currentcp);
+
+	if(_isPictureBulletCp(ps->currentcp))
+		return 0;
 	
 	if(_insertNoteIfAppropriate(ps->currentcp,0))
 		return 0;
 	if(_insertAnnotationIfAppropriate(ps->currentcp))
+		return 0;
+
+	if (eachchar == 0x3c || eachchar == 0x3e)
 		return 0;
 
 	if(eachchar == 0x28)
@@ -2151,7 +2167,7 @@ int IE_Imp_MsWord_97::_specCharProc (wvParseStruct *ps, U16 eachchar, CHP *achp)
 
 			if (wv0x01(&blip, fil, picf.lcb - picf.cbHeader))
 			{
-				this->_handleImage(&blip, picf.mx * picf.dxaGoal / 1000, picf.my * picf.dyaGoal / 1000, picf.dyaCropTop, picf.dyaCropBottom, picf.dxaCropLeft, picf.dxaCropRight);
+				this->_handleImage(&blip, picf.mx * picf.dxaGoal / 1000, picf.my * picf.dyaGoal / 1000, picf.dyaCropTop, picf.dyaCropBottom, picf.dxaCropLeft, picf.dxaCropRight, m_sPendingImageAlt.c_str());
 			}
 			else
 			{
@@ -2199,15 +2215,6 @@ int IE_Imp_MsWord_97::_specCharProc (wvParseStruct *ps, U16 eachchar, CHP *achp)
 				UT_DEBUGMSG(("fHdr %d bx %d by %d wr %d wrk %d fRcaSimple %d fBelowText %d fAnchorLock %d \n",fspa->fHdr,fspa->bx,fspa->by,fspa->wr,fspa->wrk,fspa->fRcaSimple,fspa->fBelowText,fspa->fAnchorLock));
 				UT_String sImageName;
 				bool bPositionObject = false;
-				if (wv0x08(&blip, fspa->spid, ps))
-				{
-//
-// FIXME! Put some code in here to make this use Sectionframes!!
-//
-					UT_DEBUGMSG(("!!!!Found a blip in a fspa!!!!!!!!!! \n"));
-					if(UT_OK == this->_handlePositionedImage(&blip, sImageName))
-					   bPositionObject = true;
-				}
 				bool isTextBox = false;
 				UT_uint32 textOff = 0;
 				UT_uint32 i;
@@ -2224,6 +2231,17 @@ int IE_Imp_MsWord_97::_specCharProc (wvParseStruct *ps, U16 eachchar, CHP *achp)
 					{
 						break;
 					}
+				}
+				if(answer != nullptr)
+					m_sPendingImageAlt = _shapeDescription(answer);
+				if (wv0x08(&blip, fspa->spid, ps))
+				{
+//
+// FIXME! Put some code in here to make this use Sectionframes!!
+//
+					UT_DEBUGMSG(("!!!!Found a blip in a fspa!!!!!!!!!! \n"));
+					if(UT_OK == this->_handlePositionedImage(&blip, sImageName))
+					   bPositionObject = true;
 				}
 				if(answer != nullptr)
 				{
@@ -2369,6 +2387,13 @@ int IE_Imp_MsWord_97::_specCharProc (wvParseStruct *ps, U16 eachchar, CHP *achp)
 					  atts[1] = sProps.c_str();
 					}
 					PP_PropertyVector vatts = PP_std_copyProps(atts);
+					if (!m_sPendingImageAlt.empty())
+					{
+						vatts.push_back("alt");
+						vatts.push_back(m_sPendingImageAlt);
+						vatts.push_back("title");
+						vatts.push_back(m_sPendingImageAlt);
+					}
 					_appendStrux(PTX_SectionFrame, vatts);
 					_appendStrux(PTX_EndFrame, vatts);
 					if(isTextBox)
@@ -2382,9 +2407,11 @@ int IE_Imp_MsWord_97::_specCharProc (wvParseStruct *ps, U16 eachchar, CHP *achp)
 					  m_vecTextboxPos.addItem(pPos);
 					}
 					wvReleaseEscher (&item);
+					m_sPendingImageAlt.clear();
 					return true;
 				}
 				wvReleaseEscher (&item);
+				m_sPendingImageAlt.clear();
 			}
 			else
 			{
@@ -2414,9 +2441,11 @@ int IE_Imp_MsWord_97::_beginComment(wvParseStruct * ps, UT_uint32 /*tag*/,
   return 0;
 }
 
-int IE_Imp_MsWord_97::_endComment(wvParseStruct * /*ps*/, UT_uint32 /*tag*/,
+int IE_Imp_MsWord_97::_endComment(wvParseStruct * ps, UT_uint32 /*tag*/,
 				  void * /*props*/, int /*dirty*/)
 {
+  if (ps)
+	  _insertAnnotationIfAppropriate(ps->currentcp);
   return 0;
 }
 
@@ -3338,6 +3367,20 @@ int IE_Imp_MsWord_97::_beginPara (wvParseStruct *ps, UT_uint32 /*tag*/,
 		// field-font
 		m_paraProps += "field-font:";
 		m_paraProps += s_fieldFontForListStyle (static_cast<MSWordListIdType>(apap->linfo.format));
+
+		// fPicBullet: Word 97 PBI uses bit 0; MS-DOC also documents 0x4000.
+		const U16 iPbiGrf = apap->linfo.chp.pbiGrf;
+		if ((iPbiGrf & 0x0001) || (iPbiGrf & 0x4000))
+		{
+			const char * pszBullet = _pictureBulletDataId(apap->linfo.chp.pbiIBullet);
+			if (pszBullet && *pszBullet)
+			{
+				m_paraProps += ";list-bullet-image:";
+				m_paraProps += pszBullet;
+				if ((iPbiGrf & 0x0002) || (iPbiGrf & 0x8000))
+					m_paraProps += ";list-bullet-no-autosize:yes";
+			}
+		}
 	} // end of list-related code
 
  	// props
@@ -4526,7 +4569,7 @@ static IEGraphicFileType s_determineIEGFT ( Blip * b )
 
 
 
-UT_Error IE_Imp_MsWord_97::_handleImage (Blip * b, long width, long height, long cropt, long cropb, long cropl, long cropr)
+UT_Error IE_Imp_MsWord_97::_handleImage (Blip * b, long width, long height, long cropt, long cropb, long cropl, long cropr, const char * szAlt)
 {
 	FG_ConstGraphicPtr pFG;
 	UT_Error error		= UT_OK;
@@ -4647,6 +4690,13 @@ UT_Error IE_Imp_MsWord_97::_handleImage (Blip * b, long width, long height, long
 			"props", propBuffer,
 			"dataid", propsName
 		};
+		if (szAlt && *szAlt)
+		{
+			propsArray.push_back("alt");
+			propsArray.push_back(szAlt);
+			propsArray.push_back("title");
+			propsArray.push_back(szAlt);
+		}
 
 		if (!_appendObject (PTO_Image, propsArray)) {
 			UT_DEBUGMSG (("Could not create append object\n"));
@@ -5437,11 +5487,32 @@ void IE_Imp_MsWord_97::_generateCharProps(UT_String &s, const CHP * achp, wvPars
 	}
 	if (achp->wCharScale && achp->wCharScale != 100)
 	{
+		UT_LocaleTransactor t(LC_NUMERIC, "C");
+		s += UT_String_sprintf("font-scale:%d%%;", static_cast<int>(achp->wCharScale));
 		if (achp->wCharScale < 100)
 			s += "font-stretch:condensed;";
 		else
 			s += "font-stretch:expanded;";
 	}
+	if (achp->dxaSpace)
+	{
+		UT_LocaleTransactor t(LC_NUMERIC, "C");
+		s += UT_String_sprintf("letter-spacing:%fpt;",
+							   static_cast<double>(achp->dxaSpace) / 20.0);
+	}
+	{
+		U16 hpsKernSize = (achp->fBidi && achp->hpsBidi ? achp->hpsBidi : achp->hps);
+		if (!achp->hpsKern || (hpsKernSize && hpsKernSize < achp->hpsKern))
+			s += "font-kerning:none;";
+	}
+	if (achp->fEmboss)
+		s += "text-effect:emboss;";
+	else if (achp->fImprint)
+		s += "text-effect:imprint;";
+	else if (achp->fOutline)
+		s += "text-effect:outline;";
+	else if (achp->fShadow)
+		s += "text-effect:shadow;";
 
 	// set language based the lid - TODO: do we want to handle -none- differently?
 	s += "lang:";
@@ -5492,8 +5563,9 @@ void IE_Imp_MsWord_97::_generateCharProps(UT_String &s, const CHP * achp, wvPars
 	else if (getDoc()->getEncodingName() != codepage)
 		getDoc()->setEncodingName(pNUE);
 
-	// bold text
-	bool fBold = (achp->fBidi ? achp->fBoldBidi : achp->fBold);
+	// bold text. LibreOffice maps outline and shadow to bold.
+	bool fBold = (achp->fBidi ? achp->fBoldBidi : achp->fBold)
+		|| achp->fOutline || achp->fShadow;
 	if (fBold) {
 		s += "font-weight:bold;";
 	}
@@ -5539,6 +5611,12 @@ void IE_Imp_MsWord_97::_generateCharProps(UT_String &s, const CHP * achp, wvPars
 		} else {
 			s += "line-through;";
 		}
+	}
+	if (achp->kul && !wvCvIsAuto(achp->cvUl))
+	{
+		s += "text-decoration-color:";
+		s += sMapCvToColor(achp->cvUl);
+		s += ";";
 	}
 
 	// background color
@@ -5685,6 +5763,11 @@ void IE_Imp_MsWord_97::_generateParaProps(UT_String &s, const PAP * apap, wvPars
 						  "margin-right:%s;",
 						  UT_convertInchesToDimensionString(m_dim, (static_cast<double>(apap->dxaRight) / 1440)));
 		s += propBuffer;
+	} else if (apap->dxcRight) {
+		UT_String_sprintf(propBuffer,
+						  "margin-right:%s;",
+						  UT_convertInchesToDimensionString(m_dim, (static_cast<double>(apap->dxcRight) * 12.0 / 100.0 / 72.0)));
+		s += propBuffer;
 	}
 
 	// margin-left
@@ -5692,6 +5775,11 @@ void IE_Imp_MsWord_97::_generateParaProps(UT_String &s, const PAP * apap, wvPars
 		UT_String_sprintf(propBuffer,
 						  "margin-left:%s;",
 						  UT_convertInchesToDimensionString(m_dim, (static_cast<double>(apap->dxaLeft) / 1440)));
+		s += propBuffer;
+	} else if (apap->dxcLeft) {
+		UT_String_sprintf(propBuffer,
+						  "margin-left:%s;",
+						  UT_convertInchesToDimensionString(m_dim, (static_cast<double>(apap->dxcLeft) * 12.0 / 100.0 / 72.0)));
 		s += propBuffer;
 	}
 
@@ -5701,12 +5789,21 @@ void IE_Imp_MsWord_97::_generateParaProps(UT_String &s, const PAP * apap, wvPars
 						  "text-indent:%s;",
 						  UT_convertInchesToDimensionString(m_dim, (static_cast<double>(apap->dxaLeft1) / 1440)));
 		s += propBuffer;
+	} else if (apap->dxcLeft1) {
+		UT_String_sprintf(propBuffer,
+						  "text-indent:%s;",
+						  UT_convertInchesToDimensionString(m_dim, (static_cast<double>(apap->dxcLeft1) * 12.0 / 100.0 / 72.0)));
+		s += propBuffer;
 	}
 
 	// margin-top
 	if (apap->dyaBefore) {
 		UT_String_sprintf(propBuffer,
 						  "margin-top:%dpt;", (apap->dyaBefore / 20));
+		s += propBuffer;
+	} else if (apap->dylBefore) {
+		UT_String_sprintf(propBuffer,
+						  "margin-top:%dpt;", (apap->dylBefore * 12 / 100));
 		s += propBuffer;
 	}
 
@@ -5715,7 +5812,14 @@ void IE_Imp_MsWord_97::_generateParaProps(UT_String &s, const PAP * apap, wvPars
 		UT_String_sprintf(propBuffer,
 						  "margin-bottom:%dpt;", (apap->dyaAfter / 20));
 		s += propBuffer;
+	} else if (apap->dylAfter) {
+		UT_String_sprintf(propBuffer,
+						  "margin-bottom:%dpt;", (apap->dylAfter * 12 / 100));
+		s += propBuffer;
 	}
+
+	if (apap->fContextualSpacing)
+		s += "contextual-spacing:yes;";
 
 	// tab stops
 	if (apap->itbdMac) {
@@ -6056,6 +6160,425 @@ int IE_Imp_MsWord_97::_handleBookmarks(const wvParseStruct *ps)
 #endif
 	}
 	return 0;
+}
+
+bool IE_Imp_MsWord_97::_isPictureBulletCp(UT_uint32 iCp) const
+{
+	return (m_iPictureBulletsStart != 0xffffffff
+			&& iCp >= m_iPictureBulletsStart
+			&& iCp < m_iPictureBulletsEnd);
+}
+
+const char * IE_Imp_MsWord_97::_pictureBulletDataId(UT_sint32 iBullet) const
+{
+	if (iBullet < 0)
+		return nullptr;
+
+	// sprmCPbiIBullet is a CP in the Bullet Pictures document.
+	for (size_t i = 0; i < m_vecPictureBullets.size(); ++i)
+	{
+		if (m_vecPictureBullets[i].iBullet == iBullet)
+			return m_vecPictureBullets[i].sDataId.c_str();
+	}
+
+	if (m_iPictureBulletsStart != 0xffffffff)
+	{
+		const UT_sint32 iAbs = static_cast<UT_sint32>(m_iPictureBulletsStart) + iBullet;
+		for (size_t i = 0; i < m_vecPictureBullets.size(); ++i)
+		{
+			if (m_vecPictureBullets[i].iBullet == iAbs)
+				return m_vecPictureBullets[i].sDataId.c_str();
+		}
+	}
+
+	if (static_cast<size_t>(iBullet) < m_vecPictureBullets.size())
+		return m_vecPictureBullets[static_cast<size_t>(iBullet)].sDataId.c_str();
+
+	return nullptr;
+}
+
+bool IE_Imp_MsWord_97::_extractPictureAtCp(wvParseStruct *ps, UT_uint32 iCp, std::string & sDataId)
+{
+	if (!ps || !ps->mainfd)
+		return false;
+
+	U32 iPiece = wvGetPieceFromCP(iCp, &ps->clx);
+	U32 beginfc = 0, endfc = 0;
+	int iCharType = wvGetPieceBoundsFC(&beginfc, &endfc, &ps->clx, iPiece);
+	if (iCharType < 0)
+		return false;
+
+	U32 fc = wvConvertCPToFC(iCp, &ps->clx);
+	int iFlag = 0;
+	fc = wvNormFC(fc, &iFlag);
+
+	long iSavedMain = wvStream_tell(ps->mainfd);
+	wvStream_goto(ps->mainfd, fc);
+	U16 ch = wvGetChar(ps->mainfd, static_cast<U8>(iCharType));
+	wvStream_goto(ps->mainfd, iSavedMain);
+
+	Blip blip;
+	memset(&blip, 0, sizeof(blip));
+
+	if (ch == 0x08 && ps->nooffspa > 0)
+	{
+		FSPA * fspa = wvGetFSPAFromCP(iCp, ps->fspa, ps->fspapos, ps->nooffspa);
+		if (fspa && wv0x08(&blip, fspa->spid, ps))
+		{
+			UT_String sName;
+			if (UT_OK == _handlePositionedImage(&blip, sName) && sName.size())
+			{
+				sDataId = sName.c_str();
+				return true;
+			}
+		}
+		return false;
+	}
+
+	if (ch != 0x01 || !ps->data)
+		return false;
+
+	BTE * bteChpx = nullptr;
+	U32 * posChpx = nullptr;
+	U32 nChpx = 0;
+	wvVersion ver = wvQuerySupported(&ps->fib, nullptr);
+	if (ver == WORD6 || ver == WORD7)
+		wvGetBTE_PLCF6(&bteChpx, &posChpx, &nChpx, ps->fib.fcPlcfbteChpx,
+					   ps->fib.lcbPlcfbteChpx, ps->tablefd);
+	else
+		wvGetBTE_PLCF(&bteChpx, &posChpx, &nChpx, ps->fib.fcPlcfbteChpx,
+					  ps->fib.lcbPlcfbteChpx, ps->tablefd);
+
+	CHPX_FKP fkp;
+	wvInitCHPX_FKP(&fkp);
+	bool bOk = false;
+	if (wvGetSimpleCharBounds(ver, &fkp, &beginfc, &endfc, iCp, &ps->clx,
+							  bteChpx, posChpx, nChpx, ps->mainfd) == 0)
+	{
+		PAP apap;
+		CHP achp;
+		wvInitPAP(&apap);
+		wvInitCHP(&achp);
+		wvAssembleSimpleCHP(ver, &achp, &apap, endfc, &fkp, &ps->stsh);
+		if (ps->fib.fComplex)
+			wvAssembleComplexCHP(ver, &achp, iPiece, &ps->stsh, &ps->clx);
+
+		long iSavedData = wvStream_tell(ps->data);
+		wvStream_goto(ps->data, achp.fcPic_fcObj_lTagObj);
+		PICF picf;
+		memset(&picf, 0, sizeof(picf));
+		if (wvGetPICF(ver, &picf, ps->data) && picf.rgb)
+		{
+			if (wv0x01(&blip, picf.rgb, picf.lcb - picf.cbHeader))
+			{
+				UT_String sName;
+				if (UT_OK == _handlePositionedImage(&blip, sName) && sName.size())
+				{
+					sDataId = sName.c_str();
+					bOk = true;
+				}
+			}
+		}
+		wvStream_goto(ps->data, iSavedData);
+	}
+	wvReleaseCHPX_FKP(&fkp);
+	wvFree(bteChpx);
+	wvFree(posChpx);
+	return bOk;
+}
+
+void IE_Imp_MsWord_97::_handlePictureBullets(wvParseStruct *ps)
+{
+	m_iPictureBulletsStart = 0xffffffff;
+	m_iPictureBulletsEnd = 0xffffffff;
+	m_vecPictureBullets.clear();
+	if (!ps || !m_pBookmarks)
+		return;
+
+	for (UT_uint32 i = 0; i < m_iBookmarksCount; ++i)
+	{
+		if (!m_pBookmarks[i].name || strcmp(m_pBookmarks[i].name, "_PictureBullets") != 0)
+			continue;
+		if (m_pBookmarks[i].start)
+			m_iPictureBulletsStart = m_pBookmarks[i].pos;
+		else
+			m_iPictureBulletsEnd = m_pBookmarks[i].pos;
+	}
+
+	if (m_iPictureBulletsStart == 0xffffffff || m_iPictureBulletsEnd <= m_iPictureBulletsStart)
+		return;
+
+	for (UT_uint32 cp = m_iPictureBulletsStart; cp < m_iPictureBulletsEnd; ++cp)
+	{
+		std::string sDataId;
+		if (_extractPictureAtCp(ps, cp, sDataId))
+		{
+			PictureBulletItem item;
+			item.iBullet = static_cast<UT_sint32>(cp);
+			item.sDataId = sDataId;
+			m_vecPictureBullets.push_back(item);
+		}
+	}
+}
+
+static bool s_readPlcCps(wvStream * fd, U32 offset, U32 lcb, U32 cbData,
+						 std::vector<U32> & cps)
+{
+	cps.clear();
+	if (!fd || lcb < 4)
+		return false;
+	if ((lcb - 4) % (4 + cbData) != 0)
+		return false;
+	U32 n = (lcb - 4) / (4 + cbData);
+	if (n > 65536)
+		return false;
+
+	long saved = wvStream_tell(fd);
+	wvStream_goto(fd, offset);
+	cps.resize(n + 1);
+	for (U32 i = 0; i <= n; ++i)
+		cps[i] = read_32ubit(fd);
+	wvStream_goto(fd, saved);
+	return true;
+}
+
+void IE_Imp_MsWord_97::_handleSdtBookmarks(wvParseStruct *ps)
+{
+	if (!ps || !ps->tablefd || !ps->fib.lcbPlcfBkfSdt || !ps->fib.lcbPlcfBklSdt)
+		return;
+
+	std::vector<U32> starts, ends;
+	if (!s_readPlcCps(ps->tablefd, ps->fib.fcPlcfBkfSdt, ps->fib.lcbPlcfBkfSdt, 10, starts))
+		return;
+	if (!s_readPlcCps(ps->tablefd, ps->fib.fcPlcfBklSdt, ps->fib.lcbPlcfBklSdt, 8, ends))
+		return;
+	if (starts.size() < 2 || starts.size() != ends.size())
+		return;
+
+	UT_uint32 nSdt = static_cast<UT_uint32>(starts.size() - 1);
+	UT_uint32 nOld = m_iBookmarksCount;
+	bookmark * pNew = new bookmark[nOld + nSdt * 2];
+	for (UT_uint32 i = 0; i < nOld; ++i)
+		pNew[i] = m_pBookmarks[i];
+
+	for (UT_uint32 i = 0; i < nSdt; ++i)
+	{
+		gchar * name = new gchar[32];
+		snprintf(name, 32, "sdt-%u", i + 1);
+		pNew[nOld + i * 2].name = name;
+		pNew[nOld + i * 2].pos = starts[i];
+		pNew[nOld + i * 2].start = true;
+		pNew[nOld + i * 2 + 1].name = name;
+		pNew[nOld + i * 2 + 1].pos = ends[i];
+		pNew[nOld + i * 2 + 1].start = false;
+	}
+
+	delete [] m_pBookmarks;
+	m_pBookmarks = pNew;
+	m_iBookmarksCount = nOld + nSdt * 2;
+	qsort(static_cast<void *>(m_pBookmarks), m_iBookmarksCount, sizeof(bookmark),
+		  s_cmp_bookmarks_qsort);
+}
+
+static bool s_storeOleStream(PD_Document * pDoc, GsfInput * stream,
+							 const char * szName, const char * szMime)
+{
+	if (!pDoc || !stream || !szName)
+		return false;
+	gsf_off_t size = gsf_input_size(stream);
+	if (size <= 0 || size > 64 * 1024 * 1024)
+		return false;
+	const guint8 * data = gsf_input_read(stream, size, nullptr);
+	if (!data)
+		return false;
+	UT_ByteBufPtr buf(new UT_ByteBuf);
+	buf->append(reinterpret_cast<const UT_Byte *>(data), static_cast<UT_uint32>(size));
+	return pDoc->createDataItem(szName, false, buf, szMime, nullptr);
+}
+
+void IE_Imp_MsWord_97::_handleCustomXml(wvParseStruct *ps)
+{
+	if (!ps)
+		return;
+
+	if (ps->ole_file && GSF_IS_INFILE(ps->ole_file))
+	{
+		GsfInfile * ole = GSF_INFILE(ps->ole_file);
+		GsfInput * store = gsf_infile_child_by_name(ole, "MsoDataStore");
+		if (store && GSF_IS_INFILE(store))
+		{
+			GsfInfile * storeDir = GSF_INFILE(store);
+			int nChildren = gsf_infile_num_children(storeDir);
+			for (int i = 0; i < nChildren; ++i)
+			{
+				GsfInput * child = gsf_infile_child_by_index(storeDir, i);
+				if (!child || !GSF_IS_INFILE(child))
+				{
+					if (child)
+						g_object_unref(G_OBJECT(child));
+					continue;
+				}
+				GsfInfile * itemDir = GSF_INFILE(child);
+				GsfInput * item = gsf_infile_child_by_name(itemDir, "Item");
+				GsfInput * props = gsf_infile_child_by_name(itemDir, "Properties");
+				char szName[64];
+				if (item)
+				{
+					snprintf(szName, sizeof(szName), "customxml-%d-item", i);
+					s_storeOleStream(getDoc(), item, szName, "application/xml");
+					g_object_unref(G_OBJECT(item));
+				}
+				if (props)
+				{
+					snprintf(szName, sizeof(szName), "customxml-%d-props", i);
+					s_storeOleStream(getDoc(), props, szName, "application/xml");
+					g_object_unref(G_OBJECT(props));
+				}
+				g_object_unref(G_OBJECT(child));
+			}
+			g_object_unref(G_OBJECT(store));
+		}
+		else if (store)
+		{
+			g_object_unref(G_OBJECT(store));
+		}
+	}
+
+	if (ps->tablefd && ps->fib.lcbHplxsdr)
+	{
+		long saved = wvStream_tell(ps->tablefd);
+		wvStream_goto(ps->tablefd, ps->fib.fcHplxsdr);
+		if (ps->fib.lcbHplxsdr > 0 && ps->fib.lcbHplxsdr < 16u * 1024u * 1024u)
+		{
+			std::vector<UT_Byte> bytes(ps->fib.lcbHplxsdr);
+			if (wvStream_read(bytes.data(), 1, ps->fib.lcbHplxsdr, ps->tablefd) == ps->fib.lcbHplxsdr)
+			{
+				UT_ByteBufPtr buf(new UT_ByteBuf);
+				buf->append(bytes.data(), ps->fib.lcbHplxsdr);
+				getDoc()->createDataItem("customxml-hplxsdr", false, buf,
+										 "application/octet-stream", nullptr);
+			}
+		}
+		wvStream_goto(ps->tablefd, saved);
+	}
+}
+
+std::string IE_Imp_MsWord_97::_shapeDescription(FSPContainer * answer) const
+{
+	std::string sAlt;
+	if (!answer)
+		return sAlt;
+
+	FOPTE * lists[2] = { answer->fopte, answer->fopteTertiary };
+	for (int li = 0; li < 2; ++li)
+	{
+		FOPTE * fopte = lists[li];
+		if (!fopte)
+			continue;
+		for (UT_uint32 i = 0; fopte[i].pid != 0; ++i)
+		{
+			if (fopte[i].pid != 897 || !fopte[i].fComplex || !fopte[i].entry
+				|| fopte[i].op < 2)
+				continue;
+			const U32 nBytes = fopte[i].op;
+			const U32 nChars = nBytes / 2;
+			UT_UTF8String sUtf8;
+			for (U32 c = 0; c < nChars; ++c)
+			{
+				U16 ch = static_cast<U16>(fopte[i].entry[c * 2]
+					| (fopte[i].entry[c * 2 + 1] << 8));
+				if (!ch)
+					break;
+				UT_UCS4Char ch32 = ch;
+				sUtf8.appendUCS4(&ch32, 1);
+			}
+			sAlt = sUtf8.utf8_str();
+			if (!sAlt.empty())
+				return sAlt;
+		}
+	}
+	return sAlt;
+}
+
+void IE_Imp_MsWord_97::_handleFactoids(wvParseStruct *ps)
+{
+	if (!ps || !ps->tablefd)
+		return;
+
+	if (ps->fib.lcbFactoidData && ps->fib.fcFactoidData)
+	{
+		long saved = wvStream_tell(ps->tablefd);
+		wvStream_goto(ps->tablefd, ps->fib.fcFactoidData);
+		std::vector<U8> bytes(ps->fib.lcbFactoidData);
+		if (wvStream_read(bytes.data(), 1, ps->fib.lcbFactoidData, ps->tablefd)
+			== ps->fib.lcbFactoidData)
+		{
+			UT_ByteBufPtr buf(new UT_ByteBuf);
+			buf->append(bytes.data(), ps->fib.lcbFactoidData);
+			getDoc()->createDataItem("smarttags-factoid", false, buf,
+									 "application/octet-stream", nullptr);
+		}
+		wvStream_goto(ps->tablefd, saved);
+	}
+
+	if (!ps->fib.lcbPlcfBkfFactoid || !ps->fib.lcbPlcfBklFactoid)
+		return;
+
+	BKF * bkf = nullptr;
+	BKL * bkl = nullptr;
+	U32 * posf = nullptr;
+	U32 * posl = nullptr;
+	U32 nobkf = 0;
+	U32 nobkl = 0;
+	if (wvGetBKF_PLCF(&bkf, &posf, &nobkf, ps->fib.fcPlcfBkfFactoid,
+					  ps->fib.lcbPlcfBkfFactoid, ps->tablefd))
+	{
+		wvFree(bkf);
+		wvFree(posf);
+		return;
+	}
+	if (wvGetBKL_PLCF(&bkl, &posl, &nobkl, ps->fib.fcPlcfBklFactoid,
+					  ps->fib.lcbPlcfBklFactoid, ps->fib.fcPlcfBkfFactoid,
+					  ps->fib.lcbPlcfBkfFactoid, ps->tablefd)
+		|| nobkl != nobkf || nobkf == 0)
+	{
+		wvFree(bkf);
+		wvFree(bkl);
+		wvFree(posf);
+		wvFree(posl);
+		return;
+	}
+
+	UT_uint32 nOld = m_pBookmarks ? m_iBookmarksCount : 0;
+	bookmark * pNew = new bookmark[nOld + nobkf * 2];
+	for (UT_uint32 i = 0; i < nOld; ++i)
+		pNew[i] = m_pBookmarks[i];
+
+	for (U32 i = 0; i < nobkf; ++i)
+	{
+		gchar * name = new gchar[32];
+		snprintf(name, 32, "smarttag-%u", static_cast<unsigned>(i + 1));
+		U32 iEnd = posl[i];
+		if (bkf[i].ibkl >= 0 && static_cast<U32>(bkf[i].ibkl) < nobkl)
+			iEnd = posl[bkf[i].ibkl];
+		pNew[nOld + i * 2].name = name;
+		pNew[nOld + i * 2].pos = posf[i];
+		pNew[nOld + i * 2].start = true;
+		pNew[nOld + i * 2 + 1].name = name;
+		pNew[nOld + i * 2 + 1].pos = iEnd;
+		pNew[nOld + i * 2 + 1].start = false;
+	}
+
+	wvFree(bkf);
+	wvFree(bkl);
+	wvFree(posf);
+	wvFree(posl);
+
+	delete [] m_pBookmarks;
+	m_pBookmarks = pNew;
+	m_iBookmarksCount = nOld + nobkf * 2;
+	qsort(static_cast<void *>(m_pBookmarks), m_iBookmarksCount, sizeof(bookmark),
+		  s_cmp_bookmarks_qsort);
 }
 
 void IE_Imp_MsWord_97::_handleNotes(const wvParseStruct *ps)
@@ -6802,6 +7325,8 @@ void IE_Imp_MsWord_97::_handleAnnotations(const wvParseStruct *ps)
 	for (i = 0; i < m_iAnnotationsCount; i++)
 	{
 		m_pAnnotations[i].ref_pos = posAtrd[i];
+		m_pAnnotations[i].start_pos = posAtrd[i];
+		m_pAnnotations[i].end_pos = posAtrd[i];
 		m_pAnnotations[i].txt_pos = pPLCF_txt[i] + m_iAnnotationsStart;
 		m_pAnnotations[i].txt_len = pPLCF_txt[i + 1] - pPLCF_txt[i];
 		m_pAnnotations[i].pid = getDoc()->getUID(UT_UniqueId::Annotation);
@@ -6809,6 +7334,7 @@ void IE_Imp_MsWord_97::_handleAnnotations(const wvParseStruct *ps)
 		m_pAnnotations[i].title = nullptr;
 		m_pAnnotations[i].date = nullptr;
 		m_pAnnotations[i].inserted = false;
+		m_pAnnotations[i].ended = false;
 
 		if (atrd && atrd[i].ibst >= 0 && owners.u16strings
 			&& static_cast<U32>(atrd[i].ibst) < owners.nostrings
@@ -6839,6 +7365,8 @@ void IE_Imp_MsWord_97::_handleAnnotations(const wvParseStruct *ps)
 		}
 	}
 
+	_resolveAnnotationRanges(ps);
+
 	wvFree(atrd);
 	wvFree(posAtrd);
 	wvFree(pPLCF_txt);
@@ -6854,12 +7382,15 @@ bool IE_Imp_MsWord_97::_insertAnnotationIfAppropriate(UT_uint32 iDocPosition)
 
 	for (UT_uint32 i = 0; i < m_iAnnotationsCount; i++)
 	{
+		if (m_pAnnotations[i].start_pos == iDocPosition
+			&& !m_pAnnotations[i].inserted)
+			_insertAnnotation(m_pAnnotations + i);
+		if (m_pAnnotations[i].end_pos == iDocPosition
+			&& m_pAnnotations[i].inserted
+			&& !m_pAnnotations[i].ended)
+			_insertAnnotationEnd(m_pAnnotations + i);
 		if (m_pAnnotations[i].ref_pos == iDocPosition)
-		{
-			if (!m_pAnnotations[i].inserted)
-				_insertAnnotation(m_pAnnotations + i);
 			return true;
-		}
 	}
 	return false;
 }
@@ -6904,9 +7435,93 @@ bool IE_Imp_MsWord_97::_insertAnnotation(const annotation * a)
 	}
 	_appendStrux(PTX_SectionAnnotation, sattrs);
 	_appendStrux(PTX_EndAnnotation, PP_NOPROPS);
-	_appendObject(PTO_Annotation, PP_NOPROPS);
 	const_cast<annotation *>(a)->inserted = true;
+	if (a->start_pos == a->end_pos)
+		_insertAnnotationEnd(a);
 	return true;
+}
+
+bool IE_Imp_MsWord_97::_insertAnnotationEnd(const annotation * a)
+{
+	UT_return_val_if_fail(a, true);
+	if (a->ended)
+		return true;
+	this->_flush();
+	_appendObject(PTO_Annotation, PP_NOPROPS);
+	const_cast<annotation *>(a)->ended = true;
+	return true;
+}
+
+void IE_Imp_MsWord_97::_resolveAnnotationRanges(const wvParseStruct *ps)
+{
+	if (!ps || !m_pAnnotations || !ps->tablefd)
+		return;
+
+	STTBF atnBkmk;
+	BKF * bkf = nullptr;
+	BKL * bkl = nullptr;
+	U32 * posBKF = nullptr;
+	U32 * posBKL = nullptr;
+	U32 nobkf = 0;
+	U32 nobkl = 0;
+
+	memset(&atnBkmk, 0, sizeof(atnBkmk));
+	if (ps->fib.lcbSttbfAtnbkmk)
+		wvGetSTTBF(&atnBkmk, ps->fib.fcSttbfAtnbkmk, ps->fib.lcbSttbfAtnbkmk,
+				   ps->tablefd);
+	wvGetBKF_PLCF(&bkf, &posBKF, &nobkf, ps->fib.fcPlcfAtnbkf,
+				  ps->fib.lcbPlcfAtnbkf, ps->tablefd);
+	wvGetBKL_PLCF(&bkl, &posBKL, &nobkl, ps->fib.fcPlcfAtnbkl,
+				  ps->fib.lcbPlcfAtnbkl, ps->fib.fcPlcfAtnbkf,
+				  ps->fib.lcbPlcfAtnbkf, ps->tablefd);
+
+	ATRD * atrd = nullptr;
+	U32 * posAtrd = nullptr;
+	U32 noatrd = 0;
+	if (wvGetATRD_PLCF(&atrd, &posAtrd, &noatrd, ps->fib.fcPlcfandRef,
+					   ps->fib.lcbPlcfandRef, ps->tablefd))
+	{
+		wvReleaseSTTBF(&atnBkmk);
+		wvFree(bkf);
+		wvFree(bkl);
+		wvFree(posBKF);
+		wvFree(posBKL);
+		return;
+	}
+
+	const U32 n = UT_MIN(m_iAnnotationsCount, noatrd);
+	for (U32 i = 0; i < n; ++i)
+	{
+		if (!atrd || atrd[i].lTagBkmk == -1 || !atnBkmk.extradata)
+			continue;
+		for (U32 j = 0; j < atnBkmk.nostrings; ++j)
+		{
+			if (!atnBkmk.extradata[j])
+				continue;
+			S32 id = static_cast<S32>(atnBkmk.extradata[j][2]
+				| (atnBkmk.extradata[j][3] << 8)
+				| (atnBkmk.extradata[j][4] << 16)
+				| (atnBkmk.extradata[j][5] << 24));
+			if (id != atrd[i].lTagBkmk)
+				continue;
+			if (posBKF && bkf && posBKL && j < nobkf
+				&& bkf[j].ibkl >= 0
+				&& static_cast<U32>(bkf[j].ibkl) < nobkl)
+			{
+				m_pAnnotations[i].start_pos = posBKF[j];
+				m_pAnnotations[i].end_pos = posBKL[bkf[j].ibkl];
+			}
+			break;
+		}
+	}
+
+	wvFree(atrd);
+	wvFree(posAtrd);
+	wvReleaseSTTBF(&atnBkmk);
+	wvFree(bkf);
+	wvFree(bkl);
+	wvFree(posBKF);
+	wvFree(posBKL);
 }
 
 bool IE_Imp_MsWord_97::_handleAnnotationsText(UT_uint32 iDocPosition)

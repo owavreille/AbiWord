@@ -20,14 +20,19 @@
 #ifndef FP_FIELD_LIST_LABEL_RUN_H
 #define FP_FIELD_LIST_LABEL_RUN_H
 
+#include <string>
+
 #include "ut_types.h"
+#include "ut_bytebuf.h"
 #include "fp_Run.h"
+
+class GR_Image;
 
 class ABI_EXPORT fp_FieldListLabelRun : public fp_FieldRun
 {
 public:
 	fp_FieldListLabelRun(fl_BlockLayout* pBL, UT_uint32 iOffsetFirst, UT_uint32 iLen);
-
+	virtual ~fp_FieldListLabelRun();
 
 	virtual bool			calculateValue(void) override;
 	virtual bool            isListLabelField(void) { return true;}
@@ -39,7 +44,13 @@ private:
 											  GR_Graphics * pG) override;
 
 	virtual void			_draw(dg_DrawArgs*) override;
+	virtual bool			_recalcWidth(void) override;
+	void					_ensureBulletImage(GR_Graphics * pG);
 
+	std::string				m_sBulletImage;
+	GR_Image *				m_pBulletImage;
+	UT_sint32				m_iBulletWidth;
+	UT_sint32				m_iBulletHeight;
 };
 
 

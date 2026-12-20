@@ -580,6 +580,27 @@ void fl_BlockLayout::_lookupMarginProperties(const PP_AttrProp* pBlockAP)
 	}
 	
 	
+	const char * pszContextual = getProperty("contextual-spacing");
+	if (pszContextual && strcmp(pszContextual, "yes") == 0)
+	{
+		UT_UTF8String sStyle;
+		getStyle(sStyle);
+		if (getPrev() && getPrev()->getContainerType() == FL_CONTAINER_BLOCK)
+		{
+			UT_UTF8String sPrev;
+			static_cast<fl_BlockLayout *>(getPrev())->getStyle(sPrev);
+			if (sStyle == sPrev)
+				m_iTopMargin = 0;
+		}
+		if (getNext() && getNext()->getContainerType() == FL_CONTAINER_BLOCK)
+		{
+			UT_UTF8String sNext;
+			static_cast<fl_BlockLayout *>(getNext())->getStyle(sNext);
+			if (sStyle == sNext)
+				m_iBottomMargin = 0;
+		}
+	}
+
 	if(iTopMargin != m_iTopMargin || iBottomMargin != m_iBottomMargin ||
 	   iLeftMargin != m_iLeftMargin || iRightMargin != m_iRightMargin || iTextIndent != getTextIndent() ||
 	   spacingPolicy != m_eSpacingPolicy || dLineSpacing != m_dLineSpacing)

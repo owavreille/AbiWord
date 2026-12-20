@@ -647,6 +647,11 @@ class ABI_EXPORT GR_Graphics
 
 	virtual void      setZoomPercentage(UT_uint32 iZoom);
 	inline UT_uint32  getZoomPercentage(void) const {return m_iZoomPercentage; }
+	void              setFontScale(UT_sint32 iPercent)
+		{ m_iFontScale = (iPercent > 0) ? iPercent : 100; }
+	UT_sint32         getFontScale(void) const { return m_iFontScale; }
+	void              setFontKerning(bool bKerning) { m_bFontKerning = bKerning; }
+	bool              getFontKerning(void) const { return m_bFontKerning; }
 	static UT_uint32  getResolution(void) { return UT_LAYOUT_RESOLUTION; }
 	inline void       setPortrait (bool b) {m_bIsPortrait = b;}
 	inline bool       isPortrait (void) const {return m_bIsPortrait;}
@@ -886,6 +891,8 @@ class ABI_EXPORT GR_Graphics
  protected:
 	UT_uint32	      m_iZoomPercentage;
 	UT_uint32         m_iFontAllocNo;
+	UT_sint32         m_iFontScale;
+	bool              m_bFontKerning;
 
 	static XAP_PrefsScheme *m_pPrefsScheme;
 	static UT_uint32 m_uTick;

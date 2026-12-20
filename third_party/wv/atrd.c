@@ -149,8 +149,18 @@ wvGetCommentBounds (U32 * comment_cpFirst, U32 * comment_cpLim, U32 currentcp,
 			    if (id == atrd[i].lTagBkmk)
 			      {
 				  wvTrace (("bingo, index is %d!!\n", j));
-				  *comment_cpFirst = posBKF[i];
-				  *comment_cpLim = posBKL[bkf[i].ibkl];
+				  if (posBKF && bkf && posBKL && j < bkf_intervals
+				      && bkf[j].ibkl >= 0
+				      && (U32) bkf[j].ibkl < bkl_intervals)
+				    {
+					*comment_cpFirst = posBKF[j];
+					*comment_cpLim = posBKL[bkf[j].ibkl];
+				    }
+				  else
+				    {
+					*comment_cpFirst = pos[i];
+					*comment_cpLim = pos[i] + 1;
+				    }
 				  wvTrace (
 					   ("begin end are %d %d\n",
 					    *comment_cpFirst, *comment_cpLim));

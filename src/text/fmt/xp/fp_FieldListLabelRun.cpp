@@ -23,12 +23,26 @@
 #include "fl_BlockLayout.h"
 #include "ut_debugmsg.h"
 #include "pd_Document.h"
+#include "gr_Graphics.h"
+#include "gr_Image.h"
+#include "gr_Painter.h"
+#include "gr_DrawArgs.h"
+#include "fp_Line.h"
 #include <string.h>
 
-fp_FieldListLabelRun::fp_FieldListLabelRun(fl_BlockLayout* pBL,UT_uint32 iOffsetFirst, UT_uint32 iLen) : fp_FieldRun(pBL,iOffsetFirst, iLen)
+fp_FieldListLabelRun::fp_FieldListLabelRun(fl_BlockLayout* pBL,UT_uint32 iOffsetFirst, UT_uint32 iLen)
+	: fp_FieldRun(pBL,iOffsetFirst, iLen),
+	  m_pBulletImage(nullptr),
+	  m_iBulletWidth(0),
+	  m_iBulletHeight(0)
 {
     UT_ASSERT(pBL);
 	_setDirection(pBL->getDominantDirection());
+}
+
+fp_FieldListLabelRun::~fp_FieldListLabelRun()
+{
+	DELETEP(m_pBulletImage);
 }
 
 bool fp_FieldListLabelRun::calculateValue(void)
@@ -83,9 +97,59 @@ bool fp_FieldListLabelRun::calculateValue(void)
 	return _setValue(sz_ucs_FieldValue);
 }
 
+void fp_FieldListLabelRun::_ensureBulletImage(GR_Graphics * pG)
+{
+	if (m_sBulletImage.empty() || !pG)
+		return;
+	if (m_pBulletImage)
+		return;
+
+	UT_ConstByteBufPtr pBytes;
+	std::string sMime;
+	if (!getBlock()->getDocument()->getDataItemDataByName(m_sBulletImage.c_str(),
+														  pBytes, &sMime, nullptr)
+		|| !pBytes)
+		return;
+
+	UT_sint32 iSize = getAscent() + getDescent();
+	if (iSize <= 0)
+		iSize = getHeight();
+	if (iSize <= 0)
+		iSize = pG->tlu(12);
+
+	const gchar * pszNoAuto = nullptr;
+	if (getBlock())
+		pszNoAuto = getBlock()->getProperty("list-bullet-no-autosize", true);
+	const bool bNoAuto = pszNoAuto && strcmp(pszNoAuto, "yes") == 0;
+
+	m_iBulletHeight = iSize;
+	m_iBulletWidth = iSize;
+	m_pBulletImage = pG->createNewImage(m_sBulletImage.c_str(), pBytes, sMime,
+										bNoAuto ? 0 : pG->tdu(m_iBulletWidth),
+										bNoAuto ? 0 : pG->tdu(m_iBulletHeight));
+	if (bNoAuto && m_pBulletImage)
+	{
+		UT_sint32 iNativeW = pG->tlu(m_pBulletImage->getDisplayWidth());
+		UT_sint32 iNativeH = pG->tlu(m_pBulletImage->getDisplayHeight());
+		if (iNativeW > 0)
+			m_iBulletWidth = iNativeW;
+		if (iNativeH > 0)
+			m_iBulletHeight = iNativeH;
+	}
+}
+
 void fp_FieldListLabelRun::_draw(dg_DrawArgs* pDA)
 {
-	_defaultDraw(pDA);
+	_ensureBulletImage(pDA->pG);
+	if (!m_pBulletImage)
+	{
+		_defaultDraw(pDA);
+		return;
+	}
+
+	GR_Painter painter(pDA->pG);
+	UT_sint32 yDraw = pDA->yoff - getAscent();
+	painter.drawImage(m_pBulletImage, pDA->xoff, yDraw);
 }
 
 void fp_FieldListLabelRun::_lookupProperties(const PP_AttrProp * pSpanAP,
@@ -94,8 +158,41 @@ void fp_FieldListLabelRun::_lookupProperties(const PP_AttrProp * pSpanAP,
 											 GR_Graphics * pG)
 {
   fp_FieldRun::_lookupProperties (pSpanAP, pBlockAP, pSectionAP,pG) ;
+
+	const gchar * pszImage = nullptr;
+	if (pBlockAP)
+		pBlockAP->getProperty("list-bullet-image", pszImage);
+	if ((!pszImage || !*pszImage) && getBlock())
+		pszImage = getBlock()->getProperty("list-bullet-image", true);
+
+	std::string sNew = (pszImage && *pszImage) ? pszImage : "";
+	if (sNew != m_sBulletImage)
+	{
+		m_sBulletImage = sNew;
+		DELETEP(m_pBulletImage);
+		markWidthDirty();
+	}
 }
 
+bool fp_FieldListLabelRun::_recalcWidth(void)
+{
+	if (m_sBulletImage.empty())
+		return fp_FieldRun::_recalcWidth();
 
-
-
+	_ensureBulletImage(getGraphics());
+	UT_sint32 iNewWidth = m_iBulletWidth;
+	if (iNewWidth <= 0)
+		iNewWidth = getAscent() + getDescent();
+	if (iNewWidth != getWidth())
+	{
+		clearScreen();
+		markAsDirty();
+		if (getLine())
+			getLine()->setNeedsRedraw();
+		if (getBlock())
+			getBlock()->setNeedsRedraw();
+		_setWidth(iNewWidth);
+		return true;
+	}
+	return false;
+}

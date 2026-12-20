@@ -883,6 +883,11 @@ void IE_Exp_HTML_Listener::_openSpan(PT_AttrPropIndex api)
 	const gchar * szP_TextDecoration = nullptr;
 	const gchar * szP_TextPosition = nullptr;
 	const gchar * szP_TextTransform = nullptr;
+	const gchar * szP_LetterSpacing = nullptr;
+	const gchar * szP_FontScale = nullptr;
+	const gchar * szP_FontKerning = nullptr;
+	const gchar * szP_DecorColor = nullptr;
+	const gchar * szP_TextEffect = nullptr;
 	const gchar * szP_Color = nullptr;
 	const gchar * szP_BgColor = nullptr;
 	const gchar * szP_Display = nullptr;
@@ -896,6 +901,11 @@ void IE_Exp_HTML_Listener::_openSpan(PT_AttrPropIndex api)
 		pAP->getProperty("text-decoration", szP_TextDecoration);
 		pAP->getProperty("text-position", szP_TextPosition);
 		pAP->getProperty("text-transform", szP_TextTransform);
+		pAP->getProperty("letter-spacing", szP_LetterSpacing);
+		pAP->getProperty("font-scale", szP_FontScale);
+		pAP->getProperty("font-kerning", szP_FontKerning);
+		pAP->getProperty("text-decoration-color", szP_DecorColor);
+		pAP->getProperty("text-effect", szP_TextEffect);
 		pAP->getProperty("color", szP_Color);
 		pAP->getProperty("bgcolor", szP_BgColor);
 		pAP->getProperty("display", szP_Display);
@@ -1004,6 +1014,46 @@ void IE_Exp_HTML_Listener::_openSpan(PT_AttrPropIndex api)
 			style += szP_TextTransform;
 			first = false;
 		//}
+	}
+	if (szP_LetterSpacing && *szP_LetterSpacing && strcmp(szP_LetterSpacing, "0pt") != 0)
+	{
+		if (!first) style += ";";
+		style += "letter-spacing:";
+		style += szP_LetterSpacing;
+		first = false;
+	}
+	if (szP_FontScale && *szP_FontScale && strcmp(szP_FontScale, "100%") != 0)
+	{
+		if (!first) style += ";";
+		style += "font-stretch:";
+		style += szP_FontScale;
+		first = false;
+	}
+	if (szP_FontKerning && strcmp(szP_FontKerning, "none") == 0)
+	{
+		if (!first) style += ";";
+		style += "font-kerning:none";
+		first = false;
+	}
+	if (szP_DecorColor && *szP_DecorColor)
+	{
+		if (!first) style += ";";
+		style += "text-decoration-color:";
+		style += UT_colorToHex(szP_DecorColor, true);
+		first = false;
+	}
+	if (szP_TextEffect && *szP_TextEffect && strcmp(szP_TextEffect, "none") != 0)
+	{
+		if (!first) style += ";";
+		if (strcmp(szP_TextEffect, "emboss") == 0)
+			style += "text-shadow:-1px -1px 0 #fff,1px 1px 0 #888";
+		else if (strcmp(szP_TextEffect, "imprint") == 0)
+			style += "text-shadow:1px 1px 0 #fff,-1px -1px 0 #888";
+		else if (strcmp(szP_TextEffect, "outline") == 0)
+			style += "paint-order:stroke fill;-webkit-text-stroke:1px currentColor;color:transparent";
+		else if (strcmp(szP_TextEffect, "shadow") == 0)
+			style += "text-shadow:1px 1px 1px #888";
+		first = false;
 	}
 
 	if (szP_TextPosition) {

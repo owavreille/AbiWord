@@ -1545,7 +1545,13 @@ wvApplySprmFromBucket (wvVersion ver, U16 sprm, PAP * apap, CHP * achp,
       case sprmTSetShdTable:
       case sprmTCellBrcType:
       case sprmTPropRMark:
+	  wvEatSprm (sprm, pointer, pos);
+	  break;
       case sprmTCnf:
+	  /* CNFOperand is variable-length and only valid inside table styles.
+	     LibreOffice WW8 skips table styles (sgc 3), so consume the operand. */
+	  wvEatSprm (sprm, pointer, pos);
+	  break;
       case sprmTDefTableShdRaw:
       case sprmTDefTableShdRaw2nd:
       case sprmTDefTableShdRaw3rd:

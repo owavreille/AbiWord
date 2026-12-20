@@ -406,6 +406,12 @@ bool GR_UnixImage::convertFromBuffer(const UT_ConstByteBufPtr & pBB,
 	UT_ASSERT(G_OBJECT(m_image)->ref_count == 1);
 
 	UT_ASSERT(G_OBJECT(m_image)->ref_count == 1);
+
+	if (iDisplayWidth <= 0 || iDisplayHeight <= 0)
+	{
+		setDisplaySize(gdk_pixbuf_get_width(m_image),
+					   gdk_pixbuf_get_height(m_image));
+	}
 	
 	return true;
 }

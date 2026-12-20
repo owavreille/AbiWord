@@ -662,6 +662,14 @@ bool GR_CairoGraphics::itemize(UT_TextIterator & text, GR_Itemization & I)
 		pAttr->end_index = iByteLength;
 		pango_attr_list_insert(pAttrList, pAttr);		
 	}
+
+	if (!getFontKerning())
+	{
+		PangoAttribute * pAttr = pango_attr_font_features_new("kern=0");
+		pAttr->start_index = 0;
+		pAttr->end_index = iByteLength;
+		pango_attr_list_insert(pAttrList, pAttr);
+	}
 	
 	// this will result in itemization assuming base direction of 0
 	// we set the appropriate embedding level later in shape()
@@ -1601,6 +1609,9 @@ void GR_CairoGraphics::_scaleCharacterMetrics(GR_PangoRenderInfo & RI)
 		RI.m_pScaledGlyphs->glyphs[i].geometry.y_offset = _tduY(RI.m_pGlyphs->glyphs[i].geometry.y_offset);
 
 		RI.m_pScaledGlyphs->glyphs[i].geometry.width =_tduX(RI.m_pGlyphs->glyphs[i].geometry.width );
+		if (getFontScale() != 100)
+			RI.m_pScaledGlyphs->glyphs[i].geometry.width =
+				(RI.m_pScaledGlyphs->glyphs[i].geometry.width * getFontScale()) / 100;
 	}
 	RI.m_iZoom = iZoom;
 }
@@ -2269,10 +2280,21 @@ void GR_CairoGraphics::drawChars(const UT_UCS4Char* pChars,
 	}
 
 	// this function expect indexes in bytes !!! (stupid)
+	PangoAttrList * pDrawAttrs = nullptr;
+	PangoAttrIterator * pDrawIter = nullptr;
+	if (!getFontKerning())
+	{
+		pDrawAttrs = pango_attr_list_new();
+		PangoAttribute * pKern = pango_attr_font_features_new("kern=0");
+		pKern->start_index = 0;
+		pKern->end_index = utf8.byteLength();
+		pango_attr_list_insert(pDrawAttrs, pKern);
+		pDrawIter = pango_attr_list_get_iterator(pDrawAttrs);
+	}
 	GList * pItems = pango_itemize(getContext(),
 								   utf8.utf8_str(),
 								   0, utf8.byteLength(),
-								   nullptr, nullptr);
+								   pDrawAttrs, pDrawIter);
 	
 	PangoGlyphString * pGstring = pango_glyph_string_new();
 
@@ -2295,6 +2317,10 @@ void GR_CairoGraphics::drawChars(const UT_UCS4Char* pChars,
 			if(pGstring)
 				pango_glyph_string_free(pGstring);
 			_pango_item_list_free(pItems);
+			if (pDrawIter)
+				pango_attr_iterator_destroy(pDrawIter);
+			if (pDrawAttrs)
+				pango_attr_list_unref(pDrawAttrs);
 			return;
 		}
 
@@ -2351,12 +2377,14 @@ void GR_CairoGraphics::drawChars(const UT_UCS4Char* pChars,
 
 		cairo_save(m_cr);
 		cairo_translate(m_cr, xoffD, yoffD);
+		if (getFontScale() != 100)
+			cairo_scale(m_cr, static_cast<double>(getFontScale()) / 100.0, 1.0);
 		pango_cairo_show_glyph_string(m_cr, pf, pGstring);
 		cairo_restore(m_cr);
 
 		// now advance xoff
 		pango_glyph_string_extents(pGstring, pf, nullptr, &LR);
-		xoffD += PANGO_PIXELS(LR.width);
+		xoffD += PANGO_PIXELS(LR.width) * static_cast<double>(getFontScale()) / 100.0;
 		l = l->next;
 	}
 
@@ -2372,6 +2400,10 @@ void GR_CairoGraphics::drawChars(const UT_UCS4Char* pChars,
 	{
 		g_object_unref(pf);
 	}
+	if (pDrawIter)
+		pango_attr_iterator_destroy(pDrawIter);
+	if (pDrawAttrs)
+		pango_attr_list_unref(pDrawAttrs);
 }
 
 UT_uint32 GR_CairoGraphics::measureString(const UT_UCS4Char * pChars,
