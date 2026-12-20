@@ -679,6 +679,8 @@ wvGenerateStyle (STSH * item, U16 i, U16 word6)
 						 NULL);
 			  if (pos <= prev)
 			      break;
+			  if (wvSprmStopsGrpprl (sprm))
+			      break;
 		      }
 		}
 	      if (item->std[i].cupx > 1)

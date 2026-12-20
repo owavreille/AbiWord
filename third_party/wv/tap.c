@@ -72,6 +72,14 @@ wvInitTAP (TAP * item)
 	  cache.fBiDi = 0;
 	  cache.istd = 0x000B;
 	  cache.dxaCellPadding = 0;
+	  cache.dxaAbs = 0;
+	  cache.dyaAbs = 0;
+	  cache.dxaFromText = 0;
+	  cache.dyaFromText = 0;
+	  cache.fNoAllowOverlap = 0;
+	  cache.fAutofit = 0;
+	  cache.wTableWidth = 0;
+	  cache.ftsTableWidth = 0;
 	  test++;
       }
     wvCopyTAP (item, &cache);

@@ -306,6 +306,16 @@ wvInitFIB (FIB * item)
     item->lcbPlcfCookieOld = 0;
     item->fcPgdMotherOldOld = 0;
     item->lcbPgdMotherOldOld = 0;
+    item->fcBkdMotherOld = 0;
+    item->lcbBkdMotherOld = 0;
+    item->fcPgdFtnOld = 0;
+    item->lcbPgdFtnOld = 0;
+    item->fcBkdFtnOld = 0;
+    item->lcbBkdFtnOld = 0;
+    item->fcPgdEdnOld = 0;
+    item->lcbPgdEdnOld = 0;
+    item->fcBkdEdnOld = 0;
+    item->lcbBkdEdnOld = 0;
     item->fcUnused1 = 0;
     item->lcbUnused1 = 0;
     item->fcPlcfPgp = 0;
@@ -418,6 +428,14 @@ wvInitFIB (FIB * item)
     item->lcbAfdEdn = 0;
     item->fcAfd = 0;
     item->lcbAfd = 0;
+    {
+	int k;
+	for (k = 0; k < 19; k++)
+	  {
+	      item->rgFcLcb2007[k] = 0;
+	      item->rgLcb2007[k] = 0;
+	  }
+    }
 
     /* Word 2 */
     item->Spare = 0;
@@ -814,7 +832,234 @@ wvGetFIB (FIB * item, wvStream * fd)
 		    item->fcPlrsid = fc;
 		    item->lcbPlrsid = lcb;
 		    break;
+
+		case 103:
+		    item->fcBkdMotherOld = fc;
+		    item->lcbBkdMotherOld = lcb;
+		    break;
+		case 104:
+		    item->fcPgdFtnOld = fc;
+		    item->lcbPgdFtnOld = lcb;
+		    break;
+		case 105:
+		    item->fcBkdFtnOld = fc;
+		    item->lcbBkdFtnOld = lcb;
+		    break;
+		case 106:
+		    item->fcPgdEdnOld = fc;
+		    item->lcbPgdEdnOld = lcb;
+		    break;
+		case 107:
+		    item->fcBkdEdnOld = fc;
+		    item->lcbBkdEdnOld = lcb;
+		    break;
+		case 114:
+		    item->fcSttbfBkmkFactoid = fc;
+		    item->lcbSttbfBkmkFactoid = lcb;
+		    break;
+		case 115:
+		    item->fcPlcfBkfFactoid = fc;
+		    item->lcbPlcfBkfFactoid = lcb;
+		    break;
+		case 116:
+		    item->fcPlcfcookie = fc;
+		    item->lcbPlcfcookie = lcb;
+		    break;
+		case 117:
+		    item->fcPlcfBklFactoid = fc;
+		    item->lcbPlcfBklFactoid = lcb;
+		    break;
+		case 118:
+		    item->fcFactoidData = fc;
+		    item->lcbFactoidData = lcb;
+		    break;
+		case 119:
+		    item->fcDocUndoWord2 = fc;
+		    item->lcbDocUndoWord2 = lcb;
+		    break;
+		case 120:
+		    item->fcSttbfBkmkFcc = fc;
+		    item->lcbSttbfBkmkFcc = lcb;
+		    break;
+		case 121:
+		    item->fcPlcfBkfFcc = fc;
+		    item->lcbPlcfBkfFcc = lcb;
+		    break;
+		case 122:
+		    item->fcPlcfBklFcc = fc;
+		    item->lcbPlcfBklFcc = lcb;
+		    break;
+		case 123:
+		    item->fcSttbfbkmkBPRepairs = fc;
+		    item->lcbSttbfbkmkBPRepairs = lcb;
+		    break;
+		case 124:
+		    item->fcPlcfbkfBPRepairs = fc;
+		    item->lcbPlcfbkfBPRepairs = lcb;
+		    break;
+		case 125:
+		    item->fcPlcfbklBPRepairs = fc;
+		    item->lcbPlcfbklBPRepairs = lcb;
+		    break;
+		case 126:
+		    item->fcPmsNew = fc;
+		    item->lcbPmsNew = lcb;
+		    break;
+		case 127:
+		    item->fcODSO = fc;
+		    item->lcbODSO = lcb;
+		    break;
+		case 128:
+		    item->fcPlcfpmiOldXP = fc;
+		    item->lcbPlcfpmiOldXP = lcb;
+		    break;
+		case 129:
+		    item->fcPlcfpmiNewXP = fc;
+		    item->lcbPlcfpmiNewXP = lcb;
+		    break;
+		case 130:
+		    item->fcPlcfpmiMixedXP = fc;
+		    item->lcbPlcfpmiMixedXP = lcb;
+		    break;
+		case 131:
+		    item->fcUnused2 = fc;
+		    item->lcbUnused2 = lcb;
+		    break;
+		case 132:
+		    item->fcPlcffactoid = fc;
+		    item->lcbPlcffactoid = lcb;
+		    break;
+		case 133:
+		    item->fcPlcflvcOldXP = fc;
+		    item->lcbPlcflvcOldXP = lcb;
+		    break;
+		case 134:
+		    item->fcPlcflvcNewXP = fc;
+		    item->lcbPlcflvcNewXP = lcb;
+		    break;
+		case 135:
+		    item->fcPlcflvcMixedXP = fc;
+		    item->lcbPlcflvcMixedXP = lcb;
+		    break;
+		case 136:
+		    item->fcHplxsdr = fc;
+		    item->lcbHplxsdr = lcb;
+		    break;
+		case 137:
+		    item->fcSttbfBkmkSdt = fc;
+		    item->lcbSttbfBkmkSdt = lcb;
+		    break;
+		case 138:
+		    item->fcPlcfBkfSdt = fc;
+		    item->lcbPlcfBkfSdt = lcb;
+		    break;
+		case 139:
+		    item->fcPlcfBklSdt = fc;
+		    item->lcbPlcfBklSdt = lcb;
+		    break;
+		case 140:
+		    item->fcCustomXForm = fc;
+		    item->lcbCustomXForm = lcb;
+		    break;
+		case 141:
+		    item->fcSttbfBkmkProt = fc;
+		    item->lcbSttbfBkmkProt = lcb;
+		    break;
+		case 142:
+		    item->fcPlcfBkfProt = fc;
+		    item->lcbPlcfBkfProt = lcb;
+		    break;
+		case 143:
+		    item->fcPlcfBklProt = fc;
+		    item->lcbPlcfBklProt = lcb;
+		    break;
+		case 144:
+		    item->fcSttbProtUser = fc;
+		    item->lcbSttbProtUser = lcb;
+		    break;
+		case 145:
+		    item->fcUnused2003 = fc;
+		    item->lcbUnused2003 = lcb;
+		    break;
+		case 146:
+		    item->fcPlcfpmiOld = fc;
+		    item->lcbPlcfpmiOld = lcb;
+		    break;
+		case 147:
+		    item->fcPlcfpmiOldInline = fc;
+		    item->lcbPlcfpmiOldInline = lcb;
+		    break;
+		case 148:
+		    item->fcPlcfpmiNew = fc;
+		    item->lcbPlcfpmiNew = lcb;
+		    break;
+		case 149:
+		    item->fcPlcfpmiNewInline = fc;
+		    item->lcbPlcfpmiNewInline = lcb;
+		    break;
+		case 150:
+		    item->fcPlcflvcOld = fc;
+		    item->lcbPlcflvcOld = lcb;
+		    break;
+		case 151:
+		    item->fcPlcflvcOldInline = fc;
+		    item->lcbPlcflvcOldInline = lcb;
+		    break;
+		case 152:
+		    item->fcPlcflvcNew = fc;
+		    item->lcbPlcflvcNew = lcb;
+		    break;
+		case 153:
+		    item->fcPlcflvcNewInline = fc;
+		    item->lcbPlcflvcNewInline = lcb;
+		    break;
+		case 154:
+		    item->fcPgdMother2007 = fc;
+		    item->lcbPgdMother2007 = lcb;
+		    break;
+		case 155:
+		    item->fcBkdMother2007 = fc;
+		    item->lcbBkdMother2007 = lcb;
+		    break;
+		case 156:
+		    item->fcAfdMother = fc;
+		    item->lcbAfdMother = lcb;
+		    break;
+		case 157:
+		    item->fcPgdFtn2007 = fc;
+		    item->lcbPgdFtn2007 = lcb;
+		    break;
+		case 158:
+		    item->fcBkdFtn2007 = fc;
+		    item->lcbBkdFtn2007 = lcb;
+		    break;
+		case 159:
+		    item->fcAfdFtn = fc;
+		    item->lcbAfdFtn = lcb;
+		    break;
+		case 160:
+		    item->fcPgdEdn2007 = fc;
+		    item->lcbPgdEdn2007 = lcb;
+		    break;
+		case 161:
+		    item->fcBkdEdn2007 = fc;
+		    item->lcbBkdEdn2007 = lcb;
+		    break;
+		case 162:
+		    item->fcAfdEdn = fc;
+		    item->lcbAfdEdn = lcb;
+		    break;
+		case 163:
+		    item->fcAfd = fc;
+		    item->lcbAfd = lcb;
+		    break;
 		default:
+		    /* Word 2007 FibRgFcLcb2007 (indices 164-182): store, do not interpret. */
+		    if (i >= 164 && i <= 182)
+		      {
+			  item->rgFcLcb2007[i - 164] = fc;
+			  item->rgLcb2007[i - 164] = lcb;
+		      }
 		    break;
 		}
 	  }

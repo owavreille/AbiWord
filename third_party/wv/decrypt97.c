@@ -38,6 +38,8 @@
 #include "md5.h"
 
 #include <gsf/gsf-output-memory.h>
+#include <gsf/gsf-infile.h>
+#include <gsf/gsf-input.h>
 #include <glib.h>
 
 void wvMD5StoreDigest (wvMD5_CTX * mdContext);
@@ -241,7 +243,19 @@ verify_cryptoapi (wvParseStruct * ps, U32 headerSize, CryptoApiCtx * ctx)
     algIdHash = read_32ubit (ps->tablefd);
     keySize = read_32ubit (ps->tablefd);
     providerType = read_32ubit (ps->tablefd);
-    (void) flags;
+    /* [MS-OFFCRYPTO] fDocProps is bit 3 (0x00000008). */
+    if (flags & 0x00000008)
+      {
+	  if (ps->ole_file)
+	    {
+		GsfInfile *ole = GSF_INFILE (ps->ole_file);
+		GsfInput *enc = gsf_infile_child_by_name (ole, "encryption");
+		if (enc == NULL)
+		    wvWarning ("CryptoAPI fDocProps set but Encryption stream missing\n");
+		else
+		    g_object_unref (G_OBJECT (enc));
+	    }
+      }
     (void) sizeExtra;
     (void) algId;
     (void) algIdHash;
@@ -336,6 +350,141 @@ decrypt_rc4_stream (wvStream * enc, U32 clearPrefix, wvMakeRc4Key make,
     return (out);
 }
 
+static U32
+wv_le32 (const U8 * p)
+{
+    return (U32) p[0] | ((U32) p[1] << 8) | ((U32) p[2] << 16) | ((U32) p[3] << 24);
+}
+
+static U16
+wv_le16 (const U8 * p)
+{
+    return (U16) (p[0] | (p[1] << 8));
+}
+
+static void
+wv_rc4_blocks (U8 * buf, U32 len, U32 startBlock, wvMakeRc4Key make, void *ctx)
+{
+    rc4_key key;
+    U32 j = 0;
+    U32 blk = startBlock;
+
+    make (blk, &key, ctx);
+    while (j < len)
+      {
+	  U32 n = len - j;
+	  if (n > 16)
+	      n = 16;
+	  rc4 (buf + j, (int) n, &key);
+	  j += n;
+	  if ((j % 0x200) == 0)
+	    {
+		blk++;
+		make (blk, &key, ctx);
+	    }
+      }
+}
+
+static int
+wv_utf16_name_eq (const U8 * name, U32 nbytes, const char *ascii)
+{
+    U32 i = 0;
+    if (name == NULL || ascii == NULL)
+	return 0;
+    while (ascii[i] && (i * 2 + 1) < nbytes)
+      {
+	  if (name[i * 2] != (U8) ascii[i] || name[i * 2 + 1] != 0)
+	      return 0;
+	  i++;
+      }
+    return ascii[i] == 0;
+}
+
+static void
+wv_store_plain (U8 ** dst, U32 * cb, const U8 * src, U32 len)
+{
+    if (*dst)
+	wvFree (*dst);
+    *cb = 0;
+    if (src == NULL || len == 0)
+	return;
+    *dst = (U8 *) malloc (len);
+    if (*dst == NULL)
+	return;
+    memcpy (*dst, src, len);
+    *cb = len;
+}
+
+/* [MS-OFFCRYPTO] 2.3.5.4: decrypt the Encryption summary stream. */
+static void
+wvDecryptEncryptedSummary (wvParseStruct * ps, GsfInput * enc,
+			   wvMakeRc4Key make, void *ctx)
+{
+    gsf_off_t sz;
+    U8 *raw = NULL;
+    U8 hdr[8];
+    U32 descOff, descSize, count, i, pos;
+
+    if (ps == NULL || enc == NULL)
+	return;
+    sz = gsf_input_size (enc);
+    if (sz < 8)
+	return;
+    raw = (U8 *) malloc ((size_t) sz);
+    if (raw == NULL)
+	return;
+    if (gsf_input_seek (enc, 0, G_SEEK_SET)
+	|| gsf_input_read (enc, (size_t) sz, raw) == NULL)
+      {
+	  free (raw);
+	  return;
+      }
+
+    memcpy (hdr, raw, 8);
+    wv_rc4_blocks (hdr, 8, 0, make, ctx);
+    descOff = wv_le32 (hdr);
+    descSize = wv_le32 (hdr + 4);
+    if (descOff + 4 > (U32) sz || descSize > (U32) sz
+	|| descOff + 4 + descSize > (U32) sz)
+      {
+	  free (raw);
+	  return;
+      }
+
+    wv_rc4_blocks (raw + descOff, 4 + descSize, 0, make, ctx);
+    count = wv_le32 (raw + descOff);
+    pos = descOff + 4;
+    for (i = 0; i < count && pos + 16 <= descOff + 4 + descSize; i++)
+      {
+	  U32 streamOff = wv_le32 (raw + pos);
+	  U32 streamSize = wv_le32 (raw + pos + 4);
+	  U16 block = wv_le16 (raw + pos + 8);
+	  U8 nameSize = raw[pos + 10];
+	  U8 flags = raw[pos + 11];
+	  U32 nameBytes = ((U32) nameSize + 1) * 2;
+	  const U8 *name;
+
+	  pos += 16;
+	  if (pos + nameBytes > descOff + 4 + descSize)
+	      break;
+	  name = raw + pos;
+	  pos += nameBytes;
+
+	  if ((flags & 0x01) == 0)
+	      continue;
+	  if (streamOff + streamSize > (U32) sz || streamSize == 0)
+	      continue;
+	  wv_rc4_blocks (raw + streamOff, streamSize, block, make, ctx);
+	  if (wv_utf16_name_eq (name, nameBytes, "\05SummaryInformation"))
+	      wv_store_plain (&ps->encSummary, &ps->cbEncSummary,
+			      raw + streamOff, streamSize);
+	  else if (wv_utf16_name_eq (name, nameBytes, "\05DocumentSummaryInformation"))
+	      wv_store_plain (&ps->encDocSummary, &ps->cbEncDocSummary,
+			      raw + streamOff, streamSize);
+      }
+    free (raw);
+}
+
 static void
 replace_decrypted_streams (wvParseStruct * ps, GsfOutput * outtable,
 			   GsfOutput * outmain, GsfOutput * outdata)
@@ -415,6 +564,17 @@ wvDecrypt97 (wvParseStruct * ps)
 	      headerSize = wvStream_tell (ps->tablefd);
 	  make = makekey_cryptoapi;
 	  ctx = &capi;
+	  /* Decrypt the optional Encryption stream when fDocProps is set. */
+	  if (ps->ole_file)
+	    {
+		GsfInfile *ole = GSF_INFILE (ps->ole_file);
+		GsfInput *enc = gsf_infile_child_by_name (ole, "encryption");
+		if (enc)
+		  {
+		      wvDecryptEncryptedSummary (ps, enc, make, ctx);
+		      g_object_unref (G_OBJECT (enc));
+		  }
+	    }
       }
     else
       {

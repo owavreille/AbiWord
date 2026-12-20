@@ -54,6 +54,7 @@ typedef UT_sint32 IEGraphicFileType;
 #define IEGFT_BMP IE_ImpGraphic::fileTypeForSuffix(".bmp")
 #define IEGFT_DIB IEGFT_BMP
 #define IEGFT_JPEG IE_ImpGraphic::fileTypeForSuffix(".jpg")
+#define IEGFT_TIFF IE_ImpGraphic::fileTypeForSuffix(".tif")
 #define IEGFT_WMF IE_ImpGraphic::fileTypeForSuffix(".wmf")
 #define IEGFT_EMF IE_ImpGraphic::fileTypeForSuffix(".emf")
 

@@ -117,6 +117,7 @@ wvInitSEP (SEP * item)
     item->dmOrientPage = 0;
     item->iHeadingPgn = 0;
     item->pgnStart = 1;
+    item->pgnStart97 = 1;
     item->lnnMin = 0;
     item->wTextFlow = 0;
     item->reserved2 = 0;
@@ -210,6 +211,8 @@ wvAddSEPXFromBucket (SEP * asep, SEPX * item, STSH * stsh)
 	  if (RetSprm.sgc == sgcSep)
 	      ret = 1;
 	  if (i <= prev && sprm != sprmNoop)
+	      break;
+	  if (wvSprmStopsGrpprl (sprm))
 	      break;
       }
     return (ret);

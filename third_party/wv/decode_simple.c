@@ -105,7 +105,8 @@ wvDecodeSimple (wvParseStruct * ps, subdocument whichdoc)
     wvGetSTSH (&ps->stsh, ps->fib.fcStshf, ps->fib.lcbStshf, ps->tablefd);
 
     /*dop */
-    wvGetDOP (ver, &ps->dop, ps->fib.fcDop, ps->fib.lcbDop, ps->tablefd);
+    wvGetDOPEx (ver, &ps->dop, ps->fib.fcDop, ps->fib.lcbDop, ps->fib.cswNew,
+		ps->fib.nFibNew, ps->tablefd);
     wvTrace (("tabstops are every %d twips\n", ps->dop.dxaTab));
 
     /*textbox information */
@@ -119,6 +120,8 @@ wvDecodeSimple (wvParseStruct * ps, subdocument whichdoc)
     /* this mountain of informatio is just to get comments organized */
     wvGetATRD_PLCF (&atrd, &posAtrd, &atrd_intervals, ps->fib.fcPlcfandRef,
 		    ps->fib.lcbPlcfandRef, ps->tablefd);
+    wvApplyAtrdExtra (atrd, atrd_intervals, ps->fib.fcAtrdExtra,
+		      ps->fib.lcbAtrdExtra, ps->tablefd);
     wvGetGrpXst (&grpXstAtnOwners, ps->fib.fcGrpXstAtnOwners,
 		 ps->fib.lcbGrpXstAtnOwners, ps->tablefd);
     wvTrace (
@@ -876,23 +879,25 @@ wvGetBeginFC (wvParseStruct * ps, subdocument whichdoc)
 	  break;
       case Dannotation:
 	  para_fcFirst = wvConvertCPToFC (ps->fib.ccpText + ps->fib.ccpFtn +
-					  ps->fib.ccpHdr, &ps->clx);
+					  ps->fib.ccpHdr + ps->fib.ccpMcr,
+					  &ps->clx);
 	  break;
       case Dendnote:
 	  para_fcFirst = wvConvertCPToFC (ps->fib.ccpText + ps->fib.ccpFtn +
-					  ps->fib.ccpHdr + ps->fib.ccpAtn,
-					  &ps->clx);
+					  ps->fib.ccpHdr + ps->fib.ccpMcr +
+					  ps->fib.ccpAtn, &ps->clx);
 	  break;
       case Dtextbox:
 	  para_fcFirst = wvConvertCPToFC (ps->fib.ccpText + ps->fib.ccpFtn +
-					  ps->fib.ccpHdr + ps->fib.ccpAtn +
-					  ps->fib.ccpEdn, &ps->clx);
+					  ps->fib.ccpHdr + ps->fib.ccpMcr +
+					  ps->fib.ccpAtn + ps->fib.ccpEdn,
+					  &ps->clx);
 	  break;
       case Dheader_textbox:
 	  para_fcFirst = wvConvertCPToFC (ps->fib.ccpText + ps->fib.ccpFtn +
-					  ps->fib.ccpHdr + ps->fib.ccpAtn +
-					  ps->fib.ccpEdn + ps->fib.ccpTxbx,
-					  &ps->clx);
+					  ps->fib.ccpHdr + ps->fib.ccpMcr +
+					  ps->fib.ccpAtn + ps->fib.ccpEdn +
+					  ps->fib.ccpTxbx, &ps->clx);
 	  break;
       }
     return (para_fcFirst);

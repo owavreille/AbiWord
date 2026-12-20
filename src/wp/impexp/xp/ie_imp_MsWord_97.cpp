@@ -70,6 +70,8 @@
 
 #include "ut_Language.h"
 
+#include <gsf/gsf-input-memory.h>
+
 #ifdef DEBUG
 #define IE_IMP_MSWORD_DUMP
 #include "ie_imp_MsWord_dump.h"
@@ -375,6 +377,9 @@ static UT_String sMapBrcColor (const BRC * brc)
 		return sMapCvToColor(brc->cv);
 	return sMapIcoToColor(brc ? brc->ico : 0, true);
 }
+
+static int sConvertLineStyle (short lineType);
+static double brc_to_pixel (int x);
 
 static UT_String sMapChpColor (const CHP * achp)
 {
@@ -903,6 +908,16 @@ IE_Imp_MsWord_97::~IE_Imp_MsWord_97()
 	DELETEPV(m_pTextboxes);
 	DELETEPV(m_pFootnotes);
 	DELETEPV(m_pEndnotes);
+	if (m_pAnnotations)
+	{
+		for (UT_uint32 i = 0; i < m_iAnnotationsCount; i++)
+		{
+			g_free(m_pAnnotations[i].author);
+			g_free(m_pAnnotations[i].title);
+			g_free(m_pAnnotations[i].date);
+		}
+		DELETEPV(m_pAnnotations);
+	}
 	DELETEPV(m_pHeaders);
 }
 
@@ -923,6 +938,11 @@ IE_Imp_MsWord_97::IE_Imp_MsWord_97(PD_Document * pDocument)
 	m_iFootnotesCount(0),
 	m_pEndnotes(nullptr),
 	m_iEndnotesCount(0),
+	m_pAnnotations(nullptr),
+	m_iAnnotationsCount(0),
+	m_iNextAnnotation(0),
+	m_bInAnnotations(false),
+	m_bParaFrameOpen(false),
 	m_pTextboxes(nullptr),
 	m_iTextboxCount(0),
     m_iMSWordListId(0),
@@ -1161,12 +1181,11 @@ cb_print_property (char const *name, GsfDocProp const *prop, DocAndLid * doc)
   }
 }
 
-static void print_summary_stream (GsfInfile * msole,
-								  const char * stream_name,
-								  int lid,
-								  PD_Document * doc)
+static void print_summary_input (GsfInput * stream,
+								 const char * stream_name,
+								 int lid,
+								 PD_Document * doc)
 {
-  GsfInput * stream = gsf_infile_child_by_name (msole, stream_name);
   if (stream != nullptr) {
     GsfDocMetaData *meta_data = gsf_doc_meta_data_new ();
     GError    *err = nullptr;
@@ -1186,14 +1205,42 @@ static void print_summary_stream (GsfInfile * msole,
     }
 
     g_object_unref (meta_data);
+  }
+}
+
+static void print_summary_stream (GsfInfile * msole,
+								  const char * stream_name,
+								  int lid,
+								  PD_Document * doc)
+{
+  GsfInput * stream = gsf_infile_child_by_name (msole, stream_name);
+  if (stream != nullptr) {
+    print_summary_input(stream, stream_name, lid, doc);
     g_object_unref (G_OBJECT (stream));
   }
 }
 
 void IE_Imp_MsWord_97::_handleMetaData(wvParseStruct *ps)
 {
-	print_summary_stream (GSF_INFILE(ps->ole_file), "\05SummaryInformation", ps->fib.lid, getDoc());
-	print_summary_stream (GSF_INFILE(ps->ole_file), "\05DocumentSummaryInformation", ps->fib.lid, getDoc());
+	if (ps->encSummary && ps->cbEncSummary)
+	{
+		GsfInput * stream = gsf_input_memory_new(ps->encSummary, ps->cbEncSummary, FALSE);
+		print_summary_input(stream, "\05SummaryInformation", ps->fib.lid, getDoc());
+		if (stream)
+			g_object_unref(G_OBJECT(stream));
+	}
+	else
+		print_summary_stream (GSF_INFILE(ps->ole_file), "\05SummaryInformation", ps->fib.lid, getDoc());
+
+	if (ps->encDocSummary && ps->cbEncDocSummary)
+	{
+		GsfInput * stream = gsf_input_memory_new(ps->encDocSummary, ps->cbEncDocSummary, FALSE);
+		print_summary_input(stream, "\05DocumentSummaryInformation", ps->fib.lid, getDoc());
+		if (stream)
+			g_object_unref(G_OBJECT(stream));
+	}
+	else
+		print_summary_stream (GSF_INFILE(ps->ole_file), "\05DocumentSummaryInformation", ps->fib.lid, getDoc());
 }
 
 UT_Error IE_Imp_MsWord_97::_loadFile(GsfInput * fp)
@@ -1669,13 +1716,9 @@ int IE_Imp_MsWord_97::_docProc (wvParseStruct * ps, UT_uint32 tag)
 		UT_DEBUGMSG(("  Found %d Positioned TextBoxes \n",ps->nooffspa));
 		// now retrieve the note info ...
 		_handleNotes(ps);
+		_handleAnnotations(ps);
 		_handleHeaders(ps);
 		_handleTextBoxes(ps);
-		
-		if(m_iAnnotationsEnd != m_iAnnotationsStart)
-			{
-				UT_DEBUGMSG(("Annotations of length %d in this doc \n",m_iAnnotationsEnd - m_iAnnotationsStart));
-			}
 		UT_DEBUGMSG(("Fnotes [%d,%d], Enotes [%d,%d]\n",
 					 m_iFootnotesStart, m_iFootnotesEnd, m_iEndnotesStart, m_iEndnotesEnd));
 
@@ -1807,7 +1850,10 @@ int IE_Imp_MsWord_97::_charProc (wvParseStruct *ps, U16 eachchar, U8 chartype, U
 	{
 		UT_DEBUGMSG(("IE_Imp_MsWord_97::_charProc: processing past end of document !!! %d \n",ps->currentcp ));
 		return 0;
-	}       
+	}
+
+	if(ps->currentcp >= m_iMacrosStart && ps->currentcp < m_iMacrosEnd)
+		return 0;
 	
 	// reset the page break tracker
 	if(m_bPageBreakPending)
@@ -1831,6 +1877,8 @@ int IE_Imp_MsWord_97::_charProc (wvParseStruct *ps, U16 eachchar, U8 chartype, U
 		return 0;
 	if(!_handleNotesText(ps->currentcp))
 		return 0;
+	if(!_handleAnnotationsText(ps->currentcp))
+		return 0;
 	if(!_handleTextboxesText(ps->currentcp))
 		return 0;
 
@@ -1840,6 +1888,8 @@ int IE_Imp_MsWord_97::_charProc (wvParseStruct *ps, U16 eachchar, U8 chartype, U
 		_insertBookmarkIfAppropriate(ps->currentcp);
 
 	if(_insertNoteIfAppropriate(ps->currentcp,eachchar))
+		return 0;
+	if(_insertAnnotationIfAppropriate(ps->currentcp))
 		return 0;
 
 	// convert incoming character to unicode
@@ -1988,6 +2038,9 @@ int IE_Imp_MsWord_97::_specCharProc (wvParseStruct *ps, U16 eachchar, CHP *achp)
 		UT_DEBUGMSG(("IE_Imp_MsWord_97::_specCharProc: processing past end of document !!!\n"));
 		return 0;
 	}
+
+	if(ps->currentcp >= m_iMacrosStart && ps->currentcp < m_iMacrosEnd)
+		return 0;
 	
 	Blip blip;
 	long pos;
@@ -2004,6 +2057,9 @@ int IE_Imp_MsWord_97::_specCharProc (wvParseStruct *ps, U16 eachchar, CHP *achp)
 	if(!_handleNotesText(ps->currentcp))
 		return 0;
 
+	if(!_handleAnnotationsText(ps->currentcp))
+		return 0;
+
 	if(!_handleTextboxesText(ps->currentcp))
 		return 0;
 
@@ -2013,6 +2069,8 @@ int IE_Imp_MsWord_97::_specCharProc (wvParseStruct *ps, U16 eachchar, CHP *achp)
 		_insertBookmarkIfAppropriate(ps->currentcp);
 	
 	if(_insertNoteIfAppropriate(ps->currentcp,0))
+		return 0;
+	if(_insertAnnotationIfAppropriate(ps->currentcp))
 		return 0;
 
 	if(eachchar == 0x28)
@@ -2167,6 +2225,17 @@ int IE_Imp_MsWord_97::_specCharProc (wvParseStruct *ps, U16 eachchar, CHP *achp)
 				}
 				if(answer != nullptr)
 				{
+					if (answer->fopteTertiary)
+					{
+						UT_uint32 ti = 0;
+						while (answer->fopteTertiary[ti].pid != 0)
+						{
+							if (answer->fopteTertiary[ti].pid == 954
+								&& answer->fopteTertiary[ti].op)
+								fspa->fBelowText = 1;
+							ti++;
+						}
+					}
 					ClientTextbox cTextBox = answer->clienttextbox;
 					if(cTextBox.textid != nullptr)
 					{
@@ -2335,17 +2404,17 @@ int IE_Imp_MsWord_97::_specCharProc (wvParseStruct *ps, U16 eachchar, CHP *achp)
 	return 0;
 }
 
-int IE_Imp_MsWord_97::_beginComment(wvParseStruct * /*ps*/, UT_uint32 /*tag*/,
+int IE_Imp_MsWord_97::_beginComment(wvParseStruct * ps, UT_uint32 /*tag*/,
 					void * /*props*/, int /*dirty*/)
 {
-  UT_DEBUGMSG(("DOM: begin comment\n"));
+  if (ps)
+	  _insertAnnotationIfAppropriate(ps->currentcp);
   return 0;
 }
 
 int IE_Imp_MsWord_97::_endComment(wvParseStruct * /*ps*/, UT_uint32 /*tag*/,
 				  void * /*props*/, int /*dirty*/)
 {
-  UT_DEBUGMSG(("DOM: begin comment\n"));
   return 0;
 }
 
@@ -2556,7 +2625,8 @@ int IE_Imp_MsWord_97::_beginSect (wvParseStruct * /*ps*/, UT_uint32 /*tag*/,
 	}
 
 	// user specified starting page number
-	UT_String_sprintf(propBuffer, "section-restart-value:%d;", asep->pgnStart);
+	UT_String_sprintf(propBuffer, "section-restart-value:%d;",
+					  asep->pgnStart97 ? asep->pgnStart97 : asep->pgnStart);
 	props += propBuffer;
 
 	// columns
@@ -2630,6 +2700,17 @@ int IE_Imp_MsWord_97::_beginSect (wvParseStruct * /*ps*/, UT_uint32 /*tag*/,
 	UT_String_sprintf(propBuffer, "page-margin-footer:%s",
 					  UT_convertInchesToDimensionString(m_dim,dFooter));
 	props += propBuffer;
+
+	if (asep->brcTop.brcType || asep->brcLeft.brcType
+		|| asep->brcBottom.brcType || asep->brcRight.brcType)
+	{
+		UT_LocaleTransactor t(LC_NUMERIC, "C");
+		props += UT_String_sprintf("top-style:%d; left-style:%d; bot-style:%d; right-style:%d;",
+								   sConvertLineStyle(asep->brcTop.brcType),
+								   sConvertLineStyle(asep->brcLeft.brcType),
+								   sConvertLineStyle(asep->brcBottom.brcType),
+								   sConvertLineStyle(asep->brcRight.brcType));
+	}
 	xxx_UT_DEBUGMSG (("DOM:SEVIOR the section properties are: '%s'\n", props.c_str()));
 
 	
@@ -2865,7 +2946,8 @@ int IE_Imp_MsWord_97::_beginPara (wvParseStruct *ps, UT_uint32 /*tag*/,
 	// for future use, but we do not want the strux actually inserted
 	bool bDoNotInsertStrux = (ps->currentcp == m_iFootnotesStart ||
 							  ps->currentcp == m_iEndnotesStart  ||
-							  ps->currentcp == m_iHeadersStart);
+							  ps->currentcp == m_iHeadersStart ||
+							  ps->currentcp == m_iAnnotationsStart);
 
 	// the end of endnotes/fnotes/headers and all other subsections in
 	// the main stream always contains a paragraph marker; we do not
@@ -2891,6 +2973,12 @@ int IE_Imp_MsWord_97::_beginPara (wvParseStruct *ps, UT_uint32 /*tag*/,
 	
 	if(m_bInENotes && m_iNextENote < m_iEndnotesCount && m_pEndnotes &&
 	   m_pEndnotes[m_iNextENote].txt_pos + m_pEndnotes[m_iNextENote].txt_len - 1 >= ps->currentcp)
+	{
+		bDoNotInsertStrux = true;
+	}
+
+	if(m_bInAnnotations && m_iNextAnnotation < m_iAnnotationsCount && m_pAnnotations &&
+	   m_pAnnotations[m_iNextAnnotation].txt_pos + m_pAnnotations[m_iNextAnnotation].txt_len - 1 >= ps->currentcp)
 	{
 		bDoNotInsertStrux = true;
 	}
@@ -3308,6 +3396,25 @@ int IE_Imp_MsWord_97::_beginPara (wvParseStruct *ps, UT_uint32 /*tag*/,
 	{
 		xxx_UT_DEBUGMSG(("_beginPara: pos %d [text ends %d]\n", ps->currentcp, m_iFootnotesStart));
 
+		if (!m_bInTable && (apap->dxaWidth || apap->dxaAbs || apap->dyaAbs || apap->dcs.fdct))
+		{
+			UT_String fprops;
+			UT_LocaleTransactor t(LC_NUMERIC, "C");
+			if (apap->dxaWidth)
+				fprops += UT_String_sprintf("frame-width:%fin; ", apap->dxaWidth / 1440.0);
+			if (apap->dxaAbs)
+				fprops += UT_String_sprintf("xpos:%fin; ", apap->dxaAbs / 1440.0);
+			if (apap->dyaAbs)
+				fprops += UT_String_sprintf("ypos:%fin; ", apap->dyaAbs / 1440.0);
+			if (apap->dcs.fdct)
+				fprops += UT_String_sprintf("frame-height:%fin; ",
+											(apap->dcs.count ? apap->dcs.count : 3) * 0.2);
+			fprops += "wrap-mode:wrapped-both";
+			const PP_PropertyVector fatts = { "props", fprops.c_str() };
+			_appendStrux(PTX_SectionFrame, fatts);
+			m_bParaFrameOpen = true;
+		}
+
 		if (!_appendStrux(PTX_Block, propsArray))
 		{
 			UT_DEBUGMSG(("DOM: error appending paragraph block\n"));
@@ -3358,6 +3465,11 @@ int IE_Imp_MsWord_97::_endPara (wvParseStruct * /*ps*/, UT_uint32 /*tag*/,
 	this->_flush ();
 	m_bInPara = false;
 	m_bLineBreakPending = false;
+	if (m_bParaFrameOpen)
+	{
+		_appendStrux(PTX_EndFrame, PP_NOPROPS);
+		m_bParaFrameOpen = false;
+	}
 	
 	return 0;
 }
@@ -3378,7 +3490,8 @@ int IE_Imp_MsWord_97::_beginChar (wvParseStruct *ps, UT_uint32 /*tag*/,
 	// for future use, but we do not want them actually appended
 	bool bDoNotAppendFmt = (ps->currentcp == m_iFootnotesStart ||
 							  ps->currentcp == m_iEndnotesStart  ||
-							  ps->currentcp == m_iHeadersStart);
+							  ps->currentcp == m_iHeadersStart ||
+							  ps->currentcp == m_iAnnotationsStart);
 
 	// the end of endnotes/fnotes/headers and all other subsections in
 	// the main stream always contain a paragraph marker; we do not
@@ -3405,6 +3518,12 @@ int IE_Imp_MsWord_97::_beginChar (wvParseStruct *ps, UT_uint32 /*tag*/,
 	
 	if(m_bInENotes && m_iNextENote < m_iEndnotesCount && m_pEndnotes &&
 	   m_pEndnotes[m_iNextENote].txt_pos + m_pEndnotes[m_iNextENote].txt_len - 1 >= ps->currentcp)
+	{
+		bDoNotAppendFmt = true;
+	}
+
+	if(m_bInAnnotations && m_iNextAnnotation < m_iAnnotationsCount && m_pAnnotations &&
+	   m_pAnnotations[m_iNextAnnotation].txt_pos + m_pAnnotations[m_iNextAnnotation].txt_len - 1 >= ps->currentcp)
 	{
 		bDoNotAppendFmt = true;
 	}
@@ -4361,6 +4480,7 @@ static MSWord_ImageType s_determineImageType ( Blip * b )
 	case msoblipJPEG:
 	case msoblipPNG:
 	case msoblipDIB:
+	case msoblipTIFF:
 	  return MSWord_RasterImage;
 
 	case msoblipERROR:
@@ -4388,6 +4508,8 @@ static IEGraphicFileType s_determineIEGFT ( Blip * b )
 		return IEGFT_PNG;
 	case msoblipDIB:
 		return IEGFT_DIB;
+	case msoblipTIFF:
+		return IEGFT_TIFF;
 
 	case msoblipPICT:
 	case msoblipERROR:
@@ -4905,7 +5027,7 @@ bool IE_Imp_MsWord_97::_isVectorFull(UT_NumberVector & vec)
 	return true;
 }
 
-void IE_Imp_MsWord_97::_table_close (const wvParseStruct * /*ps*/, const PAP *apap)
+void IE_Imp_MsWord_97::_table_close (const wvParseStruct * ps, const PAP *apap)
 {
   _cell_close();
   _row_close();
@@ -4955,11 +5077,28 @@ void IE_Imp_MsWord_97::_table_close (const wvParseStruct * /*ps*/, const PAP *ap
   {
 	  props += "table-col-spacing:0.03in";
   }
+  if (apap->ptap.fBiDi)
+	  props += "dom-dir:rtl;";
+  if (apap->ptap.dxaCellPadding > 0)
+  {
+	  UT_LocaleTransactor t(LC_NUMERIC, "C");
+	  UT_String pad = UT_String_sprintf("cell-margin-left:%fin; cell-margin-right:%fin;",
+					  apap->ptap.dxaCellPadding / 1440.0,
+					  apap->ptap.dxaCellPadding / 1440.0);
+	  props += pad;
+  }
   // apply properties 
   PT_DocPosition posEnd =0;
   getDoc()->getBounds(true,posEnd); // clean frags!
   pf_Frag_Strux* sdh = getDoc()->getLastStruxOfType(PTX_SectionTable);
   getDoc()->changeStruxAttsNoUpdate(sdh,"props",props.c_str());
+  if (ps && apap->ptap.istd && ps->stsh.std
+	  && apap->ptap.istd < ps->stsh.Stshi.cstd
+	  && ps->stsh.std[apap->ptap.istd].xstzName)
+  {
+	  getDoc()->changeStruxAttsNoUpdate(sdh, "style",
+									   ps->stsh.std[apap->ptap.istd].xstzName);
+  }
 
   // end-of-table
   _appendStrux(PTX_EndTable, PP_NOPROPS);
@@ -5257,6 +5396,26 @@ void IE_Imp_MsWord_97::_generateCharProps(UT_String &s, const CHP * achp, wvPars
 	else
 		m_bIsLower = false;
 
+	if (achp->fSmallCaps)
+		s += "font-variant:small-caps;";
+	if (achp->fCaps)
+		s += "text-transform:uppercase;";
+	if (achp->brc.brcType)
+	{
+		UT_LocaleTransactor t(LC_NUMERIC, "C");
+		s += UT_String_sprintf("bot-color:%s; bot-thickness:%fpt; bot-style:%d;",
+							   sMapBrcColor(&achp->brc).c_str(),
+							   brc_to_pixel(achp->brc.dptLineWidth),
+							   sConvertLineStyle(achp->brc.brcType));
+	}
+	if (achp->wCharScale && achp->wCharScale != 100)
+	{
+		if (achp->wCharScale < 100)
+			s += "font-stretch:condensed;";
+		else
+			s += "font-stretch:expanded;";
+	}
+
 	// set language based the lid - TODO: do we want to handle -none- differently?
 	s += "lang:";
 
@@ -5479,8 +5638,14 @@ void IE_Imp_MsWord_97::_generateParaProps(UT_String &s, const PAP * apap, wvPars
 						  "line-height:%s;",
 						  UT_convertToDimensionlessString( (static_cast<double>(apap->lspd.dyaLine) / 240), "1.1"));
 		s += propBuffer;
-	} else {
-		// TODO: handle exact line heights
+	} else if (apap->lspd.dyaLine) {
+		UT_LocaleTransactor t(LC_NUMERIC, "C");
+		double dya = static_cast<double>(apap->lspd.dyaLine);
+		if (dya < 0)
+			UT_String_sprintf(propBuffer, "line-height:%fpt;", (-dya) / 20.0);
+		else
+			UT_String_sprintf(propBuffer, "line-height:%fpt+;", dya / 20.0);
+		s += propBuffer;
 	}
 
 	//
@@ -5575,8 +5740,33 @@ void IE_Imp_MsWord_97::_generateParaProps(UT_String &s, const PAP * apap, wvPars
 		s += propBuffer;
 	}
 
+	{
+		UT_LocaleTransactor t(LC_NUMERIC, "C");
+		if (apap->brcTop.brcType)
+			s += UT_String_sprintf("top-color:%s; top-thickness:%fpt; top-style:%d;",
+								   sMapBrcColor(&apap->brcTop).c_str(),
+								   brc_to_pixel(apap->brcTop.dptLineWidth),
+								   sConvertLineStyle(apap->brcTop.brcType));
+		if (apap->brcLeft.brcType)
+			s += UT_String_sprintf("left-color:%s; left-thickness:%fpt; left-style:%d;",
+								   sMapBrcColor(&apap->brcLeft).c_str(),
+								   brc_to_pixel(apap->brcLeft.dptLineWidth),
+								   sConvertLineStyle(apap->brcLeft.brcType));
+		if (apap->brcBottom.brcType)
+			s += UT_String_sprintf("bot-color:%s; bot-thickness:%fpt; bot-style:%d;",
+								   sMapBrcColor(&apap->brcBottom).c_str(),
+								   brc_to_pixel(apap->brcBottom.dptLineWidth),
+								   sConvertLineStyle(apap->brcBottom.brcType));
+		if (apap->brcRight.brcType)
+			s += UT_String_sprintf("right-color:%s; right-thickness:%fpt; right-style:%d;",
+								   sMapBrcColor(&apap->brcRight).c_str(),
+								   brc_to_pixel(apap->brcRight.dptLineWidth),
+								   sConvertLineStyle(apap->brcRight.brcType));
+	}
+
 	// remove the trailing semi-colon
-	s [s.size()-1] = 0;
+	if (s.size())
+		s [s.size()-1] = 0;
 
 }
 
@@ -5642,6 +5832,7 @@ void IE_Imp_MsWord_97::_handleStyleSheet(const wvParseStruct *ps)
 		}
 		else
 		{
+			/* Table styles (sgc=3) are imported as paragraph styles: AbiWord has no table style type. */
 			attribs[iOffset++] = "P";
 
 			// also handle the followed-by, since that only applies to
@@ -5684,6 +5875,13 @@ void IE_Imp_MsWord_97::_handleStyleSheet(const wvParseStruct *ps)
 		PAP apap;
 		wvInitPAPFromIstd (&apap, (U16)i, &(PS->stsh));
 		_generateParaProps(props,&apap,PS);
+		if (pSTD->sgc == 3)
+		{
+			if (apap.ptap.jc == 1)
+				props += "text-align:center;";
+			else if (apap.ptap.jc == 2)
+				props += "text-align:right;";
+		}
 
 		// remove trailing semicolon
 		if(props[props.size()-1] == ';')
@@ -6498,8 +6696,261 @@ bool IE_Imp_MsWord_97::_handleNotesText(UT_uint32 iDocPosition)
 		// do not return !!!
 	}
 
-	// we only return here, so that the code above could be extended
-	// for handly annotations by simply copy/paste
+	return true;
+}
+
+void IE_Imp_MsWord_97::_handleAnnotations(const wvParseStruct *ps)
+{
+	UT_uint32 i;
+	ATRD *atrd = nullptr;
+	U32 *posAtrd = nullptr;
+	U32 noatrd = 0;
+	UT_uint32 *pPLCF_txt = nullptr;
+	STTBF owners;
+
+	if (m_pAnnotations)
+	{
+		for (i = 0; i < m_iAnnotationsCount; i++)
+		{
+			g_free(m_pAnnotations[i].author);
+			g_free(m_pAnnotations[i].title);
+			g_free(m_pAnnotations[i].date);
+		}
+		DELETEPV(m_pAnnotations);
+	}
+	m_iAnnotationsCount = 0;
+	m_iNextAnnotation = 0;
+
+	if (ps->fib.lcbPlcfandRef < 4 || ps->fib.lcbPlcfandTxt < 8)
+		return;
+
+	memset(&owners, 0, sizeof(owners));
+	if (wvGetATRD_PLCF(&atrd, &posAtrd, &noatrd, ps->fib.fcPlcfandRef,
+					   ps->fib.lcbPlcfandRef, ps->tablefd))
+		return;
+	wvApplyAtrdExtra(atrd, noatrd, ps->fib.fcAtrdExtra, ps->fib.lcbAtrdExtra,
+					 ps->tablefd);
+	wvGetGrpXst(&owners, ps->fib.fcGrpXstAtnOwners, ps->fib.lcbGrpXstAtnOwners,
+				ps->tablefd);
+
+	if (wvGetPLCF((void **) &pPLCF_txt, ps->fib.fcPlcfandTxt, ps->fib.lcbPlcfandTxt,
+				  ps->tablefd))
+	{
+		wvFree(atrd);
+		wvFree(posAtrd);
+		wvReleaseSTTBF(&owners);
+		return;
+	}
+
+	m_iAnnotationsCount = noatrd;
+	if (m_iAnnotationsCount > 100000)
+		m_iAnnotationsCount = 0;
+	if (m_iAnnotationsCount == 0)
+	{
+		wvFree(atrd);
+		wvFree(posAtrd);
+		wvFree(pPLCF_txt);
+		wvReleaseSTTBF(&owners);
+		return;
+	}
+
+	try
+	{
+		m_pAnnotations = new annotation[m_iAnnotationsCount];
+	}
+	catch (...)
+	{
+		m_pAnnotations = nullptr;
+	}
+	if (!m_pAnnotations)
+	{
+		m_iAnnotationsCount = 0;
+		wvFree(atrd);
+		wvFree(posAtrd);
+		wvFree(pPLCF_txt);
+		wvReleaseSTTBF(&owners);
+		return;
+	}
+
+	for (i = 0; i < m_iAnnotationsCount; i++)
+	{
+		m_pAnnotations[i].ref_pos = posAtrd[i];
+		m_pAnnotations[i].txt_pos = pPLCF_txt[i] + m_iAnnotationsStart;
+		m_pAnnotations[i].txt_len = pPLCF_txt[i + 1] - pPLCF_txt[i];
+		m_pAnnotations[i].pid = getDoc()->getUID(UT_UniqueId::Annotation);
+		m_pAnnotations[i].author = nullptr;
+		m_pAnnotations[i].title = nullptr;
+		m_pAnnotations[i].date = nullptr;
+		m_pAnnotations[i].inserted = false;
+
+		if (atrd && atrd[i].ibst >= 0 && owners.u16strings
+			&& static_cast<U32>(atrd[i].ibst) < owners.nostrings
+			&& owners.u16strings[atrd[i].ibst])
+		{
+			char *mb = wvWideStrToMB(owners.u16strings[atrd[i].ibst]);
+			if (mb)
+			{
+				m_pAnnotations[i].author = g_strdup(mb);
+				free(mb);
+			}
+		}
+		if (atrd)
+		{
+			char *mb = wvWideStrToMB(atrd[i].xstUsrInitl + 1);
+			if (mb)
+			{
+				m_pAnnotations[i].title = g_strdup(mb);
+				free(mb);
+			}
+		}
+		if (atrd && atrd[i].fHasPost10 && atrd[i].dttm.yr)
+		{
+			m_pAnnotations[i].date = g_strdup_printf("%04u-%02u-%02u",
+				static_cast<unsigned>(atrd[i].dttm.yr + 1900),
+				static_cast<unsigned>(atrd[i].dttm.mon),
+				static_cast<unsigned>(atrd[i].dttm.dom));
+		}
+	}
+
+	wvFree(atrd);
+	wvFree(posAtrd);
+	wvFree(pPLCF_txt);
+	wvReleaseSTTBF(&owners);
+}
+
+bool IE_Imp_MsWord_97::_insertAnnotationIfAppropriate(UT_uint32 iDocPosition)
+{
+	if (m_bInFNotes || m_bInENotes || m_bInAnnotations)
+		return false;
+	if (!m_pAnnotations || m_iAnnotationsCount == 0)
+		return false;
+
+	for (UT_uint32 i = 0; i < m_iAnnotationsCount; i++)
+	{
+		if (m_pAnnotations[i].ref_pos == iDocPosition)
+		{
+			if (!m_pAnnotations[i].inserted)
+				_insertAnnotation(m_pAnnotations + i);
+			return true;
+		}
+	}
+	return false;
+}
+
+bool IE_Imp_MsWord_97::_insertAnnotation(const annotation * a)
+{
+	UT_return_val_if_fail(a, true);
+	this->_flush();
+
+	std::string annid = UT_std_string_sprintf("%u", a->pid);
+	PP_PropertyVector attribs = {
+		"annotation-id", annid
+	};
+	_appendObject(PTO_Annotation, attribs);
+
+	std::string props;
+	if (a->author)
+	{
+		props += "annotation-author:";
+		props += a->author;
+		props += ";";
+	}
+	if (a->title)
+	{
+		props += "annotation-title:";
+		props += a->title;
+		props += ";";
+	}
+	if (a->date)
+	{
+		props += "annotation-date:";
+		props += a->date;
+		props += ";";
+	}
+	PP_PropertyVector sattrs = {
+		"annotation-id", annid
+	};
+	if (!props.empty())
+	{
+		sattrs.push_back(PT_PROPS_ATTRIBUTE_NAME);
+		sattrs.push_back(props);
+	}
+	_appendStrux(PTX_SectionAnnotation, sattrs);
+	_appendStrux(PTX_EndAnnotation, PP_NOPROPS);
+	_appendObject(PTO_Annotation, PP_NOPROPS);
+	const_cast<annotation *>(a)->inserted = true;
+	return true;
+}
+
+bool IE_Imp_MsWord_97::_handleAnnotationsText(UT_uint32 iDocPosition)
+{
+	if (iDocPosition >= m_iAnnotationsStart && iDocPosition < m_iAnnotationsEnd)
+	{
+		if (!m_bInAnnotations)
+		{
+			m_bInAnnotations = true;
+			m_bInHeaders = false;
+			m_iNextAnnotation = 0;
+			_endSect(nullptr, 0, nullptr, 0);
+			m_bInSect = true;
+		}
+
+		if (m_iNextAnnotation < m_iAnnotationsCount && m_pAnnotations
+			&& iDocPosition == m_pAnnotations[m_iNextAnnotation].txt_pos
+							   + m_pAnnotations[m_iNextAnnotation].txt_len)
+		{
+			_appendStrux(PTX_EndAnnotation, PP_NOPROPS);
+			m_bInPara = false;
+			m_iNextAnnotation++;
+			if (m_iNextAnnotation >= m_iAnnotationsCount)
+				return false;
+		}
+
+		if (m_pAnnotations && m_iNextAnnotation < m_iAnnotationsCount
+			&& iDocPosition == m_pAnnotations[m_iNextAnnotation].txt_pos)
+		{
+			std::string annid =
+				UT_std_string_sprintf("%u", m_pAnnotations[m_iNextAnnotation].pid);
+			std::string props;
+			if (m_pAnnotations[m_iNextAnnotation].author)
+			{
+				props += "annotation-author:";
+				props += m_pAnnotations[m_iNextAnnotation].author;
+				props += ";";
+			}
+			if (m_pAnnotations[m_iNextAnnotation].title)
+			{
+				props += "annotation-title:";
+				props += m_pAnnotations[m_iNextAnnotation].title;
+				props += ";";
+			}
+			if (m_pAnnotations[m_iNextAnnotation].date)
+			{
+				props += "annotation-date:";
+				props += m_pAnnotations[m_iNextAnnotation].date;
+				props += ";";
+			}
+			PP_PropertyVector sattrs = {
+				"annotation-id", annid
+			};
+			if (!props.empty())
+			{
+				sattrs.push_back(PT_PROPS_ATTRIBUTE_NAME);
+				sattrs.push_back(props);
+			}
+			_appendStrux(PTX_SectionAnnotation, sattrs);
+			_appendStrux(PTX_Block, PP_NOPROPS);
+			m_bInPara = true;
+			return true;
+		}
+	}
+	else if (m_bInAnnotations)
+	{
+		if (m_bInPara)
+			_appendStrux(PTX_EndAnnotation, PP_NOPROPS);
+		m_bInAnnotations = false;
+	}
+
 	return true;
 }
 
@@ -6697,7 +7148,7 @@ bool IE_Imp_MsWord_97::_findNextENoteSection()
 
 bool IE_Imp_MsWord_97::_shouldUseInsert() const
 {
-	return ((m_bInFNotes || m_bInENotes) && !m_bInHeaders && !m_bInTextboxes);
+	return ((m_bInFNotes || m_bInENotes || m_bInAnnotations) && !m_bInHeaders && !m_bInTextboxes);
 }
 
 bool IE_Imp_MsWord_97::_ensureInBlock()
@@ -7407,6 +7858,9 @@ bool IE_Imp_MsWord_97::_handleHeadersText(UT_uint32 iDocPosition,bool bDoBlockIn
 bool IE_Imp_MsWord_97::_ignorePosition(UT_uint32 iDocPos)
 {
 	if(m_bInTOC && m_bTOCsupported)
+		return true;
+
+	if(iDocPos >= m_iMacrosStart && iDocPos < m_iMacrosEnd)
 		return true;
 	
 	if(m_bInHeaders && m_iCurrentHeader < m_iHeadersCount && m_pHeaders)

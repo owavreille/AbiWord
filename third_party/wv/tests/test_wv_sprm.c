@@ -575,6 +575,121 @@ test_word2000_color_and_nesting_sprms (void)
     assert ((chp.cvUl & 0x00FFFFFF) == 0x00030201);
 }
 
+static void
+test_word2000_aliases_and_section_sprms (void)
+{
+    U8 grpprl[128];
+    size_t n = 0;
+    UPXF upxf;
+    PAP pap;
+    SEP sep;
+    SEPX sepx;
+    STSH stsh;
+    CHP chp;
+    CHPX chpx;
+
+    memset (&stsh, 0, sizeof (stsh));
+
+    /* Word 2000 paragraph aliases take effect when they follow Word 97 opcodes. */
+    wvInitPAP (&pap);
+    n = 0;
+    put_u16 (grpprl, &n, sprmPJc);
+    put_u8 (grpprl, &n, 0);
+    put_u16 (grpprl, &n, sprmPJc2000);
+    put_u8 (grpprl, &n, 1);
+    put_u16 (grpprl, &n, sprmPDxaLeft2000);
+    put_u16 (grpprl, &n, 720);
+    put_u16 (grpprl, &n, sprmPFDyaBeforeAuto);
+    put_u8 (grpprl, &n, 1);
+    memset (&upxf, 0, sizeof (upxf));
+    upxf.cbUPX = (U16) (2 + n);
+    upxf.upx.papx.istd = 0;
+    upxf.upx.papx.grpprl = grpprl;
+    wvAddPAPXFromBucket (&pap, &upxf, &stsh, NULL);
+    assert (pap.jc == 1);
+    assert (pap.dxaLeft == 720);
+    assert (pap.fDyaBeforeAuto == 1);
+    assert (pap.dyaBefore == 280);
+
+    /* sprmPTableProps / HugePapx stop remaining Prls in the containing array. */
+    wvInitPAP (&pap);
+    n = 0;
+    put_u16 (grpprl, &n, sprmPHugePapx2);
+    put_u16 (grpprl, &n, 0);
+    put_u16 (grpprl, &n, 0);
+    put_u16 (grpprl, &n, sprmPJc);
+    put_u8 (grpprl, &n, 2);
+    upxf.cbUPX = (U16) (2 + n);
+    upxf.upx.papx.grpprl = grpprl;
+    wvAddPAPXFromBucket (&pap, &upxf, &stsh, NULL);
+    assert (pap.jc != 2);
+
+    /* Character scale, picture bullet index, and rsid. */
+    wvInitCHP (&chp);
+    n = 0;
+    put_u16 (grpprl, &n, sprmCCharScale);
+    put_u16 (grpprl, &n, 80);
+    put_u16 (grpprl, &n, sprmCPbiIBullet);
+    put_u8 (grpprl, &n, 3);
+    put_u8 (grpprl, &n, 0);
+    put_u8 (grpprl, &n, 0);
+    put_u8 (grpprl, &n, 0);
+    put_u16 (grpprl, &n, sprmCRsidProp);
+    put_u8 (grpprl, &n, 0x11);
+    put_u8 (grpprl, &n, 0x22);
+    put_u8 (grpprl, &n, 0x33);
+    put_u8 (grpprl, &n, 0x44);
+    memset (&chpx, 0, sizeof (chpx));
+    chpx.cbGrpprl = (U8) n;
+    chpx.grpprl = grpprl;
+    chpx.istd = istdNormalChar;
+    wvApplyCHPXFromBucket (&chp, &chpx, &stsh);
+    assert (chp.wCharScale == 80);
+    assert (chp.pbiIBullet == 3);
+    assert (chp.rsidProp == 0x44332211);
+
+    /* Word 2000 page start and page border. */
+    wvInitSEP (&sep);
+    n = 0;
+    put_u16 (grpprl, &n, sprmSPgnStart2000);
+    put_u8 (grpprl, &n, 12);
+    put_u8 (grpprl, &n, 0);
+    put_u8 (grpprl, &n, 0);
+    put_u8 (grpprl, &n, 0);
+    put_u16 (grpprl, &n, sprmSBrcTop2000);
+    put_u8 (grpprl, &n, 8);
+    put_u8 (grpprl, &n, 0x00);
+    put_u8 (grpprl, &n, 0x00);
+    put_u8 (grpprl, &n, 0x00);
+    put_u8 (grpprl, &n, 0x00);
+    put_u8 (grpprl, &n, 8);
+    put_u8 (grpprl, &n, 1);
+    put_u8 (grpprl, &n, 0);
+    put_u8 (grpprl, &n, 0);
+    memset (&sepx, 0, sizeof (sepx));
+    sepx.cb = (U16) n;
+    sepx.grpprl = grpprl;
+    wvAddSEPXFromBucket (&sep, &sepx, &stsh);
+    assert (sep.pgnStart97 == 12);
+    assert (sep.brcTop.brcType == 1);
+    assert (sep.brcTop.dptLineWidth == 8);
+
+    /* Word 2000 table width and cantSplit. */
+    wvInitPAP (&pap);
+    n = 0;
+    put_u16 (grpprl, &n, sprmTFCantSplit2000);
+    put_u8 (grpprl, &n, 1);
+    put_u16 (grpprl, &n, sprmTTableWidth);
+    put_u8 (grpprl, &n, 3);
+    put_u16 (grpprl, &n, 5000);
+    upxf.cbUPX = (U16) (2 + n);
+    upxf.upx.papx.grpprl = grpprl;
+    wvAddPAPXFromBucket (&pap, &upxf, &stsh, NULL);
+    assert (pap.ptap.fCantSplit == 1);
+    assert (pap.ptap.ftsTableWidth == 3);
+    assert (pap.ptap.wTableWidth == 5000);
+}
+
 int
 main (void)
 {
@@ -584,6 +699,7 @@ main (void)
     test_table_sprms_bounds ();
     test_truncated_grpprls_and_clx ();
     test_word2000_color_and_nesting_sprms ();
+    test_word2000_aliases_and_section_sprms ();
     printf ("All wv SPRM tests passed.\n");
     return 0;
 }

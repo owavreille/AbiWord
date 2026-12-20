@@ -116,6 +116,19 @@ wvOLEFree (wvParseStruct * ps)
       }
   }
 
+    if (ps->encSummary)
+      {
+	  wvFree (ps->encSummary);
+	  ps->encSummary = NULL;
+	  ps->cbEncSummary = 0;
+      }
+    if (ps->encDocSummary)
+      {
+	  wvFree (ps->encDocSummary);
+	  ps->encDocSummary = NULL;
+	  ps->cbEncDocSummary = 0;
+      }
+
     if (ps->ole_file != NULL)
       {
 	  g_object_unref (G_OBJECT(ps->ole_file));

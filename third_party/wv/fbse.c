@@ -27,6 +27,31 @@
 #include "wv.h"
 #include "wvinternal.h"
 
+static MSOBLIPTYPE
+wvBlipTypeFromFbt (U16 fbt)
+{
+    switch (fbt)
+      {
+      case 0xF01A:
+	  return msoblipEMF;
+      case 0xF01B:
+	  return msoblipWMF;
+      case 0xF01C:
+	  return msoblipPICT;
+      case 0xF01D:
+      case 0xF02A:
+	  return msoblipJPEG;
+      case 0xF01E:
+	  return msoblipPNG;
+      case 0xF01F:
+	  return msoblipDIB;
+      case 0xF029:
+	  return msoblipTIFF;
+      default:
+	  return msoblipUNKNOWN;
+      }
+}
+
 void
 wvCopyBlip (Blip * dest, Blip * src)
 {
@@ -52,6 +77,7 @@ wvCopyBlip (Blip * dest, Blip * src)
       case msoblipJPEG:
       case msoblipPNG:
       case msoblipDIB:
+      case msoblipTIFF:
 	  wvCopyBitmap (&dest->blip.bitmap, &(src->blip.bitmap));
 	  break;
       }
@@ -96,7 +122,7 @@ wvGetBlip (Blip * blip, wvStream * fd, wvStream * delay)
 	     ("HERE is %x %x (%d)\n", wvStream_tell (fd), amsofbh.fbt,
 	      amsofbh.fbt - msofbtBlipFirst));
     wvTrace (("type is %x\n", amsofbh.fbt));
-    switch (amsofbh.fbt - msofbtBlipFirst)
+    switch (wvBlipTypeFromFbt (amsofbh.fbt))
       {
       case msoblipWMF:
       case msoblipEMF:
@@ -106,11 +132,12 @@ wvGetBlip (Blip * blip, wvStream * fd, wvStream * delay)
       case msoblipJPEG:
       case msoblipPNG:
       case msoblipDIB:
+      case msoblipTIFF:
 	  count2 += wvGetBitmap (&blip->blip.bitmap, &amsofbh, fd);
 	  break;
       }
     wvTrace (("count is %d\n", count2));
-    blip->type = amsofbh.fbt - msofbtBlipFirst;
+    blip->type = wvBlipTypeFromFbt (amsofbh.fbt);
 
     if (delay)
       {
@@ -162,7 +189,7 @@ wvGetBitmap (BitmapBlip * abm, MSOFBH * amsofbh, wvStream * fd)
 
     abm->m_rgbUidPrimary[0] = 0;
 
-    switch (amsofbh->fbt - msofbtBlipFirst)
+    switch (wvBlipTypeFromFbt (amsofbh->fbt))
       {
       case msoblipPNG:
 	  wvTrace (("msoblipPNG\n"));
@@ -181,6 +208,11 @@ wvGetBitmap (BitmapBlip * abm, MSOFBH * amsofbh, wvStream * fd)
 	  wvTrace (("msoblipDIB\n"));
 	  /*  sprintf(buffer,"%s-wv-%d.dib",aimage,no++); */
 	  if (amsofbh->inst == msobiDIBUid2)
+	      extra = 1;
+	  break;
+      case msoblipTIFF:
+	  wvTrace (("msoblipTIFF\n"));
+	  if (amsofbh->inst == msobiTIFFUid2)
 	      extra = 1;
 	  break;
       }
@@ -263,7 +295,7 @@ wvGetMetafile (MetaFileBlip * amf, MSOFBH * amsofbh, wvStream * fd)
 
     amf->m_rgbUidPrimary[0] = 0;
 
-    switch (amsofbh->fbt - msofbtBlipFirst)
+    switch (wvBlipTypeFromFbt (amsofbh->fbt))
       {
       case msoblipEMF:
 	  wvTrace (("msoblipEMF\n"));

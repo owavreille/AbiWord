@@ -61,6 +61,18 @@ struct footnote
 	UT_uint32  pid;
 };
 
+struct annotation
+{
+	UT_uint32  ref_pos;
+	UT_uint32  txt_pos;
+	UT_uint32  txt_len;
+	UT_uint32  pid;
+	gchar *    author;
+	gchar *    title;
+	gchar *    date;
+	bool       inserted;
+};
+
 
 struct textbox
 {
@@ -223,11 +235,15 @@ private:
 	void        _generateParaProps(UT_String &s, const PAP * apap, wvParseStruct *ps);
 	int         _handleBookmarks(const wvParseStruct *ps);
 	void        _handleNotes(const wvParseStruct *ps);
+	void        _handleAnnotations(const wvParseStruct *ps);
 	void        _handleTextBoxes(const wvParseStruct *ps);
 	bool        _insertNoteIfAppropriate(UT_uint32 iDocPosition,UT_UCS4Char c);
+	bool        _insertAnnotationIfAppropriate(UT_uint32 iDocPosition);
 	bool        _insertFootnote(const footnote * f, UT_UCS4Char c);
 	bool        _insertEndnote(const footnote * f, UT_UCS4Char c);
+	bool        _insertAnnotation(const annotation * a);
 	bool        _handleNotesText(UT_uint32 iPos);
+	bool        _handleAnnotationsText(UT_uint32 iPos);
 	bool        _handleTextboxesText(UT_uint32 iPos);
 	bool        _findNextTextboxSection();
 	bool        _findNextFNoteSection();
@@ -284,6 +300,11 @@ private:
 	UT_uint32  m_iFootnotesCount;
 	footnote * m_pEndnotes;
 	UT_uint32  m_iEndnotesCount;
+	annotation * m_pAnnotations;
+	UT_uint32  m_iAnnotationsCount;
+	UT_uint32  m_iNextAnnotation;
+	bool       m_bInAnnotations;
+	bool       m_bParaFrameOpen;
 	textbox *  m_pTextboxes;
 	UT_sint32  m_iTextboxCount;
 	UT_Vector  m_vLists;

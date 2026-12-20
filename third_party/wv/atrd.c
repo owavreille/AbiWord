@@ -36,6 +36,34 @@ wvGetATRD (ATRD * item, wvStream * fd)
     item->ak = read_16ubit (fd);
     item->grfbmc = read_16ubit (fd);
     item->lTagBkmk = (S32) read_32ubit (fd);
+    wvInitDTTM (&item->dttm);
+    item->cDepth = 0;
+    item->diatrdParent = 0;
+    item->fInkAtn = 0;
+    item->fHasPost10 = 0;
+}
+
+void
+wvApplyAtrdExtra (ATRD * atrd, U32 noatrd, U32 offset, U32 len, wvStream * fd)
+{
+    U32 i, n;
+    if (atrd == NULL || fd == NULL || len < cbATRDPost10 || noatrd == 0)
+	return;
+    n = len / cbATRDPost10;
+    if (n > noatrd)
+	n = noatrd;
+    wvStream_goto (fd, offset);
+    for (i = 0; i < n; i++)
+      {
+	  U32 flags;
+	  wvGetDTTM (&atrd[i].dttm, fd);
+	  read_16ubit (fd);	/* padding1 */
+	  atrd[i].cDepth = read_32ubit (fd);
+	  atrd[i].diatrdParent = (S32) read_32ubit (fd);
+	  flags = read_32ubit (fd);
+	  atrd[i].fInkAtn = (U8) ((flags >> 1) & 1);
+	  atrd[i].fHasPost10 = 1;
+      }
 }
 
 int

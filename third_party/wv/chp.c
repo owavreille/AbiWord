@@ -68,6 +68,8 @@ wvAddCHPXFromBucket (CHP * achp, UPXF * upxf, STSH * stsh)
 				 &i, NULL);
 	  if (i <= prev && sprm != sprmNoop)
 	      break;
+	  if (wvSprmStopsGrpprl (sprm))
+	      break;
       }
 }
 
@@ -102,6 +104,8 @@ wvApplyCHPXFromBucket (CHP * achp, CHPX * chpx, STSH * stsh)
 		wvApplySprmFromBucket (WORD8, sprm, NULL, achp, NULL, stsh,
 				       pointer, &i, NULL);
 		if (i <= prev && sprm != sprmNoop)
+		    break;
+		if (wvSprmStopsGrpprl (sprm))
 		    break;
 	    }
       }
@@ -319,6 +323,11 @@ wvInitCHP (CHP * item)
     item->cv = 0xFF000000;
     item->cvUl = 0xFF000000;
     item->fHasCv = 0;
+    item->rsidProp = 0;
+    item->rsidText = 0;
+    item->rsidRMDel = 0;
+    item->pbiIBullet = 0;
+    item->pbiGrf = 0;
 
     /* bidi */
     item->fBidi = 0;
@@ -432,6 +441,11 @@ wvCopyCHP (CHP * dest, CHP * src)
     dest->cv = src->cv;
     dest->cvUl = src->cvUl;
     dest->fHasCv = src->fHasCv;
+    dest->rsidProp = src->rsidProp;
+    dest->rsidText = src->rsidText;
+    dest->rsidRMDel = src->rsidRMDel;
+    dest->pbiIBullet = src->pbiIBullet;
+    dest->pbiGrf = src->pbiGrf;
 
     /* bidi */
     dest->fBidi = src->fBidi;

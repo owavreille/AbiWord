@@ -69,6 +69,8 @@ wvAddPAPXFromBucket (PAP * apap, UPXF * upxf, STSH * stsh, wvStream * data)
 				     pointer, &i, data);
 	      if (i <= prev && sprm != sprmNoop)
 		  break;
+	      if (wvSprmStopsGrpprl (sprm))
+		  break;
 	  }
     }
 }
@@ -265,6 +267,23 @@ wvInitPAP (PAP * item)
 	item->stylename[0] = 0;
 
 	memset(&item->linfo,0,sizeof(item->linfo));
+    item->fNoAllowOverlap = 0;
+    item->ipgb = 0;
+    item->rsid = 0;
+    item->istdList = 0;
+    item->fContextualSpacing = 0;
+    item->fHasOldProps = 0;
+    item->rpf = 0;
+    item->hplcnf = 0;
+    memset (item->yfti, 0, sizeof (item->yfti));
+    item->fDyaBeforeAuto = 0;
+    item->fDyaAfterAuto = 0;
+    item->fMirrorIndents = 0;
+    item->dxcRight = 0;
+    item->dxcLeft = 0;
+    item->dxcLeft1 = 0;
+    item->dylBefore = 0;
+    item->dylAfter = 0;
 }
 
 U32

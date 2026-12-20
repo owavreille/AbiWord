@@ -392,8 +392,8 @@ wvDecodeComplex (wvParseStruct * ps)
     external_wvReleaseCHPX_FKP ();
 
     /*dop */
-    wvGetDOP (ver, &ps->dop, ps->fib.fcDop,
-	      ps->fib.lcbDop, ps->tablefd);
+    wvGetDOPEx (ver, &ps->dop, ps->fib.fcDop, ps->fib.lcbDop, ps->fib.cswNew,
+		ps->fib.nFibNew, ps->tablefd);
 
 #if 0
 /* 
@@ -415,6 +415,8 @@ encoded into the first 22 bytes.
 
     wvGetATRD_PLCF (&atrd, &posAtrd, &atrd_intervals, ps->fib.fcPlcfandRef,
 		    ps->fib.lcbPlcfandRef, ps->tablefd);
+    wvApplyAtrdExtra (atrd, atrd_intervals, ps->fib.fcAtrdExtra,
+		      ps->fib.lcbAtrdExtra, ps->tablefd);
     wvGetGrpXst (&grpXstAtnOwners, ps->fib.fcGrpXstAtnOwners,
 		 ps->fib.lcbGrpXstAtnOwners, ps->tablefd);
     wvTrace (
@@ -1017,6 +1019,8 @@ wvGetComplexSEP (wvVersion ver, SEP * sep, U32 cpiece, STSH * stsh, CLX * clx)
 		    ret = 1;
 		if (i <= prev && sprm != sprmNoop)
 		    break;
+		if (wvSprmStopsGrpprl (sprm))
+		    break;
 	    }
       }
     return (ret);
@@ -1108,6 +1112,8 @@ wvAssembleComplexPAP (wvVersion ver, PAP * apap, U32 cpiece, wvParseStruct *ps)
 		    ret = 1;
 		if (i <= prev && sprm != sprmNoop)
 		    break;
+		if (wvSprmStopsGrpprl (sprm))
+		    break;
 	    }
       }
     return (ret);
@@ -1183,6 +1189,8 @@ wvAssembleComplexCHP (wvVersion ver, CHP * achp, U32 cpiece, STSH * stsh,
 		if (RetSprm.sgc == sgcChp)
 		    ret = 1;
 		if (i <= prev && sprm != sprmNoop)
+		    break;
+		if (wvSprmStopsGrpprl (sprm))
 		    break;
 	    }
       }

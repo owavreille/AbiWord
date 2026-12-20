@@ -557,6 +557,24 @@ wv0x08 (Blip * blip, S32 spid, wvParseStruct * ps)
 		i++;
 	    }
       }
+    if (!ret && answer && answer->fopteTertiary)
+      {
+	  i = 0;
+	  while (answer->fopteTertiary[i].pid != 0)
+	    {
+		if (answer->fopteTertiary[i].pid == 260
+		    && answer->fopteTertiary[i].op <=
+		    item.dggcontainer.bstorecontainer.no_fbse)
+		  {
+		      wvCopyBlip (blip,
+				  &(item.dggcontainer.bstorecontainer.
+				    blip[answer->fopteTertiary[i].op - 1]));
+		      ret = 1;
+		      break;
+		  }
+		i++;
+	    }
+      }
     wvTrace (("spid is %x\n", spid));
     wvReleaseEscher (&item);
     return (ret);

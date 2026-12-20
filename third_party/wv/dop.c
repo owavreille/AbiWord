@@ -70,6 +70,13 @@ wvInitCOPTS (COPTS * item)
 void
 wvGetDOP (wvVersion ver, DOP * dop, U32 fcDop, U32 lcbDop, wvStream * fd)
 {
+    wvGetDOPEx (ver, dop, fcDop, lcbDop, 0, 0, fd);
+}
+
+void
+wvGetDOPEx (wvVersion ver, DOP * dop, U32 fcDop, U32 lcbDop, U16 cswNew,
+	    U16 nFibNew, wvStream * fd)
+{
     U16 temp16;
     U32 temp32;
     int i;
@@ -346,6 +353,61 @@ wvGetDOP (wvVersion ver, DOP * dop, U32 fcDop, U32 lcbDop, wvStream * fd)
     dop->hpsZoonFontPag = read_16ubit (fd);
     dop->dywDispPag = read_16ubit (fd);
 
+    dop->dopVersion = 97;
+    if (cswNew == 0 && lcbDop <= 500)
+	return;
+
+    if (nFibNew == 0x00D9)
+	dop->dopVersion = 2000;
+    else if (nFibNew == 0x0101)
+	dop->dopVersion = 2002;
+    else if (nFibNew == 0x010C)
+	dop->dopVersion = 2003;
+    else if (nFibNew == 0x0112)
+      {
+	  if (lcbDop >= 694)
+	      dop->dopVersion = 2013;
+	  else if (lcbDop >= 690)
+	      dop->dopVersion = 2010;
+	  else
+	      dop->dopVersion = 2007;
+      }
+    else if (lcbDop > 500)
+	dop->dopVersion = 2000;
+
+    if (lcbDop >= 504)
+      {
+	  dop->ilvlLastBulletMain = read_8ubit (fd);
+	  dop->ilvlLastNumberMain = read_8ubit (fd);
+	  dop->istdClickParaType = read_16ubit (fd);
+      }
+    if (lcbDop >= 508)
+	read_32ubit (fd);	/* Dop2000 flags */
+    if (lcbDop >= 540)
+      {
+	  int k;
+	  for (k = 0; k < 32; k++)
+	      read_8ubit (fd);	/* copts */
+      }
+    if (lcbDop >= 544)
+      {
+	  U16 verCompat = read_16ubit (fd);
+	  dop->verCompat = (U16) (verCompat & 0x00FF);
+	  /* remaining Dop2000/2002+ bytes are skipped by not reading them */
+      }
+    if (lcbDop >= 560 && dop->dopVersion >= 2002)
+      {
+	  /* Dop2002 starts after Dop2000 (544). Read a few documented fields if present. */
+	  wvStream_goto (fd, fcDop + 544);
+	  if (lcbDop >= 546)
+	      dop->grfFmtFilter = read_16ubit (fd);
+      }
+    if (dop->dopVersion >= 2002 && lcbDop >= 592)
+      {
+	  wvStream_goto (fd, fcDop + 588);
+	  dop->rsidRoot = read_32ubit (fd);
+      }
+
     /*
        if ((dop->fLockAtn) || (dop->fLockRev))
        wvError(("doc protection key is %x\n",dop->lKeyProtDoc));
@@ -494,4 +556,20 @@ wvInitDOP (DOP * dop)
     dop->new_nfcEdnRef = 0;
     dop->hpsZoonFontPag = 0;
     dop->dywDispPag = 0;
+    dop->ilvlLastBulletMain = 0;
+    dop->ilvlLastNumberMain = 0;
+    dop->istdClickParaType = 0;
+    dop->verCompat = 0;
+    dop->grfFmtFilter = 0;
+    dop->iFolioPages = 0;
+    dop->cpgText = 0;
+    dop->cpMinRMText = 0;
+    dop->cpMinRMFtn = 0;
+    dop->cpMinRMHdd = 0;
+    dop->cpMinRMAtn = 0;
+    dop->cpMinRMEdn = 0;
+    dop->cpMinRmTxbx = 0;
+    dop->cpMinRmHdrTxbx = 0;
+    dop->rsidRoot = 0;
+    dop->dopVersion = 97;
 }

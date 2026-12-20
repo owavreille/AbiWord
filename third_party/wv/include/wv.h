@@ -480,6 +480,16 @@ void _wvFree (void *ptr);
 	U32 lcbPlcfCookieOld;
 	S32 fcPgdMotherOldOld;
 	U32 lcbPgdMotherOldOld;
+	S32 fcBkdMotherOld;
+	U32 lcbBkdMotherOld;
+	S32 fcPgdFtnOld;
+	U32 lcbPgdFtnOld;
+	S32 fcBkdFtnOld;
+	U32 lcbBkdFtnOld;
+	S32 fcPgdEdnOld;
+	U32 lcbPgdEdnOld;
+	S32 fcBkdEdnOld;
+	U32 lcbBkdEdnOld;
 	S32 fcUnused1;
 	U32 lcbUnused1;
 	S32 fcPlcfPgp;
@@ -592,6 +602,9 @@ void _wvFree (void *ptr);
 	U32 lcbAfdEdn;
 	S32 fcAfd;
 	U32 lcbAfd;
+	/* Word 2007 FibRgFcLcb2007: offsets stored, values MUST be ignored. */
+	S32 rgFcLcb2007[19];
+	U32 rgLcb2007[19];
 
 	/* Added for Word 2 */
 
@@ -636,17 +649,40 @@ void _wvFree (void *ptr);
 
     typedef U16 XCHAR;
 
+    typedef struct _DTTM {
+	U32 mint:6;
+	U32 hr:5;
+	U32 dom:5;
+	U32 mon:4;
+	U32 yr:9;
+	U32 wdy:3;
+    } DTTM;
+
+    void wvGetDTTM (DTTM * item, wvStream * fd);
+    void wvGetDTTMFromBucket (DTTM * item, U8 * pointer);
+    void wvCreateDTTM (DTTM * dttm, U16 one, U16 two);
+    void wvCopyDTTM (DTTM * dest, DTTM * src);
+    void wvInitDTTM (DTTM * dttm);
+    char *wvDTTMtoUnix (DTTM * src);
+
     typedef struct _ATRD {
 	XCHAR xstUsrInitl[10];
 	S16 ibst;
 	U16 ak;			/*unused */
 	U16 grfbmc;		/*unused */
 	S32 lTagBkmk;
+	DTTM dttm;
+	U32 cDepth;
+	S32 diatrdParent;
+	U8 fInkAtn;
+	U8 fHasPost10;
     } ATRD;
 
     void wvGetATRD (ATRD * item, wvStream * fd);
     int wvGetATRD_PLCF (ATRD ** atrd, U32 ** pos, U32 * noatrd, U32 offset,
 			U32 len, wvStream * fd);
+    void wvApplyAtrdExtra (ATRD * atrd, U32 noatrd, U32 offset, U32 len,
+			   wvStream * fd);
 
     typedef struct _SED {
 	S16 fn;
@@ -784,23 +820,6 @@ void _wvFree (void *ptr);
     } COPTS;
 
     void wvGetCOPTS (COPTS * copts, wvStream * fd);
-
-    typedef struct _DTTM {
-	U32 mint:6;
-	U32 hr:5;
-	U32 dom:5;
-	U32 mon:4;
-	U32 yr:9;
-	U32 wdy:3;
-    } DTTM;
-
-    void wvGetDTTM (DTTM * item, wvStream * fd);
-    void wvGetDTTMFromBucket (DTTM * item, U8 * pointer);
-    void wvCreateDTTM (DTTM * dttm, U16 one, U16 two);
-    void wvCopyDTTM (DTTM * dest, DTTM * src);
-    void wvInitDTTM (DTTM * dttm);
-    char *wvDTTMtoUnix (DTTM * src);
-
 
     typedef struct _DOPTYPOGRAPHY {
 	U32 fKerningPunct:1;
@@ -1021,10 +1040,30 @@ void _wvFree (void *ptr);
 	U16 new_nfcEdnRef;	/*number format code for auto endnote references */
 	U16 hpsZoonFontPag;
 	U16 dywDispPag;
+
+	/* Dop2000+ */
+	U8 ilvlLastBulletMain;
+	U8 ilvlLastNumberMain;
+	U16 istdClickParaType;
+	U16 verCompat;
+	U16 grfFmtFilter;
+	U16 iFolioPages;
+	U16 cpgText;
+	U32 cpMinRMText;
+	U32 cpMinRMFtn;
+	U32 cpMinRMHdd;
+	U32 cpMinRMAtn;
+	U32 cpMinRMEdn;
+	U32 cpMinRmTxbx;
+	U32 cpMinRmHdrTxbx;
+	U32 rsidRoot;
+	U16 dopVersion;		/* 97, 2000, 2002, 2003, 2007, 2010, 2013 */
     } DOP;
 
     void wvGetDOP (wvVersion ver, DOP * dop, U32 fcDop, U32 lcbDop,
 		   wvStream * tablefd);
+    void wvGetDOPEx (wvVersion ver, DOP * dop, U32 fcDop, U32 lcbDop,
+		     U16 cswNew, U16 nFibNew, wvStream * tablefd);
     void wvInitDOP (DOP * dop);
 
     typedef struct _BKF {
@@ -1498,6 +1537,11 @@ brc.dxpSpace should be set to 0.
 	U32 cv;
 	U32 cvUl;
 	U8 fHasCv;
+	U32 rsidProp;
+	U32 rsidText;
+	U32 rsidRMDel;
+	S32 pbiIBullet;
+	U16 pbiGrf;
 
       /* BiDi properties */
       U32  fBidi:1;
@@ -1584,6 +1628,14 @@ brc.dxpSpace should be set to 0.
 	U8 fBiDi;
 	U16 istd;
 	S16 dxaCellPadding;
+	S16 dxaAbs;
+	S16 dyaAbs;
+	S32 dxaFromText;
+	S32 dyaFromText;
+	U8 fNoAllowOverlap;
+	U8 fAutofit;
+	S16 wTableWidth;
+	U8 ftsTableWidth;
     } TAP;
 
 #define itbdMax 64
@@ -1702,7 +1754,6 @@ brc.dxpSpace should be set to 0.
 	S16 rgdxaTab[itbdMax];
 	TBD rgtbd[itbdMax];
 
-  /* TODO: Enable Word 2002 extensions; Note this will break wv ABI
 	S8 fNoAllowOverlap;
 	S32 ipgb;
 	S32 rsid;
@@ -1712,7 +1763,14 @@ brc.dxpSpace should be set to 0.
 	S8 rpf;
 	S32 hplcnf;
 	S8 yfti[13];
-  */
+	S8 fDyaBeforeAuto;
+	S8 fDyaAfterAuto;
+	S8 fMirrorIndents;
+	S16 dxcRight;
+	S16 dxcLeft;
+	S16 dxcLeft1;
+	S16 dylBefore;
+	S16 dylAfter;
   
 /* >>------------------PATCH */
 	char stylename[100];
@@ -2002,6 +2060,7 @@ that indicates their length.
 	U8 dmOrientPage;
 	U8 iHeadingPgn;
 	U16 pgnStart;
+	U32 pgnStart97;
 	S16 lnnMin;
 	S16 wTextFlow;
 	S16 reserved2;
@@ -2194,6 +2253,29 @@ that indicates their length.
 	sprmPBrcBarEx = 0xC653,
 	sprmPRsid = 0x6467,
 	sprmCRsidText = 0x6816,
+	sprmPJc2000 = 0x2461,
+	sprmPDxaRight2000 = 0x845D,
+	sprmPDxaLeft2000 = 0x845E,
+	sprmPNest2000 = 0x465F,
+	sprmPDxaLeft12000 = 0x8460,
+	sprmPFNoAllowOverlap = 0x2462,
+	sprmPWall = 0x2664,
+	sprmPIpgp = 0x6465,
+	sprmPCnf = 0xC666,
+	sprmPIstdListPermute = 0xC669,
+	sprmPTableProps = 0x646B,
+	sprmPTIstdInfo = 0xC66C,
+	sprmPFContextualSpacing = 0x246D,
+	sprmPPropRMark2000 = 0xC66F,
+	sprmPFMirrorIndents = 0x2470,
+	sprmPTtwo = 0x2471,
+	sprmPFDyaBeforeAuto = 0x245B,
+	sprmPFDyaAfterAuto = 0x245C,
+	sprmPDxcRight = 0x4455,
+	sprmPDxcLeft = 0x4456,
+	sprmPDxcLeft1 = 0x4457,
+	sprmPDylBefore = 0x4458,
+	sprmPDylAfter = 0x4459,
 
 	sprmCFRMarkDel = 0x0800,
 	sprmCFRMark = 0x0801,
@@ -2275,6 +2357,21 @@ that indicates their length.
 	sprmCShdEx = 0xCA71,
 	sprmCBrcEx = 0xCA72,
 	sprmCCvUl = 0x6877,
+	sprmCLbcCRJ = 0x2879,
+	sprmCWall = 0x2A83,
+	sprmCNeedFontFixup = 0x2A86,
+	sprmCFSdtVanish = 0x2A90,
+	sprmCRgLid0_2000 = 0x4873,
+	sprmCRgLid1_2000 = 0x4874,
+	sprmCPbiGrf = 0x4888,
+	sprmCRsidProp = 0x6815,
+	sprmCRsidRMDel = 0x6817,
+	sprmCPbiIBullet = 0x6887,
+	sprmCFMathPr = 0xC81A,
+	sprmCFitText = 0xCA76,
+	sprmCFELayout = 0xCA78,
+	sprmCCnf = 0xCA85,
+	sprmCPropRMark2000 = 0xCA89,
 
 	sprmPicBrcl = 0x2E00,
 	sprmPicScale = 0xCE01,
@@ -2335,6 +2432,21 @@ that indicates their length.
 	sprmSDyaLinePitch = 0x9031,
 	sprmSClm = 0x5032,
 	sprmSTextFlow = 0x5033,
+	sprmSFpc = 0x303B,
+	sprmSRncFtn = 0x303C,
+	sprmSRncEdn = 0x303E,
+	sprmSWall = 0x3239,
+	sprmSNFtn = 0x503F,
+	sprmSNfcFtnRef = 0x5040,
+	sprmSNEdn = 0x5041,
+	sprmSNfcEdnRef = 0x5042,
+	sprmSRsid = 0x703A,
+	sprmSPgnStart2000 = 0x7044,
+	sprmSBrcTop2000 = 0xD234,
+	sprmSBrcLeft2000 = 0xD235,
+	sprmSBrcBottom2000 = 0xD236,
+	sprmSBrcRight2000 = 0xD237,
+	sprmSPropRMark2000 = 0xD243,
 
 	sprmTJc = 0x5400,
 	sprmTDxaLeft = 0x9601,
@@ -2379,8 +2491,52 @@ that indicates their length.
 	sprmTWidthIndent = 0xF661,
 	sprmTFBiDi90 = 0x5664,
 	sprmTDefTableShd3rd = 0xD60C,
-	sprmTJcEx = 0x548A
+	sprmTJcEx = 0x548A,
+	sprmTFNoAllowOverlap = 0x3465,
+	sprmTFCantSplit2000 = 0x3466,
+	sprmTCellVertAlignStyle = 0x347C,
+	sprmTCellNoWrapStyle = 0x347D,
+	sprmTCHorzBands = 0x3488,
+	sprmTCVertBands = 0x3489,
+	sprmTPc = 0x360D,
+	sprmTFAutofit = 0x3615,
+	sprmTFKeepFollow = 0x3619,
+	sprmTWall = 0x3668,
+	sprmTIpgp = 0x7469,
+	sprmTRsid = 0x7479,
+	sprmTDxaAbs = 0x940E,
+	sprmTDyaAbs = 0x940F,
+	sprmTDxaFromText = 0x9410,
+	sprmTDyaFromText = 0x9411,
+	sprmTDxaFromTextRight = 0x941E,
+	sprmTDyaFromTextBottom = 0x941F,
+	sprmTCellBrcTopStyle = 0xD47F,
+	sprmTSetShd2000 = 0xD62D,
+	sprmTSetShdOdd2000 = 0xD62E,
+	sprmTCellSpacingDefault = 0xD633,
+	sprmTFCellNoWrap = 0xD639,
+	sprmTCellPaddingStyle = 0xD63E,
+	sprmTCellFHideMark = 0xD642,
+	sprmTSetShdTable = 0xD660,
+	sprmTCellBrcType = 0xD662,
+	sprmTPropRMark = 0xD667,
+	sprmTCnf = 0xD66A,
+	sprmTDefTableShdRaw = 0xD670,
+	sprmTDefTableShdRaw2nd = 0xD671,
+	sprmTDefTableShdRaw3rd = 0xD672,
+	sprmTCellBrcBottomStyle = 0xD680,
+	sprmTCellBrcLeftStyle = 0xD681,
+	sprmTCellBrcRightStyle = 0xD682,
+	sprmTCellBrcInsideHStyle = 0xD683,
+	sprmTCellBrcInsideVStyle = 0xD684,
+	sprmTCellBrcTL2BRStyle = 0xD685,
+	sprmTCellBrcTR2BLStyle = 0xD686,
+	sprmTCellShdStyle = 0xD687,
+	sprmTTableWidth = 0xF614,
+	sprmTFitText = 0xF636
     } SprmName;
+
+    int wvSprmStopsGrpprl (U16 sprm);
 
     SprmName wvGetrgsprmWord6 (U8 in);
 
@@ -2395,6 +2551,8 @@ that indicates their length.
     void wvApplysprmPNumRM (PAP * apap, U8 * pointer, U16 * pos);
     void wvApplysprmPHugePapx (PAP * apap, U8 * pointer, U16 * pos,
 			       wvStream * data, STSH * stsh);
+    void wvApplysprmPTableProps (PAP * apap, U8 * pointer, U16 * pos,
+				 wvStream * data, STSH * stsh);
 
     void wvApplysprmCChs (CHP * achp, U8 * pointer, U16 * pos);	/*unfinished */
     void wvApplysprmCSymbol (wvVersion ver, CHP * achp, U8 * pointer,
@@ -2953,6 +3111,10 @@ that indicates their length.
 
       /* see abiword bug 10247 */
         GsfInput *input;
+	U8 *encSummary;
+	U32 cbEncSummary;
+	U8 *encDocSummary;
+	U32 cbEncDocSummary;
     } wvParseStruct;
 
     void wvSetPassword (const char *password, wvParseStruct * ps);
@@ -3027,6 +3189,7 @@ returns the same as wvOLEDecode with the addition that
 
     typedef enum {
 	cbATRD = 30,
+	cbATRDPost10 = 18,
 	cbANLD = 84,
 	cbANLV = 16,
 	cbASUMY = 4,
@@ -3477,6 +3640,7 @@ returns the same as wvOLEDecode with the addition that
 	msoblipJPEG,		/* JFIF */
 	msoblipPNG,		/* PNG */
 	msoblipDIB,		/* Windows DIB */
+	msoblipTIFF,		/* TIFF, recType 0xF029 */
 	msoblipFirstClient = 32,	/* First client defined blip type */
 	msoblipLastClient = 255	/* Last client defined blip type */
     } MSOBLIPTYPE;
@@ -3495,6 +3659,8 @@ returns the same as wvOLEDecode with the addition that
 	msobiCMYKJPEGUid2 = 0x6E3,
 	msobiDIB = 0x7A8,	/* One byte tag then DIB data */
 	msobiDIBUid2 = 0x7A9,
+	msobiTIFF = 0x6E4,
+	msobiTIFFUid2 = 0x6E5,
 	msobiClient = 0x800	/* Clients should set this bit */
     } MSOBI;			/* Blip signature as encoded in the MSOFBH.inst */
 

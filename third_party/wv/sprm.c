@@ -300,6 +300,22 @@ wvEatSprm (U16 sprm, U8 * pointer, U16 * pos)
 }
 #undef EXAMINE_SPRM
 
+int
+wvSprmStopsGrpprl (U16 sprm)
+{
+    return (sprm == sprmPHugePapx || sprm == sprmPHugePapx2
+	    || sprm == sprmPTableProps);
+}
+
+static int wv_prc_depth = 0;
+
+static S16
+wvCharsToTwips (S16 dxc)
+{
+    /* Character units are hundredths of a character; ~240 twips per em at 12pt. */
+    return (S16) ((dxc * 240) / 100);
+}
+
 Sprm
 wvApplySprmFromBucket (wvVersion ver, U16 sprm, PAP * apap, CHP * achp,
 		       SEP * asep, STSH * stsh, U8 * pointer, U16 * pos,
@@ -574,6 +590,83 @@ wvApplySprmFromBucket (wvVersion ver, U16 sprm, PAP * apap, CHP * achp,
       case sprmPHugePapx2:
       case sprmPHugePapx:
 	  wvApplysprmPHugePapx (apap, pointer, pos, data, stsh);
+	  break;
+      case sprmPTableProps:
+	  wvApplysprmPTableProps (apap, pointer, pos, data, stsh);
+	  break;
+      case sprmPJc2000:
+	  apap->jc = bread_8ubit (pointer, pos);
+	  break;
+      case sprmPDxaRight2000:
+	  apap->dxaRight = (S16) bread_16ubit (pointer, pos);
+	  break;
+      case sprmPDxaLeft2000:
+	  apap->dxaLeft = (S16) bread_16ubit (pointer, pos);
+	  break;
+      case sprmPDxaLeft12000:
+	  apap->dxaLeft1 = (S16) bread_16ubit (pointer, pos);
+	  break;
+      case sprmPNest2000:
+	  apap->dxaLeft += (S16) bread_16ubit (pointer, pos);
+	  if (apap->dxaLeft < 0)
+	      apap->dxaLeft = 0;
+	  break;
+      case sprmPFNoAllowOverlap:
+	  apap->fNoAllowOverlap = bread_8ubit (pointer, pos);
+	  break;
+      case sprmPFContextualSpacing:
+	  apap->fContextualSpacing = bread_8ubit (pointer, pos);
+	  break;
+      case sprmPFDyaBeforeAuto:
+	  apap->fDyaBeforeAuto = bread_8ubit (pointer, pos);
+	  if (apap->fDyaBeforeAuto && apap->dyaBefore == 0)
+	      apap->dyaBefore = 280;
+	  break;
+      case sprmPFDyaAfterAuto:
+	  apap->fDyaAfterAuto = bread_8ubit (pointer, pos);
+	  if (apap->fDyaAfterAuto && apap->dyaAfter == 0)
+	      apap->dyaAfter = 280;
+	  break;
+      case sprmPFMirrorIndents:
+	  apap->fMirrorIndents = bread_8ubit (pointer, pos);
+	  break;
+      case sprmPDxcRight:
+	  apap->dxcRight = (S16) bread_16ubit (pointer, pos);
+	  if (apap->dxcRight)
+	      apap->dxaRight = wvCharsToTwips (apap->dxcRight);
+	  break;
+      case sprmPDxcLeft:
+	  apap->dxcLeft = (S16) bread_16ubit (pointer, pos);
+	  if (apap->dxcLeft)
+	      apap->dxaLeft = wvCharsToTwips (apap->dxcLeft);
+	  break;
+      case sprmPDxcLeft1:
+	  apap->dxcLeft1 = (S16) bread_16ubit (pointer, pos);
+	  if (apap->dxcLeft1)
+	      apap->dxaLeft1 = wvCharsToTwips (apap->dxcLeft1);
+	  break;
+      case sprmPDylBefore:
+	  apap->dylBefore = (S16) bread_16ubit (pointer, pos);
+	  if (apap->dylBefore)
+	      apap->dyaBefore = (U32) wvCharsToTwips (apap->dylBefore);
+	  break;
+      case sprmPDylAfter:
+	  apap->dylAfter = (S16) bread_16ubit (pointer, pos);
+	  if (apap->dylAfter)
+	      apap->dyaAfter = (U32) wvCharsToTwips (apap->dylAfter);
+	  break;
+      case sprmPWall:
+      case sprmPTtwo:
+	  bread_8ubit (pointer, pos);
+	  break;
+      case sprmPIpgp:
+	  bread_16ubit (pointer, pos);
+	  break;
+      case sprmPCnf:
+      case sprmPIstdListPermute:
+      case sprmPTIstdInfo:
+      case sprmPPropRMark2000:
+	  wvEatSprm (sprm, pointer, pos);
 	  break;
       case sprmPFUsePgsuSettings:
 	  apap->fUsePgsuSettings = bread_8ubit (pointer, pos);
@@ -916,7 +1009,38 @@ wvApplySprmFromBucket (wvVersion ver, U16 sprm, PAP * apap, CHP * achp,
 	  wvTrace (("lid is %x\n", achp->lidDefault));
 	  break;
       case sprmCRsidText:
-		 bread_32ubit (pointer, pos);
+	  achp->rsidText = bread_32ubit (pointer, pos);
+	  break;
+      case sprmCRsidProp:
+	  achp->rsidProp = bread_32ubit (pointer, pos);
+	  break;
+      case sprmCRsidRMDel:
+	  achp->rsidRMDel = bread_32ubit (pointer, pos);
+	  break;
+      case sprmCPbiIBullet:
+	  achp->pbiIBullet = (S32) bread_32ubit (pointer, pos);
+	  break;
+      case sprmCPbiGrf:
+	  achp->pbiGrf = bread_16ubit (pointer, pos);
+	  break;
+      case sprmCRgLid0_2000:
+	  achp->lidDefault = bread_16ubit (pointer, pos);
+	  break;
+      case sprmCRgLid1_2000:
+	  achp->lidFE = bread_16ubit (pointer, pos);
+	  break;
+      case sprmCLbcCRJ:
+      case sprmCWall:
+      case sprmCNeedFontFixup:
+      case sprmCFSdtVanish:
+	  bread_8ubit (pointer, pos);
+	  break;
+      case sprmCFMathPr:
+      case sprmCFitText:
+      case sprmCFELayout:
+      case sprmCCnf:
+      case sprmCPropRMark2000:
+	  wvEatSprm (sprm, pointer, pos);
 	  break;
 
 	  /* BiDi */
@@ -1046,6 +1170,75 @@ wvApplySprmFromBucket (wvVersion ver, U16 sprm, PAP * apap, CHP * achp,
 	  break;
       case sprmSPgnStart:
 	  asep->pgnStart = bread_16ubit (pointer, pos);
+	  asep->pgnStart97 = asep->pgnStart;
+	  break;
+      case sprmSPgnStart2000:
+	  asep->pgnStart97 = bread_32ubit (pointer, pos);
+	  asep->pgnStart = (U16) asep->pgnStart97;
+	  break;
+      case sprmSFpc:
+	  bread_8ubit (pointer, pos);
+	  break;
+      case sprmSRncFtn:
+	  bread_8ubit (pointer, pos);
+	  break;
+      case sprmSRncEdn:
+	  bread_8ubit (pointer, pos);
+	  break;
+      case sprmSWall:
+	  bread_8ubit (pointer, pos);
+	  break;
+      case sprmSNFtn:
+      case sprmSNfcFtnRef:
+      case sprmSNEdn:
+      case sprmSNfcEdnRef:
+	  bread_16ubit (pointer, pos);
+	  break;
+      case sprmSRsid:
+	  bread_32ubit (pointer, pos);
+	  break;
+      case sprmSBrcTop2000:
+	  {
+	      U8 cb = bread_8ubit (pointer, pos);
+	      if (cb >= cbBRCEx)
+		  wvGetBRCExFromBucket (&asep->brcTop, pointer + 1);
+	      else if (cb >= cbBRC)
+		  wvGetBRCFromBucket (ver, &asep->brcTop, pointer + 1);
+	      (*pos) += cb;
+	  }
+	  break;
+      case sprmSBrcLeft2000:
+	  {
+	      U8 cb = bread_8ubit (pointer, pos);
+	      if (cb >= cbBRCEx)
+		  wvGetBRCExFromBucket (&asep->brcLeft, pointer + 1);
+	      else if (cb >= cbBRC)
+		  wvGetBRCFromBucket (ver, &asep->brcLeft, pointer + 1);
+	      (*pos) += cb;
+	  }
+	  break;
+      case sprmSBrcBottom2000:
+	  {
+	      U8 cb = bread_8ubit (pointer, pos);
+	      if (cb >= cbBRCEx)
+		  wvGetBRCExFromBucket (&asep->brcBottom, pointer + 1);
+	      else if (cb >= cbBRC)
+		  wvGetBRCFromBucket (ver, &asep->brcBottom, pointer + 1);
+	      (*pos) += cb;
+	  }
+	  break;
+      case sprmSBrcRight2000:
+	  {
+	      U8 cb = bread_8ubit (pointer, pos);
+	      if (cb >= cbBRCEx)
+		  wvGetBRCExFromBucket (&asep->brcRight, pointer + 1);
+	      else if (cb >= cbBRC)
+		  wvGetBRCFromBucket (ver, &asep->brcRight, pointer + 1);
+	      (*pos) += cb;
+	  }
+	  break;
+      case sprmSPropRMark2000:
+	  wvEatSprm (sprm, pointer, pos);
 	  break;
       case sprmSBOrientation:
 	  asep->dmOrientPage = bread_8ubit (pointer, pos);
@@ -1229,9 +1422,142 @@ wvApplySprmFromBucket (wvVersion ver, U16 sprm, PAP * apap, CHP * achp,
 	  }
 	  break;
       case sprmTCellWidth:
+	  {
+	      U8 cb = bread_8ubit (pointer, pos);
+	      if (cb >= 7)
+		{
+		    U8 itcFirst = pointer[1];
+		    U8 itcLim = pointer[2];
+		    U8 fts = pointer[4];
+		    S16 wWidth = (S16) (pointer[5] | (pointer[6] << 8));
+		    int i;
+		    if (fts == 0x03)
+		      {
+			  for (i = itcFirst; i < itcLim && i < itcMax; i++)
+			    {
+				if (apap->ptap.rgdxaCenter[i + 1] == 0
+				    || apap->ptap.rgdxaCenter[i] != 0)
+				    apap->ptap.rgdxaCenter[i + 1] =
+					(S16) (apap->ptap.rgdxaCenter[i] + wWidth);
+			    }
+		      }
+		}
+	      (*pos) += cb;
+	  }
+	  break;
       case sprmTWidthBefore:
       case sprmTWidthAfter:
       case sprmTWidthIndent:
+	  wvEatSprm (sprm, pointer, pos);
+	  break;
+      case sprmTFCantSplit2000:
+	  apap->ptap.fCantSplit = bread_8ubit (pointer, pos);
+	  break;
+      case sprmTFNoAllowOverlap:
+	  apap->ptap.fNoAllowOverlap = bread_8ubit (pointer, pos);
+	  break;
+      case sprmTFAutofit:
+	  apap->ptap.fAutofit = bread_8ubit (pointer, pos);
+	  break;
+      case sprmTDxaAbs:
+	  apap->ptap.dxaAbs = (S16) bread_16ubit (pointer, pos);
+	  break;
+      case sprmTDyaAbs:
+	  apap->ptap.dyaAbs = (S16) bread_16ubit (pointer, pos);
+	  break;
+      case sprmTDxaFromText:
+	  apap->ptap.dxaFromText = (S32) bread_32ubit (pointer, pos);
+	  break;
+      case sprmTDyaFromText:
+	  apap->ptap.dyaFromText = (S32) bread_32ubit (pointer, pos);
+	  break;
+      case sprmTDxaFromTextRight:
+      case sprmTDyaFromTextBottom:
+	  bread_32ubit (pointer, pos);
+	  break;
+      case sprmTTableWidth:
+	  {
+	      /* bread_* always reads from pointer[0]; index the remaining bytes. */
+	      U8 fts = pointer[0];
+	      S16 w = (S16) (pointer[1] | (pointer[2] << 8));
+	      (*pos) += 3;
+	      apap->ptap.ftsTableWidth = fts;
+	      apap->ptap.wTableWidth = w;
+	  }
+	  break;
+      case sprmTCellSpacingDefault:
+	  {
+	      U8 cb = bread_8ubit (pointer, pos);
+	      if (cb >= 6)
+		{
+		    U8 fts = pointer[4];
+		    S16 wWidth = (S16) (pointer[5] | (pointer[6] << 8));
+		    if (fts == 0x03)
+			apap->ptap.dxaGapHalf = wWidth;
+		}
+	      (*pos) += cb;
+	  }
+	  break;
+      case sprmTSetShd2000:
+      case sprmTSetShdOdd2000:
+	  {
+	      U8 cb = bread_8ubit (pointer, pos);
+	      if (cb >= 4)
+		{
+		    U8 itcFirst = pointer[1];
+		    U8 itcLim = pointer[2];
+		    SHD shd;
+		    int i;
+		    if (cb >= 2 + cbSHDEx)
+			wvGetSHDExFromBucket (&shd, pointer + 3);
+		    else
+			wvGetSHDFromBucket (&shd, pointer + 3);
+		    for (i = itcFirst; i < itcLim && i < itcMax; i++)
+		      {
+			  if (sprm == sprmTSetShdOdd2000 && ((i / 2) == (i + 1) / 2))
+			      continue;
+			  wvCopySHD (&apap->ptap.rgshd[i], &shd);
+		      }
+		}
+	      (*pos) += cb;
+	  }
+	  break;
+      case sprmTCellVertAlignStyle:
+      case sprmTCellNoWrapStyle:
+      case sprmTCHorzBands:
+      case sprmTCVertBands:
+      case sprmTPc:
+      case sprmTFKeepFollow:
+      case sprmTWall:
+	  bread_8ubit (pointer, pos);
+	  break;
+      case sprmTIpgp:
+      case sprmTRsid:
+	  if (sprm == sprmTIpgp)
+	      bread_16ubit (pointer, pos);
+	  else
+	      bread_32ubit (pointer, pos);
+	  break;
+      case sprmTCellBrcTopStyle:
+      case sprmTFCellNoWrap:
+      case sprmTCellPaddingStyle:
+      case sprmTCellFHideMark:
+      case sprmTSetShdTable:
+      case sprmTCellBrcType:
+      case sprmTPropRMark:
+      case sprmTCnf:
+      case sprmTDefTableShdRaw:
+      case sprmTDefTableShdRaw2nd:
+      case sprmTDefTableShdRaw3rd:
+      case sprmTCellBrcBottomStyle:
+      case sprmTCellBrcLeftStyle:
+      case sprmTCellBrcRightStyle:
+      case sprmTCellBrcInsideHStyle:
+      case sprmTCellBrcInsideVStyle:
+      case sprmTCellBrcTL2BRStyle:
+      case sprmTCellBrcTR2BLStyle:
+      case sprmTCellShdStyle:
+      case sprmTFitText:
 	  wvEatSprm (sprm, pointer, pos);
 	  break;
       case sprmTDefTableShdEx:
@@ -1335,8 +1661,17 @@ wvApplySprmFromBucket (wvVersion ver, U16 sprm, PAP * apap, CHP * achp,
       case sprmPRuler:		/* ???? */
       case sprmCIdCharType:	/* obsolete */
       case sprmCKcd:		/* ???? */
-      case sprmCCharScale:	/* ???? */
 	  wvEatSprm (sprm, pointer, pos);
+	  break;
+      case sprmCCharScale:
+	  {
+	      U16 scale = bread_16ubit (pointer, pos);
+	      if (scale == 0)
+		  scale = 100;
+	      if (scale > 255)
+		  scale = 255;
+	      achp->wCharScale = (U8) scale;
+	  }
 	  break;
       case sprmNoop:		/* no operand */
 	  break;
@@ -1934,6 +2269,11 @@ wvApplysprmPHugePapx (PAP * apap, U8 * pointer, U16 * pos, wvStream * data,
 	  wvError (("No data stream!!\n"));
 	  return;
       }
+    if (wv_prc_depth >= 8)
+      {
+	  wvWarning ("PrcData recursion too deep\n");
+	  return;
+      }
     if (wvStream_goto (data, offset) == (U32) - 1)
       {
 	  wvError (("Couldn't seek data stream!!\n"));
@@ -1957,6 +2297,7 @@ wvApplysprmPHugePapx (PAP * apap, U8 * pointer, U16 * pos, wvStream * data,
 	  return;
       }
 
+    wv_prc_depth++;
     i = 0;
     while (i + 2 <= len)
       {
@@ -1973,8 +2314,19 @@ wvApplysprmPHugePapx (PAP * apap, U8 * pointer, U16 * pos, wvStream * data,
 				 pointer2, &i, data);
 	  if (i <= prev && sprm != sprmNoop)
 	      break;
+	  if (wvSprmStopsGrpprl (sprm))
+	      break;
       }
+    wv_prc_depth--;
     wvFree (grpprl);
+}
+
+void
+wvApplysprmPTableProps (PAP * apap, U8 * pointer, U16 * pos, wvStream * data,
+			STSH * stsh)
+{
+    /* [MS-DOC] sprmPTableProps: same PrcData layout as sprmPHugePapx. */
+    wvApplysprmPHugePapx (apap, pointer, pos, data, stsh);
 }
 
 void
