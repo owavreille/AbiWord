@@ -24,6 +24,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include "wv.h"
+#include "wvinternal.h"
 
 
 float
@@ -193,15 +194,23 @@ wvAddSEPXFromBucket (SEP * asep, SEPX * item, STSH * stsh)
     fprintf (stderr, "\n");
     i = 0;
 #endif
-    while (i < item->cb - 2)
+    if (item->grpprl == NULL)
+	return (ret);
+    while (i + 2 <= item->cb)
       {
+	  U16 prev;
 	  sprm = bread_16ubit (item->grpprl + i, &i);
 	  pointer = item->grpprl + i;
+	  if (!wvSprmFits (WORD8, sprm, pointer, item->cb - i))
+	      break;
+	  prev = i;
 	  RetSprm =
 	      wvApplySprmFromBucket (WORD8, sprm, NULL, NULL, asep, stsh,
 				     pointer, &i, NULL);
 	  if (RetSprm.sgc == sgcSep)
 	      ret = 1;
+	  if (i <= prev && sprm != sprmNoop)
+	      break;
       }
     return (ret);
 }
@@ -226,8 +235,11 @@ wvAddSEPXFromBucket6 (SEP * asep, SEPX * item, STSH * stsh)
     fprintf (stderr, "\n");
     i = 0;
 #endif
+    if (item->grpprl == NULL)
+	return (ret);
     while (i < item->cb)
       {
+	  U16 prev;
 	  sprm8 = bread_8ubit (item->grpprl + i, &i);
 #ifdef SPRMTEST
 	  wvError (("sep word 6 sprm is %x (%d)\n", sprm8, sprm8));
@@ -237,11 +249,16 @@ wvAddSEPXFromBucket6 (SEP * asep, SEPX * item, STSH * stsh)
 	  wvTrace (("sep word 6 sprm is converted to %x\n", sprm));
 #endif
 	  pointer = item->grpprl + i;
+	  if (!wvSprmFits (WORD6, sprm, pointer, item->cb - i))
+	      break;
+	  prev = i;
 	  RetSprm =
 	      wvApplySprmFromBucket (WORD6, sprm, NULL, NULL, asep, stsh,
 				     pointer, &i, NULL);
 	  if (RetSprm.sgc == sgcSep)
 	      ret = 1;
+	  if (i <= prev && sprm != sprmNoop)
+	      break;
       }
     return (ret);
 }

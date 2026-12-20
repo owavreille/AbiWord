@@ -21,6 +21,7 @@ void wvGetTLP_internal (TLP * item, wvStream * infd, U8 * pointer);
 
 /* simple stream creation and writing functions */
 int wvStream_eof (wvStream * in);
+int wvSprmFits (wvVersion ver, U16 sprm, const U8 * pointer, U32 avail);
 int wvStream_write (void *ptr, size_t size, size_t nmemb, wvStream * in);
 int write_32ubit (wvStream * in, U32 out);
 int write_16ubit (wvStream * in, U16 out);
