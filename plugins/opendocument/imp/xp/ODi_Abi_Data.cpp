@@ -32,6 +32,7 @@
 #include "ie_math_convert.h"
 
 // External includes
+#include <cstring>
 #include <glib-object.h>
 #include <glib.h>
 
@@ -208,8 +209,9 @@ bool ODi_Abi_Data::addObjectDataItem(UT_String& rDataId, const gchar** ppAtts, i
         // This object was already added.
         // Use the existing data item id.
         rDataId = it->second;
-        pto_Type = PTO_Math;
-        return true;
+        pto_Type = (rDataId.length() >= 9 && strncmp(rDataId.c_str(), "MathLatex", 9) == 0)
+            ? PTO_Math : PTO_Image;
+        return pto_Type == PTO_Math;
     }
 
     // Get a new, unique, ID.
@@ -255,6 +257,37 @@ bool ODi_Abi_Data::addObjectDataItem(UT_String& rDataId, const gchar** ppAtts, i
     if (error != UT_OK) {
         return false;
     }
+
+    const char* objectBytes = object_buf->getLength()
+        ? reinterpret_cast<const char*>(object_buf->getPointer(0)) : nullptr;
+    bool looksLikeMath = false;
+    if (objectBytes)
+    {
+        const char* p = objectBytes;
+        const char* end = objectBytes + object_buf->getLength();
+        while (p < end && (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n'))
+            ++p;
+        while (p < end && *p == '<')
+        {
+            if (p + 1 < end && (p[1] == '?' || p[1] == '!'))
+            {
+                const char* close = static_cast<const char*>(memchr(p, '>', static_cast<size_t>(end - p)));
+                if (!close)
+                    break;
+                p = close + 1;
+                while (p < end && (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n'))
+                    ++p;
+                continue;
+            }
+            looksLikeMath =
+                (end - p >= 5 && strncmp(p, "<math", 5) == 0) ||
+                (end - p >= 9 && strncmp(p, "<mml:math", 9) == 0) ||
+                (end - p >= 10 && strncmp(p, "<math:math", 10) == 0);
+            break;
+        }
+    }
+    if (!looksLikeMath)
+        return false;
 
 #if 0
 	// check to ensure that we're seeing math. this can probably be made smarter.

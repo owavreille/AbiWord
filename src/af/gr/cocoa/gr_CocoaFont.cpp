@@ -136,9 +136,18 @@ void GR_CocoaFont::getCoverage(UT_NumberVector& coverage) const
         return;
     }
     _m_coverage = new UT_NumberVector(10);
-    const char* bitmap = static_cast<const char*>([[[m_font coveredCharacterSet] bitmapRepresentation] bytes]);
-    for (i = 0; i < 0xffff; i++) {
-        currentState = (bitmap[i >> 3] & (((unsigned int)1) << (i & 7)));
+    NSData* bitmapData = m_font ? [[m_font coveredCharacterSet] bitmapRepresentation] : nil;
+    const unsigned char* bitmap = bitmapData ? static_cast<const unsigned char*>([bitmapData bytes]) : nullptr;
+    const NSUInteger bitmapLen = bitmapData ? [bitmapData length] : 0;
+    if (!bitmap || bitmapLen == 0) {
+        coverage = *_m_coverage;
+        return;
+    }
+    /* NSCharacterSet bitmaps cover the BMP, including U+FFFF. */
+    for (i = 0; i <= 0xffff; i++) {
+        const NSUInteger byteIndex = static_cast<NSUInteger>(i >> 3);
+        currentState = (byteIndex < bitmapLen)
+            && (bitmap[byteIndex] & (((unsigned int)1) << (i & 7)));
         if (currentState != lastState) {
             xxx_UT_DEBUGMSG(("getCoverage(): changing state at %lu\n", i));
             if (currentState) {
@@ -151,6 +160,11 @@ void GR_CocoaFont::getCoverage(UT_NumberVector& coverage) const
             }
             lastState = currentState;
         }
+    }
+    if (lastState) {
+        _m_coverage->push_back(begin);
+        _m_coverage->push_back(0x10000 - begin);
+        xxx_UT_DEBUGMSG(("getCoverage(): adding final range %lu - %lu\n", begin, 0x10000 - begin));
     }
     coverage = *_m_coverage;
 }
@@ -237,7 +251,33 @@ bool GR_CocoaFont::glyphBox(UT_UCS4Char g, UT_Rect& rec, GR_Graphics* pG)
 UT_sint32 GR_CocoaFont::measureUnremappedCharForCache(UT_UCS4Char) const
 {
     // Shaping measures glyphs, not cached characters. Same contract as Cairo.
+    // Latin-1 widths come from GR_CocoaGraphics::measureUnRemappedChar, not this cache.
     return 0;
+}
+
+bool GR_CocoaFont::doesGlyphExist(UT_UCS4Char g) const
+{
+    if (g == 0xFEFF || g == 0x200B)
+        return true;
+    if (!m_font)
+        return false;
+    g = remapChar(g);
+    UniChar chars[2];
+    CFIndex count = 1;
+    if (g > 0xFFFF) {
+        if (g > 0x10FFFF)
+            return false;
+        const UT_uint32 v = g - 0x10000;
+        chars[0] = static_cast<UniChar>(0xD800 + (v >> 10));
+        chars[1] = static_cast<UniChar>(0xDC00 + (v & 0x3FF));
+        count = 2;
+    } else {
+        chars[0] = static_cast<UniChar>(g);
+    }
+    CGGlyph glyphs[2] = { 0, 0 };
+    if (!CTFontGetGlyphsForCharacters((CTFontRef)m_font, chars, glyphs, count))
+        return false;
+    return glyphs[0] != 0;
 }
 
 /* Unicode mapping for Symbol (provided by Adobe, available from http://www.unicode.org/)
@@ -410,15 +450,23 @@ UT_UCS4Char GR_CocoaFont::remapChar(UT_UCS4Char charCode, RemapFont rf)
             }
         }
 
-        NSUInteger indexRegular = (m_indexRegular >= 0) ? ((unsigned)m_indexRegular) : 0;
+        NSString* familyLabel = m_FontFamilyName ? m_FontFamilyName : @"";
+        if (m_count < 1 || [members count] < 1) {
+            NSDictionary* attr = [NSDictionary dictionary];
+            m_AttributedFontFamilyName = [[NSAttributedString alloc] initWithString:familyLabel attributes:attr];
+        } else {
+            NSUInteger indexRegular = (m_indexRegular >= 0) ? ((unsigned)m_indexRegular) : 0;
+            if (indexRegular >= [members count])
+                indexRegular = 0;
 
-        NSArray* member = [members objectAtIndex:indexRegular];
-        NSString* fontName = [member objectAtIndex:0];
-        NSFont* font = [NSFont fontWithName:fontName size:[NSFont systemFontSize]];
+            NSArray* member = [members objectAtIndex:indexRegular];
+            NSString* fontName = ([member count] > 0) ? [member objectAtIndex:0] : nil;
+            NSFont* font = fontName ? [NSFont fontWithName:fontName size:[NSFont systemFontSize]] : nil;
 
-        NSDictionary* attr = font ? [NSDictionary dictionaryWithObject:font forKey:NSFontAttributeName] : [NSDictionary dictionary];
+            NSDictionary* attr = font ? [NSDictionary dictionaryWithObject:font forKey:NSFontAttributeName] : [NSDictionary dictionary];
 
-        m_AttributedFontFamilyName = [[NSAttributedString alloc] initWithString:m_FontFamilyName attributes:attr];
+            m_AttributedFontFamilyName = [[NSAttributedString alloc] initWithString:familyLabel attributes:attr];
+        }
     } else {
         NSDictionary* attr = [NSDictionary dictionaryWithObject:[NSColor redColor] forKey:NSForegroundColorAttributeName];
 

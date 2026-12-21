@@ -674,6 +674,7 @@ bool pt_PieceTable::redoCmd(void)
 			break;
 	}
 	m_history.setScanningUndoGLOB(false);
+	m_pDocument->updateFields();
 	return true;
 }
 

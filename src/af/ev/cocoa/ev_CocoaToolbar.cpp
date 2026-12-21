@@ -240,9 +240,7 @@
 			int size = [sender intValue];
 
 			if (size < 1)
-				size = 1;   // TODO: ??
-			if (size > 100)
-				size = 100; // TODO: ??
+				size = 1;
 
 			[self abiDeferToolbarChoice:tlbrID text:[NSString stringWithFormat:@"%d", size]];
 		}

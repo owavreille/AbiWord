@@ -2492,16 +2492,19 @@ bool PD_Document::changeDocPropeties(const PP_PropertyVector & pAtts, const PP_P
 		AP.getAttribute(PT_REVISION_TIME_ATTRIBUTE_NAME,szTime);
 		AP.getAttribute(PT_REVISION_VERSION_ATTRIBUTE_NAME,szVersion);
 		UT_DEBUGMSG(("Received revision ID %s szDesc %s time %s ver %s \n",szID,szDesc,szTime,szVersion));
-		UT_uint32 id = atoi(szID);
-		UT_UTF8String sDesc = szDesc; 
-		time_t iTime = atoi(szTime);
-		UT_uint32 iVer = atoi(szVersion);
-		UT_UCS4Char * pD = nullptr;
-		UT_uint32 iLen = sDesc.ucs4_str().size();
-		pD = new UT_UCS4Char [iLen+1];
-		UT_UCS4_strncpy(pD,sDesc.ucs4_str().ucs4_str(),iLen);
-		pD[iLen] = 0;
-		AD_Document::addRevision(id,pD,iTime,iVer, false);
+		if(szID && szDesc && szTime && szVersion)
+		{
+			UT_uint32 id = atoi(szID);
+			UT_UTF8String sDesc = szDesc; 
+			time_t iTime = atoi(szTime);
+			UT_uint32 iVer = atoi(szVersion);
+			UT_UCS4Char * pD = nullptr;
+			UT_uint32 iLen = sDesc.ucs4_str().size();
+			pD = new UT_UCS4Char [iLen+1];
+			UT_UCS4_strncpy(pD,sDesc.ucs4_str().ucs4_str(),iLen);
+			pD[iLen] = 0;
+			AD_Document::addRevision(id,pD,iTime,iVer, false);
+		}
 	}
 	else if(strcmp(szLCValue,"pagesize") == 0)
     {
@@ -2723,7 +2726,7 @@ const pf_Frag_Strux*  PD_Document::getLastSectionStrux(void) const
 {
 	const pf_Frag * currentFrag = m_pPieceTable->getFragments().getFirst();
 	const pf_Frag_Strux * pfSecLast = nullptr;
-	while (currentFrag!=m_pPieceTable->getFragments().getLast())
+	while (currentFrag)
 	{
 		UT_return_val_if_fail(currentFrag, nullptr);
 		if(currentFrag->getType()  == pf_Frag::PFT_Strux)
@@ -2746,7 +2749,7 @@ pf_Frag_Strux*  PD_Document::getLastSectionMutableStrux(void) const
 {
 	pf_Frag * currentFrag = m_pPieceTable->getFragments().getFirst();
 	pf_Frag_Strux * pfSecLast = nullptr;
-	while (currentFrag!=m_pPieceTable->getFragments().getLast())
+	while (currentFrag)
 	{
 		UT_return_val_if_fail(currentFrag, nullptr);
 		if(currentFrag->getType()  == pf_Frag::PFT_Strux)
@@ -2814,7 +2817,7 @@ pf_Frag_Strux*  PD_Document::getLastStruxOfType(PTStruxType pts) const
 bool PD_Document::verifySectionID(const gchar * pszId)
 {
 	pf_Frag * currentFrag = m_pPieceTable->getFragments().getFirst();
-	while (currentFrag!=m_pPieceTable->getFragments().getLast())
+	while (currentFrag)
 	{
 		UT_return_val_if_fail (currentFrag,0);
 		PT_AttrPropIndex indexAP = 0;
@@ -2918,7 +2921,7 @@ pf_Frag_Strux* PD_Document::findHdrFtrStrux(const gchar * pszHdrFtr,
 											const gchar * pszHdrFtrID) const
 {
 	pf_Frag * currentFrag = m_pPieceTable->getFragments().getFirst();
-	while (currentFrag!=m_pPieceTable->getFragments().getLast())
+	while (currentFrag)
 	{
 		UT_return_val_if_fail(currentFrag, nullptr);
 		PT_AttrPropIndex indexAP = 0;
@@ -3300,7 +3303,7 @@ pf_Frag_Strux* PD_Document::getEndTableMutStruxFromTableStrux(const pf_Frag_Stru
 {
 	pf_Frag * currentFrag = table->getNext();
 	UT_sint32 depth =0;
-	while (currentFrag!=m_pPieceTable->getFragments().getLast())
+	while (currentFrag)
 	{
 		UT_return_val_if_fail(currentFrag, nullptr);
 		if(currentFrag->getType()  == pf_Frag::PFT_Strux)
@@ -3337,7 +3340,7 @@ const pf_Frag_Strux* PD_Document::getEndCellStruxFromCellStrux(const pf_Frag_Str
 pf_Frag_Strux* PD_Document::getEndCellMutStruxFromCellStrux(const pf_Frag_Strux* cell) const
 {
 	pf_Frag * currentFrag = cell->getNext();
-	while (currentFrag && currentFrag!=m_pPieceTable->getFragments().getLast())
+	while (currentFrag)
 	{
 		UT_return_val_if_fail(currentFrag, nullptr);
 		if(currentFrag->getType()  == pf_Frag::PFT_Strux)
@@ -3406,7 +3409,7 @@ bool PD_Document::getRowsColsFromTableStrux(const pf_Frag_Strux* table, bool bSh
 //
 	const pf_Frag * currentFrag = table;
 	currentFrag = currentFrag->getNext();
-	while (currentFrag && currentFrag!=m_pPieceTable->getFragments().getLast())
+	while (currentFrag)
 	{
 		UT_return_val_if_fail (currentFrag,0);
 		if(currentFrag->getType()  == pf_Frag::PFT_Strux)
@@ -3581,7 +3584,7 @@ pf_Frag_Strux* PD_Document::getCellMutStruxFromRowCol(const pf_Frag_Strux* table
 	UT_return_val_if_fail(tableSDH != nullptr, nullptr);
 
 	pf_Frag * currentFrag = tableSDH->getNext();
-	while (currentFrag && currentFrag!=m_pPieceTable->getFragments().getLast())
+	while (currentFrag)
 	{
 		UT_return_val_if_fail(currentFrag, nullptr);
 		if(currentFrag->getType() == pf_Frag::PFT_Strux)
@@ -3648,7 +3651,7 @@ void PD_Document::getAllUsedStyles(UT_GenericVector <PD_Style*>* pVecStyles) con
 	UT_sint32 i = 0;
 	pf_Frag * currentFrag = m_pPieceTable->getFragments().getFirst();
 	PD_Style * pStyle = nullptr;
-	while (currentFrag!=m_pPieceTable->getFragments().getLast())
+	while (currentFrag)
 	{
 		UT_return_if_fail (currentFrag);
 //
@@ -3778,7 +3781,7 @@ bool PD_Document::removeStyle(const gchar * pszName)
 	pf_Frag_Strux * pfs = nullptr;
 	pf_Frag * currentFrag = m_pPieceTable->getFragments().getFirst();
 	UT_return_val_if_fail (currentFrag,false);
-	while (currentFrag!=m_pPieceTable->getFragments().getLast())
+	while (currentFrag)
 	{
 //
 // get indexAP
@@ -5727,7 +5730,7 @@ const pf_Frag_Strux* PD_Document::findForwardStyleStrux(const gchar * szStyle, P
 	const pf_Frag_Strux * pfs = nullptr;
 	const pf_Frag * currentFrag = sdh;
 	bool bFound = false;
-    while (currentFrag && currentFrag != m_pPieceTable->getFragments().getLast() && !bFound)
+    while (currentFrag && !bFound)
 	{
 		if (currentFrag->getType()==pf_Frag::PFT_Strux)
 		{
@@ -5780,7 +5783,7 @@ bool   PD_Document::updateDocForStyleChange(const gchar * szStyle,
 	UT_return_val_if_fail (pStyle, false);
 	pf_Frag * currentFrag = m_pPieceTable->getFragments().getFirst();
 	UT_return_val_if_fail (currentFrag, false);
-	while (currentFrag!=m_pPieceTable->getFragments().getLast())
+	while (currentFrag)
 	{
 //
 // get indexAP
@@ -5926,7 +5929,7 @@ bool PD_Document::updateFields(void)
 	setDontChangeInsPoint();
 	pf_Frag * currentFrag = m_pPieceTable->getFragments().getFirst();
 	UT_return_val_if_fail (currentFrag,false);
-	while (currentFrag!=m_pPieceTable->getFragments().getLast())
+	while (currentFrag)
 	{
 		if (currentFrag->getType()==pf_Frag::PFT_Object)
 		{

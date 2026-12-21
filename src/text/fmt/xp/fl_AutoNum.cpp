@@ -23,6 +23,8 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include <unordered_map>
+#include <vector>
 
 #include "fl_AutoNum.h"
 #include "fl_Layout.h"
@@ -1106,6 +1108,19 @@ bool fl_AutoNum::_updateItems(UT_sint32 start, const pf_Frag_Strux* notMe)
 		//	fixListOrder();
 		//	}
 		UT_sint32 numlists = m_pDoc->getListsCount();
+		// Index child lists by parent item so each item only visits its children.
+		std::unordered_map<const pf_Frag_Strux*, std::vector<fl_AutoNumPtr> > childrenByParent;
+		for(j=0; j<numlists; j++)
+		{
+			fl_AutoNumPtr pAuto = m_pDoc->getNthList(j);
+			UT_ASSERT_HARMLESS(pAuto);
+			if(pAuto)
+			{
+				const pf_Frag_Strux* pParentItem = pAuto->getParentItem();
+				if(pParentItem)
+					childrenByParent[pParentItem].push_back(pAuto);
+			}
+		}
 		m_bUpdatingItems = true;
 		for (ItemStorage::size_type i = start; i < m_items.size(); i++)
 		{
@@ -1114,18 +1129,22 @@ bool fl_AutoNum::_updateItems(UT_sint32 start, const pf_Frag_Strux* notMe)
 			UT_ASSERT(pTmp);
 			m_pDoc->listUpdate(pTmp);
 
-			// scan through all the lists and update child lists if connected to this item
+			// update child lists connected to this item
 
 			pf_Frag_Strux* pItem = m_items.at(i);
-			for(j=0; j<numlists; j++)
+			if(pItem != notMe)
 			{
-				fl_AutoNumPtr pAuto = m_pDoc->getNthList(j);
-				UT_ASSERT_HARMLESS(pAuto);
-				if( pAuto && (pItem == pAuto->getParentItem()) && (pItem != notMe))
+				std::unordered_map<const pf_Frag_Strux*, std::vector<fl_AutoNumPtr> >::const_iterator it =
+					childrenByParent.find(pItem);
+				if(it != childrenByParent.end())
 				{
-					if(!pAuto->_updateItems(0, pItem)) {
-						m_bUpdatingItems = false;
-						return false;
+					for(std::vector<fl_AutoNumPtr>::const_iterator child = it->second.begin();
+						child != it->second.end(); ++child)
+					{
+						if(!(*child)->_updateItems(0, pItem)) {
+							m_bUpdatingItems = false;
+							return false;
+						}
 					}
 				}
 			}

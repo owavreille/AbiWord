@@ -22,6 +22,44 @@
 #include <glib/gstdio.h>
 
 static const size_t kMaxEpubXmlBytes = 8 * 1024 * 1024;
+static const char kEpubUriSeparator[] = "/";
+
+static GsfInput* epubChildByPath(GsfInfile* root, const char* path)
+{
+    if (!root || !path || !*path)
+        return nullptr;
+
+    GsfInfile* current = root;
+    GsfInput* owned = nullptr;
+    std::string rest(path);
+    while (!rest.empty())
+    {
+        if (rest[0] == '/')
+        {
+            rest.erase(0, 1);
+            continue;
+        }
+        const std::string::size_type slash = rest.find('/');
+        const std::string name = slash == std::string::npos ? rest : rest.substr(0, slash);
+        rest = slash == std::string::npos ? std::string() : rest.substr(slash + 1);
+        if (name.empty() || name == ".")
+            continue;
+        if (!GSF_IS_INFILE(current))
+        {
+            if (owned)
+                g_object_unref(owned);
+            return nullptr;
+        }
+        GsfInput* child = gsf_infile_child_by_name(current, name.c_str());
+        if (owned)
+            g_object_unref(owned);
+        if (!child)
+            return nullptr;
+        owned = child;
+        current = GSF_INFILE(child);
+    }
+    return owned;
+}
 
 static bool epubHrefUnsafe(const std::string& href)
 {
@@ -103,7 +141,16 @@ IE_Imp_EPUB::IE_Imp_EPUB(PD_Document* pDocument) :
 
 IE_Imp_EPUB::~IE_Imp_EPUB()
 {
-
+    if (m_epub)
+    {
+        g_object_unref(G_OBJECT(m_epub));
+        m_epub = NULL;
+    }
+    if (!m_tmpDir.empty())
+    {
+        removeUriDirectoryRecursive(m_tmpDir);
+        m_tmpDir.clear();
+    }
 }
 
 bool IE_Imp_EPUB::pasteFromBuffer(PD_DocumentRange* pDocRange,
@@ -121,7 +168,15 @@ bool IE_Imp_EPUB::pasteFromBuffer(PD_DocumentRange* pDocRange,
     //
     GsfInput * pInStream = gsf_input_memory_new((const guint8 *) pData,
             (gsf_off_t) lenData, FALSE);
-    pEPUBImp->loadFile(newDoc, pInStream);
+    const UT_Error loadErr = pEPUBImp->loadFile(newDoc, pInStream);
+    if (pInStream)
+        g_object_unref(G_OBJECT(pInStream));
+    if (loadErr != UT_OK)
+    {
+        delete pEPUBImp;
+        UNREFP(newDoc);
+        return false;
+    }
 
     newDoc->finishRawCreation();
 
@@ -209,6 +264,7 @@ UT_Error IE_Imp_EPUB::readMetadata()
     if (meta == NULL)
     {
         UT_DEBUGMSG(("Can`t open container metadata\n"));
+        g_object_unref(G_OBJECT(metaInf));
         return UT_ERROR;
     }
 
@@ -217,11 +273,15 @@ UT_Error IE_Imp_EPUB::readMetadata()
     if (metaSize == 0)
     {
         UT_DEBUGMSG(("Container metadata file is empty\n"));
+        g_object_unref(G_OBJECT(meta));
+        g_object_unref(G_OBJECT(metaInf));
         return UT_ERROR;
     }
     if (metaSize > kMaxEpubXmlBytes)
     {
         UT_DEBUGMSG(("Container metadata file is too large\n"));
+        g_object_unref(G_OBJECT(meta));
+        g_object_unref(G_OBJECT(metaInf));
         return UT_ERROR;
     }
 
@@ -240,6 +300,8 @@ UT_Error IE_Imp_EPUB::readMetadata()
     else
     {
         UT_DEBUGMSG(("Incorrect container.xml file\n"));
+        g_object_unref(G_OBJECT(meta));
+        g_object_unref(G_OBJECT(metaInf));
         return UT_ERROR;
     }
 
@@ -253,9 +315,7 @@ UT_Error IE_Imp_EPUB::readMetadata()
 
 UT_Error IE_Imp_EPUB::readPackage()
 {
-    gchar **aname = g_strsplit(m_rootfilePath.c_str(), G_DIR_SEPARATOR_S, 0);
-    GsfInput* opf = gsf_infile_child_by_aname(m_epub, (const char**) aname);
-    g_strfreev(aname);
+    GsfInput* opf = epubChildByPath(m_epub, m_rootfilePath.c_str());
 
     if (opf == NULL)
     {
@@ -313,7 +373,7 @@ UT_Error IE_Imp_EPUB::uncompress()
     }
     m_tmpDir = tmpUri;
     g_free(tmpUri);
-    m_tmpDir += G_DIR_SEPARATOR_S;
+    m_tmpDir += kEpubUriSeparator;
     m_tmpDir += getDoc()->getDocUUIDString();
 
     if (!UT_go_directory_create(m_tmpDir.c_str(), NULL))
@@ -347,7 +407,7 @@ UT_Error IE_Imp_EPUB::uncompress()
         if (!decodedHref)
             continue;
         gchar *itemFileName = UT_go_filename_from_uri(
-                (m_tmpDir + G_DIR_SEPARATOR_S + decodedHref).c_str());
+                (m_tmpDir + kEpubUriSeparator + decodedHref).c_str());
         gchar * tmpPath = UT_go_filename_from_uri(m_tmpDir.c_str());
         if (!itemFileName || !tmpPath || !epubPathInsideDir(itemFileName, tmpPath))
         {
@@ -357,13 +417,8 @@ UT_Error IE_Imp_EPUB::uncompress()
             continue;
         }
         g_free(tmpPath);
-        gchar** aname =
-                g_strsplit(decodedHref, G_DIR_SEPARATOR_S, 0);
+        GsfInput* itemInput = epubChildByPath(GSF_INFILE(opsDirInput), decodedHref);
         g_free(decodedHref);
-
-        GsfInput* itemInput = gsf_infile_child_by_aname(
-                GSF_INFILE(opsDirInput), (const char**) aname);
-        g_strfreev(aname);
         if (itemInput == NULL)
         {
             g_free(itemFileName);
@@ -419,7 +474,7 @@ UT_Error IE_Imp_EPUB::readStructure()
 	gchar * decodedSpine = g_uri_unescape_string(iter->second.c_str(), "/");
 	if (!decodedSpine)
 		return UT_ERROR;
-	std::string itemPath = m_tmpDir + G_DIR_SEPARATOR_S + decodedSpine;
+	std::string itemPath = m_tmpDir + kEpubUriSeparator + decodedSpine;
 	gchar * spineFile = UT_go_filename_from_uri(itemPath.c_str());
 	gchar * tmpPath = UT_go_filename_from_uri(m_tmpDir.c_str());
 	const bool spineInside = spineFile && tmpPath && epubPathInsideDir(spineFile, tmpPath);
@@ -487,38 +542,54 @@ UT_Error IE_Imp_EPUB::readStructure()
 
 GsfOutput* IE_Imp_EPUB::createFileByPath(const char* path)
 {
+    if (!path || !*path)
+        return NULL;
+
     gchar** components = g_strsplit(path, G_DIR_SEPARATOR_S, 0);
-    std::string curPath = "";
+    std::string curPath;
+    if (path[0] == G_DIR_SEPARATOR)
+        curPath = G_DIR_SEPARATOR_S;
 
     int current = 0;
     GsfOutput* output = NULL;
     while (components[current] != NULL)
     {
+        if (!components[current][0])
+        {
+            current++;
+            continue;
+        }
+
+        if (!curPath.empty() && curPath[curPath.size() - 1] != G_DIR_SEPARATOR)
+            curPath += G_DIR_SEPARATOR_S;
         curPath += components[current];
         current++;
 
         char *uri = UT_go_filename_to_uri(curPath.c_str());
+        if (!uri)
+            continue;
         bool fileExists = UT_go_file_exists(uri);
-        if (!fileExists && (components[current] != NULL))
+        bool more = false;
+        for (int look = current; components[look] != NULL; ++look)
         {
-            UT_go_directory_create(uri, NULL);
-        }
-        else
-        {
-            if (!fileExists)
+            if (components[look][0])
             {
-                output = UT_go_file_create(uri, NULL);
-                g_free(uri);
+                more = true;
                 break;
             }
         }
+        if (!fileExists && more)
+        {
+            UT_go_directory_create(uri, NULL);
+        }
+        else if (!fileExists)
+        {
+            output = UT_go_file_create(uri, NULL);
+            g_free(uri);
+            break;
+        }
 
         g_free(uri);
-
-        if (components[current] != NULL)
-        {
-            curPath += G_DIR_SEPARATOR_S;
-        }
     }
 
     g_strfreev(components);

@@ -89,7 +89,7 @@ UT_Error ODc_Crypto::performDecrypt(GsfInput* pStream,
 		return UT_ERROR;
 	if (iter_count == 0 || iter_count > ODC_MAX_PBKDF2_ITERATIONS)
 		return UT_ERROR;
-	if (decrypted_size == 0 || decrypted_size > ODC_MAX_DECRYPTED_BYTES)
+	if (decrypted_size > ODC_MAX_DECRYPTED_BYTES)
 		return UT_ERROR;
 	if (checksum.empty() || checksumType.empty())
 		return UT_ERROR;
@@ -201,7 +201,11 @@ UT_Error ODc_Crypto::performDecrypt(GsfInput* pStream,
 		return UT_ERROR;
 	}
 
-	unsigned char* decrypted = static_cast<unsigned char*>(g_try_malloc(decrypted_size));
+	const bool sizeKnown = decrypted_size > 0;
+	UT_uint32 buffer_size = sizeKnown ? decrypted_size : 4096u;
+	if (buffer_size > ODC_MAX_DECRYPTED_BYTES)
+		buffer_size = ODC_MAX_DECRYPTED_BYTES;
+	unsigned char* decrypted = static_cast<unsigned char*>(g_try_malloc(buffer_size));
 	if (!decrypted)
 	{
 		inflateEnd(&zs);
@@ -209,11 +213,52 @@ UT_Error ODc_Crypto::performDecrypt(GsfInput* pStream,
 		return UT_OUTOFMEM;
 	}
 	zs.avail_in = content_size;
-	zs.avail_out = decrypted_size;
+	zs.avail_out = buffer_size;
 	zs.next_in = content_decrypted;
 	zs.next_out = decrypted;
 
-	err = inflate(&zs, Z_FINISH);
+	if (sizeKnown)
+	{
+		err = inflate(&zs, Z_FINISH);
+	}
+	else
+	{
+		for (;;)
+		{
+			err = inflate(&zs, Z_NO_FLUSH);
+			if (err == Z_STREAM_END)
+				break;
+			if (err != Z_OK && err != Z_BUF_ERROR)
+				break;
+			if (zs.avail_out == 0)
+			{
+				if (buffer_size >= ODC_MAX_DECRYPTED_BYTES)
+				{
+					err = Z_MEM_ERROR;
+					break;
+				}
+				UT_uint32 grown = buffer_size * 2u;
+				if (grown < buffer_size || grown > ODC_MAX_DECRYPTED_BYTES)
+					grown = ODC_MAX_DECRYPTED_BYTES;
+				unsigned char* bigger = static_cast<unsigned char*>(g_try_realloc(decrypted, grown));
+				if (!bigger)
+				{
+					inflateEnd(&zs);
+					FREEP(content_decrypted);
+					FREEP(decrypted);
+					return UT_OUTOFMEM;
+				}
+				decrypted = bigger;
+				zs.next_out = decrypted + zs.total_out;
+				zs.avail_out = grown - static_cast<UT_uint32>(zs.total_out);
+				buffer_size = grown;
+			}
+			else if (err == Z_BUF_ERROR)
+			{
+				break;
+			}
+		}
+	}
 	FREEP(content_decrypted);
 	
 	if (err != Z_STREAM_END)
@@ -225,12 +270,24 @@ UT_Error ODc_Crypto::performDecrypt(GsfInput* pStream,
 
 	inflateEnd(&zs);
 
-	// A declared size larger than the inflated stream would leave the tail
-	// of the buffer uninitialized and would fail the checksum for the wrong reason.
-	if (zs.total_out != decrypted_size)
+	if (sizeKnown)
 	{
-		FREEP(decrypted);
-		return UT_ERROR;
+		// A declared size larger than the inflated stream would leave the tail
+		// of the buffer uninitialized and would fail the checksum for the wrong reason.
+		if (zs.total_out != decrypted_size)
+		{
+			FREEP(decrypted);
+			return UT_ERROR;
+		}
+	}
+	else
+	{
+		if (zs.total_out == 0 || zs.total_out > ODC_MAX_DECRYPTED_BYTES)
+		{
+			FREEP(decrypted);
+			return UT_ERROR;
+		}
+		decrypted_size = static_cast<UT_uint32>(zs.total_out);
 	}
 
 	*pDecryptedInput = gsf_input_memory_new(decrypted, decrypted_size, TRUE);

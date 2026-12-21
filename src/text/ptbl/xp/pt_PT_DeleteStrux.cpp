@@ -558,7 +558,7 @@ bool pt_PieceTable::_deleteHdrFtrsFromSectionStruxIfPresent(pf_Frag_Strux_Sectio
 		curFrag = static_cast<pf_Frag *>(pfStruxSec);
 		bool bFoundIt = false;
 		pf_Frag_Strux * curStrux = nullptr;
-		while(curFrag != getFragments().getLast() && !bFoundIt)
+		while(curFrag && !bFoundIt)
 		{
 			if(curFrag->getType() == pf_Frag::PFT_Strux)
 			{

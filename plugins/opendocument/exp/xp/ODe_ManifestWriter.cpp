@@ -143,9 +143,13 @@ bool ODe_ManifestWriter::writeManifest(PD_Document* pDoc, GsfOutfile* pODT, bool
                               &mimeType)); k++) {
                                 
         if (!mimeType.empty()) {
-            std::string automaticPathPrefix = "Pictures/";
-            if( absolutePathMimeTypes.count(mimeType) )
+            std::string automaticPathPrefix;
+            if (mimeType.compare(0, 6, "image/") == 0)
+                automaticPathPrefix = "Pictures/";
+            else if (absolutePathMimeTypes.count(mimeType))
                 automaticPathPrefix = "";
+            else
+                continue;
             if (automaticPathPrefix.empty()) {
                 ensureDirectoryManifest( pDoc, manifest, szName, pathsAlreadyWritten );
             }

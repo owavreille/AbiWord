@@ -20,6 +20,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <string>
+
 #include "ut_assert.h"
 #include "ut_debugmsg.h"
 #include "ut_string.h"
@@ -29,6 +31,30 @@
 #include "ut_string_class.h"
 
 #include "xap_Dictionary.h"
+
+namespace {
+
+bool s_mapDictWord(const UT_UCS4Char * pWord, UT_uint32 len,
+				   UT_UCS4Char * copy, std::string & utf8Key)
+{
+	if (!pWord || !len || !copy)
+		return false;
+
+	for (UT_uint32 i = 0; i < len; i++)
+	{
+		UT_UCS4Char currentChar = pWord[i];
+		if (currentChar == UCS_RQUOTE)
+			currentChar = '\'';
+		copy[i] = currentChar;
+	}
+	copy[len] = 0;
+
+	UT_UTF8String utf8(copy, len);
+	utf8Key = utf8.utf8_str() ? utf8.utf8_str() : "";
+	return !utf8Key.empty();
+}
+
+} // namespace
 
 /*****************************************************************/
 /*****************************************************************/
@@ -171,7 +197,6 @@ bool XAP_Dictionary::_parseUTF8(void)
 	UT_GrowBuf gbBlock(1024);
 	bool bEatLF = false;
 	gchar buf[] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
-	gint len;
 
 	while (fread(buf, 1, sizeof(gchar), m_fp) > 0)
 	{
@@ -202,13 +227,35 @@ bool XAP_Dictionary::_parseUTF8(void)
 		default:
 			bEatLF = false;
 
-			len = g_utf8_next_char(buf) - buf;
-			if (len > 1) {
-				if (fread(buf + 1, len - 1, sizeof(gchar), m_fp) != 1)
+			{
+				const unsigned char lead = static_cast<unsigned char>(buf[0]);
+				gint expected = 0;
+				if (lead < 0x80)
+					expected = 1;
+				else if ((lead & 0xE0) == 0xC0)
+					expected = 2;
+				else if ((lead & 0xF0) == 0xE0)
+					expected = 3;
+				else if ((lead & 0xF8) == 0xF0)
+					expected = 4;
+				else
 					return false;
+
+				if (expected > 1)
+				{
+					const size_t nread = fread(buf + 1, 1, static_cast<size_t>(expected - 1), m_fp);
+					if (nread != static_cast<size_t>(expected - 1))
+						return false;
+				}
+
+				buf[expected] = 0;
+				const UT_UCS4Char uc = g_utf8_get_char_validated(buf, expected);
+				if (static_cast<UT_sint32>(uc) < 0)
+					return false;
+
+				UT_UCS4Char stored = uc;
+				X_ReturnIfFail(gbBlock.ins(gbBlock.getLength(), reinterpret_cast<UT_GrowBufElement*>(&stored), 1));
 			}
-			UT_UCS4Char uc = g_utf8_get_char(buf);
-			X_ReturnIfFail(gbBlock.ins(gbBlock.getLength(),reinterpret_cast<UT_GrowBufElement*>(&uc),1));
 			break;
 		}
 	} 
@@ -279,51 +326,25 @@ void XAP_Dictionary::_outputUTF8(const UT_UCS4Char * data, UT_uint32 length)
 bool XAP_Dictionary::addWord(const UT_UCS4Char * pWord, UT_uint32 len)
 {
 	_ensureLoaded();
-	char * key = static_cast<char *>(UT_calloc(len+1, sizeof(char)));
+	if (!pWord || !len)
+		return false;
+
 	UT_UCS4Char * copy = static_cast<UT_UCS4Char *>(UT_calloc(len+1, sizeof(UT_UCS4Char)));
-    if (!key || !copy)
+	if (!copy)
 	{
 		UT_DEBUGMSG(("mem failure adding word to dictionary\n"));
-		FREEP(key);
+		return false;
+	}
+
+	std::string utf8Key;
+	if (!s_mapDictWord(pWord, len, copy, utf8Key))
+	{
 		FREEP(copy);
 		return false;
 	}
-	UT_uint32 i = 0;
-	for (i = 0; i < len; i++)
-	{
-		UT_UCS4Char currentChar;
-		currentChar = pWord[i];
-		// map smart quote apostrophe to ASCII right single quote
-		if (currentChar == UCS_RQUOTE) currentChar = '\'';
-		key[i] = static_cast<char>(static_cast<unsigned char>(pWord[i]));
-		copy[i] = currentChar;
-		xxx_UT_DEBUGMSG(("addWord: key[%d] = %c %d \n",i,key[i],key[i]));
-		if(key[i] == 0)
-		{
-			break;
-		}
-	}
-	key[i] = 0;
-//
-// Get exactly the same length.
-//
-	char * key2 = g_strdup(key);
-	copy[i] = 0;
-#if 0
-//
-// Useful debugging code
-//
-	char * ucs_dup = static_cast<char *>(UT_calloc(2*len+1, sizeof(char)));
-	UT_UCS4_strcpy_to_char( ucs_dup, copy);
-	UT_DEBUGMSG(("Inserting word %s with key %s into hash \n",ucs_dup,key));
-	FREEP(ucs_dup);
 
-#endif
-	if(!m_hashWords.insert(key2,copy))
+	if(!m_hashWords.insert(utf8Key.c_str(), copy))
 		FREEP(copy);
-	
-	FREEP(key);
-	FREEP(key2);
 
 	// TODO: is this right?
 	m_bDirty = true;
@@ -333,16 +354,14 @@ bool XAP_Dictionary::addWord(const UT_UCS4Char * pWord, UT_uint32 len)
 bool XAP_Dictionary::addWord(const char * word)
 {
 	_ensureLoaded();
-	UT_sint32 len = strlen(word);
-	if(len <=0)
-	{
+	if (!word || !*word)
 		return false;
-	}
-	UT_UCS4Char * ucs_dup = static_cast<UT_UCS4Char *>(UT_calloc(len+1, sizeof(UT_UCS4Char)));
-	UT_UCS4_strcpy_char(ucs_dup, word);
-	addWord(ucs_dup,len);
-	FREEP(ucs_dup);
-	return true;
+
+	UT_UCS4String ucs4(word);
+	if (ucs4.empty())
+		return false;
+
+	return addWord(ucs4.ucs4_str(), static_cast<UT_uint32>(ucs4.size()));
 }
 
 
@@ -355,18 +374,25 @@ The returner is responsible for deleting these words.
 */
 void XAP_Dictionary::suggestWord(UT_GenericVector<UT_UCS4Char *> * pVecSuggestions, const UT_UCS4Char * pWord, UT_uint32 len)
 {
+  if (!pVecSuggestions || !pWord || len == 0)
+	return;
+
   _ensureLoaded();
   //
   // Get the words in the local dictionary
   //
   auto pVec = m_hashWords.enumerate();
   UT_ASSERT(pVec);
+  if (!pVec)
+	return;
   UT_uint32 i=0;
   UT_uint32 count = pVec->getItemCount();
   //
   // Turn our word into a NUL teminated string
   //
   UT_UCS4Char * pszWord = static_cast<UT_UCS4Char*>(UT_calloc(len+1, sizeof(UT_UCS4Char)));
+  if (!pszWord)
+	return;
   for(i=0; i< len; i++)
   {
     pszWord[i] = pWord[i];
@@ -379,8 +405,12 @@ void XAP_Dictionary::suggestWord(UT_GenericVector<UT_UCS4Char *> * pVecSuggestio
   for(i=0; i< count; i++)
   {
     UT_UCS4Char * pszDict = pVec->getNthItem(i);
+    if (!pszDict)
+	  continue;
     UT_UCS4Char * pszReturn = nullptr;
     float lenDict = static_cast<float>(UT_UCS4_strlen(pszDict));
+    if (lenDict <= 0.0f)
+	  continue;
     UT_uint32 wordInDict = countCommonChars(pszDict,pszWord);
     UT_uint32 dictInWord = countCommonChars(pszWord,pszDict);
     float flen = static_cast<float>(len);
@@ -422,26 +452,22 @@ UT_uint32 XAP_Dictionary::countCommonChars( UT_UCS4Char *pszHaystack,UT_UCS4Char
 bool XAP_Dictionary::isWord(const UT_UCS4Char * pWord, UT_uint32 len) const
 {
 	_ensureLoaded();
-	char * key = static_cast<char*>(UT_calloc(len+1, sizeof(char)));
-	if (!key)
+	if (!pWord || !len)
+		return false;
+
+	UT_UCS4Char * copy = static_cast<UT_UCS4Char *>(UT_calloc(len+1, sizeof(UT_UCS4Char)));
+	if (!copy)
 	{
 		UT_DEBUGMSG(("mem failure looking up word in dictionary\n"));
-		FREEP(key);
 		return false;
 	}
-	UT_uint32 i =0;
-	for (i = 0; i < len; i++)
-	{
-		key[i] = static_cast<char>(static_cast<unsigned char>( pWord[i] ));
-		xxx_UT_DEBUGMSG(("isword key[%d] = %c %d \n",i,key[i],key[i]));
-		if(key[i] == 0)
-			break;
-	}
-	key[i] = 0;
-	char * key2 = g_strdup(key);
-	bool contains = m_hashWords.contains (key2, nullptr);
-	FREEP(key);
-	FREEP(key2);
-	return contains;
+
+	std::string utf8Key;
+	const bool mapped = s_mapDictWord(pWord, len, copy, utf8Key);
+	FREEP(copy);
+	if (!mapped)
+		return false;
+
+	return m_hashWords.contains(utf8Key.c_str(), nullptr);
 }
 

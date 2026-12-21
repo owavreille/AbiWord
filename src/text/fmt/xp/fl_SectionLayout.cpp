@@ -3377,11 +3377,14 @@ fl_HdrFtrSectionLayout::~fl_HdrFtrSectionLayout()
 // Take this section layout out of the linked list
 //
 	m_pLayout->removeHdrFtrSection(static_cast<fl_SectionLayout *>(this));
-	m_pDocSL->removeFromUpdate(this);
+	if (m_pDocSL)
+	{
+		m_pDocSL->removeFromUpdate(this);
 //
 // Null out pointer to this HdrFtrSection in the attached DocLayoutSection
 //
-	m_pDocSL->setHdrFtr(m_iHFType, nullptr);
+		m_pDocSL->setHdrFtr(m_iHFType, nullptr);
+	}
 //
 // Since we're almost certainly removing blocks at the end of the doc, tell the
 // view to remember the current position on the active view.
@@ -3504,8 +3507,39 @@ fp_Container* fl_HdrFtrSectionLayout::getLastContainer() const
 
 fp_Container* fl_HdrFtrSectionLayout::getNewContainer(const fp_Container* /*pFirstContainer*/)
 {
+	UT_sint32 iWidth = 0;
+	bool bHaveWidth = false;
+
+	// Prefer the page width used by a normal formatted section so layout stays unchanged.
+	if (m_pDocSL)
+	{
+		fp_Container * pDocCon = m_pDocSL->getFirstContainer();
+		if (pDocCon)
+		{
+			fp_Page * pPage = pDocCon->getPage();
+			if (pPage)
+			{
+				iWidth = pPage->getWidth();
+				bHaveWidth = true;
+			}
+		}
+	}
+	if (!bHaveWidth && m_pLayout)
+	{
+		iWidth = m_pLayout->getDocPageWidth();
+		bHaveWidth = (iWidth > 0);
+	}
+	if (!bHaveWidth && m_pDocSL)
+	{
+		iWidth = m_pDocSL->getWidth();
+		bHaveWidth = (iWidth > 0);
+	}
+	if (!bHaveWidth)
+	{
+		return m_pHdrFtrContainer;
+	}
+
 	DELETEP(m_pHdrFtrContainer);
-	UT_sint32 iWidth = m_pDocSL->getFirstContainer()->getPage()->getWidth(); // why is this different than the next one ?
 	m_pHdrFtrContainer = static_cast<fp_Container *>(new fp_HdrFtrContainer(iWidth, static_cast<fl_SectionLayout *>(this)));
 	return m_pHdrFtrContainer;
 }
@@ -3649,6 +3683,9 @@ bool fl_HdrFtrSectionLayout::doclistener_deleteStrux(const PX_ChangeRecord * pcr
 	{
 		UT_DEBUGMSG(("no prior SectionLayout"));
 		UT_ASSERT(UT_SHOULD_NOT_HAPPEN);
+		collapse();
+		delete this;
+		return true;
 	}
 //
 // Get rid of all the shadows, all the containers, and all the layout
@@ -3713,7 +3750,7 @@ void fl_HdrFtrSectionLayout::addPage(fp_Page* pPage)
 //
 // Check this page is valid for this type of hdrftr
 //
-	if(!getDocSectionLayout()->isThisPageValid(m_iHFType, pPage))
+	if(!getDocSectionLayout() || !getDocSectionLayout()->isThisPageValid(m_iHFType, pPage))
 	{
 		return;
 	}
@@ -3996,7 +4033,7 @@ void fl_HdrFtrSectionLayout::checkAndRemovePages(void)
 		fp_Page * ppPage = pPair->getPage();
 		if(getDocLayout()->findPage(ppPage) >= 0)
 		{
-			if(!getDocSectionLayout()->isThisPageValid(getHFType(),ppPage))
+			if(!getDocSectionLayout() || !getDocSectionLayout()->isThisPageValid(getHFType(),ppPage))
 			{
 				pageForDelete.addItem(ppPage);
 			}
@@ -4029,6 +4066,10 @@ void fl_HdrFtrSectionLayout::addValidPages(void)
 	// Loop through all the columns in m_pDocSl and find the pages owned
 	// by m_pDocSL
 	//
+	if (!m_pDocSL)
+	{
+		return;
+	}
 	fp_Column * pCol = nullptr;
 	pCol = static_cast<fp_Column *>(m_pDocSL->getFirstContainer());
 	fp_Page * pOldPage = nullptr;

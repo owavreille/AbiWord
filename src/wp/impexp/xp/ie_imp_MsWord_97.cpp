@@ -1781,6 +1781,9 @@ bool IE_Imp_MsWord_97::_insertBookmark(bookmark * bm)
 	this->_flush();
 	bool error = false;
 
+	if (!bm || !bm->name)
+		return false;
+
 	PP_PropertyVector propsArray = {
 		"name", bm->name,
 		"type", bm->start ? "start" : "end"
@@ -2176,6 +2179,12 @@ int IE_Imp_MsWord_97::_specCharProc (wvParseStruct *ps, U16 eachchar, CHP *achp)
 			{
 				UT_DEBUGMSG(("Dom: no graphic data\n"));
 			}
+
+			// wvGetPICF registers a memory stream of up to 64 MiB. Close it
+			// now; wvStream_close clears the matching slot so wvOLEFree
+			// later sees a null entry and does not close it again.
+			wvStream_close(picf.rgb);
+			picf.rgb = nullptr;
 
 			wvStream_goto(ps->data, pos);
 
@@ -6291,6 +6300,8 @@ bool IE_Imp_MsWord_97::_extractPictureAtCp(wvParseStruct *ps, UT_uint32 iCp, std
 					bOk = true;
 				}
 			}
+			wvStream_close(picf.rgb);
+			picf.rgb = nullptr;
 		}
 		wvStream_goto(ps->data, iSavedData);
 	}
@@ -6902,15 +6913,35 @@ void IE_Imp_MsWord_97::_handleTextBoxes(const wvParseStruct *ps)
 
 	DELETEPV(m_pTextboxes);
 
-	bool bTextboxError = false;
 	m_iTextboxCount = 0;
 	UT_sint32 i = 0;
 	if(ps->fib.ccpTxbx > 0)
 	{
-		m_iTextboxCount = ps->nooffspa;
-		m_pTextboxes = new textbox [m_iTextboxCount];
+		// PlcftxbxTxt is a PLCF: (n+1) CPs followed by n FTXBXS records.
+		// Bound the textbox count to that PLCF, as footnotes bound theirs.
+		const UT_uint32 cbPlc = static_cast<UT_uint32>(cbFTXBXS) + 4;
+		if (ps->fib.lcbPlcftxbxTxt < 4 + cbPlc)
+			return;
 
-		
+		UT_sint32 nFromPlcf = static_cast<UT_sint32>((ps->fib.lcbPlcftxbxTxt - 4) / cbPlc);
+		if (nFromPlcf <= 0 || nFromPlcf > 100000)
+			return;
+
+		m_iTextboxCount = nFromPlcf;
+		try
+		{
+			m_pTextboxes = new textbox [m_iTextboxCount];
+		}
+		catch(...)
+		{
+			m_pTextboxes = nullptr;
+		}
+		if (!m_pTextboxes)
+		{
+			m_iTextboxCount = 0;
+			return;
+		}
+
 		// this is really quite straight forward; we retrieve the PLCF
 		// chunks that describe the references/text of the textboxes, and
 		// then use those to init our textbox stucts
@@ -6920,39 +6951,45 @@ void IE_Imp_MsWord_97::_handleTextBoxes(const wvParseStruct *ps)
         // textbox
 		// text in its data stream
 
-// This appears to be identical to how footnotes/endnotes are handled.
-
-		if(wvGetPLCF((void **) &pPLCF_dgg, ps->fib.fcDggInfo, ps->fib.lcbDggInfo, ps->tablefd))
-		{
-			bTextboxError = true;
-		}
+		// fcDggInfo holds Escher drawing data, not a PLCF of CPs.
+		if(ps->fib.lcbDggInfo > 0)
+			wvGetPLCF((void **) &pPLCF_dgg, ps->fib.fcDggInfo, ps->fib.lcbDggInfo, ps->tablefd);
 
 		UT_DEBUGMSG(("IE_Imp_MsWord_97::_handleTextBoxes: ps->fib.fcDggInfo %d ps->fib.lcbDggInfo %d \n", ps->fib.fcDggInfo,ps->fib.lcbDggInfo));
 
 		UT_DEBUGMSG(("IE_Imp_MsWord_97::_handleTextBoxes: Text size %d bytes\n", ps->fib.ccpTxbx));
 		
 		UT_DEBUGMSG(("IE_Imp_MsWord_97::_handleTextBoxes: fib.lid %d \n", ps->fib.lid));
-		if(!bTextboxError && 		   
-		   wvGetPLCF((void **) &pPLCF_txt, ps->fib.fcPlcftxbxTxt, ps->fib.lcbPlcftxbxTxt, ps->tablefd))
+		if(wvGetPLCF((void **) &pPLCF_txt, ps->fib.fcPlcftxbxTxt, ps->fib.lcbPlcftxbxTxt, ps->tablefd)
+		   || !pPLCF_txt)
 		{
-			bTextboxError = true;
-		}
-		if(!bTextboxError)
-		{
-			UT_return_if_fail(pPLCF_dgg && pPLCF_txt);
-			for(i = 0; i < m_iTextboxCount; i++)
-			{
-				m_pTextboxes[i].ref_pos = pPLCF_dgg[i];
-				m_pTextboxes[i].txt_pos = pPLCF_txt[i] + m_iTextboxesStart;
-				m_pTextboxes[i].txt_len = pPLCF_txt[i+1] - pPLCF_txt[i];
-				UT_DEBUGMSG(("IE_Imp_MsWord_97::_handleTextbox: Tbox %d, rpos %d, tpos %d len %d \n",
-							 i, m_pTextboxes[i].ref_pos, m_pTextboxes[i].txt_pos,m_pTextboxes[i].txt_len));
-			}
-
 			wvFree(pPLCF_dgg);
 			wvFree(pPLCF_txt);
-
+			DELETEPV(m_pTextboxes);
+			m_iTextboxCount = 0;
+			return;
 		}
+
+		for(i = 0; i < m_iTextboxCount; i++)
+		{
+			if ((static_cast<UT_uint32>(i) + 2) * sizeof(UT_uint32) > ps->fib.lcbPlcftxbxTxt)
+			{
+				m_iTextboxCount = i;
+				break;
+			}
+			if (pPLCF_dgg &&
+			    (static_cast<UT_uint32>(i) + 1) * sizeof(UT_uint32) <= ps->fib.lcbDggInfo)
+				m_pTextboxes[i].ref_pos = pPLCF_dgg[i];
+			else
+				m_pTextboxes[i].ref_pos = 0;
+			m_pTextboxes[i].txt_pos = pPLCF_txt[i] + m_iTextboxesStart;
+			m_pTextboxes[i].txt_len = pPLCF_txt[i+1] - pPLCF_txt[i];
+			UT_DEBUGMSG(("IE_Imp_MsWord_97::_handleTextbox: Tbox %d, rpos %d, tpos %d len %d \n",
+						 i, m_pTextboxes[i].ref_pos, m_pTextboxes[i].txt_pos,m_pTextboxes[i].txt_len));
+		}
+
+		wvFree(pPLCF_dgg);
+		wvFree(pPLCF_txt);
 	}
 	
 }
@@ -7305,10 +7342,12 @@ void IE_Imp_MsWord_97::_handleAnnotations(const wvParseStruct *ps)
 				ps->tablefd);
 
 	if (wvGetPLCF((void **) &pPLCF_txt, ps->fib.fcPlcfandTxt, ps->fib.lcbPlcfandTxt,
-				  ps->tablefd))
+				  ps->tablefd)
+		|| !pPLCF_txt)
 	{
 		wvFree(atrd);
 		wvFree(posAtrd);
+		wvFree(pPLCF_txt);
 		wvReleaseSTTBF(&owners);
 		return;
 	}
@@ -7316,6 +7355,15 @@ void IE_Imp_MsWord_97::_handleAnnotations(const wvParseStruct *ps)
 	m_iAnnotationsCount = noatrd;
 	if (m_iAnnotationsCount > 100000)
 		m_iAnnotationsCount = 0;
+	// PlcfandTxt holds n+1 CPs; keep only annotations whose i and i+1 fit.
+	if (ps->fib.lcbPlcfandTxt / 4 < 2)
+		m_iAnnotationsCount = 0;
+	else
+	{
+		const UT_uint32 maxAnn = ps->fib.lcbPlcfandTxt / 4 - 1;
+		if (m_iAnnotationsCount > maxAnn)
+			m_iAnnotationsCount = maxAnn;
+	}
 	if (m_iAnnotationsCount == 0)
 	{
 		wvFree(atrd);
@@ -7345,6 +7393,11 @@ void IE_Imp_MsWord_97::_handleAnnotations(const wvParseStruct *ps)
 
 	for (i = 0; i < m_iAnnotationsCount; i++)
 	{
+		if ((i + 2) * sizeof(UT_uint32) > ps->fib.lcbPlcfandTxt)
+		{
+			m_iAnnotationsCount = i;
+			break;
+		}
 		m_pAnnotations[i].ref_pos = posAtrd[i];
 		m_pAnnotations[i].start_pos = posAtrd[i];
 		m_pAnnotations[i].end_pos = posAtrd[i];

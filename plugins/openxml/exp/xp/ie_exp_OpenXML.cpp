@@ -94,7 +94,8 @@ IE_Exp_OpenXML::IE_Exp_OpenXML (PD_Document * pDocument)
 	m_captureSectPr(false),
 	m_captureTblPr(false),
 	m_captureBorders(false),
-	m_borderTarget(TARGET_DOCUMENT)
+	m_borderTarget(TARGET_DOCUMENT),
+	m_mediaIndexBuilt(false)
 {
 }
 
@@ -2753,82 +2754,90 @@ const gchar * IE_Exp_OpenXML::computeFontSize(const gchar* str)
 /**
  * Cleans up everything. Called by the destructor.
  */
+static void closeUnrefOutput(GsfOutput*& output)
+{
+	if (!output)
+		return;
+	if (!gsf_output_is_closed(output))
+		gsf_output_close(output);
+	g_object_unref(output);
+	output = nullptr;
+}
+
+static void closeUnrefOutfile(GsfOutfile*& outfile)
+{
+	if (!outfile)
+		return;
+	GsfOutput* output = GSF_OUTPUT(outfile);
+	if (!gsf_output_is_closed(output))
+		gsf_output_close(output);
+	g_object_unref(outfile);
+	outfile = nullptr;
+}
+
+static void closeUnrefStreamMap(std::map<std::string, GsfOutput*>& streams)
+{
+	for (std::map<std::string, GsfOutput*>::iterator it = streams.begin();
+		 it != streams.end(); ++it)
+	{
+		if (!it->second)
+			continue;
+		if (!gsf_output_is_closed(it->second))
+			gsf_output_close(it->second);
+		g_object_unref(it->second);
+		it->second = nullptr;
+	}
+	streams.clear();
+}
+
+static bool streamMapOwns(const std::map<std::string, GsfOutput*>& streams, GsfOutput* output)
+{
+	if (!output)
+		return false;
+	for (std::map<std::string, GsfOutput*>::const_iterator it = streams.begin();
+		 it != streams.end(); ++it)
+	{
+		if (it->second == output)
+			return true;
+	}
+	return false;
+}
+
 void IE_Exp_OpenXML::_cleanup ()
 {
 	m_pDoc = nullptr;
+	m_mediaIndex.clear();
+	m_mediaIndexBuilt = false;
 
-	if(footnoteStream && !gsf_output_is_closed(footnoteStream))
-		gsf_output_close(footnoteStream);
+	closeUnrefOutput(footnoteStream);
+	closeUnrefOutput(endnoteStream);
+	closeUnrefOutput(commentStream);
+	closeUnrefOutput(settingsStream);
+	// headerStream / footerStream alias the last entries in the maps.
+	if (!streamMapOwns(headerStreams, headerStream))
+		closeUnrefOutput(headerStream);
+	else
+		headerStream = nullptr;
+	if (!streamMapOwns(footerStreams, footerStream))
+		closeUnrefOutput(footerStream);
+	else
+		footerStream = nullptr;
+	closeUnrefOutput(numberingStream);
+	closeUnrefOutput(stylesStream);
+	closeUnrefOutput(contentTypesStream);
+	closeUnrefOutput(relStream);
+	closeUnrefOutput(wordRelStream);
+	closeUnrefOutput(documentStream);
 
-	if(endnoteStream && !gsf_output_is_closed(endnoteStream))
-		gsf_output_close(endnoteStream);
+	closeUnrefStreamMap(mediaStreams);
+	closeUnrefStreamMap(headerStreams);
+	closeUnrefStreamMap(footerStreams);
 
-	if(commentStream && !gsf_output_is_closed(commentStream))
-		gsf_output_close(commentStream);
-
-	if(settingsStream && !gsf_output_is_closed(settingsStream))
-		gsf_output_close(settingsStream);
-
-	if(headerStream && !gsf_output_is_closed(headerStream))
-		gsf_output_close(headerStream);
-	
-	if(footerStream && !gsf_output_is_closed(footerStream))
-		gsf_output_close(footerStream);
-	
-	if(numberingStream && !gsf_output_is_closed(numberingStream))
-		gsf_output_close(numberingStream);
-
-	if(stylesStream && !gsf_output_is_closed(stylesStream))
-		gsf_output_close(stylesStream);
-
-	if(contentTypesStream && !gsf_output_is_closed(contentTypesStream))
-		gsf_output_close(contentTypesStream);
-
-	if(relStream && !gsf_output_is_closed(relStream))
-		gsf_output_close(relStream);
-
-	if(wordRelStream && !gsf_output_is_closed(wordRelStream))
-		gsf_output_close(wordRelStream);
-
-	if(documentStream && !gsf_output_is_closed(documentStream))
-		gsf_output_close(documentStream);
-
-	if(relsDir)
-	{
-		GsfOutput* rels_out = GSF_OUTPUT(relsDir);
-		if(!gsf_output_is_closed(rels_out))
-			gsf_output_close(rels_out);
-	}
-
-	if(wordMediaDir)
-	{
-		GsfOutput* wordMedia_out = GSF_OUTPUT(wordMediaDir);
-		if(!gsf_output_is_closed(wordMedia_out))
-			gsf_output_close(wordMedia_out);
-	}
-
-	if(wordRelsDir)
-	{
-		GsfOutput* wordRels_out = GSF_OUTPUT(wordRelsDir);
-		if(!gsf_output_is_closed(wordRels_out))
-			gsf_output_close(wordRels_out);
-	}
-
-	if(wordDir)
-	{
-		GsfOutput* word_out = GSF_OUTPUT(wordDir);
-		if(!gsf_output_is_closed(word_out))
-			gsf_output_close(word_out);
-	}
-
-	if(root)
-	{
-		GsfOutput* root_out = GSF_OUTPUT(root);
-		if(!gsf_output_is_closed(root_out))
-			gsf_output_close(root_out);
-		g_object_unref(root);
-		root = nullptr;
-	}
+	closeUnrefOutfile(relsDir);
+	closeUnrefOutfile(wordMediaDir);
+	closeUnrefOutfile(wordRelsDir);
+	closeUnrefOutfile(wordDir);
+	closeUnrefOutfile(root);
 }
 
 /**
@@ -2882,20 +2891,24 @@ UT_Error IE_Exp_OpenXML::finishNumbering()
 					 gsf_output_memory_get_bytes(GSF_OUTPUT_MEMORY(numberingStream))))
 	{
 		gsf_output_close(numberingFile);
+		g_object_unref(numberingFile);
 		return UT_SAVE_EXPORTERROR;		
 	}
 
 	if(!gsf_output_close(numberingStream))
 	{
 		gsf_output_close(numberingFile);
+		g_object_unref(numberingFile);
 		return UT_SAVE_EXPORTERROR;		
 	}
 
 	if(!gsf_output_close(numberingFile))
 	{
+		g_object_unref(numberingFile);
 		UT_DEBUGMSG(("FRT: ERROR, numbering.xml file couldn't be closed\n"));	
 		return UT_SAVE_EXPORTERROR;		
 	}
+	g_object_unref(numberingFile);
 	return UT_OK;
 }
 
@@ -2951,20 +2964,24 @@ UT_Error IE_Exp_OpenXML::finishStyles()
 					 gsf_output_memory_get_bytes(GSF_OUTPUT_MEMORY(stylesStream))))
 	{
 		gsf_output_close(stylesFile);
+		g_object_unref(stylesFile);
 		return UT_SAVE_EXPORTERROR;		
 	}
 
 	if(!gsf_output_close(stylesStream))
 	{
 		gsf_output_close(stylesFile);
+		g_object_unref(stylesFile);
 		return UT_SAVE_EXPORTERROR;		
 	}
 
 	if(!gsf_output_close(stylesFile))
 	{
+		g_object_unref(stylesFile);
 		UT_DEBUGMSG(("FRT: ERROR, styles.xml file couldn't be closed\n"));	
 		return UT_SAVE_EXPORTERROR;		
 	}
+	g_object_unref(stylesFile);
 	return UT_OK;
 }
 
@@ -3050,20 +3067,24 @@ UT_Error IE_Exp_OpenXML::finishContentTypes()
 					 gsf_output_memory_get_bytes(GSF_OUTPUT_MEMORY(contentTypesStream))))
 	{
 		gsf_output_close(contentTypesFile);
+		g_object_unref(contentTypesFile);
 		return UT_SAVE_EXPORTERROR;		
 	}
 
 	if(!gsf_output_close(contentTypesStream))
 	{
 		gsf_output_close(contentTypesFile);
+		g_object_unref(contentTypesFile);
 		return UT_SAVE_EXPORTERROR;		
 	}
 
 	if(!gsf_output_close(contentTypesFile))
 	{
+		g_object_unref(contentTypesFile);
 		UT_DEBUGMSG(("FRT: ERROR, [Content_Types].xml file couldn't be closed\n"));	
 		return UT_SAVE_EXPORTERROR;		
 	}
+	g_object_unref(contentTypesFile);
 	return UT_OK;
 }
 
@@ -3133,21 +3154,25 @@ UT_Error IE_Exp_OpenXML::finishRelations()
 					 gsf_output_memory_get_bytes(GSF_OUTPUT_MEMORY(relStream))))
 	{
 		gsf_output_close(relFile);
+		g_object_unref(relFile);
 		return UT_SAVE_EXPORTERROR;
 	}
 
 	if(!gsf_output_close(relStream))
 	{
 		gsf_output_close(relFile);
+		g_object_unref(relFile);
 		return UT_SAVE_EXPORTERROR;		
 	}
 
 	if(!gsf_output_close(relFile))
 	{
+		g_object_unref(relFile);
 		UT_DEBUGMSG(("FRT: ERROR, .rels file couldn't be closed\n"));	
 		return UT_SAVE_EXPORTERROR;		
 	}
 
+	g_object_unref(relFile);
 	return UT_OK;
 }
 
@@ -3228,20 +3253,24 @@ UT_Error IE_Exp_OpenXML::finishWordRelations()
 					 gsf_output_memory_get_bytes(GSF_OUTPUT_MEMORY(wordRelStream))))
 	{
 		gsf_output_close(wordRelFile);
+		g_object_unref(wordRelFile);
 		return UT_SAVE_EXPORTERROR;
 	}
 
 	if(!gsf_output_close(wordRelStream))
 	{
 		gsf_output_close(wordRelFile);
+		g_object_unref(wordRelFile);
 		return UT_SAVE_EXPORTERROR;		
 	}
 
 	if(!gsf_output_close(wordRelFile))
 	{
+		g_object_unref(wordRelFile);
 		UT_DEBUGMSG(("FRT: ERROR, document.xml.rels file couldn't be closed\n"));	
 		return UT_SAVE_EXPORTERROR;		
 	}
+	g_object_unref(wordRelFile);
 
 	for (std::map<std::string, std::string>::iterator rel = m_partRelations.begin();
 		 rel != m_partRelations.end(); ++rel)
@@ -3291,24 +3320,30 @@ UT_Error IE_Exp_OpenXML::finishWordMedia()
 		if(!imageFile)
 			return UT_SAVE_EXPORTERROR;
 
-	 	if(!gsf_output_write(imageFile, gsf_output_size(it->second), 
+		if(!gsf_output_write(imageFile, gsf_output_size(it->second), 
 						 gsf_output_memory_get_bytes(GSF_OUTPUT_MEMORY(it->second))))
 		{
 			gsf_output_close(imageFile);
+			g_object_unref(imageFile);
 			return UT_SAVE_EXPORTERROR;
 		}
 	
 		if(!gsf_output_close(it->second))
 		{
 			gsf_output_close(imageFile);
+			g_object_unref(imageFile);
 			return UT_SAVE_EXPORTERROR;		
 		}
+		g_object_unref(it->second);
+		it->second = nullptr;
 
 		if(!gsf_output_close(imageFile))
 		{
+			g_object_unref(imageFile);
 			UT_DEBUGMSG(("FRT: ERROR, image file couldn't be closed\n"));	
 			return UT_SAVE_EXPORTERROR;		
 		}
+		g_object_unref(imageFile);
 	}
 	
 	return UT_OK;
@@ -3377,21 +3412,25 @@ UT_Error IE_Exp_OpenXML::finishMainPart()
 					 gsf_output_memory_get_bytes(GSF_OUTPUT_MEMORY(documentStream))))
 	{
 		gsf_output_close(documentFile);
+		g_object_unref(documentFile);
 		return UT_SAVE_EXPORTERROR;
 	}
 	
 	if(!gsf_output_close(documentStream))
 	{
 		gsf_output_close(documentFile);
+		g_object_unref(documentFile);
 		return UT_SAVE_EXPORTERROR;		
 	}
 
 	if(!gsf_output_close(documentFile))
 	{
+		g_object_unref(documentFile);
 		UT_DEBUGMSG(("FRT: ERROR, document.xml file couldn't be closed\n"));	
 		return UT_SAVE_EXPORTERROR;		
 	}
 
+	g_object_unref(documentFile);
 	return UT_OK;
 }
 
@@ -3516,6 +3555,8 @@ UT_Error IE_Exp_OpenXML::finishHeaders()
 			g_object_unref(G_OBJECT(headerFile));
 			return UT_SAVE_EXPORTERROR;		
 		}
+		g_object_unref(it->second);
+		it->second = nullptr;
 
 		if(!gsf_output_close(headerFile))
 		{
@@ -3525,7 +3566,8 @@ UT_Error IE_Exp_OpenXML::finishHeaders()
 		}
 		g_object_unref(G_OBJECT(headerFile));
 	}
-	
+
+	headerStream = nullptr;
 	return UT_OK;
 }
 
@@ -3568,6 +3610,8 @@ UT_Error IE_Exp_OpenXML::finishFooters()
 			g_object_unref(G_OBJECT(footerFile));
 			return UT_SAVE_EXPORTERROR;		
 		}
+		g_object_unref(it->second);
+		it->second = nullptr;
 
 		if(!gsf_output_close(footerFile))
 		{
@@ -3577,7 +3621,8 @@ UT_Error IE_Exp_OpenXML::finishFooters()
 		}
 		g_object_unref(G_OBJECT(footerFile));
 	}
-	
+
+	footerStream = nullptr;
 	return UT_OK;
 }
 
@@ -3913,48 +3958,53 @@ void IE_Exp_OpenXML::ensureMedia(const char* filename)
 	if (existing != mediaStreams.end() && existing->second && gsf_output_size(existing->second) > 0)
 		return;
 
-	const char * name = nullptr;
-	std::string mime;
-	UT_ConstByteBufPtr buf;
-	for (UT_uint32 index = 0; m_pDoc->enumDataItems(index, nullptr, &name, buf, &mime); ++index)
+	if (!m_mediaIndexBuilt)
 	{
-		if (!name || !*name || !buf || !buf->getLength())
-			continue;
-		std::string extension;
-		if (!m_pDoc->getDataItemFileExtension(name, extension) || extension.empty())
+		const char * name = nullptr;
+		std::string mime;
+		UT_ConstByteBufPtr buf;
+		for (UT_uint32 index = 0; m_pDoc->enumDataItems(index, nullptr, &name, buf, &mime); ++index)
 		{
-			if (mime == "image/jpeg" || mime == "image/jpg")
-				extension = ".jpg";
-			else if (mime == "image/gif")
-				extension = ".gif";
-			else if (mime == "image/svg+xml")
-				extension = ".svg";
-			else if (mime == "image/bmp")
-				extension = ".bmp";
-			else if (mime == "image/tiff" || mime == "image/tif")
-				extension = ".tiff";
-			else if (mime == "image/png" || mime.empty())
-				extension = ".png";
-			else if (mime == "image/emf" || mime == "image/x-emf")
-				extension = ".emf";
-			else if (mime == "image/wmf" || mime == "image/x-wmf")
-				extension = ".wmf";
-			else
+			if (!name || !*name || !buf || !buf->getLength())
 				continue;
+			std::string extension;
+			if (!m_pDoc->getDataItemFileExtension(name, extension) || extension.empty())
+			{
+				if (mime == "image/jpeg" || mime == "image/jpg")
+					extension = ".jpg";
+				else if (mime == "image/gif")
+					extension = ".gif";
+				else if (mime == "image/svg+xml")
+					extension = ".svg";
+				else if (mime == "image/bmp")
+					extension = ".bmp";
+				else if (mime == "image/tiff" || mime == "image/tif")
+					extension = ".tiff";
+				else if (mime == "image/png" || mime.empty())
+					extension = ".png";
+				else if (mime == "image/emf" || mime == "image/x-emf")
+					extension = ".emf";
+				else if (mime == "image/wmf" || mime == "image/x-wmf")
+					extension = ".wmf";
+				else
+					continue;
+			}
+			m_mediaIndex[std::string(name) + extension] = buf;
+			m_mediaIndex[UT_escapeXML(name) + extension] = buf;
 		}
-		const std::string plain = std::string(name) + extension;
-		const std::string escaped = UT_escapeXML(name) + extension;
-		if (plain != filename && escaped != filename)
-			continue;
-		if (existing != mediaStreams.end() && existing->second)
-		{
-			gsf_output_close(existing->second);
-			g_object_unref(existing->second);
-			mediaStreams.erase(existing);
-		}
-		writeImage(filename, buf);
-		return;
+		m_mediaIndexBuilt = true;
 	}
+
+	std::map<std::string, UT_ConstByteBufPtr>::const_iterator found = m_mediaIndex.find(filename);
+	if (found == m_mediaIndex.end() || !found->second)
+		return;
+	if (existing != mediaStreams.end() && existing->second)
+	{
+		gsf_output_close(existing->second);
+		g_object_unref(existing->second);
+		mediaStreams.erase(existing);
+	}
+	writeImage(filename, found->second);
 }
 
 UT_Error IE_Exp_OpenXML::writeImage(const char* filename, const UT_ConstByteBufPtr & data)

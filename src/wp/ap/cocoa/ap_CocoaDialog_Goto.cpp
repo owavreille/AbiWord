@@ -80,9 +80,13 @@ void AP_CocoaDialog_Goto::runModeless (XAP_Frame * /*pFrame*/)
 
 void AP_CocoaDialog_Goto::destroy (void)
 {
-	modeless_cleanup();
-	[m_dlg close];
+	if (!m_dlg)
+		return;
+	AP_CocoaDialog_GotoController * dlg = m_dlg;
 	m_dlg = nil;
+	[dlg discardXAP];
+	modeless_cleanup();
+	[dlg close];
 }
 
 void AP_CocoaDialog_Goto::activate (void)
@@ -277,6 +281,13 @@ void AP_CocoaDialog_Goto::notifyActiveFrame(XAP_Frame * /*pFrame*/)
 	default:
 		break;
 	}
+}
+
+- (void)windowWillClose:(NSNotification *)aNotification
+{
+	UT_UNUSED(aNotification);
+	if (_xap)
+		_xap->destroy();
 }
 
 @end

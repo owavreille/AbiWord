@@ -22,6 +22,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "ut_types.h"
 #include "ut_unicode.h"
 #include "ut_assert.h"
@@ -357,6 +358,17 @@ const IE_MimeConfidence * IE_Imp_Text_Sniffer::getMimeConfidence ()
 UT_Confidence_t IE_Imp_Text_Sniffer::recognizeContents(const char * szBuf,
 													   UT_uint32 iNumbytes)
 {
+  if (szBuf && iNumbytes >= 8)
+  {
+	  static const unsigned char pngSig[8] = { 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A };
+	  if (memcmp(szBuf, pngSig, sizeof(pngSig)) == 0)
+		  return UT_CONFIDENCE_ZILCH;
+  }
+  if (szBuf && iNumbytes >= 3 &&
+	  static_cast<unsigned char>(szBuf[0]) == 0xFF &&
+	  static_cast<unsigned char>(szBuf[1]) == 0xD8 &&
+	  static_cast<unsigned char>(szBuf[2]) == 0xFF)
+	  return UT_CONFIDENCE_ZILCH;
   if (_recognizeUTF8 (szBuf, iNumbytes))
 	  return UT_CONFIDENCE_PERFECT - 1; // it's UTF-8, but might not be plaintext
   else if (UE_NotUCS != _recognizeUCS2(szBuf, iNumbytes, false))

@@ -191,17 +191,15 @@ bool MetafileRasterizer::initCanvas(int left, int top, int right, int bottom)
 		std::swap(left, right);
 	if (bottom < top)
 		std::swap(top, bottom);
-	int w = right - left + 1;
-	int h = bottom - top + 1;
-	if (w <= 0 || h <= 0)
+	const std::int64_t w64 = static_cast<std::int64_t>(right) - static_cast<std::int64_t>(left) + 1;
+	const std::int64_t h64 = static_cast<std::int64_t>(bottom) - static_cast<std::int64_t>(top) + 1;
+	if (w64 <= 0 || h64 <= 0)
 		return false;
+	int w = static_cast<int>(std::min<std::int64_t>(w64, kMaxRasterEdge));
+	int h = static_cast<int>(std::min<std::int64_t>(h64, kMaxRasterEdge));
 	m_scale = kRasterScale;
 	while ((w * m_scale > kMaxRasterEdge || h * m_scale > kMaxRasterEdge) && m_scale > 1)
 		--m_scale;
-	if (w > kMaxRasterEdge)
-		w = kMaxRasterEdge;
-	if (h > kMaxRasterEdge)
-		h = kMaxRasterEdge;
 	m_left = left;
 	m_top = top;
 	m_width = std::max(1, w * m_scale);
@@ -649,6 +647,7 @@ void MetafileRasterizer::blitDibBits(int xDest, int yDest, int cxDest, int cyDes
 {
 	if (!bmi || !bits || cbBmi < 40)
 		return;
+	const UT_uint32 biSize = abi_u32(bmi, 0);
 	const int dibW = abi_i32(bmi, 4);
 	int dibH = abi_i32(bmi, 8);
 	const int bitCount = abi_u16(bmi, 14);
@@ -709,7 +708,22 @@ void MetafileRasterizer::blitDibBits(int xDest, int yDest, int cxDest, int cyDes
 				const int o = row * stride + sx;
 				if (o >= static_cast<int>(cbBits))
 					continue;
-				r = g = b = bits[o];
+				const UT_Byte idx = bits[o];
+				UT_uint32 colors = abi_u32(bmi, 32);
+				if (colors == 0)
+					colors = 256;
+				const UT_uint32 palOff = (biSize >= 40 && biSize <= cbBmi) ? biSize : 40;
+				if (idx < colors && palOff + (static_cast<UT_uint32>(idx) + 1u) * 4u <= cbBmi)
+				{
+					const UT_uint32 p = palOff + static_cast<UT_uint32>(idx) * 4u;
+					b = bmi[p];
+					g = bmi[p + 1];
+					r = bmi[p + 2];
+				}
+				else
+				{
+					r = g = b = idx;
+				}
 			}
 			else
 			{

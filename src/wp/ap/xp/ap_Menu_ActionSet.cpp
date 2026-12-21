@@ -89,6 +89,9 @@ EV_Menu_ActionSet * AP_CreateMenuActionSet(void)
 	_s(AP_MENU_ID_FILE_PRINT,  0,1,0,0,	"cairoPrint",nullptr,nullptr);
 	_s(AP_MENU_ID_FILE_PRINT_PREVIEW, 0,1,0,0, "cairoPrintPreview", nullptr, nullptr);
 	_s(AP_MENU_ID_FILE_PRINT_DIRECTLY, 0,1,0,0, "cairoPrintDirectly", nullptr, nullptr);
+#elif defined(TOOLKIT_COCOA)
+	_s(AP_MENU_ID_FILE_PRINT,		0,1,0,0,	"print",			nullptr,					nullptr);
+	_s(AP_MENU_ID_FILE_PRINT_PREVIEW, 0,1,0,0, "cairoPrintPreview", nullptr, nullptr);
 #else
 	_s(AP_MENU_ID_FILE_PRINT,		0,1,0,0,	"print",			nullptr,					nullptr);
 	_s(AP_MENU_ID_FILE_PRINT_PREVIEW, 0,1,0,0, "printPreview", nullptr, nullptr);

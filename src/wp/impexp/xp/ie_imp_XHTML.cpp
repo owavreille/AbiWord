@@ -106,28 +106,56 @@ const IE_MimeConfidence * IE_Imp_XHTML_Sniffer::getMimeConfidence ()
 
 #endif /* XHTML_NAMED_CONSTRUCTORS */
 
+static UT_uint32 xhtml_sniffer_skip_utf8_bom(const char * szBuf, UT_uint32 iNumbytes)
+{
+	if (!szBuf || iNumbytes < 3)
+		return 0;
+	if (static_cast<unsigned char>(szBuf[0]) == 0xEF &&
+		static_cast<unsigned char>(szBuf[1]) == 0xBB &&
+		static_cast<unsigned char>(szBuf[2]) == 0xBF)
+		return 3;
+	return 0;
+}
+
+static bool xhtml_sniffer_starts_with(const char * p, UT_uint32 avail, const char * magic, bool nocase)
+{
+	const UT_uint32 n = static_cast<UT_uint32>(strlen(magic));
+	if (avail < n)
+		return false;
+	for (UT_uint32 i = 0; i < n; ++i)
+	{
+		unsigned char a = static_cast<unsigned char>(p[i]);
+		unsigned char b = static_cast<unsigned char>(magic[i]);
+		if (nocase)
+		{
+			a = static_cast<unsigned char>(tolower(a));
+			b = static_cast<unsigned char>(tolower(b));
+		}
+		if (a != b)
+			return false;
+	}
+	return true;
+}
+
 UT_Confidence_t IE_Imp_XHTML_Sniffer::recognizeContents(const char * szBuf, 
 											 UT_uint32 iNumbytes)
 {
 	UT_uint32 iLinesToRead = 6 ;  // Only examine the first few lines of the file
 	UT_uint32 iBytesScanned = 0 ;
 	const char *p ;
-	const char *magic ;
 	if (!szBuf)
 		return UT_CONFIDENCE_ZILCH;
-	p = szBuf ;
+	iBytesScanned = xhtml_sniffer_skip_utf8_bom(szBuf, iNumbytes);
+	p = szBuf + iBytesScanned;
 	while( iLinesToRead-- )
 	{
-		magic = "<html" ;
-		if ( (iNumbytes - iBytesScanned) < strlen(magic) ) return(UT_CONFIDENCE_ZILCH);
-		if ( strncmp(p, magic, strlen(magic)) == 0 ) return(UT_CONFIDENCE_PERFECT);
-		magic = "<!DOCTYPE html" ;
-		if ( (iNumbytes - iBytesScanned) < strlen(magic) ) return(UT_CONFIDENCE_ZILCH);
-		if ( strncmp(p, magic, strlen(magic)) == 0 ) return(UT_CONFIDENCE_PERFECT);
-
-		magic = "<!DOCTYPE HTML" ;
-		if ( (iNumbytes - iBytesScanned) < strlen(magic) ) return(UT_CONFIDENCE_ZILCH);
-		if ( strncmp(p, magic, strlen(magic)) == 0 ) return(UT_CONFIDENCE_PERFECT);
+		const UT_uint32 avail = (iBytesScanned < iNumbytes) ? (iNumbytes - iBytesScanned) : 0;
+		if (xhtml_sniffer_starts_with(p, avail, "<html", true))
+			return UT_CONFIDENCE_PERFECT;
+		if (xhtml_sniffer_starts_with(p, avail, "<!DOCTYPE html", false))
+			return UT_CONFIDENCE_PERFECT;
+		if (xhtml_sniffer_starts_with(p, avail, "<!DOCTYPE HTML", false))
+			return UT_CONFIDENCE_PERFECT;
 		/*  Seek to the next newline:  */
 		while ( iBytesScanned < iNumbytes && *p != '\n' && *p != '\r' )
 		{
@@ -188,7 +216,7 @@ bool	IE_Imp_XHTML_Sniffer::getDlgLabels(const char ** pszDesc,
     "level", "1",
     "listid", "1",
     "parentid", "0",
-    "props", "list-style:Numbered List; start-value:1; text-indent:-0.3in; field-font: nullptr;",
+    "props", "list-style:Numbered List; start-value:1; text-indent:-0.3in; field-font: NULL;",
 	/* margin-left is purposefully left out of the props.  It is computed
 	   based on the depth of the list, and appended to this list of
 	   attributes.
@@ -213,7 +241,7 @@ bool	IE_Imp_XHTML_Sniffer::getDlgLabels(const char ** pszDesc,
     "level", "1",
     "listid", "2",
     "parentid", "0",
-    "props", "list-style:Bullet List; start-value:0; text-indent:-0.3in; field-font: nullptr;",
+    "props", "list-style:Bullet List; start-value:0; text-indent:-0.3in; field-font: NULL;",
 	/* margin-left is purposefully left out of the props.  It is computed
 	   based on the depth of the list, and appended to this list of
 	   attributes.
@@ -612,7 +640,8 @@ static bool recognizeXHTML (const char * szBuf, UT_uint32 iNumbytes)
 	const char *magic ;
 	if (!szBuf)
 		return false;
-	p = szBuf ;
+	iBytesScanned = xhtml_sniffer_skip_utf8_bom(szBuf, iNumbytes);
+	p = szBuf + iBytesScanned;
 	while( iLinesToRead-- )
 	{
 		magic = "<?xml ";
@@ -659,8 +688,10 @@ UT_Error IE_Imp_XHTML::_loadFile(GsfInput * input)
 				char buf[1024];
 
 				gsf_input_read (input, std::min(size, static_cast<gsf_off_t>(sizeof(buf))), (guint8*)buf);
-				
-				is_xml = recognizeXHTML (buf, std::min(size, static_cast<gsf_off_t>(sizeof(buf))));
+
+				const UT_uint32 nread = static_cast<UT_uint32>(std::min(size, static_cast<gsf_off_t>(sizeof(buf))));
+				const UT_uint32 bom = xhtml_sniffer_skip_utf8_bom(buf, nread);
+				is_xml = recognizeXHTML (buf + bom, nread - bom);
 			}
 	}
 
@@ -672,7 +703,27 @@ UT_Error IE_Imp_XHTML::_loadFile(GsfInput * input)
 		parser = new UT_HTML;
 			
 	setParser (parser);
-	e = IE_Imp_XML::_loadFile(input);
+	m_szFileName = gsf_input_name(input);
+	{
+		gsf_off_t inputSize = gsf_input_size(input);
+		if (inputSize < 0 || inputSize > (gsf_off_t)(256 * 1024 * 1024))
+		{
+			m_error = UT_IE_BOGUSDOCUMENT;
+			e = m_error;
+		}
+		else
+		{
+			size_t num_bytes = static_cast<size_t>(inputSize);
+			char * bytes = (char *)gsf_input_read(input, num_bytes, nullptr);
+			const UT_uint32 bom = xhtml_sniffer_skip_utf8_bom(bytes, static_cast<UT_uint32>(num_bytes));
+			parser->setListener(this);
+			UT_Error err = parser->parse(bytes ? bytes + bom : bytes,
+				static_cast<UT_uint32>(num_bytes > bom ? num_bytes - bom : 0));
+			if ((err != UT_OK) && (err != UT_IE_SKIPINVALID))
+				m_error = UT_IE_BOGUSDOCUMENT;
+			e = m_error;
+		}
+	}
 	setParser(nullptr);
 	delete parser;
 
@@ -693,15 +744,16 @@ bool IE_Imp_XHTML::pasteFromBuffer(PD_DocumentRange * pDocRange,
 	newDoc->createRawDocument();
 	UT_XML * newXML;
 
-	if (recognizeXHTML ((const char *)pData, lenData))
+	const UT_uint32 bom = xhtml_sniffer_skip_utf8_bom(reinterpret_cast<const char *>(pData), lenData);
+	if (recognizeXHTML ((const char *)pData + bom, lenData - bom))
 		newXML = new UT_XML;
 	else
 		newXML = new UT_HTML (szEncoding);
 
 	IE_Imp_XHTML * p = new IE_Imp_XHTML(newDoc);
 	newXML->setListener(p);
-	UT_ByteBuf buf (lenData);
-	buf.append (pData, lenData);
+	UT_ByteBuf buf (lenData - bom);
+	buf.append (pData + bom, lenData - bom);
 	UT_Error e = newXML->parse (&buf);
 	if(e != UT_OK)
 	{

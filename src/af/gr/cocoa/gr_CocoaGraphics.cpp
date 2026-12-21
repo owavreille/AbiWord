@@ -932,12 +932,15 @@ void GR_CocoaGraphics::setFont(const GR_Font* pFont)
 
 UT_uint32 GR_CocoaGraphics::getFontHeight(const GR_Font* fnt)
 {
-    UT_ASSERT(fnt);
+    if (!fnt)
+        return 0;
     return static_cast<UT_uint32>(lrint(ftluD(static_cast<const GR_CocoaFont*>(fnt)->getHeight())));
 }
 
 UT_uint32 GR_CocoaGraphics::getFontHeight()
 {
+    if (!m_pFont)
+        return 0;
     return static_cast<UT_uint32>(lrint(ftluD(m_pFont->getHeight())));
 }
 
@@ -972,6 +975,8 @@ UT_sint32 GR_CocoaGraphics::measureUnRemappedChar(const UT_UCS4Char c, UT_uint32
         return 0;
     }
 
+    if (!m_pFont)
+        return 0;
     NSFont* font = m_pFont->getNSFont();
     if (!font)
         return 0;
@@ -1027,6 +1032,9 @@ UT_sint32 GR_CocoaGraphics::measureUnRemappedChar(const UT_UCS4Char c, UT_uint32
 
 void GR_CocoaGraphics::getCoverage(UT_NumberVector& coverage)
 {
+    coverage.clear();
+    if (!m_pFont)
+        return;
     m_pFont->getCoverage(coverage);
 }
 
@@ -1201,25 +1209,31 @@ GR_Font* GR_CocoaGraphics::_findFont(const char* pszFontFamily,
 // returns in LU
 UT_uint32 GR_CocoaGraphics::getFontAscent(const GR_Font* fnt)
 {
-    UT_ASSERT(fnt);
+    if (!fnt)
+        return 0;
     return static_cast<UT_uint32>(lrint(ftluD(static_cast<const GR_CocoaFont*>(fnt)->getAscent())));
 }
 
 // returns in LU
 UT_uint32 GR_CocoaGraphics::getFontAscent()
 {
+    if (!m_pFont)
+        return 0;
     return static_cast<UT_uint32>(lrint(ftluD(m_pFont->getAscent())));
 }
 
 // returns in LU
 UT_uint32 GR_CocoaGraphics::getFontDescent(const GR_Font* fnt)
 {
-    UT_ASSERT(fnt);
+    if (!fnt)
+        return 0;
     return static_cast<UT_uint32>(lrint(ftluD(static_cast<const GR_CocoaFont*>(fnt)->getDescent())));
 }
 
 UT_uint32 GR_CocoaGraphics::getFontDescent()
 {
+    if (!m_pFont)
+        return 0;
     return static_cast<UT_uint32>(lrint(ftluD(m_pFont->getDescent())));
 }
 
@@ -1377,16 +1391,16 @@ void GR_CocoaGraphics::fillRect(const UT_RGBColor& clr, UT_sint32 x, UT_sint32 y
 {
     UT_DEBUGMSG(("GR_CocoaGraphics::fillRect(UT_RGBColor&, %d, %d, %d, %d)\n", x, y, w, h));
 
-    /* make this as accurate as possible, though it's still not perfect :-(
-	 */
-    double _x1 = tduD(x);
-    double _y1 = tduD(y);
+    /* Same device origin as drawLine: scroll-adjusted _tduXD / _tduYD.
+     */
+    double _x1 = _tduXD(x);
+    double _y1 = _tduYD(y);
 
     double x1 = floor(_x1);
     double y1 = floor(_y1);
 
-    double _x2 = tduD(x + w);
-    double _y2 = tduD(y + h);
+    double _x2 = _tduXD(x + w);
+    double _y2 = _tduYD(y + h);
 
     double x2 = ceil(_x2);
     double y2 = ceil(_y2);
@@ -1438,7 +1452,7 @@ void GR_CocoaGraphics::fillRect(GR_Color3D c, UT_sint32 x, UT_sint32 y, UT_sint3
 
     GR_CGStateSave state(m_CGContext);
     ::CGContextSetFillColorWithColor(m_CGContext, m_3dColors[c].CGColor);
-    ::CGContextFillRect(m_CGContext, ::CGRectMake(tdu(x), tdu(y), tdu(w), tdu(h)));
+    ::CGContextFillRect(m_CGContext, ::CGRectMake(TDUX(x), _tduY(y), _tduR(w), _tduR(h)));
 }
 
 void GR_CocoaGraphics::fillRect(GR_Color3D c, UT_Rect& r)
@@ -1569,6 +1583,49 @@ GR_Image* GR_CocoaGraphics::createNewImage(const char* pszName, const UT_ConstBy
     return pImg;
 }
 
+static CGFloat s_cocoaBackingScale(XAP_CocoaNSView* view, bool printing)
+{
+    if (printing)
+        return 1.0;
+    CGFloat scale = 1.0;
+    if (view && view.window)
+        scale = view.window.backingScaleFactor;
+    else if ([NSScreen mainScreen])
+        scale = [NSScreen mainScreen].backingScaleFactor;
+    return (scale < 1.0) ? 1.0 : scale;
+}
+
+static CGImageRef s_rasterizeNSImage(NSImage* image, NSRect srcRect, CGFloat destW, CGFloat destH, CGFloat scale)
+{
+    if (!image || destW < 1.0 || destH < 1.0)
+        return nullptr;
+    if (scale < 1.0)
+        scale = 1.0;
+    size_t pw = (size_t)ceil(destW * scale);
+    size_t ph = (size_t)ceil(destH * scale);
+    if (pw < 1)
+        pw = 1;
+    if (ph < 1)
+        ph = 1;
+    CGColorSpaceRef cs = ::CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGContextRef flat = ::CGBitmapContextCreate(nullptr, pw, ph, 8, 0, cs, kCGImageAlphaPremultipliedLast);
+    ::CGColorSpaceRelease(cs);
+    if (!flat)
+        return nullptr;
+    ::CGContextScaleCTM(flat, scale, scale);
+    NSGraphicsContext *saved = [NSGraphicsContext currentContext];
+    NSGraphicsContext *flatNS = [NSGraphicsContext graphicsContextWithCGContext:flat flipped:NO];
+    [NSGraphicsContext setCurrentContext:flatNS];
+    [image drawInRect:NSMakeRect(0, 0, destW, destH)
+             fromRect:srcRect
+            operation:NSCompositingOperationSourceOver
+             fraction:1.0f];
+    [NSGraphicsContext setCurrentContext:saved];
+    CGImageRef cgImage = ::CGBitmapContextCreateImage(flat);
+    ::CGContextRelease(flat);
+    return cgImage;
+}
+
 void GR_CocoaGraphics::drawImage(GR_Image* pImg, UT_sint32 xDest, UT_sint32 yDest)
 {
     UT_ASSERT(pImg);
@@ -1587,16 +1644,14 @@ void GR_CocoaGraphics::drawImage(GR_Image* pImg, UT_sint32 xDest, UT_sint32 yDes
         return;
     }
 
-    //   	UT_sint32 iImageWidth = pCocoaImage->getDisplayWidth();
     UT_sint32 iImageHeight = pCocoaImage->getDisplayHeight();
     NSSize size = [image size];
 
     _ASSERT_CG_CONTEXT;
 
     /* NSImage drawing follows the AppKit context, which does not track
-     * the page's flipped CoreGraphics transform. A signature is black
-     * ink on a transparent PNG; composite it onto white first, then
-     * draw that opaque image in the flipped context. */
+     * the page's flipped CoreGraphics transform. Rasterize with alpha
+     * preserved, then draw that bitmap in the flipped context. */
     CGFloat destX = TDUX(xDest);
     CGFloat destY = _tduY(yDest);
     CGFloat destW = pCocoaImage->getDisplayWidth();
@@ -1604,27 +1659,16 @@ void GR_CocoaGraphics::drawImage(GR_Image* pImg, UT_sint32 xDest, UT_sint32 yDes
     if (destW < 1.0 || destH < 1.0)
         return;
 
-    size_t pw = (size_t)ceil(destW);
-    size_t ph = (size_t)ceil(destH);
-    CGColorSpaceRef cs = ::CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-    CGContextRef flat = ::CGBitmapContextCreate(nullptr, pw, ph, 8, 0, cs, kCGImageAlphaPremultipliedLast);
-    ::CGColorSpaceRelease(cs);
-    if (!flat)
-        return;
-    ::CGContextSetRGBFillColor(flat, 1.0, 1.0, 1.0, 1.0);
-    ::CGContextFillRect(flat, CGRectMake(0, 0, destW, destH));
-    NSGraphicsContext *saved = [NSGraphicsContext currentContext];
-    NSGraphicsContext *flatNS = [NSGraphicsContext graphicsContextWithCGContext:flat flipped:NO];
-    [NSGraphicsContext setCurrentContext:flatNS];
-    [image drawInRect:NSMakeRect(0, 0, destW, destH)
-             fromRect:NSMakeRect(0, 0, size.width, size.height)
-            operation:NSCompositingOperationSourceOver
-             fraction:1.0f];
-    [NSGraphicsContext setCurrentContext:saved];
-    CGImageRef cgImage = ::CGBitmapContextCreateImage(flat);
-    ::CGContextRelease(flat);
-    if (!cgImage)
-        return;
+    const CGFloat scale = s_cocoaBackingScale(m_view, isPrinting());
+    const UT_sint32 cacheW = static_cast<UT_sint32>(lrint(destW));
+    const UT_sint32 cacheH = static_cast<UT_sint32>(lrint(destH));
+    CGImageRef cgImage = pCocoaImage->copyCachedDrawImage(cacheW, cacheH, scale);
+    if (!cgImage) {
+        cgImage = s_rasterizeNSImage(image, NSMakeRect(0, 0, size.width, size.height), destW, destH, scale);
+        if (!cgImage)
+            return;
+        pCocoaImage->storeCachedDrawImage(cgImage, cacheW, cacheH, scale);
+    }
 
     GR_CGStateSave state(m_CGContext);
     ::CGContextTranslateCTM(m_CGContext, destX, destY + destH);
@@ -1677,8 +1721,9 @@ void GR_CocoaGraphics::drawImage(GR_Image* pImg, UT_sint32 xDest, UT_sint32 yDes
     CGFloat drawW = swapDims ? destH : destW;
     CGFloat drawH = swapDims ? destW : destH;
 
-    size_t pw = (size_t)ceil(drawW);
-    size_t ph = (size_t)ceil(drawH);
+    const CGFloat scale = s_cocoaBackingScale(m_view, isPrinting());
+    size_t pw = (size_t)ceil(drawW * scale);
+    size_t ph = (size_t)ceil(drawH * scale);
     if (pw < 1) pw = 1;
     if (ph < 1) ph = 1;
 
@@ -1687,12 +1732,11 @@ void GR_CocoaGraphics::drawImage(GR_Image* pImg, UT_sint32 xDest, UT_sint32 yDes
     ::CGColorSpaceRelease(cs);
     if (!flat)
         return;
+    ::CGContextScaleCTM(flat, scale, scale);
 
     NSGraphicsContext *saved = [NSGraphicsContext currentContext];
     NSGraphicsContext *flatNS = [NSGraphicsContext graphicsContextWithCGContext:flat flipped:NO];
     [NSGraphicsContext setCurrentContext:flatNS];
-    ::CGContextSetRGBFillColor(flat, 1.0, 1.0, 1.0, 1.0);
-    ::CGContextFillRect(flat, CGRectMake(0, 0, drawW, drawH));
     // AppKit fromRect uses non-flipped coordinates (origin at bottom-left).
     [image drawInRect:NSMakeRect(0, 0, drawW, drawH)
              fromRect:NSMakeRect(cropL, cropB, srcW, srcH)
@@ -1704,18 +1748,21 @@ void GR_CocoaGraphics::drawImage(GR_Image* pImg, UT_sint32 xDest, UT_sint32 yDes
         unsigned char* data = static_cast<unsigned char*>(::CGBitmapContextGetData(flat));
         if (data) {
             const int delta = tune.brightness * 255 / 100;
-            const size_t nPixels = pw * ph;
-            for (size_t i = 0; i < nPixels; ++i) {
-                unsigned char* px = data + i * 4;
-                int a = px[3];
-                if (a == 0)
-                    continue;
-                for (int c = 0; c < 3; ++c) {
-                    int v = (a < 255) ? (px[c] * 255 / a) : px[c];
-                    v += delta;
-                    if (v < 0) v = 0;
-                    else if (v > 255) v = 255;
-                    px[c] = static_cast<unsigned char>((a < 255) ? (v * a / 255) : v);
+            const size_t stride = ::CGBitmapContextGetBytesPerRow(flat);
+            for (size_t y = 0; y < ph; ++y) {
+                unsigned char* row = data + y * stride;
+                for (size_t x = 0; x < pw; ++x) {
+                    unsigned char* px = row + x * 4;
+                    int a = px[3];
+                    if (a == 0)
+                        continue;
+                    for (int c = 0; c < 3; ++c) {
+                        int v = (a < 255) ? (px[c] * 255 / a) : px[c];
+                        v += delta;
+                        if (v < 0) v = 0;
+                        else if (v > 255) v = 255;
+                        px[c] = static_cast<unsigned char>((a < 255) ? (v * a / 255) : v);
+                    }
                 }
             }
         }
@@ -2132,11 +2179,17 @@ void GR_Font::s_getGenericFontProperties(const char* szFontName,
 
 GR_Image* GR_CocoaGraphics::genImageFromRectangle(const UT_Rect& r)
 {
+    if (!m_view)
+        return nullptr;
     GR_CocoaImage* img = new GR_CocoaImage("ScreenShot");
     NSRect rect = NSMakeRect(TDUX(r.left), _tduY(r.top),
         _tduR(r.width), _tduR(r.height));
 
     NSBitmapImageRep* imageRep = [m_view bitmapImageRepForCachingDisplayInRect:rect];
+    if (!imageRep) {
+        delete img;
+        return nullptr;
+    }
     [m_view cacheDisplayInRect:rect toBitmapImageRep:imageRep];
     img->setFromImageRep(imageRep);
 
@@ -2145,6 +2198,8 @@ GR_Image* GR_CocoaGraphics::genImageFromRectangle(const UT_Rect& r)
 
 void GR_CocoaGraphics::saveRectangle(UT_Rect& rect, UT_uint32 iIndx)
 {
+    if (!m_view || iIndx >= m_cacheArray.size() || iIndx >= m_cacheRectArray.size())
+        return;
     NSRect* cacheRect = new NSRect;
     cacheRect->origin.x = _tduX(rect.left) - 1.0f;
     cacheRect->origin.y = _tduY(rect.top) - 1.0f;
@@ -2157,6 +2212,10 @@ void GR_CocoaGraphics::saveRectangle(UT_Rect& rect, UT_uint32 iIndx)
     }
 
     NSBitmapImageRep* imageRep = [m_view bitmapImageRepForCachingDisplayInRect:*cacheRect];
+    if (!imageRep) {
+        delete cacheRect;
+        return;
+    }
     [m_view cacheDisplayInRect:*cacheRect toBitmapImageRep:imageRep];
     NSImage* cache = [[NSImage alloc] initWithSize:[imageRep size]];
     [cache addRepresentation:imageRep];
@@ -2173,8 +2232,12 @@ void GR_CocoaGraphics::saveRectangle(UT_Rect& rect, UT_uint32 iIndx)
 
 void GR_CocoaGraphics::restoreRectangle(UT_uint32 iIndx)
 {
+    if (iIndx >= m_cacheRectArray.size() || iIndx >= m_cacheArray.size())
+        return;
     NSRect* cacheRect = m_cacheRectArray[iIndx];
     NSImage* cache = m_cacheArray[iIndx];
+    if (!cacheRect || !cache)
+        return;
     NSPoint pt = cacheRect->origin;
     pt.y += cacheRect->size.height;
     [cache drawAtPoint:pt fromRect:NSZeroRect operation:NSCompositingOperationCopy fraction:1.0];

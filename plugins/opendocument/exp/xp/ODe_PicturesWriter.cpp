@@ -54,8 +54,8 @@ bool ODe_PicturesWriter::writePictures(PD_Document* pDoc, GsfOutfile* pODT)
                               &mimeType));
          k++) {
             		
-        // We must avoid saving RDF data as image
-        if (!mimeType.empty() && (mimeType != "application/rdf+xml")) {
+        // Pictures/ holds image payloads only. MathML and RDF stay elsewhere.
+        if (mimeType.compare(0, 6, "image/") == 0) {
             if (pPicsDir == nullptr) {
                 // create Pictures directory
                 pPicsDir = gsf_outfile_new_child(pODT, "Pictures", TRUE);

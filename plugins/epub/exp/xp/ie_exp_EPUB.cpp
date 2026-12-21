@@ -97,7 +97,7 @@ UT_Error IE_Exp_EPUB::_writeDocument()
     }
     m_baseTempDir = tmpUri;
     g_free(tmpUri);
-    m_baseTempDir += G_DIR_SEPARATOR_S;
+    m_baseTempDir += "/";
 
     // To generate unique directory name we`ll use document UUID
     m_baseTempDir += getDoc()->getDocUUIDString();
@@ -215,12 +215,12 @@ UT_Error IE_Exp_EPUB::writeStructure()
 
 UT_Error IE_Exp_EPUB::EPUB2_writeStructure()
 {
-    m_oebpsDir = m_baseTempDir + G_DIR_SEPARATOR_S;
+    m_oebpsDir = m_baseTempDir + "/";
     m_oebpsDir += "OEBPS";
 
     UT_go_directory_create(m_oebpsDir.c_str(), NULL);
 
-    std::string indexPath = m_oebpsDir + G_DIR_SEPARATOR_S;
+    std::string indexPath = m_oebpsDir + "/";
     indexPath += "index.xhtml";
 
     // Exporting document to XHTML using HTML export plugin 
@@ -566,12 +566,12 @@ UT_Error IE_Exp_EPUB::EPUB3_writeNavigation()
 
 UT_Error IE_Exp_EPUB::EPUB3_writeStructure()
 {
-    m_oebpsDir = m_baseTempDir + G_DIR_SEPARATOR_S;
+    m_oebpsDir = m_baseTempDir + "/";
     m_oebpsDir += "OEBPS";
 
     UT_go_directory_create(m_oebpsDir.c_str(), NULL);
 
-    std::string indexPath = m_oebpsDir + G_DIR_SEPARATOR_S;
+    std::string indexPath = m_oebpsDir + "/";
     indexPath += "index.xhtml";
 
     // Exporting document to XHTML using HTML export plugin 
@@ -651,7 +651,7 @@ UT_Error IE_Exp_EPUB::package()
             != listing.end(); i++)
     {
       std::string idStr = escapeForId(*i);
-      std::string fullItemPath = m_oebpsDir + G_DIR_SEPARATOR_S + *i;
+      std::string fullItemPath = m_oebpsDir + "/" + *i;
         gsf_xml_out_start_element(opfXml, "item");
         if (m_pHmtlExporter->hasMathML((*i)))
         {
@@ -782,7 +782,7 @@ UT_Error IE_Exp_EPUB::compress()
             UT_DEBUGMSG(("RUDYJ: Can`t create output child\n"));
             return UT_ERROR;
         }
-	std::string fullPath = m_oebpsDir + G_DIR_SEPARATOR_S + *i;
+	std::string fullPath = m_oebpsDir + "/" + *i;
         GsfInput* file = UT_go_file_open(fullPath.c_str(), NULL);
 
         if (file == NULL)
@@ -803,7 +803,7 @@ UT_Error IE_Exp_EPUB::compress()
         UT_go_file_remove(fullPath.c_str(), NULL);
     }
 
-    UT_go_file_remove((m_oebpsDir + G_DIR_SEPARATOR_S + "index.xhtml_files").c_str(), NULL);
+    UT_go_file_remove((m_oebpsDir + "/" + "index.xhtml_files").c_str(), NULL);
     UT_go_file_remove(m_oebpsDir.c_str(), NULL);
 	return UT_OK;
 }

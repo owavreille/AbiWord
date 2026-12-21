@@ -87,8 +87,54 @@ enchant_set_prefix_from_executable ()
 }
 #endif
 
+static char *
+enchant_dup_tag(const char * szLang, char from, char to)
+{
+	char * lang = g_strdup(szLang);
+	for (char * p = lang; p && *p; ++p)
+	{
+		if (*p == from)
+			*p = to;
+	}
+	return lang;
+}
+
+static void
+enchant_collect_dict(const char * const lang_tag,
+					 const char * const provider_name,
+					 const char * const /*provider_desc*/,
+					 const char * const /*provider_file*/,
+					 void * user_data)
+{
+	std::vector<DictionaryMapping> * mapping =
+		static_cast<std::vector<DictionaryMapping> *>(user_data);
+	if (!mapping || !lang_tag || !*lang_tag)
+		return;
+
+	char * abiLang = enchant_dup_tag(lang_tag, '_', '-');
+	if (!abiLang)
+		return;
+
+	for (const DictionaryMapping & existing : *mapping)
+	{
+		if (existing.lang == abiLang)
+		{
+			g_free(abiLang);
+			return;
+		}
+	}
+
+	DictionaryMapping item;
+	item.lang = abiLang;
+	item.dict = provider_name ? provider_name : "";
+	item.enc = "UTF-8";
+	mapping->push_back(item);
+	g_free(abiLang);
+}
+
 EnchantChecker::EnchantChecker()
-	: m_dict(nullptr)
+	: m_dict(nullptr),
+	  m_bMappingReady(false)
 {
 	if (s_enchant_broker_count == 0)
 	{
@@ -237,17 +283,44 @@ void EnchantChecker::correctWord (const UT_UCS4Char *toCorrect, size_t toCorrect
 									good.utf8_str(), good.byteLength());
 }
 
+const std::vector<DictionaryMapping> &
+EnchantChecker::getMapping() const
+{
+	if (!m_bMappingReady)
+	{
+		m_vecMapping.clear();
+		if (s_enchant_broker)
+			enchant_broker_list_dicts(s_enchant_broker, enchant_collect_dict, &m_vecMapping);
+		m_bMappingReady = true;
+	}
+	return m_vecMapping;
+}
+
+bool
+EnchantChecker::doesDictionaryExist (const char * szLang)
+{
+	UT_return_val_if_fail (szLang, false);
+	UT_return_val_if_fail (s_enchant_broker, false);
+
+	char * lang = enchant_dup_tag(szLang, '-', '_');
+	if (!lang)
+		return false;
+
+	const bool exists = enchant_broker_dict_exists(s_enchant_broker, lang) != 0;
+	g_free(lang);
+	return exists;
+}
+
 bool
 EnchantChecker::_requestDictionary (const char * szLang)
 {
 	UT_return_val_if_fail (szLang, false);
 	UT_return_val_if_fail (s_enchant_broker, false);
 
-	// Convert the language tag from en-US to en_US form
-	char * lang = g_strdup (szLang);
-	char * hyphen = strchr (lang, '-');
-	if (hyphen)
-		*hyphen = '_';
+	// Convert the language tag from en-US / sr-Latn-RS to en_US / sr_Latn_RS
+	char * lang = enchant_dup_tag(szLang, '-', '_');
+	if (!lang)
+		return false;
 
 	m_dict = enchant_broker_request_dict(s_enchant_broker, lang);
 	g_free(lang);

@@ -78,11 +78,11 @@ public:
 	void setDictionaryFound(bool b)
 		{ m_bFoundDictionary = b;}
 
+	virtual ~SpellChecker();
+
 protected:
 
 	SpellChecker();
-
-	virtual ~SpellChecker();
 
     void setLanguage (const char * lang)
     {

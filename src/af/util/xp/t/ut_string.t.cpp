@@ -18,10 +18,26 @@
  * 02110-1301 USA.
  */
 
+#include <climits>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <unistd.h>
+
 #include "tf_test.h"
 #include "ut_string.h"
+#include "ut_string_class.h"
+#include "ut_xml.h"
 
 #define TFSUITE "core.af.util.string"
+
+class DummyXMLListener : public UT_XML::Listener
+{
+public:
+	virtual void startElement(const gchar * /*name*/, const gchar ** /*atts*/) override {}
+	virtual void endElement(const gchar * /*name*/) override {}
+	virtual void charData(const gchar * /*buffer*/, int /*length*/) override {}
+};
 
 TFTEST_MAIN("UT_ensureValidXML")
 {
@@ -49,6 +65,60 @@ TFTEST_MAIN("UT_ensureValidXML")
     TFPASS(str == "poo\nbar\tbaz\rbizz fuzz");
 }
 
+
+TFTEST_MAIN("UT_UTF8String appendUCS2 nullptr")
+{
+	UT_UTF8String str("abc");
+	str.appendUCS2(nullptr);
+	TFPASS(strcmp(str.utf8_str(), "abc") == 0);
+
+	UT_UCS2Char empty[] = { 0 };
+	str.appendUCS2(empty);
+	TFPASS(strcmp(str.utf8_str(), "abc") == 0);
+
+	UT_UCS2Char letters[] = { 'X', 'Y', 0 };
+	str.appendUCS2(letters);
+	TFPASS(strcmp(str.utf8_str(), "abcXY") == 0);
+}
+
+TFTEST_MAIN("UT_XML_Decode nullptr and quotes")
+{
+	char * decoded_null = UT_XML_Decode(nullptr);
+	TFPASS(decoded_null);
+	TFPASS(decoded_null && decoded_null[0] == 0);
+	FREEP(decoded_null);
+
+	char * decoded_entity = UT_XML_Decode("&#x00B0;");
+	TFPASS(decoded_entity);
+	TFPASS(decoded_entity && strcmp(decoded_entity, "\xC2\xB0") == 0);
+	FREEP(decoded_entity);
+
+	char * decoded_quote = UT_XML_Decode("say \"hello\"");
+	TFPASS(decoded_quote);
+	TFPASS(decoded_quote && strcmp(decoded_quote, "say \"hello\"") == 0);
+	FREEP(decoded_quote);
+}
+
+TFTEST_MAIN("UT_XML empty document")
+{
+	DummyXMLListener listener;
+	UT_XML parser;
+	parser.setListener(&listener);
+
+	char tmpl[] = "/tmp/abiword-empty-xml-XXXXXX";
+	int fd = mkstemp(tmpl);
+	TFPASS(fd >= 0);
+	if (fd >= 0)
+		close(fd);
+
+	TFPASS(parser.parse(tmpl) != UT_OK);
+	unlink(tmpl);
+
+	const char valid[] = "<d k=\"v\"/>";
+	TFPASS(parser.parse(valid, static_cast<UT_uint32>(sizeof(valid) - 1)) == UT_OK);
+	TFPASS(parser.parse(valid, 0) != UT_OK);
+	TFPASS(parser.parse(valid, static_cast<UT_uint32>(INT_MAX) + 1) != UT_OK);
+}
 
 /*UT_XML_cloneNoAmpersands*/
 

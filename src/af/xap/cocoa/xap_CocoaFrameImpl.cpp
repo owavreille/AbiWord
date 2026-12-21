@@ -141,6 +141,8 @@ void XAP_CocoaFrameImpl::notifyViewChanged(AV_View * pView) // called from XAP_F
 
 UT_sint32 XAP_CocoaFrameImpl::_setInputMode(const char * szName)
 {
+	if (!XAP_App::getApp())
+		return 0;
 	UT_sint32 result = XAP_App::getApp()->setInputMode(szName);
 	if (result == 1)
 	{
@@ -148,6 +150,8 @@ UT_sint32 XAP_CocoaFrameImpl::_setInputMode(const char * szName)
 
 		EV_EditEventMapper * pEEM = XAP_App::getApp()->getEditEventMapper();
 		UT_ASSERT(pEEM);
+		if (!pEEM || !m_pKeyboard || !m_pMouse)
+			return result;
 
 		m_pKeyboard->setEditEventMap(pEEM);
 		m_pMouse->setEditEventMap(pEEM);
@@ -432,10 +436,20 @@ bool XAP_CocoaFrameImpl::_runModalContextMenu(AV_View * /* pView */, const char 
 		[NSMenu popUpContextMenu:m_pCocoaPopup->getMenuHandle() withEvent:evt forView:[m_frameController getMainView]];
 	}
 	XAP_Frame * pFrame = (XAP_Frame *)getFrame();
-	if (pFrame->getCurrentView()) {
+	if (pFrame && pFrame->getCurrentView()) {
 		pFrame->getCurrentView()->focusChange( AV_FOCUS_HERE);
 	}
-	DELETEP(m_pCocoaPopup);
+	/* menuSelected queues the command on the next main-queue turn.
+	 * Keep the popup alive until that command has run. The main menu
+	 * bar is owned by the application and is not deleted here.
+	 */
+	EV_CocoaMenuPopup * popup = m_pCocoaPopup;
+	m_pCocoaPopup = nullptr;
+	if (popup) {
+		dispatch_async(dispatch_get_main_queue(), ^{
+			delete popup;
+		});
+	}
 	return bResult;
 }
 

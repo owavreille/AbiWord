@@ -117,6 +117,8 @@ bool EV_CocoaMenuPopup::refreshMenu(AV_View * /*pView*/)
 	EV_CocoaMenu * menu = m_menu;
 	dispatch_async(dispatch_get_main_queue(), ^{
 		UT_DEBUGMSG(("[EV_CocoaMenuTarget -menuSelected:] (menu-id=%d)\n", (int) menuid));
+		if (!menu)
+			return;
 		if (!menu->menuEvent(menuid))
 		{
 			UT_DEBUGMSG(("[EV_CocoaMenuTarget -menuSelected:] (menu-id=%d) - failed!\n", (int) menuid));

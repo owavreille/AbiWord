@@ -39,7 +39,29 @@
 #include "pd_Document.h"
 #include "ut_locale.h"
 #include "ut_units.h"
+#include "ut_misc.h"
+#include "ut_std_string.h"
 #include "ie_math_convert.h"
+
+static void appendMathAttributes(UT_ByteBufPtr& mathBB, const gchar** ppAtts)
+{
+    if (!mathBB || !ppAtts)
+        return;
+    for (UT_uint32 i = 0; ppAtts[i] != nullptr; i += 2)
+    {
+        if (ppAtts[i + 1] == nullptr)
+            break;
+        const gchar* name = ppAtts[i];
+        if (strncmp(name, "math:", 5) == 0)
+            name += 5;
+        mathBB->append(reinterpret_cast<const UT_Byte *>(" "), 1);
+        mathBB->append(reinterpret_cast<const UT_Byte *>(name), strlen(name));
+        mathBB->append(reinterpret_cast<const UT_Byte *>("=\""), 2);
+        const std::string escaped = UT_escapeXML(ppAtts[i + 1]);
+        mathBB->append(reinterpret_cast<const UT_Byte *>(escaped.c_str()), escaped.size());
+        mathBB->append(reinterpret_cast<const UT_Byte *>("\""), 1);
+    }
+}
 
 /**
  * Constructor
@@ -61,7 +83,8 @@ ODi_Frame_ListenerState::ODi_Frame_ListenerState(PD_Document* pDocument,
 		m_bInAltTitle(false),
 		m_bInAltDesc(false),
 		m_bInBinaryData(false),
-		m_bAwaitingBinaryImage(false)
+		m_bAwaitingBinaryImage(false),
+		m_bMathObjectImported(false)
 {
     if (m_rElementStack.hasElement("office:document-content")) {
         m_bOnContentStream = true;
@@ -88,6 +111,7 @@ void ODi_Frame_ListenerState::startElement (const gchar* pName,
 
         m_pMathBB->append(reinterpret_cast<const UT_Byte *>("<"), 1);
         m_pMathBB->append(reinterpret_cast<const UT_Byte *>(pName + 5), strlen(pName) - 5); //build the mathml
+        appendMathAttributes(m_pMathBB, ppAtts);
         m_pMathBB->append(reinterpret_cast<const UT_Byte *>(">"), 1);
         return;
     }
@@ -100,7 +124,8 @@ void ODi_Frame_ListenerState::startElement (const gchar* pName,
             m_parsedFrameStartTag = true;
         }
     } else if (!strcmp(pName, "draw:image")) {
-        _drawImage(ppAtts, rAction);
+        if (!m_bMathObjectImported)
+            _drawImage(ppAtts, rAction);
 	} else if (!strcmp(pName, "office:binary-data")) {
 		m_bInBinaryData = true;
 		m_sBinaryData.clear();
@@ -122,7 +147,13 @@ void ODi_Frame_ListenerState::startElement (const gchar* pName,
     } else if (!strcmp(pName, "math:math")) {
 
         m_pMathBB.reset(new UT_ByteBuf);
-        m_pMathBB->append(reinterpret_cast<const UT_Byte *>("<math xmlns='http://www.w3.org/1998/Math/MathML' display='block'>"), 65);
+        m_pMathBB->append(reinterpret_cast<const UT_Byte *>("<math"), 5);
+        appendMathAttributes(m_pMathBB, ppAtts);
+        if (!UT_getAttribute("xmlns", ppAtts))
+            m_pMathBB->append(reinterpret_cast<const UT_Byte *>(" xmlns='http://www.w3.org/1998/Math/MathML'"), 43);
+        if (!UT_getAttribute("display", ppAtts))
+            m_pMathBB->append(reinterpret_cast<const UT_Byte *>(" display='block'"), 16);
+        m_pMathBB->append(reinterpret_cast<const UT_Byte *>(">"), 1);
 
         m_bInMath = true;
     }
@@ -221,6 +252,7 @@ void ODi_Frame_ListenerState::endElement (const gchar* pName,
             }
         }
 
+        m_bMathObjectImported = false;
         // We're done.
         rAction.popState();
 	} else if (!strcmp(pName, "svg:title")) {
@@ -461,9 +493,10 @@ void ODi_Frame_ListenerState::_drawObject (const gchar** ppAtts,
 	int pto_Type;
 
         if(!m_rAbiData.addObjectDataItem(dataId, ppAtts, pto_Type)) {
-            UT_DEBUGMSG(("ODT import: no suitable object importer found\n"));
+            UT_DEBUGMSG(("ODT import: object is not MathML; waiting for a preview image\n"));
             return;
         }
+        m_bMathObjectImported = true;
 		 
 
 	std::string extraID;
@@ -519,9 +552,10 @@ void ODi_Frame_ListenerState::_drawObject (const gchar** ppAtts,
         
         int pto_Type;
         if(!m_rAbiData.addObjectDataItem(dataId, ppAtts, pto_Type)) {
-            UT_DEBUGMSG(("ODT import: no suitable object importer found\n"));
+            UT_DEBUGMSG(("ODT import: object is not MathML; waiting for a preview image\n"));
             return;
         }
+        m_bMathObjectImported = true;
         
 		m_mPendingImgProps["strux-image-dataid"] = dataId.c_str();
 		m_mPendingImgProps["props"] = props.c_str();

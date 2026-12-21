@@ -32,6 +32,7 @@
 #include "ut_assert.h"
 #include "ut_string_class.h"
 #include "pp_Property.h"
+#include "ut_bytebuf.h"
 
 #include "OXML_Document.h"
 #include "ie_exp_OpenXML_Listener.h"
@@ -237,6 +238,8 @@ private:
 	std::string m_settingsEven;
 	std::string m_nextParaId;
 	std::map<std::string, GsfOutput*> mediaStreams; // all image filename, stream pairs
+	std::map<std::string, UT_ConstByteBufPtr> m_mediaIndex;
+	bool m_mediaIndexBuilt;
 	std::map<std::string, GsfOutput*> headerStreams; //all header id, stream pairs
 	std::map<std::string, GsfOutput*> footerStreams; //all footer id, stream pairs
 	std::map<std::string, std::string> m_partRelations;

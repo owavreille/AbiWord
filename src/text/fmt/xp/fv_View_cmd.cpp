@@ -3646,16 +3646,32 @@ void FV_View::cmdCharDelete(bool bForward, UT_uint32 count)
 //
 		if(isInFrame(posCur) && !isInFrame(posCur+amt))
 		{
-			fl_FrameLayout * pFL = getFrameLayout(posCur+amt);
+			fl_FrameLayout * pFL = getFrameLayout(posCur);
+			if(pFL == nullptr)
+			{
+				pFL = getFrameLayout(posCur+amt);
+			}
 			if(pFL != nullptr)
 			{
 			  //
-			  // Delete to edge of text box
+			  // Delete to edge of text box, without leaving the frame.
+			  // getLength() is one past EndFrame, so stop at EndFrame.
 			  //
 			      PT_DocPosition posFrame = pFL->getPosition(true);
-			      amt = posFrame + pFL->getLength() - posCur;
+			      PT_DocPosition posFrameEnd = posFrame + pFL->getLength() - 1;
+			      if(posCur >= posFrameEnd)
+			      {
+			          return;
+			      }
+			      if(posCur + amt > posFrameEnd)
+			      {
+			          amt = posFrameEnd - posCur;
+			      }
 			}
-			return;
+			if(amt == 0)
+			{
+				return;
+			}
 		}
 		if(!isInFrame(posCur) && isInFrame(posCur+amt) && (amt > 1))
 		{
@@ -5015,13 +5031,23 @@ UT_Error FV_View::cmdInsertBookmark(const char * szName)
 
 	UT_DEBUGMSG(("fv_View::cmdInsertBookmark: szName \"%s\"\n", szName));
 
-	bRet = m_pDoc->insertObject(posStart, PTO_Bookmark, pAttr, PP_NOPROPS);
+	// Insert the end first, as hyperlinks and annotations do, so the
+	// start insertion cannot shift the end marker back over the last
+	// selected character. getCmdInsertRangeVariables() increments posEnd
+	// for the old start-first order; undo that when a selection exists.
+	PT_DocPosition posEndInsert = posEnd;
+	if(!isSelectionEmpty() && (posEndInsert > posStart))
+	{
+		posEndInsert--;
+	}
+
+	pAttr[3] = "end";
+	bRet = m_pDoc->insertObject(posEndInsert, PTO_Bookmark, pAttr, PP_NOPROPS);
 
 	if(bRet)
 	{
-		// override the type to mark the end.
-		pAttr [3] = "end";
-		bRet = m_pDoc->insertObject(posEnd, PTO_Bookmark, pAttr, PP_NOPROPS);
+		pAttr[3] = "start";
+		bRet = m_pDoc->insertObject(posStart, PTO_Bookmark, pAttr, PP_NOPROPS);
 	}
 
 
@@ -5068,6 +5094,8 @@ FV_View::cmdInsertXMLID( const std::string& xmlid )
 		return UT_ERROR;
 	}
 
+	m_pDoc->beginUserAtomicGlob();
+
 	PD_DocumentRDFHandle rdf = m_pDoc->getDocumentRDF();
     std::set< std::string > allIDs;
 	rdf->getAllIDs( allIDs );
@@ -5090,6 +5118,8 @@ FV_View::cmdInsertXMLID( const std::string& xmlid )
 		else
 		{
 			xxx_UT_DEBUGMSG(("User canceled xmlid replacement\n"));
+			m_pDoc->endUserAtomicGlob();
+			_restorePieceTableState();
 			return UT_OK;
 		}
 	}
@@ -5103,11 +5133,22 @@ FV_View::cmdInsertXMLID( const std::string& xmlid )
 	UT_DEBUGMSG(("fv_View::cmdInsertXMLID: inserting xmlid:%s at posStart:%d posEnd:%d\n",
 				 xmlid.c_str(), posStart, posEnd ));
 
-	bool bRet = m_pDoc->insertObject(posStart, PTO_RDFAnchor, pa, PP_NOPROPS);
+	// Insert the end first, as hyperlinks and annotations do, so the
+	// start insertion cannot shift the end marker back over the last
+	// selected character. getCmdInsertRangeVariables() increments posEnd
+	// for the old start-first order; undo that when a selection exists.
+	PT_DocPosition posEndInsert = posEnd;
+	if(!isSelectionEmpty() && (posEndInsert > posStart))
+	{
+		posEndInsert--;
+	}
+
+	PP_PropertyVector paEnd = pa;
+	paEnd.push_back(PT_RDF_END);
+	paEnd.push_back("yes");
+	bool bRet = m_pDoc->insertObject(posEndInsert, PTO_RDFAnchor, paEnd, PP_NOPROPS);
 	if(bRet) {
-		pa.push_back(PT_RDF_END);
-		pa.push_back("yes");
-		bRet = m_pDoc->insertObject(posEnd, PTO_RDFAnchor, pa, PP_NOPROPS);
+		bRet = m_pDoc->insertObject(posStart, PTO_RDFAnchor, pa, PP_NOPROPS);
 	}
 
 	if(bRet) {
@@ -5116,6 +5157,7 @@ FV_View::cmdInsertXMLID( const std::string& xmlid )
 		ret = UT_ERROR;
 	}
 
+	m_pDoc->endUserAtomicGlob();
 	// Signal piceTable is stable again
 	_restorePieceTableState();
 	_generalUpdate();

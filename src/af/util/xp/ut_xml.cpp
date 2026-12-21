@@ -401,17 +401,29 @@ private:
 
 char * UT_XML_Decode ( const char * inKey )
 {
+	if (!inKey)
+		return g_strdup("");
+
 	UT_XML parser ;
 
 	UT_XML_Decoder decoder ;
 
 	parser.setListener ( &decoder ) ;
 
+	std::string escaped;
+	for (const char * p = inKey; *p; ++p)
+	{
+		if (*p == '"')
+			escaped += "&quot;";
+		else
+			escaped += *p;
+	}
+
 	std::string toDecode ;
 
 	toDecode = "<?xml version=\"1.0\"?>\n" ;
 	toDecode += "<d k=\"";
-	toDecode += inKey;
+	toDecode += escaped;
 	toDecode += "\"/>";
 
 	parser.parse ( toDecode.c_str(), toDecode.size () ) ;

@@ -126,10 +126,10 @@ bool AP_Prefs::loadBuiltinPrefs(void)
 		const gchar *xp;
 		bool bDelete = true;
 
-		// do not decode empty strings
-		if(_t[k].m_szValue && !*(_t[k].m_szValue))
+		// do not decode empty or missing strings
+		if(!_t[k].m_szValue || !*(_t[k].m_szValue))
 		{
-			xp = _t[k].m_szValue;
+			xp = _t[k].m_szValue ? _t[k].m_szValue : "";
 			bDelete = false;
 		}
 		else

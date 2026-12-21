@@ -77,6 +77,10 @@ AP_Dialog_Spell::_spellCheckWord (const UT_UCS4Char * word, UT_uint32 len)
 	if (m_pDoc && m_pDoc->isIgnoredWord(word, len))
 		return true;
 
+	XAP_App * pApp = XAP_App::getApp();
+	if (pApp && pApp->isWordInDict(word, len))
+		return true;
+
 	if (checker->checkWord (word, len) == SpellChecker::LOOKUP_SUCCEEDED)
 		return true;
 	return false;
@@ -291,11 +295,14 @@ bool AP_Dialog_Spell::nextMisspelledWord(void)
 						std::unique_ptr<std::vector<UT_UCS4Char*>> cpvEngineSuggestions;
 						cpvEngineSuggestions = checker->suggestWord(m_pWord, m_iWordLength);
 
-						for (UT_uint32 i = 0; i < cpvEngineSuggestions->size(); ++i)
+						if (cpvEngineSuggestions)
 						{
-							UT_UCS4Char *sug = cpvEngineSuggestions->at(i);
-							UT_return_val_if_fail (sug, false);
-							m_Suggestions->addItem(sug);
+							for (UT_uint32 i = 0; i < cpvEngineSuggestions->size(); ++i)
+							{
+								UT_UCS4Char *sug = cpvEngineSuggestions->at(i);
+								UT_return_val_if_fail (sug, false);
+								m_Suggestions->addItem(sug);
+							}
 						}
 					}
 				   // add suggestions from user's AbiWord file
@@ -421,10 +428,16 @@ bool AP_Dialog_Spell::addChangeAll(const UT_UCS4Char * newword)
 
    // make a copy of the word for storage
    UT_UCS4Char * newword2 = static_cast<UT_UCS4Char*>(UT_calloc(UT_UCS4_strlen(newword) + 1, sizeof(UT_UCS4Char)));
+   if (!newword2)
+	   return false;
    UT_UCS4_strcpy(newword2, newword);
-   
-   m_pChangeAll->insert(utf8Word.utf8_str(), newword2);
-   
+
+   if (!m_pChangeAll->insert(utf8Word.utf8_str(), newword2))
+   {
+	   FREEP(newword2);
+	   return false;
+   }
+
    return true;
 }
 

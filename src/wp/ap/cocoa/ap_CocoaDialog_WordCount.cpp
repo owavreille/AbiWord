@@ -48,6 +48,7 @@ XAP_Dialog * AP_CocoaDialog_WordCount::static_constructor(XAP_DialogFactory * pF
 
 AP_CocoaDialog_WordCount::AP_CocoaDialog_WordCount(XAP_DialogFactory * pDlgFactory, XAP_Dialog_Id dlgid) :
 	AP_Dialog_WordCount(pDlgFactory,dlgid),
+	m_pAutoUpdateWC(nullptr),
 	m_dlg(nil)
 {
 	// 
@@ -131,18 +132,26 @@ void AP_CocoaDialog_WordCount::notifyActiveFrame(XAP_Frame * /*pFrame*/)
 
 void AP_CocoaDialog_WordCount::destroy(void)
 {
+	if (!m_dlg && !m_pAutoUpdateWC)
+		return;
+
 	m_bDestroy_says_stopupdating = true;
 
-	m_pAutoUpdateWC->stop();
-
-	DELETEP(m_pAutoUpdateWC);
+	if (m_pAutoUpdateWC)
+	{
+		m_pAutoUpdateWC->stop();
+		DELETEP(m_pAutoUpdateWC);
+	}
 
 	m_answer = AP_Dialog_WordCount::a_CANCEL;	
 
-	modeless_cleanup();
-
-	[m_dlg close];
+	AP_CocoaDialog_WordCountController * dlg = m_dlg;
 	m_dlg = nil;
+	if (dlg)
+		[dlg discardXAP];
+	modeless_cleanup();
+	if (dlg)
+		[dlg close];
 }
 
 
@@ -177,7 +186,8 @@ void AP_CocoaDialog_WordCount::destroy(void)
 - (void)windowWillClose:(NSNotification *)aNotification
 {
 	UT_UNUSED(aNotification);
-	_xap->event_CloseWindow();
+	if (_xap)
+		_xap->destroy();
 }
 
 

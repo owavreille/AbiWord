@@ -102,6 +102,11 @@ void OXMLi_ListenerState_Table::startElement (OXMLi_StartElementRequest * rqst)
 		if(val)
 		{
 			int span = atoi(val);
+			if (span < 1)
+				span = 1;
+			// OOXML limits a table to 63 columns; keep a hostile gridSpan bounded.
+			else if (span > 63)
+				span = 63;
 			int left = table->getCurrentColNumber()-1;
 			int right = left + span;
 			// change current cell's right index

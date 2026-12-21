@@ -58,7 +58,7 @@ static std::string cocoa_pdf_ascii(PD_Document * doc)
 		const std::string pieceText = static_cast<pf_Frag_Text *>(frag)->toString();
 		for (unsigned char c : pieceText)
 		{
-			if (c >= 32 && c < 127)
+			if (c >= 32)
 				out.push_back(static_cast<char>(c));
 			else if (c == '\n' || c == '\t')
 				out.push_back(' ');
@@ -89,7 +89,10 @@ static CFDataRef cocoa_pdf_attach_text(CFDataRef source, const std::string & asc
 	if (document && [document pageCount] > 0)
 	{
 		NSString * text = [[NSString alloc] initWithBytes:ascii.data()
-			length:ascii.size() encoding:NSMacOSRomanStringEncoding];
+			length:ascii.size() encoding:NSUTF8StringEncoding];
+		if (!text)
+			text = [[NSString alloc] initWithBytes:ascii.data()
+				length:ascii.size() encoding:NSISOLatin1StringEncoding];
 		PDFAnnotation * note = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(36, 36, 12, 12)
 			forType:PDFAnnotationSubtypeText withProperties:nil];
 		if (note && text && [document pageAtIndex:0])
@@ -122,7 +125,7 @@ static CFDataRef cocoa_pdf_attach_text(CFDataRef source, const std::string & asc
 	std::string note = "\n% ";
 	for (unsigned char c : ascii)
 	{
-		if (c < 32 || c >= 127 || c == '%')
+		if (c < 32 || c == '%')
 			note.push_back(' ');
 		else
 			note.push_back(static_cast<char>(c));

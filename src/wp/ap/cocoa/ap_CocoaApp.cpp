@@ -1121,7 +1121,13 @@ int AP_CocoaApp::main(const char * szAppName, int argc, char ** argv)
 
 		bool windowlessArgsWereSuccessful = true;
 		if (!Args.doWindowlessArgs(windowlessArgsWereSuccessful))
+		{
+			if (pMyCocoaApp)
+				pMyCocoaApp->shutdown();
+			delete pMyCocoaApp;
+			pMyCocoaApp = nullptr;
 			return windowlessArgsWereSuccessful ? 0 : 1;
+		}
 
 		// Setup signal handlers, primarily for segfault
 		// If we segfaulted before here, we *really* blew it

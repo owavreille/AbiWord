@@ -143,9 +143,11 @@ fl_BlockLayout::_getSpellChecker (UT_uint32 blockPos) const
 	const char * pszLang = static_cast<const char *>(PP_evalProperty("lang",pSpanAP,pBlockAP,nullptr,m_pDoc,true));
 	if(!pszLang || !*pszLang)
 	{
-		// we just (dumbly) default to the last dictionary
-		checker = SpellManager::instance().lastDictionary();
-		return checker;
+		// Empty language: use the last loaded dictionary without
+		// touching the static language cache. Overwriting checker
+		// while leaving sPrevLang unchanged made the next word of
+		// that language reuse the wrong dictionary.
+		return SpellManager::instance().lastDictionary();
 	}
 
 	if(sPrevLang.empty() || sPrevLang != pszLang)
@@ -170,6 +172,17 @@ fl_BlockLayout::_spellCheckWord(const UT_UCS4Char * word,
 	}
 
 	if (m_pDoc && m_pDoc->isIgnoredWord(word, len))
+		return true;
+
+	if (len > INPUTWORDLEN)
+	{
+		// Longer than the historical ispell buffer: do not mark as
+		// misspelled, and do not pass the unbounded word to the checker.
+		return true;
+	}
+
+	XAP_App * pApp = XAP_App::getApp();
+	if (pApp && pApp->isWordInDict(word, len))
 		return true;
 
 	if (checker->checkWord (word, len) == SpellChecker::LOOKUP_SUCCEEDED)
@@ -12073,7 +12086,8 @@ fl_BlockSpellIterator::nextWordForSpellChecking(const UT_UCS4Char*& pWord, UT_si
 		{
 			// Generate the mutated word in a new buffer pointed to by m_pMutatedString
 			m_pMutatedString = static_cast<UT_UCS4Char*>(UT_calloc(iWordLength, sizeof(UT_UCS4Char)));
-			UT_ASSERT(m_pMutatedString);
+			if (!m_pMutatedString)
+				return false;
 			pWord = m_pMutatedString;
 			iNewLength = 0;
 

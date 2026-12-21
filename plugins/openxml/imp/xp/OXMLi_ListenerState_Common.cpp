@@ -894,7 +894,12 @@ void OXMLi_ListenerState_Common::startElement (OXMLi_StartElementRequest * rqst)
 				OXML_SharedSection last = rqst->sect_stck->top();
 
 				OXMLi_PackageManager * mgr = OXMLi_PackageManager::getInstance();
-				UT_return_if_fail( _error_if_fail( UT_OK == mgr->parseDocumentHdrFtr(id) ) );
+				if (UT_OK != mgr->parseDocumentHdrFtr(id))
+				{
+					UT_DEBUGMSG(("OpenXML import: missing or unreadable footer %s\n", id));
+					rqst->handled = true;
+					return;
+				}
 
 				OXML_Document * doc = OXML_Document::getInstance();
 				UT_return_if_fail(_error_if_fail(doc != nullptr));
@@ -923,7 +928,12 @@ void OXMLi_ListenerState_Common::startElement (OXMLi_StartElementRequest * rqst)
 				OXML_SharedSection last = rqst->sect_stck->top();
 
 				OXMLi_PackageManager * mgr = OXMLi_PackageManager::getInstance();
-				UT_return_if_fail( _error_if_fail( UT_OK == mgr->parseDocumentHdrFtr(id) ) );
+				if (UT_OK != mgr->parseDocumentHdrFtr(id))
+				{
+					UT_DEBUGMSG(("OpenXML import: missing or unreadable header %s\n", id));
+					rqst->handled = true;
+					return;
+				}
 
 				OXML_Document * doc = OXML_Document::getInstance();
 				UT_return_if_fail(_error_if_fail(doc != nullptr));

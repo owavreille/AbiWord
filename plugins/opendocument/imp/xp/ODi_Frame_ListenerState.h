@@ -105,6 +105,7 @@ private:
 	bool m_bInAltDesc;
 	bool m_bInBinaryData;
 	bool m_bAwaitingBinaryImage;
+	bool m_bMathObjectImported;
 	std::string m_sBinaryData;
 	std::map<std::string, std::string> m_mPendingImgProps;
 };

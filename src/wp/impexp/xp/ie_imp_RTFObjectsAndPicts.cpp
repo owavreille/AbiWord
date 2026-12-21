@@ -121,7 +121,7 @@ static bool wrap_dib_as_bmp(UT_ByteBufPtr & pictData)
 		width = static_cast<int>(read_le16(src + 4));
 		height = static_cast<int>(read_le16(src + 6));
 		bits = read_le16(src + 10);
-		if (bits <= 8)
+		if (bits > 0 && bits <= 8)
 			palette = (1u << bits) * 3;
 	}
 	else
@@ -133,29 +133,35 @@ static bool wrap_dib_as_bmp(UT_ByteBufPtr & pictData)
 		unsigned colors = read_le32(src + 32);
 		if (bits <= 8 && colors == 0)
 			colors = 1u << bits;
+		if (colors > (0xffffffffu / 4u))
+			return false;
 		palette = colors * 4;
 	}
 	std::vector<UT_Byte> dib(src, src + pictData->getLength());
 	// BMP/DIB rows are 4-byte aligned. Some RTF writers omit the last pad bytes.
 	if (compression == 0 && width > 0 && height != 0 && bits > 0)
 	{
-		const unsigned absHeight = static_cast<unsigned>(height < 0 ? -height : height);
-		const unsigned rawStride = (static_cast<unsigned>(width) * bits + 7u) / 8u;
-		const unsigned stride = ((static_cast<unsigned>(width) * bits + 31u) / 32u) * 4u;
-		const unsigned pixelOffset = dibSize + palette;
-		if (stride > rawStride && dib.size() >= pixelOffset)
+		const UT_sint64 height64 = height;
+		const UT_uint64 absHeight = static_cast<UT_uint64>(height64 < 0 ? -height64 : height64);
+		const UT_uint64 rawStride = (static_cast<UT_uint64>(width) * bits + 7u) / 8u;
+		const UT_uint64 stride = ((static_cast<UT_uint64>(width) * bits + 31u) / 32u) * 4u;
+		const UT_uint64 pixelOffset = static_cast<UT_uint64>(dibSize) + palette;
+		if (stride > rawStride && dib.size() >= pixelOffset &&
+			rawStride <= 0xffffffffu && stride <= 0xffffffffu && absHeight <= 0xffffffffu)
 		{
-			const unsigned pixelBytes = static_cast<unsigned>(dib.size() - pixelOffset);
-			if (pixelBytes == rawStride * absHeight)
+			const UT_uint64 pixelBytes = dib.size() - pixelOffset;
+			const UT_uint64 rawBytes = rawStride * absHeight;
+			const UT_uint64 paddedPixels = stride * absHeight;
+			if (pixelBytes == rawBytes && paddedPixels <= 64ull * 1024ull * 1024ull)
 			{
 				std::vector<UT_Byte> padded;
-				padded.reserve(pixelOffset + stride * absHeight);
-				padded.insert(padded.end(), dib.begin(), dib.begin() + pixelOffset);
-				for (unsigned row = 0; row < absHeight; ++row)
+				padded.reserve(static_cast<size_t>(pixelOffset + paddedPixels));
+				padded.insert(padded.end(), dib.begin(), dib.begin() + static_cast<size_t>(pixelOffset));
+				for (UT_uint64 row = 0; row < absHeight; ++row)
 				{
-					const unsigned start = pixelOffset + row * rawStride;
-					padded.insert(padded.end(), dib.begin() + start, dib.begin() + start + rawStride);
-					padded.insert(padded.end(), stride - rawStride, 0);
+					const size_t start = static_cast<size_t>(pixelOffset + row * rawStride);
+					padded.insert(padded.end(), dib.begin() + start, dib.begin() + start + static_cast<size_t>(rawStride));
+					padded.insert(padded.end(), static_cast<size_t>(stride - rawStride), 0);
 				}
 				dib.swap(padded);
 			}
@@ -185,18 +191,28 @@ static bool wrap_wbitmap_as_bmp(UT_ByteBufPtr & pictData, const RTFProps_ImagePr
 	const int width = imgProps.picw > 0 ? imgProps.picw : 0;
 	const int height = imgProps.pich > 0 ? imgProps.pich : 0;
 	const int bits = imgProps.wbmBitsPixel > 0 ? imgProps.wbmBitsPixel : 1;
+	if (bits > 32)
+		return false;
 	int stride = imgProps.wbmWidthBytes;
 	if (stride <= 0 && width > 0)
-		stride = ((width * bits + 31) / 32) * 4;
+	{
+		const UT_uint64 stride64 = ((static_cast<UT_uint64>(width) * static_cast<UT_uint64>(bits) + 31u) / 32u) * 4u;
+		if (stride64 == 0 || stride64 > static_cast<UT_uint64>(0x7fffffff))
+			return false;
+		stride = static_cast<int>(stride64);
+	}
 	if (width <= 0 || height <= 0 || stride <= 0)
 		return false;
-	const unsigned pixelBytes = static_cast<unsigned>(stride) * static_cast<unsigned>(height);
-	if (pictData->getLength() < pixelBytes)
+	const UT_uint64 pixelBytes64 = static_cast<UT_uint64>(stride) * static_cast<UT_uint64>(height);
+	if (pixelBytes64 == 0 || pixelBytes64 > pictData->getLength() || pixelBytes64 > 0xffffffffu)
 		return false;
+	const unsigned pixelBytes = static_cast<unsigned>(pixelBytes64);
 	unsigned paletteEntries = 0;
 	if (bits <= 8)
 		paletteEntries = 1u << bits;
 	const unsigned offBits = 14 + 40 + paletteEntries * 4;
+	if (pixelBytes > 0xffffffffu - offBits)
+		return false;
 	const unsigned fileSize = offBits + pixelBytes;
 	std::vector<UT_Byte> bmp;
 	bmp.reserve(fileSize);
@@ -740,7 +756,6 @@ bool IE_Imp_RTF::HandlePicture()
 			if (!bPictProcessed)
 			{
 				UT_DEBUGMSG(("Bogus RTF: \\pict group without a picture\n"));
-				return false;
 			}
 			break;
 		default:

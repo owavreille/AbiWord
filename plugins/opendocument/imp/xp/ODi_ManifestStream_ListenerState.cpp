@@ -84,8 +84,11 @@ void ODi_ManifestStream_ListenerState::startElement (const gchar* pName,
 
         pVal = UT_getAttribute ("manifest:size", ppAtts);
 		UT_uint32 parsedSize = 0;
-		m_iSize = abi_manifest_u32(pVal, ODC_MAX_DECRYPTED_BYTES, &parsedSize)
-			? static_cast<UT_sint64>(parsedSize) : -1;
+		if (!pVal || !*pVal)
+			m_iSize = 0;
+		else
+			m_iSize = abi_manifest_u32(pVal, ODC_MAX_DECRYPTED_BYTES, &parsedSize)
+				? static_cast<UT_sint64>(parsedSize) : -1;
 	}
 	
     if (!strcmp(pName, "manifest:encryption-data")) {

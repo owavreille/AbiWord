@@ -87,10 +87,14 @@ static NSRect cocoa_view_rect_on_screen(NSView* view, NSRect rect)
  */
 - (void)invokeEditMethod:(const char*)method
 {
+	if (!m_pFrame || !method || !XAP_App::getApp() || !XAP_App::getApp()->getEditMethodContainer())
+		return;
 	EV_EditMethod* pEM;
 	pEM = XAP_App::getApp()->getEditMethodContainer()->findEditMethodByName(method);
 	AV_View * pView = m_pFrame->getCurrentView();
 	EV_Keyboard * pCocoaKeyboard = m_pFrame->getKeyboard();
+	if (!pEM || !pView || !pCocoaKeyboard)
+		return;
 	pCocoaKeyboard->invokeKeyboardMethod(pView, pEM, nullptr, 0);
 }
 
@@ -548,11 +552,13 @@ static NSRect cocoa_view_rect_on_screen(NSView* view, NSRect rect)
 	UT_UNUSED(replacementRange);
 	UT_DEBUGMSG(("insertText: length=%u\n", (unsigned)[(NSString *)aString length]));
 //  	pFrame->setTimeOfLastEvent([theEvent timestamp]);
+	if (!m_pFrame)
+		return;
 	AV_View * pView = m_pFrame->getCurrentView();
 	ev_CocoaKeyboard * pCocoaKeyboard = static_cast<ev_CocoaKeyboard *>
 		(m_pFrame->getKeyboard());
 
-	if (pView)
+	if (pView && pCocoaKeyboard)
 		pCocoaKeyboard->insertTextEvent(pView, aString);	
 
 	[XAP_CocoaToolPalette setPreviewText:@""];
@@ -603,6 +609,7 @@ static NSRect cocoa_view_rect_on_screen(NSView* view, NSRect rect)
 		so everything is here.
 	 */
 
+	if (m_pFrame) {
 	if (FV_View * pView = static_cast<FV_View *>(m_pFrame->getCurrentView())) {
 		NSString * str = nil;
 
@@ -623,7 +630,8 @@ static NSRect cocoa_view_rect_on_screen(NSView* view, NSRect rect)
 					oldPos = pView->getSelectionAnchor();
 
 				ev_CocoaKeyboard * pCocoaKeyboard = static_cast<ev_CocoaKeyboard *>(m_pFrame->getKeyboard());
-				pCocoaKeyboard->insertTextEvent(pView, str);
+				if (pCocoaKeyboard)
+					pCocoaKeyboard->insertTextEvent(pView, str);
 
 			//	pView->cmdCharInsert(ucs4.ucs4_str(), ucs4.length());
 				pView->cmdSelect(oldPos, pView->getPoint());
@@ -631,12 +639,13 @@ static NSRect cocoa_view_rect_on_screen(NSView* view, NSRect rect)
 			}
 		}
 	}
+	}
 }
 
 - (void)unmarkText
 {
 	/* The provisional composition was inserted and left selected. */
-	if (m_hasMarkedText) {
+	if (m_hasMarkedText && m_pFrame) {
 		if (FV_View * pView = static_cast<FV_View *>(m_pFrame->getCurrentView())) {
 			if (!pView->isSelectionEmpty())
 				pView->cmdCharDelete(true, 1);

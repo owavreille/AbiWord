@@ -161,11 +161,23 @@ const IE_MimeConfidence * IE_Imp_RTF_Sniffer::getMimeConfidence ()
 UT_Confidence_t IE_Imp_RTF_Sniffer::recognizeContents(const char * szBuf,
 													  UT_uint32 iNumbytes)
 {
-	if ( iNumbytes < 5 )
+	UT_uint32 offset = 0;
+	if ( !szBuf )
 	{
 		return(UT_CONFIDENCE_ZILCH);
 	}
-	if ( strncmp( szBuf, "{\\rtf", 5 ) == 0 )
+	if ( iNumbytes >= 3 &&
+		 static_cast<unsigned char>(szBuf[0]) == 0xEF &&
+		 static_cast<unsigned char>(szBuf[1]) == 0xBB &&
+		 static_cast<unsigned char>(szBuf[2]) == 0xBF )
+	{
+		offset = 3;
+	}
+	if ( iNumbytes < offset + 5 )
+	{
+		return(UT_CONFIDENCE_ZILCH);
+	}
+	if ( strncmp( szBuf + offset, "{\\rtf", 5 ) == 0 )
 	{
 		return(UT_CONFIDENCE_PERFECT) ;
 	}
@@ -1914,60 +1926,85 @@ void IE_Imp_RTF::closePastedTableIfNeeded(void)
 				const pf_Frag_Strux* sdhTable = nullptr;
 				const pf_Frag_Strux* sdhEndTable = nullptr;
 				bool b = getDoc()->getStruxOfTypeFromPosition(m_dposPaste,PTX_SectionTable,&sdhTable);
-				PT_DocPosition posTable = getDoc()->getStruxPosition(sdhTable);
-				UT_ASSERT(b);
-				sdhEndTable = getDoc()->getEndTableStruxFromTableStrux(sdhTable);
-				UT_ASSERT(sdhEndTable);
-				PT_DocPosition posEndTable = getDoc()->getStruxPosition(sdhEndTable);
-				b = getDoc()->getStruxOfTypeFromPosition(m_dposPaste-1,PTX_SectionCell,&sdhCell);
-				b = getDoc()->getNextStruxOfType(sdhCell,PTX_SectionCell,&sdhCell);
-				std::string sTop;
-				std::string sBot;
-				const char * szVal = nullptr;
-				PT_DocPosition posCell = 0;
-				if(b)
+				if(b && sdhTable)
 				{
-					posCell = getDoc()->getStruxPosition(sdhCell);
-				}
-				while(b && (posCell < posEndTable))
-				{
-					getDoc()->getPropertyFromStrux(sdhCell,
-												 true,
-												 PD_MAX_REVISION,
-												 "top-attach", &szVal);
-					UT_ASSERT(szVal);
-					UT_sint32 iTop = atoi(szVal);
-					iTop += numRows;
-					sTop = UT_std_string_sprintf("%d",iTop);
-					getDoc()->getPropertyFromStrux(sdhCell,
-												 true,
-												 PD_MAX_REVISION,
-												 "bot-attach", &szVal);
-					UT_ASSERT(szVal);
-					UT_sint32 iBot = atoi(szVal);
-					iBot += numRows;
-					sBot = UT_std_string_sprintf("%d",iBot);
-					UT_DEBUGMSG(("Change cell top to %d bot to %d \n",iTop,iBot));
-					PP_PropertyVector sProps = {
-						"top-attach", sTop,
-						"bot-attach", sBot
-					};
-					getDoc()->changeStruxFmt(PTC_AddFmt, posCell + 1, posCell + 1, PP_NOPROPS, sProps, PTX_SectionCell);
-					b = getDoc()->getNextStruxOfType(sdhCell,PTX_SectionCell,&sdhCell);
-					if(b)
+					PT_DocPosition posTable = getDoc()->getStruxPosition(sdhTable);
+					sdhEndTable = getDoc()->getEndTableStruxFromTableStrux(sdhTable);
+					if(sdhEndTable)
 					{
-						posCell = getDoc()->getStruxPosition(sdhCell);
-					}
-				}
+						PT_DocPosition posEndTable = getDoc()->getStruxPosition(sdhEndTable);
+						b = getDoc()->getStruxOfTypeFromPosition(m_dposPaste-1,PTX_SectionCell,&sdhCell);
+						if(b && sdhCell)
+						{
+							b = getDoc()->getNextStruxOfType(sdhCell,PTX_SectionCell,&sdhCell);
+						}
+						else
+						{
+							b = false;
+						}
+						std::string sTop;
+						std::string sBot;
+						const char * szVal = nullptr;
+						PT_DocPosition posCell = 0;
+						if(b && sdhCell)
+						{
+							posCell = getDoc()->getStruxPosition(sdhCell);
+						}
+						else
+						{
+							b = false;
+						}
+						while(b && sdhCell && (posCell < posEndTable))
+						{
+							getDoc()->getPropertyFromStrux(sdhCell,
+														 true,
+														 PD_MAX_REVISION,
+														 "top-attach", &szVal);
+							if(!szVal)
+							{
+								break;
+							}
+							UT_sint32 iTop = atoi(szVal);
+							iTop += numRows;
+							sTop = UT_std_string_sprintf("%d",iTop);
+							getDoc()->getPropertyFromStrux(sdhCell,
+														 true,
+														 PD_MAX_REVISION,
+														 "bot-attach", &szVal);
+							if(!szVal)
+							{
+								break;
+							}
+							UT_sint32 iBot = atoi(szVal);
+							iBot += numRows;
+							sBot = UT_std_string_sprintf("%d",iBot);
+							UT_DEBUGMSG(("Change cell top to %d bot to %d \n",iTop,iBot));
+							PP_PropertyVector sProps = {
+								"top-attach", sTop,
+								"bot-attach", sBot
+							};
+							getDoc()->changeStruxFmt(PTC_AddFmt, posCell + 1, posCell + 1, PP_NOPROPS, sProps, PTX_SectionCell);
+							b = getDoc()->getNextStruxOfType(sdhCell,PTX_SectionCell,&sdhCell);
+							if(b && sdhCell)
+							{
+								posCell = getDoc()->getStruxPosition(sdhCell);
+							}
+							else
+							{
+								b = false;
+							}
+						}
 //
 // Now a change strux on the table to make it rebuild.
 //
-				PP_PropertyVector sProps = {
-					"list-tag",
-					UT_std_string_sprintf("%d",
-										  getDoc()->getUID(UT_UniqueId::List)),
-				};
-				getDoc()->changeStruxFmt(PTC_AddFmt, posTable + 1, posTable + 1, PP_NOPROPS, sProps, PTX_SectionTable);
+						PP_PropertyVector sProps = {
+							"list-tag",
+							UT_std_string_sprintf("%d",
+												  getDoc()->getUID(UT_UniqueId::List)),
+						};
+						getDoc()->changeStruxFmt(PTC_AddFmt, posTable + 1, posTable + 1, PP_NOPROPS, sProps, PTX_SectionTable);
+					}
+				}
 			}
 			delete pPaste;
 		}
@@ -10842,24 +10879,28 @@ bool IE_Imp_RTF::insertStrux(PTStruxType pts , const PP_PropertyVector & attrs, 
 		return true;
 	}
 	FV_View * pView = static_cast<FV_View*>(pFrame->getCurrentView());
-	PT_DocPosition posEOD = 0;
-	pView->getEditableBounds(true,posEOD);
 	if(pView == nullptr)
 	{
 		m_currentRTFState.m_destinationState = RTFStateStore::rdsSkip;
 		return true;
 	}
+	PT_DocPosition posEOD = 0;
+	pView->getEditableBounds(true,posEOD);
 	if(!m_bStruxInserted)
 	{
 		fp_Run *pHyperRun = pView->getHyperLinkRun(m_dposPaste);
-		if((pHyperRun != nullptr) ||(m_iHyperlinkOpen > 0) )
+		if(pHyperRun != nullptr)
 		{
 			fp_HyperlinkRun * pRHyper = static_cast<fp_HyperlinkRun *>(pHyperRun);
-			if(pRHyper->getHyperlinkType() == HYPERLINK_NORMAL)
+			if(pRHyper && (pRHyper->getHyperlinkType() == HYPERLINK_NORMAL))
 				bInHyperlink = true;
 		}
+		else if(m_iHyperlinkOpen > 0)
+		{
+			bInHyperlink = true;
+		}
 		fl_BlockLayout * pBL = pView->getBlockAtPosition(m_dposPaste);
-		if(pBL->getPosition() < m_dposPaste)
+		if(pBL && (pBL->getPosition() < m_dposPaste))
 		{
 			bDoExtraBlock = true;
 		}
@@ -10928,6 +10969,10 @@ bool IE_Imp_RTF::insertStrux(PTStruxType pts , const PP_PropertyVector & attrs, 
 			m_dposPaste = pos;
 		}
 		res = getDoc()->insertStrux(m_dposPaste,pts,attrs,props,&pfs);
+		if(!res || (pfs == nullptr))
+		{
+			return false;
+		}
 		m_dposPaste = pfs->getPos()+1;
 		return res;
 	}

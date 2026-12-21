@@ -20,7 +20,9 @@
 #include <gsf/gsf-infile-zip.h>
 #include <gsf/gsf-input-stdio.h>
 #include <gsf/gsf-outfile.h>
+#include <gsf/gsf-outfile-msole.h>
 #include <gsf/gsf-outfile-zip.h>
+#include <gsf/gsf-output-memory.h>
 #include <gsf/gsf-output-stdio.h>
 
 #include "tf_test.h"
@@ -1708,7 +1710,9 @@ static bool write_odt(const std::string & path,
 	const std::string & content,
 	const std::string & styles = std::string(),
 	const std::string & settings = std::string(),
-	const std::string & picture = std::string())
+	const std::string & picture = std::string(),
+	const std::string & extra_name = std::string(),
+	const std::string & extra_bytes = std::string())
 {
 	GError * error = nullptr;
 	GsfOutput * sink = gsf_output_stdio_new(path.c_str(), &error);
@@ -1771,6 +1775,8 @@ static bool write_odt(const std::string & path,
 		else
 			ok = false;
 	}
+	if (!extra_name.empty())
+		ok = zip_store(zip, extra_name.c_str(), extra_bytes) && ok;
 
 	ok = gsf_output_close(GSF_OUTPUT(zip)) && ok;
 	g_object_unref(zip);
@@ -5148,4 +5154,912 @@ TFTEST_MAIN("ODT export writes math anchors and notes configuration")
 	TFPASS(styles.find("text:notes-configuration") != std::string::npos);
 	TFPASS(styles.find("text:note-class=\"footnote\"") != std::string::npos);
 	TFPASS(styles.find("text:note-class=\"endnote\"") != std::string::npos);
+}
+
+static void append_le32(std::string & out, UT_uint32 value)
+{
+	out.push_back(static_cast<char>(value & 0xff));
+	out.push_back(static_cast<char>((value >> 8) & 0xff));
+	out.push_back(static_cast<char>((value >> 16) & 0xff));
+	out.push_back(static_cast<char>((value >> 24) & 0xff));
+}
+
+static std::string make_emf_with_bounds(UT_sint32 left, UT_sint32 top, UT_sint32 right, UT_sint32 bottom)
+{
+	std::string emf;
+	emf.reserve(108);
+	append_le32(emf, 1); // EMR_HEADER
+	append_le32(emf, 88);
+	append_le32(emf, static_cast<UT_uint32>(left));
+	append_le32(emf, static_cast<UT_uint32>(top));
+	append_le32(emf, static_cast<UT_uint32>(right));
+	append_le32(emf, static_cast<UT_uint32>(bottom));
+	append_le32(emf, 0);
+	append_le32(emf, 0);
+	append_le32(emf, 1000);
+	append_le32(emf, 1000);
+	emf.append(" EMF", 4);
+	append_le32(emf, 0x00010000);
+	append_le32(emf, 108);
+	append_le32(emf, 2);
+	emf.append(4, '\0'); // nHandles + reserved
+	append_le32(emf, 0);
+	append_le32(emf, 0);
+	append_le32(emf, 0);
+	append_le32(emf, 100);
+	append_le32(emf, 100);
+	append_le32(emf, 10);
+	append_le32(emf, 10);
+	append_le32(emf, 14); // EMR_EOF
+	append_le32(emf, 20);
+	append_le32(emf, 0);
+	append_le32(emf, 16);
+	append_le32(emf, 20);
+	return emf;
+}
+
+TFTEST_MAIN("EMF overflow rclBounds does not crash import")
+{
+	const std::string emf = make_emf_with_bounds(
+		static_cast<UT_sint32>(0x80000000),
+		static_cast<UT_sint32>(0x80000000),
+		static_cast<UT_sint32>(0x7fffffff),
+		static_cast<UT_sint32>(0x7fffffff));
+	PD_Document * doc = import_bytes(emf, ".emf");
+	if (TFPASS(doc != nullptr))
+	{
+		TFPASS(count_images(doc) >= 1);
+		doc->unref();
+	}
+
+	const std::string wide = make_emf_with_bounds(-2000000000, 0, 2000000000, 100);
+	PD_Document * wideDoc = import_bytes(wide, ".emf");
+	if (TFPASS(wideDoc != nullptr))
+	{
+		TFPASS(count_images(wideDoc) >= 1);
+		wideDoc->unref();
+	}
+}
+
+TFTEST_MAIN("RTF empty pict group keeps surrounding text")
+{
+	PD_Document * doc = import_bytes(
+		"{\\rtf1\\ansi\\pard BeforePict{\\pict}AfterPict\\par}",
+		".rtf");
+	if (TFPASS(doc != nullptr))
+	{
+		const std::string text = document_text(doc);
+		TFPASS(text.find("BeforePict") != std::string::npos);
+		TFPASS(text.find("AfterPict") != std::string::npos);
+		doc->unref();
+	}
+}
+
+TFTEST_MAIN("RTF wbitmap with huge dimensions is rejected")
+{
+	PD_Document * doc = import_bytes(
+		"{\\rtf1\\ansi\\pard BeforeWbm{\\pict\\wbitmap0\\picw65536\\pich65536"
+		"\\wbmwidthbytes65536\\wbmbitspixel1 00}AfterWbm\\par}",
+		".rtf");
+	if (TFPASS(doc != nullptr))
+	{
+		const std::string text = document_text(doc);
+		TFPASS(text.find("BeforeWbm") != std::string::npos);
+		TFPASS(text.find("AfterWbm") != std::string::npos);
+		TFPASS(count_images(doc) == 0);
+		doc->unref();
+	}
+}
+
+static void poke_le32(std::string & bytes, std::string::size_type at, unsigned value)
+{
+	if (at + 4 > bytes.size())
+		return;
+	bytes[at] = static_cast<char>(value & 0xff);
+	bytes[at + 1] = static_cast<char>((value >> 8) & 0xff);
+	bytes[at + 2] = static_cast<char>((value >> 16) & 0xff);
+	bytes[at + 3] = static_cast<char>((value >> 24) & 0xff);
+}
+
+static bool ole_write_named(GsfOutfile * ole, const char * name, const std::string & data)
+{
+	GsfOutput * stream = gsf_outfile_new_child(ole, name, FALSE);
+	if (!stream)
+		return false;
+	bool ok = true;
+	if (!data.empty())
+		ok = gsf_output_write(stream, data.size(), reinterpret_cast<const guint8 *>(data.data())) != FALSE;
+	const bool closed = gsf_output_close(stream) != FALSE;
+	g_object_unref(stream);
+	return ok && closed;
+}
+
+static bool rebuild_doc_bytes(const std::string & word, const std::string & table,
+	const std::string & data, std::string & out)
+{
+	out.clear();
+	GsfOutput * memory = gsf_output_memory_new();
+	if (!memory)
+		return false;
+	GsfOutfile * ole = gsf_outfile_msole_new(memory);
+	if (!ole)
+	{
+		g_object_unref(memory);
+		return false;
+	}
+	bool ok = ole_write_named(ole, "WordDocument", word) &&
+		ole_write_named(ole, "1Table", table);
+	if (ok && !data.empty())
+		ok = ole_write_named(ole, "Data", data);
+	const bool closed = gsf_output_close(GSF_OUTPUT(ole)) != FALSE;
+	g_object_unref(ole);
+	if (ok && closed)
+	{
+		const guint8 * bytes = gsf_output_memory_get_bytes(GSF_OUTPUT_MEMORY(memory));
+		const gsf_off_t size = gsf_output_size(memory);
+		if (bytes && size > 0)
+			out.assign(reinterpret_cast<const char *>(bytes), static_cast<size_t>(size));
+		else
+			ok = false;
+	}
+	else
+		ok = false;
+	g_object_unref(memory);
+	return ok && !out.empty();
+}
+
+static std::string fs_path(const std::string & path)
+{
+	if (path.compare(0, 7, "file://") == 0)
+	{
+		char * local = g_filename_from_uri(path.c_str(), nullptr, nullptr);
+		if (local)
+		{
+			std::string out(local);
+			g_free(local);
+			return out;
+		}
+	}
+	return path;
+}
+
+static bool load_doc_streams(const std::string & path, std::string & word,
+	std::string & table, std::string & data)
+{
+	GsfInput * input = nullptr;
+	GsfInfile * ole = package_open(fs_path(path), input, gsf_infile_msole_new);
+	if (!ole)
+	{
+		package_close(input, ole);
+		return false;
+	}
+	word = ole_read(ole, "WordDocument");
+	table = ole_read(ole, "1Table");
+	data = ole_read(ole, "Data");
+	package_close(input, ole);
+	return word.size() >= 0x262 && !table.empty();
+}
+
+TFTEST_MAIN("DOC Word97Test and textbox sample still open")
+{
+	std::string path;
+	std::string text;
+
+	TFPASS(TF_Test::ensure_test_data("/test/wp/Word97Test.doc", path));
+	if (load_text(path, text))
+		TFPASS(text.find("Richard Of York") != std::string::npos);
+
+	TFPASS(TF_Test::ensure_test_data("/test/wp/bugs/874.doc", path));
+	PD_Document * doc = new PD_Document();
+	const UT_Error err = doc->readFromFile(path.c_str(), IEFT_Unknown, nullptr);
+	TFPASS(UT_IS_IE_SUCCESS(err));
+	doc->unref();
+}
+
+TFTEST_MAIN("DOC with PlcftxbxTxt too short does not crash")
+{
+	std::string path;
+	TFPASS(TF_Test::ensure_test_data("/test/wp/bugs/874.doc", path));
+
+	std::string word;
+	std::string table;
+	std::string data;
+	if (!TFPASS(load_doc_streams(path, word, table, data)))
+		return;
+
+	TFPASS(le32(word, 0x64) > 0);
+	TFPASS(le32(word, 0x25E) > 0);
+
+	poke_le32(word, 0x25E, 0);
+	std::string forged;
+	if (!TFPASS(rebuild_doc_bytes(word, table, data, forged)))
+		return;
+
+	PD_Document * doc = import_bytes(forged, ".doc");
+	if (TFPASS(doc != nullptr))
+		doc->unref();
+
+	if (!TFPASS(load_doc_streams(path, word, table, data)))
+		return;
+	poke_le32(word, 0x25E, 8);
+	forged.clear();
+	if (!TFPASS(rebuild_doc_bytes(word, table, data, forged)))
+		return;
+	PD_Document * shortDoc = import_bytes(forged, ".doc");
+	if (TFPASS(shortDoc != nullptr))
+		shortDoc->unref();
+}
+
+TFTEST_MAIN("DOC bookmark without a name is ignored")
+{
+	if (!exporter_known(".doc"))
+		return;
+
+	PD_Document * src = sample_document();
+	if (!TFPASS(src != nullptr))
+		return;
+	const std::string path = UT_createTmpFile("fmtbmk", ".doc");
+	if (!TFPASS(!path.empty()))
+	{
+		src->unref();
+		return;
+	}
+	const UT_Error err = src->AD_Document::saveAs(path.c_str(), IEFT_Unknown, false, nullptr);
+	src->unref();
+	if (!TFPASS(err == UT_OK))
+	{
+		std::remove(path.c_str());
+		return;
+	}
+
+	std::string word;
+	std::string table;
+	std::string data;
+	const bool loaded = load_doc_streams(path, word, table, data);
+	std::remove(path.c_str());
+	if (!TFPASS(loaded))
+		return;
+
+	const unsigned ccp = le32(word, 0x4C);
+	const unsigned fcBkf = static_cast<unsigned>(table.size());
+	// One bookmark: 2 CPs and one 4-byte BKF, then 2 CPs in Plcfbkl.
+	append_le32(table, 0);
+	append_le32(table, ccp > 0 ? ccp : 1);
+	append_le32(table, 0);
+	const unsigned fcBkl = static_cast<unsigned>(table.size());
+	append_le32(table, 1);
+	append_le32(table, ccp > 0 ? ccp : 1);
+
+	poke_le32(word, 0x14A, fcBkf);
+	poke_le32(word, 0x14E, 12);
+	poke_le32(word, 0x152, fcBkl);
+	poke_le32(word, 0x156, 8);
+	poke_le32(word, 0x142, 0);
+	poke_le32(word, 0x146, 0);
+
+	std::string forged;
+	if (!TFPASS(rebuild_doc_bytes(word, table, data, forged)))
+		return;
+
+	PD_Document * doc = import_bytes(forged, ".doc");
+	if (TFPASS(doc != nullptr))
+	{
+		TFPASS(text_has_markers(document_text(doc)));
+		doc->unref();
+	}
+}
+
+TFTEST_MAIN("DOC annotation PlcfandTxt shorter than PlcfandRef does not crash")
+{
+	if (!exporter_known(".doc"))
+		return;
+
+	PD_Document * src = new PD_Document();
+	if (!TFPASS(src->newDocument() == UT_OK))
+	{
+		src->unref();
+		return;
+	}
+	if (!TFPASS(src->insertSpan(first_block_content(src), std::string("CorpsAnn"))) ||
+		!TFPASS(src->insertStrux(document_end(src), PTX_SectionAnnotation)) ||
+		!TFPASS(src->insertStrux(document_end(src), PTX_Block)) ||
+		!TFPASS(src->insertSpan(document_end(src), std::string("NoteAnn"))) ||
+		!TFPASS(src->insertStrux(document_end(src), PTX_EndAnnotation)) ||
+		!TFPASS(src->insertStrux(document_end(src), PTX_SectionAnnotation)) ||
+		!TFPASS(src->insertStrux(document_end(src), PTX_Block)) ||
+		!TFPASS(src->insertSpan(document_end(src), std::string("NoteAnn2"))) ||
+		!TFPASS(src->insertStrux(document_end(src), PTX_EndAnnotation)))
+	{
+		src->unref();
+		return;
+	}
+
+	const std::string path = UT_createTmpFile("fmtann", ".doc");
+	if (!TFPASS(!path.empty()))
+	{
+		src->unref();
+		return;
+	}
+	const UT_Error err = src->AD_Document::saveAs(path.c_str(), IEFT_Unknown, false, nullptr);
+	src->unref();
+	if (!TFPASS(err == UT_OK))
+	{
+		std::remove(path.c_str());
+		return;
+	}
+
+	std::string word;
+	std::string table;
+	std::string data;
+	const bool loaded = load_doc_streams(path, word, table, data);
+	std::remove(path.c_str());
+	if (!TFPASS(loaded))
+		return;
+
+	TFPASS(le32(word, 0x5C) > 0);
+	poke_le32(word, 0xC6, 8);
+	std::string forged;
+	if (!TFPASS(rebuild_doc_bytes(word, table, data, forged)))
+		return;
+
+	PD_Document * doc = import_bytes(forged, ".doc");
+	if (TFPASS(doc != nullptr))
+	{
+		TFPASS(document_text(doc).find("CorpsAnn") != std::string::npos);
+		doc->unref();
+	}
+}
+
+TFTEST_MAIN("ABW with orphan </textmeta> opens without crashing")
+{
+	const char * abw =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+		"<abiword version=\"3.1.0\" fileformat=\"1.1\" xmlns=\"http://www.abisource.com/awml.dtd\">\n"
+		"<section>\n"
+		"<p>TexteMetaOrphelin</p>\n"
+		"</textmeta>\n"
+		"</section>\n"
+		"</abiword>\n";
+	PD_Document * doc = import_bytes(abw, ".abw");
+	if (TFPASS(doc != nullptr))
+	{
+		TFPASS(document_text(doc).find("TexteMetaOrphelin") != std::string::npos);
+		doc->unref();
+	}
+}
+
+TFTEST_MAIN("HTML file starting with <HTML> is imported as HTML")
+{
+	PD_Document * doc = import_bytes(
+		"<HTML><BODY><P>HtmlMajuscule</P></BODY></HTML>",
+		".html");
+	if (!TFPASS(doc != nullptr))
+		return;
+	const std::string text = document_text(doc);
+	doc->unref();
+	TFPASS(text.find("HtmlMajuscule") != std::string::npos);
+	TFPASS(text.find("<HTML>") == std::string::npos);
+	TFPASS(text.find("<BODY>") == std::string::npos);
+}
+
+TFTEST_MAIN("RTF HTML and ABW preceded by a UTF-8 BOM are recognized")
+{
+	const std::string bom("\xef\xbb\xbf");
+
+	PD_Document * rtf = import_bytes(bom + "{\\rtf1\\ansi\\pard BomRtfUn\\par}", ".rtf");
+	if (TFPASS(rtf != nullptr))
+	{
+		TFPASS(document_text(rtf).find("BomRtfUn") != std::string::npos);
+		TFPASS(document_text(rtf).find("\\rtf") == std::string::npos);
+		rtf->unref();
+	}
+
+	PD_Document * html = import_bytes(bom + "<html><body><p>BomHtmlUn</p></body></html>", ".html");
+	if (TFPASS(html != nullptr))
+	{
+		TFPASS(document_text(html).find("BomHtmlUn") != std::string::npos);
+		TFPASS(document_text(html).find("<html>") == std::string::npos);
+		html->unref();
+	}
+
+	PD_Document * abw = import_bytes(
+		bom + "<abiword version=\"3.1.0\" fileformat=\"1.1\"><section><p>BomAbwUn</p></section></abiword>",
+		".abw");
+	if (TFPASS(abw != nullptr))
+	{
+		TFPASS(document_text(abw).find("BomAbwUn") != std::string::npos);
+		TFPASS(document_text(abw).find("<abiword") == std::string::npos);
+		abw->unref();
+	}
+}
+
+TFTEST_MAIN("Minimal PNG opened as a document is not read as text")
+{
+	const UT_ConstByteBufPtr png = tiny_png();
+	if (!TFPASS(png && png->getLength() > 8))
+		return;
+	const std::string bytes(reinterpret_cast<const char *>(png->getPointer(0)), png->getLength());
+	PD_Document * doc = import_bytes(bytes, ".png");
+	if (!TFPASS(doc != nullptr))
+		return;
+	TFPASS(count_images(doc) >= 1);
+	TFPASS(document_text(doc).find("PNG") == std::string::npos);
+	doc->unref();
+
+	PD_Document * plain = import_bytes("TexteOrdinairePng", ".txt");
+	if (TFPASS(plain != nullptr))
+	{
+		TFPASS(document_text(plain).find("TexteOrdinairePng") != std::string::npos);
+		plain->unref();
+	}
+}
+
+TFTEST_MAIN("HTML export keeps an image/svg+xml picture")
+{
+	if (!exporter_known(".html"))
+		return;
+
+	PD_Document * doc = new PD_Document();
+	if (!TFPASS(doc->newDocument() == UT_OK))
+	{
+		doc->unref();
+		return;
+	}
+
+	static const char svg[] =
+		"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"8\" height=\"8\">"
+		"<rect width=\"8\" height=\"8\" fill=\"red\"/></svg>";
+	UT_ByteBufPtr buf(new UT_ByteBuf);
+	buf->append(reinterpret_cast<const UT_Byte *>(svg), static_cast<UT_uint32>(sizeof(svg) - 1));
+	const PP_PropertyVector imageAtts = {"dataid", "svg1"};
+	const PP_PropertyVector imageProps = {"width", "0.2in", "height", "0.2in"};
+	if (!TFPASS(doc->createDataItem("svg1", false, buf, "image/svg+xml", nullptr)) ||
+		!TFPASS(doc->insertObject(first_block_content(doc), PTO_Image, imageAtts, imageProps)))
+	{
+		doc->unref();
+		return;
+	}
+
+	const std::string path = UT_createTmpFile("fmthtmlsvg", ".html");
+	if (!TFPASS(!path.empty()))
+	{
+		doc->unref();
+		return;
+	}
+	const UT_Error err = doc->AD_Document::saveAs(path.c_str(), IEFT_Unknown, false, nullptr);
+	doc->unref();
+	if (!TFPASS(err == UT_OK))
+	{
+		std::remove(path.c_str());
+		return;
+	}
+
+	const std::string html = file_contents(path);
+	std::remove(path.c_str());
+	TFPASS(html.find("<img") != std::string::npos || html.find("<IMG") != std::string::npos);
+	TFPASS(html.find(".svg") != std::string::npos || html.find("svg+xml") != std::string::npos ||
+		html.find("<svg") != std::string::npos);
+}
+
+TFTEST_MAIN("Imported HTML list does not set field-font to the string nullptr")
+{
+	PD_Document * doc = import_bytes(
+		"<html><body><ul><li>ItemListeHtml</li></ul></body></html>",
+		".html");
+	if (!TFPASS(doc != nullptr))
+		return;
+	TFPASS(document_text(doc).find("ItemListeHtml") != std::string::npos);
+	const std::string font = block_value_for_text(doc, "ItemListeHtml", "field-font");
+	doc->unref();
+	TFPASS(font != "nullptr");
+	TFPASS(font.find("nullptr") == std::string::npos);
+}
+
+TFTEST_MAIN("Cocoa PDF export keeps extractable e-acute text")
+{
+	if (!exporter_known(".pdf"))
+		return;
+
+	PD_Document * doc = new PD_Document();
+	if (!TFPASS(doc->newDocument() == UT_OK))
+	{
+		doc->unref();
+		return;
+	}
+	if (!TFPASS(doc->insertSpan(first_block_content(doc), std::string("caf\xc3\xa9Pdf"))))
+	{
+		doc->unref();
+		return;
+	}
+
+	const std::string path = UT_createTmpFile("fmtpdfutf", ".pdf");
+	const UT_Error err = doc->AD_Document::saveAs(path.c_str(), IEFT_Unknown, false, nullptr);
+	doc->unref();
+	if (!TFPASS(err == UT_OK))
+	{
+		std::remove(path.c_str());
+		return;
+	}
+
+	const std::string bytes = file_contents(path);
+	std::remove(path.c_str());
+	TFPASS(bytes.compare(0, 5, "%PDF-") == 0);
+	const std::string decoded = pdf_inflate_streams(bytes);
+	const bool hasAcute =
+		pdf_has_text(bytes, "\xc3\xa9") ||
+		bytes.find(std::string("\x00\xe9", 2)) != std::string::npos ||
+		decoded.find(std::string("\x00\xe9", 2)) != std::string::npos ||
+		bytes.find("00E9") != std::string::npos ||
+		bytes.find("00e9") != std::string::npos ||
+		bytes.find("C3A9") != std::string::npos ||
+		bytes.find("c3a9") != std::string::npos;
+	TFPASS(hasAcute);
+}
+
+static bool write_epub_oebps(const std::string & path, const std::string & body_text)
+{
+	GError * error = nullptr;
+	GsfOutput * sink = gsf_output_stdio_new(path.c_str(), &error);
+	if (error)
+	{
+		g_error_free(error);
+		error = nullptr;
+	}
+	if (!sink)
+		return false;
+	GsfOutfile * zip = gsf_outfile_zip_new(sink, &error);
+	if (error)
+	{
+		g_error_free(error);
+		error = nullptr;
+	}
+	if (!zip)
+	{
+		g_object_unref(sink);
+		return false;
+	}
+
+	const char * container =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+		"<container version=\"1.0\" xmlns=\"urn:oasis:names:tc:opendocument:xmlns:container\">"
+		"<rootfiles><rootfile full-path=\"OEBPS/content.opf\" media-type=\"application/oebps-package+xml\"/>"
+		"</rootfiles></container>";
+	const std::string opf =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+		"<package xmlns=\"http://www.idpf.org/2007/opf\" unique-identifier=\"id\" version=\"2.0\">"
+		"<metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>Test</dc:title>"
+		"<dc:language>en</dc:language><dc:identifier id=\"id\">id</dc:identifier></metadata>"
+		"<manifest><item id=\"chap\" href=\"chapter.xhtml\" media-type=\"application/xhtml+xml\"/></manifest>"
+		"<spine><itemref idref=\"chap\"/></spine></package>";
+	const std::string chapter =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+		"<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><title>c</title></head>"
+		"<body><p>" + body_text + "</p></body></html>";
+
+	bool ok = zip_store(zip, "mimetype", "application/epub+zip");
+	GsfOutfile * meta = ok ? zip_dir(zip, "META-INF") : nullptr;
+	if (meta)
+	{
+		ok = zip_store(meta, "container.xml", container) && ok;
+		ok = gsf_output_close(GSF_OUTPUT(meta)) && ok;
+		g_object_unref(meta);
+	}
+	else
+		ok = false;
+	GsfOutfile * oebps = ok ? zip_dir(zip, "OEBPS") : nullptr;
+	if (oebps)
+	{
+		ok = zip_store(oebps, "content.opf", opf) && ok;
+		ok = zip_store(oebps, "chapter.xhtml", chapter) && ok;
+		ok = gsf_output_close(GSF_OUTPUT(oebps)) && ok;
+		g_object_unref(oebps);
+	}
+	else
+		ok = false;
+
+	ok = gsf_output_close(GSF_OUTPUT(zip)) && ok;
+	g_object_unref(zip);
+	ok = gsf_output_close(sink) && ok;
+	g_object_unref(sink);
+	return ok;
+}
+
+static std::string document_data_payloads(PD_Document * doc)
+{
+	std::string all;
+	const char * name = nullptr;
+	std::string mime;
+	UT_ConstByteBufPtr buf;
+	if (!doc)
+		return all;
+	for (UT_uint32 i = 0; doc->enumDataItems(i, nullptr, &name, buf, &mime); ++i)
+	{
+		if (!buf || !buf->getLength())
+			continue;
+		all.append(reinterpret_cast<const char *>(buf->getPointer(0)), buf->getLength());
+	}
+	return all;
+}
+
+TFTEST_MAIN("EPUB import opens an OPF stored under OEBPS")
+{
+	ensure_plugin(".epub", "epub");
+	const std::string path = UT_createTmpFile("fmtepub", ".epub");
+	if (!TFPASS(!path.empty()) || !TFPASS(write_epub_oebps(path, "EpubOebpsBody")))
+	{
+		std::remove(path.c_str());
+		return;
+	}
+	PD_Document * doc = new PD_Document();
+	const UT_Error err = doc->readFromFile(path.c_str(), IEFT_Unknown, nullptr);
+	std::remove(path.c_str());
+	if (!TFPASS(UT_IS_IE_SUCCESS(err)))
+	{
+		doc->unref();
+		return;
+	}
+	TFPASS(document_text(doc).find("EpubOebpsBody") != std::string::npos);
+	doc->unref();
+}
+
+TFTEST_MAIN("ODT import still opens when manifest.rdf is unreadable")
+{
+	ensure_plugin(".odt", "opendocument");
+	if (!TFPASS(exporter_known(".odt")))
+		return;
+
+	const char * content =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+		"<office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\""
+		" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\">"
+		"<office:body><office:text><text:p>RdfStillOpens</text:p></office:text></office:body>"
+		"</office:document-content>";
+	const std::string path = UT_createTmpFile("fmtodtrdf", ".odt");
+	if (!TFPASS(!path.empty()) ||
+		!TFPASS(write_odt(path, content, "", "", "", "manifest.rdf", "<<<not-rdf")))
+	{
+		std::remove(path.c_str());
+		return;
+	}
+	PD_Document * doc = new PD_Document();
+	const UT_Error err = doc->readFromFile(path.c_str(), IEFT_Unknown, nullptr);
+	std::remove(path.c_str());
+	if (!TFPASS(UT_IS_IE_SUCCESS(err)))
+	{
+		doc->unref();
+		return;
+	}
+	TFPASS(document_text(doc).find("RdfStillOpens") != std::string::npos);
+	doc->unref();
+}
+
+TFTEST_MAIN("ODT math keeps MathML attributes and exports without width")
+{
+	ensure_plugin(".odt", "opendocument");
+	if (!TFPASS(exporter_known(".odt")))
+		return;
+
+	const char * content =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+		"<office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\""
+		" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\""
+		" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\""
+		" xmlns:math=\"http://www.w3.org/1998/Math/MathML\">"
+		"<office:body><office:text><text:p>MathAttr"
+		"<draw:frame text:anchor-type=\"as-char\" svg:width=\"1in\" svg:height=\"0.4in\""
+		" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\">"
+		"<draw:object><math:math display=\"inline\">"
+		"<math:mfrac linethickness=\"2\"><math:mi mathvariant=\"bold\">x</math:mi>"
+		"<math:mi>y</math:mi></math:mfrac></math:math></draw:object>"
+		"</draw:frame></text:p></office:text></office:body></office:document-content>";
+	const std::string path = UT_createTmpFile("fmtodtmathattr", ".odt");
+	if (!TFPASS(!path.empty()) || !TFPASS(write_odt(path, content)))
+	{
+		std::remove(path.c_str());
+		return;
+	}
+	PD_Document * doc = new PD_Document();
+	const UT_Error err = doc->readFromFile(path.c_str(), IEFT_Unknown, nullptr);
+	std::remove(path.c_str());
+	if (!TFPASS(UT_IS_IE_SUCCESS(err)))
+	{
+		doc->unref();
+		return;
+	}
+	const std::string payloads = document_data_payloads(doc);
+	TFPASS(payloads.find("linethickness") != std::string::npos);
+	TFPASS(payloads.find("mathvariant") != std::string::npos);
+	doc->unref();
+
+	PD_Document * exportDoc = new PD_Document();
+	if (!TFPASS(exportDoc->newDocument() == UT_OK))
+	{
+		exportDoc->unref();
+		return;
+	}
+	const char payload[] = "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mi>z</mi></math>";
+	UT_ByteBufPtr bytes(new UT_ByteBuf);
+	bytes->append(reinterpret_cast<const UT_Byte *>(payload), static_cast<UT_uint32>(sizeof payload - 1));
+	const PP_PropertyVector atts = {"dataid", "eqbare", "latexid", "latexb"};
+	if (!TFPASS(exportDoc->createDataItem("eqbare", false, bytes, "application/mathml+xml", nullptr)) ||
+		!TFPASS(exportDoc->insertObject(first_block_content(exportDoc), PTO_Math, atts, PP_NOPROPS)))
+	{
+		exportDoc->unref();
+		return;
+	}
+	const std::string exportPath = UT_createTmpFile("fmtodtmathbare", ".odt");
+	const UT_Error exportErr = exportDoc->AD_Document::saveAs(exportPath.c_str(), IEFT_Unknown, false, nullptr);
+	exportDoc->unref();
+	if (!TFPASS(exportErr == UT_OK))
+	{
+		std::remove(exportPath.c_str());
+		return;
+	}
+	GsfInput * input = nullptr;
+	GsfInfile * zip = package_open(exportPath, input, gsf_infile_zip_new);
+	const std::string exported = zip ? zip_read(zip, "content.xml") : std::string();
+	package_close(input, zip);
+	std::remove(exportPath.c_str());
+	TFPASS(exported.find("draw:object") != std::string::npos);
+	TFPASS(exported.find("<mi>z</mi>") != std::string::npos || exported.find("math:mi") != std::string::npos);
+}
+
+TFTEST_MAIN("ODT import keeps more than 1024 repeated rows")
+{
+	ensure_plugin(".odt", "opendocument");
+	if (!TFPASS(exporter_known(".odt")))
+		return;
+
+	const char * content =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+		"<office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\""
+		" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\""
+		" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\">"
+		"<office:body><office:text><table:table>"
+		"<table:table-column table:number-columns-repeated=\"1\"/>"
+		"<table:table-row table:number-rows-repeated=\"1025\">"
+		"<table:table-cell office:value-type=\"string\"><text:p>RepRow</text:p></table:table-cell>"
+		"</table:table-row>"
+		"<table:table-row><table:table-cell office:value-type=\"string\">"
+		"<text:p>AfterRepeat</text:p></table:table-cell></table:table-row>"
+		"</table:table></office:text></office:body></office:document-content>";
+	const std::string path = UT_createTmpFile("fmtodtrepeat", ".odt");
+	if (!TFPASS(!path.empty()) || !TFPASS(write_odt(path, content)))
+	{
+		std::remove(path.c_str());
+		return;
+	}
+	PD_Document * doc = new PD_Document();
+	const UT_Error err = doc->readFromFile(path.c_str(), IEFT_Unknown, nullptr);
+	std::remove(path.c_str());
+	if (!TFPASS(UT_IS_IE_SUCCESS(err)))
+	{
+		doc->unref();
+		return;
+	}
+	TFPASS(count_strux(doc, PTX_SectionCell) >= 1026);
+	TFPASS(document_text(doc).find("AfterRepeat") != std::string::npos);
+	doc->unref();
+}
+
+TFTEST_MAIN("DOCX import still opens the body when a header part is missing")
+{
+	ensure_plugin(".docx", "openxml");
+	if (!TFPASS(exporter_known(".docx")))
+		return;
+
+	const char * types =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+		"<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
+		"<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+		"<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>"
+		"</Types>";
+	const char * rels =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+		"<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/>"
+		"</Relationships>";
+	const char * docrels =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+		"<Relationship Id=\"rIdHdr\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/header\" Target=\"header1.xml\"/>"
+		"</Relationships>";
+	const char * document =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\""
+		" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">"
+		"<w:body><w:p><w:r><w:t>CorpsSansEntete</w:t></w:r></w:p>"
+		"<w:sectPr><w:headerReference w:type=\"default\" r:id=\"rIdHdr\"/>"
+		"<w:pgSz w:w=\"12240\" w:h=\"15840\"/></w:sectPr>"
+		"</w:body></w:document>";
+	const std::string path = UT_createTmpFile("fmtdocxhdr", ".docx");
+	if (!TFPASS(!path.empty()) ||
+		!TFPASS(write_docx_parts(path, types, rels, document, docrels, "", "")))
+	{
+		std::remove(path.c_str());
+		return;
+	}
+	PD_Document * doc = new PD_Document();
+	const UT_Error err = doc->readFromFile(path.c_str(), IEFT_Unknown, nullptr);
+	std::remove(path.c_str());
+	if (!TFPASS(UT_IS_IE_SUCCESS(err)))
+	{
+		doc->unref();
+		return;
+	}
+	TFPASS(document_text(doc).find("CorpsSansEntete") != std::string::npos);
+	doc->unref();
+}
+
+TFTEST_MAIN("DOCX import caps an enormous gridSpan")
+{
+	ensure_plugin(".docx", "openxml");
+	if (!TFPASS(exporter_known(".docx")))
+		return;
+
+	const char * document =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
+		"<w:body><w:tbl><w:tr><w:tc>"
+		"<w:tcPr><w:gridSpan w:val=\"99999\"/></w:tcPr>"
+		"<w:p><w:r><w:t>SpanCell</w:t></w:r></w:p>"
+		"</w:tc></w:tr></w:tbl>"
+		"<w:p><w:r><w:t>AfterSpan</w:t></w:r></w:p>"
+		"</w:body></w:document>";
+	const std::string path = UT_createTmpFile("fmtdocxspan", ".docx");
+	if (!TFPASS(!path.empty()) || !TFPASS(write_docx(path, document)))
+	{
+		std::remove(path.c_str());
+		return;
+	}
+	PD_Document * doc = new PD_Document();
+	const UT_Error err = doc->readFromFile(path.c_str(), IEFT_Unknown, nullptr);
+	std::remove(path.c_str());
+	if (!TFPASS(UT_IS_IE_SUCCESS(err)))
+	{
+		doc->unref();
+		return;
+	}
+	TFPASS(document_text(doc).find("SpanCell") != std::string::npos);
+	const std::string right = first_strux_value(doc, PTX_SectionCell, "right-attach");
+	TFPASS(!right.empty() && atoi(right.c_str()) <= 64);
+	doc->unref();
+}
+
+TFTEST_MAIN("DOCX export remains valid twice in a row")
+{
+	ensure_plugin(".docx", "openxml");
+	if (!TFPASS(exporter_known(".docx")))
+		return;
+
+	PD_Document * doc = sample_document();
+	if (!TFPASS(doc != nullptr))
+		return;
+	const std::string path1 = UT_createTmpFile("fmtdocxexp1", ".docx");
+	const std::string path2 = UT_createTmpFile("fmtdocxexp2", ".docx");
+	const UT_Error err1 = doc->AD_Document::saveAs(path1.c_str(), IEFT_Unknown, false, nullptr);
+	const UT_Error err2 = doc->AD_Document::saveAs(path2.c_str(), IEFT_Unknown, false, nullptr);
+	doc->unref();
+	TFPASS(err1 == UT_OK);
+	TFPASS(err2 == UT_OK);
+	std::string text1;
+	std::string text2;
+	TFPASS(load_text(path1, text1));
+	TFPASS(load_text(path2, text2));
+	std::remove(path1.c_str());
+	std::remove(path2.c_str());
+	TFPASS(text_has_markers(text1));
+	TFPASS(text_has_markers(text2));
+}
+
+TFTEST_MAIN("DOC sample with an embedded image still opens")
+{
+	std::string path;
+	TFPASS(TF_Test::ensure_test_data("/test/wp/bugs/929.doc", path));
+
+	PD_Document * doc = new PD_Document();
+	const UT_Error err = doc->readFromFile(path.c_str(), IEFT_Unknown, nullptr);
+	TFPASS(UT_IS_IE_SUCCESS(err));
+	doc->unref();
 }

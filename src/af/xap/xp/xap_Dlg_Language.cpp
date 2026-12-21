@@ -160,18 +160,21 @@ UT_Vector* XAP_Dialog_Language::getAvailableDictionaries()
 {
 #ifdef ENABLE_SPELL
 	SpellChecker * checker = SpellManager::instance().getInstance();
-	const std::vector<DictionaryMapping>& vec = checker->getMapping();
 	UT_Vector* vecRslt = new UT_Vector();
-
-	const UT_uint32 nItems = vec.size();
-
-	for (UT_uint32 iItem = nItems; iItem; --iItem)
+	if (checker)
 	{
-		const DictionaryMapping& mapping = vec[iItem - 1];
+		const std::vector<DictionaryMapping>& vec = checker->getMapping();
+		const UT_uint32 nItems = vec.size();
 
-		if (checker->doesDictionaryExist(mapping.lang.c_str())) {
-			vecRslt->addItem( g_strdup(mapping.lang.c_str()));
+		for (UT_uint32 iItem = nItems; iItem; --iItem)
+		{
+			const DictionaryMapping& mapping = vec[iItem - 1];
+
+			if (checker->doesDictionaryExist(mapping.lang.c_str())) {
+				vecRslt->addItem( g_strdup(mapping.lang.c_str()));
+			}
 		}
+		delete checker;
 	}
 
 	return vecRslt;

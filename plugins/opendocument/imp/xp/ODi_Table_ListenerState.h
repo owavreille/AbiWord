@@ -88,8 +88,8 @@ private:
     PD_Document* m_pAbiDocument;
     ODi_Office_Styles* m_pStyles;
 
-    UT_sint16 m_row;
-    UT_sint16 m_col;
+    UT_sint32 m_row;
+    UT_sint32 m_col;
     UT_sint32 m_numColumns;
 
     UT_sint32 m_rowsLeftToRepeat;

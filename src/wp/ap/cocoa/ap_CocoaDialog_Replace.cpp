@@ -27,6 +27,7 @@
 #include <stdlib.h>
 
 #include "ut_string.h"
+#include "ut_string_class.h"
 #include "ut_assert.h"
 #include "ut_debugmsg.h"
 
@@ -81,7 +82,7 @@ void AP_CocoaDialog_Replace::notifyActiveFrame(XAP_Frame * pFrame)
 	[[m_dlg window] setTitle:[NSString stringWithUTF8String:m_WindowName]];
 
 	setMatchCase  ([m_dlg matchCase]);
-	setMatchCase  ([m_dlg wholeWord]);
+	setWholeWord  ([m_dlg wholeWord]);
 	setReverseFind([m_dlg findReverse]);
 
 	// this dialog needs this // or does it?
@@ -174,7 +175,7 @@ void AP_CocoaDialog_Replace::event_MatchCaseToggled(void)
 
 void AP_CocoaDialog_Replace::event_WholeWordToggled(void)
 {
-	setMatchCase([m_dlg wholeWord]);
+	setWholeWord([m_dlg wholeWord]);
 }
 
 void AP_CocoaDialog_Replace::event_ReverseFindToggled(void)
@@ -195,10 +196,14 @@ void AP_CocoaDialog_Replace::event_CloseWindow(void)
 
 void AP_CocoaDialog_Replace::destroy(void)
 {
+	if (!m_dlg)
+		return;
 	_storeWindowData();
-	modeless_cleanup();
-	[m_dlg close];
+	AP_CocoaDialog_ReplaceController * dlg = m_dlg;
 	m_dlg = nil;
+	[dlg discardXAP];
+	modeless_cleanup();
+	[dlg close];
 }
 
 /*****************************************************************/
@@ -208,13 +213,10 @@ void AP_CocoaDialog_Replace::_populateWindowData(void)
 	// last used find string
 	{
 		UT_UCS4Char * bufferUnicode = getFindString();
-		char * bufferNormal = (char *) UT_calloc(UT_UCS4_strlen(bufferUnicode) + 1, sizeof(char));
-		UT_UCS4_strcpy_to_char(bufferNormal, bufferUnicode);
+		UT_UCS4String ucs4(bufferUnicode);
 		FREEP(bufferUnicode);
-		
-		[m_dlg setFindWhat:[NSString stringWithUTF8String:bufferNormal]];
-		// select teh whole buffer
-		FREEP(bufferNormal);
+		const char * utf8 = ucs4.utf8_str();
+		[m_dlg setFindWhat:(utf8 ? [NSString stringWithUTF8String:utf8] : @"")];
 	}
 	
 	
@@ -222,13 +224,10 @@ void AP_CocoaDialog_Replace::_populateWindowData(void)
 	if (m_id == static_cast<XAP_Dialog_Id>(AP_DIALOG_ID_REPLACE))
 	{		
 		UT_UCS4Char * bufferUnicode = getReplaceString();
-		char * bufferNormal = (char *) UT_calloc(UT_UCS4_strlen(bufferUnicode) + 1, sizeof(char));
-		UT_UCS4_strcpy_to_char(bufferNormal, bufferUnicode);
+		UT_UCS4String ucs4(bufferUnicode);
 		FREEP(bufferUnicode);
-		
-		[m_dlg setReplaceWith:[NSString stringWithUTF8String:bufferNormal]];
-
-		FREEP(bufferNormal);
+		const char * utf8 = ucs4.utf8_str();
+		[m_dlg setReplaceWith:(utf8 ? [NSString stringWithUTF8String:utf8] : @"")];
 	}
 
 	// match case button
@@ -290,7 +289,8 @@ void AP_CocoaDialog_Replace::_updateLists()
 - (void)windowWillClose:(NSNotification *)aNotification
 {
 	UT_UNUSED(aNotification);
-	_xap->event_CloseWindow();
+	if (_xap)
+		_xap->destroy();
 }
 
 - (void)windowToFront
@@ -411,7 +411,9 @@ void AP_CocoaDialog_Replace::_updateLists()
 	
 	vecSize = list->getItemCount();
 	for(i = 0; i < vecSize; i++) {
-		[combo addItemWithObjectValue:[NSString stringWithUTF8String:(const char*)(*list)[i]]];
+		UT_UCS4String ucs4((*list)[i]);
+		const char * utf8 = ucs4.utf8_str();
+		[combo addItemWithObjectValue:(utf8 ? [NSString stringWithUTF8String:utf8] : @"")];
 	}
 }
 

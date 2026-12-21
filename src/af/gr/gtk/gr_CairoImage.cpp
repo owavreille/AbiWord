@@ -153,8 +153,8 @@ void GR_RSVGVectorImage::reset()
 void GR_RSVGVectorImage::setupScale(UT_sint32 w, UT_sint32 h) {
 	setDisplaySize(w, h);
 	
-	m_scaleX = (double)w / m_size.width;
-	m_scaleY = (double)h / m_size.height;
+	m_scaleX = (m_size.width > 0) ? ((double)w / m_size.width) : 1.0;
+	m_scaleY = (m_size.height > 0) ? ((double)h / m_size.height) : 1.0;
 	
 	m_needsNewSurface = true;
 }
@@ -252,8 +252,14 @@ bool GR_RSVGVectorImage::isTransparentAt(UT_sint32 x, UT_sint32 y)
 
 	guchar * pData = cairo_image_surface_get_data(m_image_surface);
 	UT_sint32 iOff = iRowStride*y;
-	guchar pix0 = pData[iOff+ x*4];
-	if(pix0 == 0) // the data is not pre-multiplied, ARGB. if the first 8bits are 0, the image is fully transparent
+	// CAIRO_FORMAT_ARGB32 is native-endian 0xAARRGGBB: alpha is the high byte.
+	const guchar * pixel = pData + iOff + x * 4;
+#if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
+	guchar alpha = pixel[0];
+#else
+	guchar alpha = pixel[3];
+#endif
+	if(alpha == 0)
 	{
 		return true;
 	}

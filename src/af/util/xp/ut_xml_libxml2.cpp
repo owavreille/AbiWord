@@ -21,6 +21,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdarg.h>
+#include <climits>
 #include <vector>
 
 #include "ut_assert.h"
@@ -322,7 +323,8 @@ UT_Error UT_XML::parse (const char * szFilename)
     }
 	else
     {
-		UT_DEBUGMSG(("Empty file to parse - not sure how to proceed\n"));
+		UT_DEBUGMSG(("Empty file to parse - not a valid XML document\n"));
+		ret = UT_ERROR;
     }
 	
 	reader->closeFile ();
@@ -341,6 +343,8 @@ UT_Error UT_XML::parse (const char * buffer, UT_uint32 length)
     }
   UT_ASSERT (buffer);
   if (buffer == nullptr || length == 0)
+    return UT_ERROR;
+  if (length > static_cast<UT_uint32>(INT_MAX))
     return UT_ERROR;
 
   if (!reset_all ()) return UT_OUTOFMEM;

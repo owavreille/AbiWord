@@ -1422,10 +1422,7 @@ static NSString * xap_zoomCatalogValue(NSString * value)
 	int size = [text intValue];
 
 	if (size < 1) {
-		size = 1;   // TODO: ??
-	}
-	if (size > 100) {
-		size = 100; // TODO: ??
+		size = 1;
 	}
 
 	char buf[8];

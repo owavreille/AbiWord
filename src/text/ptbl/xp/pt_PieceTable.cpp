@@ -1317,8 +1317,7 @@ pf_Frag *    pt_PieceTable::_findNextHyperlink(pf_Frag * pfStart) const
 	pf_Frag * pf = pfStart;
 	pf_Frag_Object *pOb = nullptr;
 	UT_sint32 iCountFootnotes = 0;
-	const pf_Frag * pfLast = m_fragments.getLast();
-	while(pf && pf != pfLast)
+	while(pf)
 	{
 		if(pf->getType() == pf_Frag::PFT_Strux)
 		{

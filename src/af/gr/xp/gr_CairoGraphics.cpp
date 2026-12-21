@@ -95,6 +95,10 @@ GR_Image * GR_CairoRasterImage::createImageSegment(GR_Graphics * pG,const UT_Rec
 	UT_sint32 height = pG->tdu(rec.height);
 	UT_sint32 dH = getDisplayHeight();
 	UT_sint32 dW = getDisplayWidth();
+	if(dW <= 0 || dH <= 0)
+	{
+		return nullptr;
+	}
 	if(height > dH)
 	{
 		height = dH;
@@ -2406,7 +2410,8 @@ void GR_CairoGraphics::drawChars(const UT_UCS4Char* pChars,
 			// to see if a font substitution is needed
 			// TODO: modify code so that it can handle a string where multiple
 			//       fonts are needed.
-			if (pGstring->glyphs[0].glyph & PANGO_GLYPH_UNKNOWN_FLAG)
+			if (pGstring->num_glyphs > 0 && pGstring->glyphs &&
+				(pGstring->glyphs[0].glyph & PANGO_GLYPH_UNKNOWN_FLAG))
 			{
 				bDoFontSubstitution = true;
 				pfs = pango_font_map_load_fontset (getFontMap(),getContext(),
@@ -2555,7 +2560,8 @@ UT_uint32 GR_CairoGraphics::measureString(const UT_UCS4Char * pChars,
 			// to see if a font substitution is needed
 			// TODO: modify code so that it can handle a string where multiple
 			//       fonts are needed.
-			if (pGstring->glyphs[0].glyph & PANGO_GLYPH_UNKNOWN_FLAG)
+			if (pGstring->num_glyphs > 0 && pGstring->glyphs &&
+				(pGstring->glyphs[0].glyph & PANGO_GLYPH_UNKNOWN_FLAG))
 			{
 				UT_DEBUGMSG(("How MANY TIMES?\n"));
 				bDoFontSubstitution = true;
@@ -4046,7 +4052,9 @@ static PangoGlyph getGlyphForChar(UT_UCS4Char g,
 					pGstring);
 	}
 
-	PangoGlyph glyph = pGstring->glyphs[0].glyph;
+	PangoGlyph glyph = PANGO_GLYPH_EMPTY;
+	if (pGstring && pGstring->num_glyphs > 0 && pGstring->glyphs)
+		glyph = pGstring->glyphs[0].glyph;
 	if(pGstring)
 		pango_glyph_string_free(pGstring);
 	_pango_item_list_free(pItems);

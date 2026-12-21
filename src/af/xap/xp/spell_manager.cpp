@@ -142,6 +142,8 @@ SpellChecker::SpellCheckResult SpellChecker::checkWord(const UT_UCS4Char* word, 
 std::unique_ptr<std::vector<UT_UCS4Char*>> SpellChecker::suggestWord(const UT_UCS4Char* word, size_t len)
 {
 	auto pvSugg = _suggestWord(word, len);
+	if (!pvSugg)
+		pvSugg.reset(new std::vector<UT_UCS4Char*>());
 
 	m_BarbarismChecker.suggestWord(word, len, pvSugg);
 

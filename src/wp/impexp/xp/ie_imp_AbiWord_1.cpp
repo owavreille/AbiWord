@@ -122,38 +122,54 @@ const IE_MimeConfidence * IE_Imp_AbiWord_1_Sniffer::getMimeConfidence ()
 	return IE_Imp_AbiWord_1_Sniffer__MimeConfidence;
 }
 
+static UT_uint32 abi_sniffer_skip_utf8_bom(const char * szBuf, UT_uint32 iNumbytes)
+{
+	if (!szBuf || iNumbytes < 3)
+		return 0;
+	if (static_cast<unsigned char>(szBuf[0]) == 0xEF &&
+		static_cast<unsigned char>(szBuf[1]) == 0xBB &&
+		static_cast<unsigned char>(szBuf[2]) == 0xBF)
+		return 3;
+	return 0;
+}
+
+static bool abi_sniffer_starts_with(const char * p, UT_uint32 avail, const char * magic)
+{
+	const UT_uint32 n = static_cast<UT_uint32>(strlen(magic));
+	return avail >= n && strncmp(p, magic, n) == 0;
+}
+
 UT_Confidence_t IE_Imp_AbiWord_1_Sniffer::recognizeContents (const char * szBuf,
 												  UT_uint32 iNumbytes)
 {
 	UT_uint32 iLinesToRead = 6 ;  // Only examine the first few lines of the file
 	UT_uint32 iBytesScanned = 0 ;
 	const char *p ;
-	const char *magic ;
-	p = szBuf ;
+	if (!szBuf)
+		return UT_CONFIDENCE_ZILCH;
+	iBytesScanned = abi_sniffer_skip_utf8_bom(szBuf, iNumbytes);
+	p = szBuf + iBytesScanned;
 	while( iLinesToRead-- )
 	{
-		magic = "<abiword" ;
-		if ( (iNumbytes - iBytesScanned) < strlen(magic) ) return(UT_CONFIDENCE_ZILCH);
-		if ( strncmp(p, magic, strlen(magic)) == 0 ) return(UT_CONFIDENCE_PERFECT);
-
-		magic = "<awml " ;
-		if ( (iNumbytes - iBytesScanned) < strlen(magic) ) return(UT_CONFIDENCE_ZILCH);
-		if ( strncmp(p, magic, strlen(magic)) == 0 ) return(UT_CONFIDENCE_PERFECT);
-
-		magic = "<!-- This file is an AbiWord document." ;
-		if ( (iNumbytes - iBytesScanned) < strlen(magic) ) return(UT_CONFIDENCE_ZILCH);
-		if ( strncmp(p, magic, strlen(magic)) == 0 ) return(UT_CONFIDENCE_PERFECT);
+		const UT_uint32 avail = (iBytesScanned < iNumbytes) ? (iNumbytes - iBytesScanned) : 0;
+		if (abi_sniffer_starts_with(p, avail, "<abiword"))
+			return UT_CONFIDENCE_PERFECT;
+		if (abi_sniffer_starts_with(p, avail, "<awml "))
+			return UT_CONFIDENCE_PERFECT;
+		if (abi_sniffer_starts_with(p, avail, "<!-- This file is an AbiWord document."))
+			return UT_CONFIDENCE_PERFECT;
 		/*  Seek to the next newline:  */
-		while ( *p != '\n' && *p != '\r' )
+		while ( iBytesScanned < iNumbytes && *p != '\n' && *p != '\r' )
 		{
 			iBytesScanned++ ; p++ ;
-			if( iBytesScanned+2 >= iNumbytes ) return(UT_CONFIDENCE_ZILCH);
 		}
+		if ( iBytesScanned >= iNumbytes )
+			return UT_CONFIDENCE_ZILCH;
 		/*  Seek past the next newline:  */
-		if ( *p == '\n' || *p == '\r' )
+		if ( iBytesScanned < iNumbytes && (*p == '\n' || *p == '\r') )
 		{
 			iBytesScanned++ ; p++ ;
-			if ( *p == '\n' || *p == '\r' )
+			if ( iBytesScanned < iNumbytes && (*p == '\n' || *p == '\r') )
 			{
 				iBytesScanned++ ; p++ ;
 			}
@@ -199,6 +215,85 @@ IE_Imp_AbiWord_1::~IE_Imp_AbiWord_1()
 	  delete m_refMap;
 	  m_refMap = nullptr;
   }
+}
+
+static std::string abi_strip_orphan_textmeta(const char * bytes, size_t length)
+{
+	std::string out;
+	if (!bytes || length == 0)
+		return out;
+	out.reserve(length);
+	int depth = 0;
+	for (size_t i = 0; i < length; )
+	{
+		if (bytes[i] == '<')
+		{
+			const bool close = (i + 1 < length && bytes[i + 1] == '/');
+			const size_t nameAt = close ? i + 2 : i + 1;
+			if (nameAt + 8 <= length && strncmp(bytes + nameAt, "textmeta", 8) == 0 &&
+				(nameAt + 8 == length || bytes[nameAt + 8] == '>' || bytes[nameAt + 8] == '/' ||
+				 bytes[nameAt + 8] == ' ' || bytes[nameAt + 8] == '\t' ||
+				 bytes[nameAt + 8] == '\r' || bytes[nameAt + 8] == '\n'))
+			{
+				size_t end = nameAt + 8;
+				while (end < length && bytes[end] != '>')
+					++end;
+				if (end < length)
+					++end;
+				const bool selfClosing = !close && end >= 2 && bytes[end - 2] == '/';
+				if (close)
+				{
+					if (depth == 0)
+					{
+						i = end;
+						continue;
+					}
+					--depth;
+				}
+				else if (!selfClosing)
+					++depth;
+				out.append(bytes + i, end - i);
+				i = end;
+				continue;
+			}
+		}
+		out.push_back(bytes[i]);
+		++i;
+	}
+	return out;
+}
+
+UT_Error IE_Imp_AbiWord_1::_loadFile(GsfInput * input)
+{
+	m_szFileName = gsf_input_name(input);
+
+	UT_XML parser;
+	parser.setListener(this);
+
+	gsf_off_t inputSize = gsf_input_size(input);
+	if (inputSize < 0 || inputSize > (gsf_off_t)(256 * 1024 * 1024))
+	{
+		m_error = UT_IE_BOGUSDOCUMENT;
+		return m_error;
+	}
+	size_t num_bytes = static_cast<size_t>(inputSize);
+	char * bytes = (char *)gsf_input_read(input, num_bytes, nullptr);
+	std::string sanitized = abi_strip_orphan_textmeta(bytes, bytes ? num_bytes : 0);
+
+	UT_Error err = parser.parse(sanitized.empty() ? "" : sanitized.data(),
+		static_cast<UT_uint32>(sanitized.size()));
+
+	if ((err != UT_OK) && (err != UT_IE_SKIPINVALID))
+		m_error = UT_IE_BOGUSDOCUMENT;
+
+	if (m_error != UT_OK)
+	{
+		UT_DEBUGMSG(("Problem reading document\n"));
+		if (m_error != UT_IE_SKIPINVALID)
+			m_szFileName = nullptr;
+	}
+
+	return m_error;
 }
 
 IE_Imp_AbiWord_1::IE_Imp_AbiWord_1(PD_Document * pDocument)
@@ -1151,6 +1246,11 @@ void IE_Imp_AbiWord_1::endElement(const gchar *name)
 
 	case TT_TEXTMETA:						// not a container, so we don't pop stack
     {
+        if (xmlidStackForTextMeta.empty())
+        {
+            UT_ASSERT_HARMLESS(m_lenCharDataSeen==0);
+            return;
+        }
         std::string xmlid = xmlidStackForTextMeta.back();
         xmlidStackForTextMeta.pop_back();
 

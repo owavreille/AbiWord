@@ -100,8 +100,15 @@ bool IE_Imp_OpenDocument::pasteFromBuffer(PD_DocumentRange * pDocRange,
     GsfInput * pInStream =  gsf_input_memory_new((const guint8 *) pData, 
 						 (gsf_off_t) lenData,
 						 FALSE);
-    pODImp->loadFile(newDoc, pInStream);
-    // pInStream deleted after load.
+    const UT_Error loadErr = pODImp->loadFile(newDoc, pInStream);
+    if (pInStream)
+        g_object_unref(G_OBJECT(pInStream));
+    if (loadErr != UT_OK)
+    {
+        delete pODImp;
+        UNREFP(newDoc);
+        return false;
+    }
     newDoc->finishRawCreation();
 
     // Handle RDF for the newdoc
@@ -188,7 +195,11 @@ UT_Error IE_Imp_OpenDocument::_loadFile (GsfInput * oo_src)
         try_recover = true;        
     }
     else if ( UT_OK != err ) {
-        return err;
+        // RDF is auxiliary: a broken manifest.rdf or missing sidecar
+        // must not prevent content.xml from being imported.
+        UT_DEBUGMSG(("IE_Imp_OpenDocument::_loadFile() RDF streams ignored after error %d\n", err));
+        try_recover = true;
+        err = UT_OK;
     }
     
     err = _handleContentStream ();
@@ -542,7 +553,10 @@ UT_Error IE_Imp_OpenDocument::_handleRDFStreams ()
         error = _loadRDFFromFile( pRdfManifest, "manifest.rdf", &args );
         g_object_unref (G_OBJECT (pRdfManifest));
         if (error != UT_OK)
-            return error;
+        {
+            UT_DEBUGMSG(("IE_Imp_OpenDocument::_handleRDFStreams() unreadable manifest.rdf ignored\n"));
+            return UT_OK;
+        }
     }
 
     // find other RDF/XML files referenced in the manifest
@@ -589,11 +603,15 @@ UT_Error IE_Imp_OpenDocument::_handleRDFStreams ()
             if (pAuxRDF) {
                 error = _loadRDFFromFile( pAuxRDF, fn.c_str(), &args );
                 g_object_unref (G_OBJECT (pAuxRDF));
+                if (fnNode)
+                    librdf_free_node(fnNode);
                 if( error != UT_OK )
                     break;
             } else {
-                UT_ASSERT_HARMLESS(UT_SHOULD_NOT_HAPPEN);
-                return UT_ERROR;
+                UT_DEBUGMSG(("_handleRDFStreams() missing auxiliary RDF file:%s\n",
+                             fn.c_str()));
+                if (fnNode)
+                    librdf_free_node(fnNode);
             }
         }
         librdf_free_query_results( results );

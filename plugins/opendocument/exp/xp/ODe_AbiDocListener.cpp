@@ -41,8 +41,11 @@
 #include "px_CR_Object.h"
 #include "ut_mbtowc.h"
 #include "ut_locale.h"
+#include "ut_units.h"
 
+#include <cstdlib>
 #include <sstream>
+#include <glib.h>
 
 /**
  * Constructor
@@ -1364,29 +1367,43 @@ void ODe_AbiDocListener::_insertMath(PT_AttrPropIndex api) {
 
     _openSpan(api);
 
-    if(pAP->getProperty("width", szMath)) {
-        dInch = static_cast<double>(atoi(szMath))/UT_LAYOUT_RESOLUTION;
-        UT_UTF8String_sprintf(dimension,"%fin",dInch);
-        output += "<draw:frame text:anchor-type=\"as-char\" svg:width=\"";
-        output += dimension;
-        output += "\" svg:height=\"";
-    } else {
-        UT_ASSERT_HARMLESS(UT_SHOULD_NOT_HAPPEN);
-        _closeSpan();
-        return;
-    }
+    const gchar* szWidth = nullptr;
+    const gchar* szHeight = nullptr;
+    pAP->getProperty("width", szWidth);
+    pAP->getProperty("height", szHeight);
 
-    if(pAP->getProperty("height", szMath)) {
-        dInch = static_cast<double>(atoi(szMath))/UT_LAYOUT_RESOLUTION;
-        dimension.clear();
-        UT_UTF8String_sprintf(dimension,"%fin",dInch);
-        output += dimension;
-        output += "\"><draw:object>";
-    } else {
-        UT_ASSERT_HARMLESS(UT_SHOULD_NOT_HAPPEN);
-        _closeSpan();
-        return;
-    }
+    auto mathDimToInches = [](const gchar* value, double fallback) -> double {
+        if (!value || !*value)
+            return fallback;
+        bool hasUnit = false;
+        for (const gchar* p = value; *p; ++p)
+        {
+            if (g_ascii_isalpha(*p))
+            {
+                hasUnit = true;
+                break;
+            }
+        }
+        if (hasUnit)
+        {
+            const double inches = UT_convertToInches(value);
+            return inches > 0.0 ? inches : fallback;
+        }
+        const double layout = static_cast<double>(atoi(value));
+        return layout > 0.0 ? layout / UT_LAYOUT_RESOLUTION : fallback;
+    };
+
+    dInch = mathDimToInches(szWidth, 1.0);
+    UT_UTF8String_sprintf(dimension,"%fin",dInch);
+    output += "<draw:frame text:anchor-type=\"as-char\" svg:width=\"";
+    output += dimension;
+    output += "\" svg:height=\"";
+
+    dInch = mathDimToInches(szHeight, 0.4);
+    dimension.clear();
+    UT_UTF8String_sprintf(dimension,"%fin",dInch);
+    output += dimension;
+    output += "\"><draw:object>";
 
     UT_uint32 len = buf.length();
     for (UT_uint32 i = 0; i < len; i++) {

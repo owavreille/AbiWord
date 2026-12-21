@@ -54,7 +54,15 @@ public:
         return m_image;
     }
 
+    CGImageRef copyCachedDrawImage(UT_sint32 destW, UT_sint32 destH, CGFloat scale) const;
+    void storeCachedDrawImage(CGImageRef image, UT_sint32 destW, UT_sint32 destH, CGFloat scale);
+    void invalidateDrawCache();
+
 private:
     GRType m_grtype;
     NSImage* m_image;
+    CGImageRef m_drawCache;
+    UT_sint32 m_cacheW;
+    UT_sint32 m_cacheH;
+    CGFloat m_cacheScale;
 };

@@ -18,6 +18,7 @@
  */
 
 #import "xap_FrameNSWindow.h"
+#import "xap_CocoaFrameImpl.h"
 
 /*!
 	We subclass just to intercept all keydown events and redirect them....
@@ -27,6 +28,18 @@
 - (void)sendEvent:(NSEvent *)theEvent
 {
 	if ([theEvent type] == NSEventTypeKeyDown) {
+		NSResponder * first = [self firstResponder];
+		NSView * textView = nil;
+		id controller = [self windowController];
+		if ([controller respondsToSelector:@selector(textView)])
+			textView = [(XAP_CocoaFrameController *)controller textView];
+		/* Toolbar combos (font size, zoom) edit through the field editor.
+		 * Leave those keys with the first responder.
+		 */
+		if (textView && first && first != textView && first != self) {
+			[super sendEvent:theEvent];
+			return;
+		}
 		[[self windowController] keyDown:theEvent];
 		return;
 	}

@@ -48,9 +48,14 @@
 
 void AP_CocoaFrame::setXScrollRange(void)
 {
-	GR_Graphics*	pGr = ((AP_FrameData*)m_pData)->m_pG;
+	AP_FrameData * pData = static_cast<AP_FrameData *>(m_pData);
+	if (!pData || !pData->m_pG || !pData->m_pDocLayout)
+		return;
+	GR_Graphics*	pGr = pData->m_pG;
 	AP_CocoaFrameImpl* pFrameImpl = static_cast<AP_CocoaFrameImpl *>(getFrameImpl());
-	UT_sint32 width = ((AP_FrameData*)m_pData)->m_pDocLayout->getWidth();
+	if (!pFrameImpl || !pFrameImpl->m_docAreaGRView)
+		return;
+	UT_sint32 width = pData->m_pDocLayout->getWidth();
 	NSRect rect = [pFrameImpl->m_docAreaGRView frame];
 	UT_sint32 visibleWidth = pGr->tlu(lrintf(rect.size.width));
 	pFrameImpl->_setHVisible(visibleWidth);
@@ -69,14 +74,20 @@ void AP_CocoaFrame::setXScrollRange(void)
 	pFrameImpl->_setHScrollMax(newmax);
 	pFrameImpl->_setHScrollValue(newvalue);
 
-	m_pView->sendHorizontalScrollEvent(newvalue, newmax);
+	if (m_pView)
+		m_pView->sendHorizontalScrollEvent(newvalue, newmax);
 }
 
 void AP_CocoaFrame::setYScrollRange(void)
 {
-	GR_Graphics*	pGr = ((AP_FrameData*)m_pData)->m_pG;
+	AP_FrameData * pData = static_cast<AP_FrameData *>(m_pData);
+	if (!pData || !pData->m_pG || !pData->m_pDocLayout)
+		return;
+	GR_Graphics*	pGr = pData->m_pG;
 	AP_CocoaFrameImpl * pFrameImpl = static_cast<AP_CocoaFrameImpl *>(getFrameImpl());
-	UT_sint32 height = ((AP_FrameData*)m_pData)->m_pDocLayout->getHeight();
+	if (!pFrameImpl || !pFrameImpl->m_docAreaGRView)
+		return;
+	UT_sint32 height = pData->m_pDocLayout->getHeight();
 	NSRect rect = [pFrameImpl->m_docAreaGRView frame];
 	UT_sint32 visibleHeight = pGr->tlu(lrintf(rect.size.height));
 	pFrameImpl->_setVVisible(visibleHeight);
@@ -96,7 +107,8 @@ void AP_CocoaFrame::setYScrollRange(void)
 	pFrameImpl->_setVScrollValue(newvalue);
 
 	// TODO optimize
-	m_pView->sendVerticalScrollEvent(newvalue, newmax);
+	if (m_pView)
+		m_pView->sendVerticalScrollEvent(newvalue, newmax);
 }
 
 

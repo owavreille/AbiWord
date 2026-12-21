@@ -1490,6 +1490,10 @@ static bool unlockGUI(void)
 }
 
 #define CHECK_FRAME if(s_EditMethods_check_frame()) return true;
+/* Close and quit report success to the windowing layer. Returning true
+ * from CHECK_FRAME would look like the window had already closed.
+ */
+#define CHECK_FRAME_CLOSE if(s_EditMethods_check_frame()) return false;
 
 /*!
  * use this code to execute a one-off operation in an idle loop.
@@ -3919,13 +3923,13 @@ Defun(closeWindow)
 
 Defun(closeWindowX)
 {
-	CHECK_FRAME;
+	CHECK_FRAME_CLOSE;
 	return s_closeWindow (pAV_View, pCallData, true);
 }
 
 Defun(querySaveAndExit)
 {
-	CHECK_FRAME;
+	CHECK_FRAME_CLOSE;
 		
 	XAP_Frame * pFrame = nullptr;
 	bool bRet = true;
@@ -8513,6 +8517,7 @@ Defun1(cairoPrintPreview)
 
 	XAP_Dialog_Print * pDialog
 		= static_cast<XAP_Dialog_Print *>(pDialogFactory->requestDialog(XAP_DIALOG_ID_PRINT));
+	UT_return_val_if_fail(pDialog, false);
 	pView->setCursorWait();
 	pDialog->setPreview(true);
 	pDialog->runModal(pFrame);

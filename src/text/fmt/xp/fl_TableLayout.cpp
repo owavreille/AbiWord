@@ -170,7 +170,15 @@ void fl_TableLayout::createTableContainer(void)
 	}
 	if(iWidth == 0)
 	{
-		iWidth = getDocSectionLayout()->getWidth();
+		fl_DocSectionLayout * pDSL = getDocSectionLayout();
+		if (pDSL)
+		{
+			iWidth = pDSL->getWidth();
+		}
+		else if (getDocLayout())
+		{
+			iWidth = getDocLayout()->getDocPageWidth();
+		}
 		if(pCon)
 		{
 			pCon->setWidth(iWidth);
@@ -368,6 +376,10 @@ void fl_TableLayout::insertTableContainer( fp_TableContainer * pNewTab)
 			pUpCon = pUPCL->getNewContainer(nullptr);
 		}
 		UT_ASSERT(pUpCon);
+	}
+	if(pUpCon == nullptr)
+	{
+		return;
 	}
 	if(pPrevL == nullptr)
 	{
@@ -1172,17 +1184,27 @@ void fl_TableLayout::_lookupProperties(const PP_AttrProp* pSectionAP)
 	const char* pszRelTableWidth = nullptr;
 	pSectionAP->getProperty("table-width", (const gchar *&)pszTableWidth);
 	pSectionAP->getProperty("table-rel-width", (const gchar *&)pszRelTableWidth);
+	fl_DocSectionLayout * pDSL = getDocSectionLayout();
+	UT_sint32 iColWidth = 0;
+	if (pDSL)
+	{
+		iColWidth = pDSL->getActualColumnWidth();
+	}
+	else if (getDocLayout())
+	{
+		iColWidth = getDocLayout()->getDocPageWidth();
+	}
 	if(pszTableWidth && pszTableWidth[0])
 	{
 		m_iTableWidth = UT_convertToLogicalUnits(pszTableWidth);
 	}
 	else
 	{
-		m_iTableWidth = getDocSectionLayout()->getActualColumnWidth();
+		m_iTableWidth = iColWidth;
 	}
 	if(pszRelTableWidth && pszRelTableWidth[0])
 	{
-		m_iTableWidth = getDocSectionLayout()->getActualColumnWidth();
+		m_iTableWidth = iColWidth;
 		//
 		// Assume the relative table width is in percent
 		//
@@ -2058,7 +2080,15 @@ void fl_CellLayout::createCellContainer(void)
 		pDSL = static_cast<fl_DocSectionLayout *>(pCL);
 	}
 	UT_ASSERT(pDSL != nullptr);
-	UT_sint32 iWidth = pDSL->getWidth();
+	UT_sint32 iWidth = 0;
+	if (pDSL)
+	{
+		iWidth = pDSL->getWidth();
+	}
+	else if (getDocLayout())
+	{
+		iWidth = getDocLayout()->getDocPageWidth();
+	}
 	pCellContainer->setWidth(iWidth);
 	// Now do cell image
 

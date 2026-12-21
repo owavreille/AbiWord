@@ -34,6 +34,8 @@ public:
 
 	virtual ~EnchantChecker();
 
+	virtual const std::vector<DictionaryMapping> & getMapping() const override;
+	virtual bool doesDictionaryExist (const char * szLang) override;
 	virtual bool addToCustomDict (const UT_UCS4Char *word, size_t len) override;
 	virtual void correctWord (const UT_UCS4Char *toCorrect, size_t toCorrectLen,
 							  const UT_UCS4Char *correct, size_t correctLen) override;
@@ -52,6 +54,8 @@ private:
 	virtual std::unique_ptr<std::vector<UT_UCS4Char*>> _suggestWord (const UT_UCS4Char * word, size_t len) override;
 
 	EnchantDict *m_dict;
+	mutable std::vector<DictionaryMapping> m_vecMapping;
+	mutable bool m_bMappingReady;
 };
 
 #endif

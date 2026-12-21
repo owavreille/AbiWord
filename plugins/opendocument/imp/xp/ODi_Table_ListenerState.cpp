@@ -39,7 +39,22 @@
 #include "ut_std_string.h"
 #include "ut_unicode.h"
 
+#include <cstdlib>
 #include <vector>
+
+static const UT_sint32 kOdtTableRepeatMax = 32767;
+
+static UT_sint32 odtCappedCount(const gchar* value, UT_sint32 fallback)
+{
+    if (!value || !*value)
+        return fallback;
+    const UT_sint32 parsed = atoi(value);
+    if (parsed < 1)
+        return 1;
+    if (parsed > kOdtTableRepeatMax)
+        return kOdtTableRepeatMax;
+    return parsed;
+}
 
 
 /**
@@ -106,7 +121,7 @@ void ODi_Table_ListenerState::startElement (const gchar* pName,
     }
     else if(!strcmp(pName,"table:covered-table-cell")){
         const gchar* pRepeated = UT_getAttribute("table:number-columns-repeated", ppAtts);
-        UT_sint32 repeated = UT_repeated_count(pRepeated, 1024);
+        UT_sint32 repeated = UT_repeated_count(pRepeated, kOdtTableRepeatMax);
         if (m_skipCoveredCols > 0) {
             const UT_sint32 skip = repeated < m_skipCoveredCols ? repeated : m_skipCoveredCols;
             m_skipCoveredCols -= skip;
@@ -232,7 +247,7 @@ void ODi_Table_ListenerState::endElement (const gchar* pName,
             }
             const int endCol = UT_odt_repeated_cell_end(m_col, span, repeat);
             if (endCol > 0)
-                m_col = static_cast<UT_sint16>(endCol);
+                m_col = endCol;
             m_skipCoveredCols = UT_odt_covered_to_skip(span, repeat);
             m_cellRepeatCount = 0;
             m_cellContentPos = 0;
@@ -373,12 +388,8 @@ void ODi_Table_ListenerState::_parseRowStart (const gchar** ppAtts,
         const ODi_Style_Style* pStyle;
         
         const gchar* pNumberRowsRepeated = UT_getAttribute("table:number-rows-repeated", ppAtts);           
-        UT_sint32 nRowsRepeated = !pNumberRowsRepeated ? 1 : atoi(pNumberRowsRepeated);
+        UT_sint32 nRowsRepeated = odtCappedCount(pNumberRowsRepeated, 1);
         UT_ASSERT_HARMLESS(nRowsRepeated > 0);
-        if (nRowsRepeated < 1)
-            nRowsRepeated = 1;
-        else if (nRowsRepeated > 1024)
-            nRowsRepeated = 1024;
 
         std::string rowHeight = "";
 
@@ -410,12 +421,8 @@ void ODi_Table_ListenerState::_parseRowStart (const gchar** ppAtts,
     {
         if (m_rowsLeftToRepeat == 0) {
             const gchar* pNumberRowsRepeated = UT_getAttribute("table:number-rows-repeated", ppAtts);           
-            m_rowsLeftToRepeat = !pNumberRowsRepeated ? 1 : atoi(pNumberRowsRepeated);
+            m_rowsLeftToRepeat = odtCappedCount(pNumberRowsRepeated, 1);
             UT_ASSERT_HARMLESS(m_rowsLeftToRepeat > 0);
-            if (m_rowsLeftToRepeat < 1)
-                m_rowsLeftToRepeat = 1;
-            else if (m_rowsLeftToRepeat > 1024)
-                m_rowsLeftToRepeat = 1024;
         }
 
         m_row++;
@@ -444,7 +451,11 @@ void ODi_Table_ListenerState::_parseColumnStart (const gchar** ppAtts,
         UT_sint32 i=0;
         
         pNumberColumnsRepeated = UT_getAttribute("table:number-columns-repeated", ppAtts);
-        nColsRepeated = UT_repeated_count(pNumberColumnsRepeated, 1024);
+        nColsRepeated = UT_repeated_count(pNumberColumnsRepeated, kOdtTableRepeatMax);
+        if (m_numColumns > kOdtTableRepeatMax - nColsRepeated)
+            nColsRepeated = kOdtTableRepeatMax - m_numColumns;
+        if (nColsRepeated < 0)
+            nColsRepeated = 0;
         m_numColumns += nColsRepeated;
 
         pStyleName = UT_getAttribute("table:style-name", ppAtts);
@@ -506,7 +517,7 @@ void ODi_Table_ListenerState::_parseCellStart (const gchar** ppAtts,
         UT_sint32 colSpan;
         UT_sint32 rowSpan;
         pVal = UT_getAttribute("table:number-columns-repeated", ppAtts);
-        UT_sint32 colsRepeated = UT_repeated_count(pVal, 1000);
+        UT_sint32 colsRepeated = UT_repeated_count(pVal, kOdtTableRepeatMax);
         if (m_numColumns > 0) {
             UT_sint32 remaining = m_numColumns - m_col;
             if (remaining < 1) {
@@ -522,23 +533,9 @@ void ODi_Table_ListenerState::_parseCellStart (const gchar** ppAtts,
         std::string dataID;
         
         pVal = UT_getAttribute("table:number-columns-spanned", ppAtts);
-        if (pVal) {
-            colSpan = atoi(pVal);
-            if (colSpan < 1) {
-                colSpan = 1;
-            }
-        } else {
-            colSpan = 1;
-        }
+        colSpan = odtCappedCount(pVal, 1);
         pVal = UT_getAttribute("table:number-rows-spanned", ppAtts);
-        if (pVal) {
-            rowSpan = atoi(pVal);
-            if (rowSpan < 1) {
-                rowSpan = 1;
-            }
-        } else {
-            rowSpan = 1;
-        }
+        rowSpan = odtCappedCount(pVal, 1);
         m_cellRepeatColSpan = colSpan;
         m_cellRepeatRowSpan = rowSpan;
 

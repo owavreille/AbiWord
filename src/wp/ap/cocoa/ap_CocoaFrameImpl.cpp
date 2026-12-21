@@ -230,6 +230,8 @@ void AP_CocoaFrameImpl::_setVScrollbarValues()
 
 void AP_CocoaFrameImpl::_scrollAction(id sender)
 {
+	if (!sender || !getFrame())
+		return;
 	float newValue = [sender floatValue];
 	NSScrollerPart part = [sender hitPart];
 	AV_View * pView = getFrame()->getCurrentView();
@@ -297,6 +299,8 @@ void AP_CocoaFrameImpl::_scrollAction(id sender)
 	default:
 		break;
 	}
+	if (!pView)
+		return;
 	if (sender == m_vScrollbar) {
 		pView->sendVerticalScrollEvent(m_VCurrentScroll);
 	}

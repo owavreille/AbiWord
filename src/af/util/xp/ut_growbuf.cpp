@@ -266,8 +266,12 @@ void UT_GrowBuf::truncate(UT_uint32 position)
 	if (newSpace == 0) newSpace = m_iChunk; // In case of UT_GrowBuf::truncate (0)
 	if (newSpace != m_iSpace)
 	{
-		m_pBuf = static_cast<UT_GrowBufElement *>(g_try_realloc(m_pBuf, newSpace*sizeof(*m_pBuf)));  //Re-allocate to the smaller size
-		m_iSpace = newSpace; //update m_iSpace to the new figure
+		UT_GrowBufElement * pNew = static_cast<UT_GrowBufElement *>(g_try_realloc(m_pBuf, static_cast<size_t>(newSpace)*sizeof(*m_pBuf)));  //Re-allocate to the smaller size
+		if (pNew)
+		{
+			m_pBuf = pNew;
+			m_iSpace = newSpace; //update m_iSpace to the new figure
+		}
 	}
 }
 

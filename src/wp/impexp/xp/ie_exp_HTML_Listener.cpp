@@ -2832,6 +2832,16 @@ void IE_Exp_HTML_Listener::_insertImage(PT_AttrPropIndex api)
 /**
  * 
  */
+static bool html_is_svg_mime(const std::string & mimeType)
+{
+    return mimeType == "image/svg+xml" ||
+           mimeType == "image/svg" ||
+           mimeType == "image/svg-xml" ||
+           mimeType == "image/xml-svg" ||
+           mimeType == "image/vnd.adobe.svg+xml" ||
+           mimeType == "image/svg+xml-compressed";
+}
+
 void IE_Exp_HTML_Listener::_insertEmbeddedImage(PT_AttrPropIndex api)
 {
     UT_UTF8String snapshot = "snapshot-png-";
@@ -2876,13 +2886,19 @@ void IE_Exp_HTML_Listener::_handleImage(PT_AttrPropIndex api,
                                             &mimeType, nullptr))
         return;
 
-    if (mimeType == "image/svg")
+    if (html_is_svg_mime(mimeType))
     {
-        _insertEmbeddedImage(api);
-        return;
+        std::string snapshot = std::string("snapshot-png-") + szDataId;
+        UT_ConstByteBufPtr snap;
+        std::string snapMime;
+        if (m_pDocument->getDataItemDataByName(snapshot.c_str(), snap, &snapMime, nullptr))
+        {
+            _handleImage(api, snapshot.c_str(), bIsPositioned);
+            return;
+        }
     }
     
-    if ((mimeType != "image/png") && (mimeType != "image/jpeg")) {
+    if ((mimeType != "image/png") && (mimeType != "image/jpeg") && !html_is_svg_mime(mimeType)) {
         UT_DEBUGMSG(("Image not of a suppored MIME type - ignoring...\n"));
         return;
     }
