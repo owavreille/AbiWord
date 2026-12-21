@@ -173,13 +173,17 @@ bool XAP_Dictionary::load(void)
 
 	UT_ASSERT(m_hashWords.size() == 0);
 
-	if (!_openFile("r"))
+	// Binary mode keeps UTF-8 bytes and file sizes exact. On Windows, text
+	// mode rewrites CRLF and makes a whole-file fread shorter than ftell().
+	if (!_openFile("rb"))
 		return false;
 
 	if (!_parseUTF8())
+	{
 		_abortFile();
-	else
-		_closeFile();
+		return false;
+	}
+	_closeFile();
 
 //
 // Hardwire in some words that should be in the English Language :-)
@@ -291,7 +295,7 @@ bool XAP_Dictionary::save(void)
 	if (!m_bDirty)
 		return true;
 
-	if (!_openFile("w"))
+	if (!_openFile("wb"))
 		return false;
 
 	auto pVec = m_hashWords.enumerate();

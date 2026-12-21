@@ -846,6 +846,36 @@ TFTEST_MAIN("XAP_Dictionary loads UTF-8 custom words and survives save reload")
 	}
 
 	std::remove(dictPath.c_str());
+
+	const std::string crlfPath = UT_createTmpFile("abiword-custom-dic-crlf", ".dic");
+	TFPASS(!crlfPath.empty());
+	if (crlfPath.empty())
+		return;
+
+	FILE * crlfOut = std::fopen(crlfPath.c_str(), "wb");
+	TFPASS(crlfOut != nullptr);
+	if (!crlfOut)
+	{
+		std::remove(crlfPath.c_str());
+		return;
+	}
+
+	const char crlfWords[] = "привет\r\ncafé\r\nniño\r\n";
+	TFPASS(layout_write_all(crlfOut, crlfWords, sizeof(crlfWords) - 1));
+	std::fclose(crlfOut);
+
+	{
+		XAP_Dictionary crlfDict(crlfPath.c_str());
+		TFPASS(crlfDict.load());
+		UT_UCS4String privet("привет");
+		UT_UCS4String cafe("café");
+		UT_UCS4String nino("niño");
+		TFPASS(crlfDict.isWord(privet.ucs4_str(), static_cast<UT_uint32>(privet.size())));
+		TFPASS(crlfDict.isWord(cafe.ucs4_str(), static_cast<UT_uint32>(cafe.size())));
+		TFPASS(crlfDict.isWord(nino.ucs4_str(), static_cast<UT_uint32>(nino.size())));
+	}
+
+	std::remove(crlfPath.c_str());
 }
 
 TFTEST_MAIN("personal dictionary is consulted by layout spell check")
