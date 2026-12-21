@@ -1942,13 +1942,21 @@ static void s_TellNotImplemented(XAP_Frame * pFrame, const char * szWhat, int iL
 static bool s_AskRevertFile(XAP_Frame * pFrame)
 {
 	// return true if we should revert the file (back to the saved copy).
+	// Cocoa stores a filesystem path; URI conversion then returns null.
 
-	char *pFilename = UT_go_filename_from_uri(pFrame->getFilename());
+	const char * szStored = pFrame->getFilename();
+	char * pFilename = nullptr;
+	if (szStored && *szStored)
+	{
+		pFilename = UT_go_filename_from_uri(szStored);
+		if (!pFilename)
+			pFilename = g_strdup(szStored);
+	}
 
 	bool b = (pFrame->showMessageBox(AP_STRING_ID_MSG_RevertBuffer,
 										XAP_Dialog_MessageBox::b_YN,
 										XAP_Dialog_MessageBox::a_YES,
-										pFilename)
+										pFilename ? pFilename : "")
 						== XAP_Dialog_MessageBox::a_YES);
 
 	FREEP(pFilename);
@@ -2385,6 +2393,15 @@ UT_Error fileOpen(XAP_Frame * pFrame, const char * pNewFile, IEFileType ieft)
 	UT_sint32 ndx = pApp->findFrame(pNewFile);
 	if (ndx >= 0)
 	{
+		const char * pending = pApp->getPendingOpenUri();
+		if (pending && pApp->sameDocumentName(pending, pNewFile))
+		{
+			// DDE or a second shell open arrived while this file is still loading.
+			pNewFrame = pApp->getFrame(ndx);
+			if (pNewFrame)
+				pNewFrame->raise();
+			return UT_OK;
+		}
 		// yep, reuse it
 		pNewFrame = pApp->getFrame(ndx);
 		UT_return_val_if_fail (pNewFrame, UT_ERROR);
@@ -2465,24 +2482,18 @@ UT_Error fileOpen(XAP_Frame * pFrame, const char * pNewFile, IEFileType ieft)
 			return UT_ERROR;
 		}
 
-// Open a complete but blank frame, then load the document into it
-
-		errorCode = pNewFrame->loadDocument((const char *)nullptr, IEFT_Unknown);
-		if (UT_IS_IE_SUCCESS(errorCode))
-		{
-			pNewFrame->show();
-		}
-	    else
-		{
-			return UT_ERROR;
-		}
-
-
 		s_StartStopLoadingCursor( true,pNewFrame);
 		errorCode = pNewFrame->loadDocument(pNewFile, ieft);
 		if (UT_IS_IE_SUCCESS(errorCode))
 		{
 			pNewFrame->show();
+		}
+		else
+		{
+			// The new frame has no view yet: give the error dialog a blank document.
+			UT_Error blankError = pNewFrame->loadDocument((const char *)nullptr, IEFT_Unknown);
+			if (UT_IS_IE_SUCCESS(blankError))
+				pNewFrame->show();
 		}
 		if (errorCode != UT_OK)
 		{

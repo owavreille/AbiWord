@@ -72,6 +72,8 @@ XAP_Win32Slurp::XAP_Win32Slurp(XAP_Win32App * pApp)
 	
 	m_pApp = pApp;
 	m_bInitialized = false;
+	m_bAcceptOpens = false;
+	m_szPendingPath = nullptr;
 	s_Slurp = this;
 	m_hszServerName = nullptr;
 	m_hszTopic = nullptr;
@@ -80,6 +82,7 @@ XAP_Win32Slurp::XAP_Win32Slurp(XAP_Win32App * pApp)
 XAP_Win32Slurp::~XAP_Win32Slurp(void)
 {
 	UT_ASSERT_HARMLESS(s_Slurp);
+	FREEP(m_szPendingPath);
 	s_Slurp = nullptr;
 }
 
@@ -158,7 +161,7 @@ bool XAP_Win32Slurp::connectSlurper(void)
 	// HKEY_CLASSES_ROOT\<xxx>\shell\open\ddeexec\topic
 	
 	m_hszServerName = DdeCreateStringHandleW(m_idDdeServerInst, 
-		L"Abiword"/*const_cast<char *>(m_pApp->getApplicationName())*/, 
+		L"AbiWord",
 		CP_WINUNICODE);
 	m_hszTopic = DdeCreateStringHandleW(m_idDdeServerInst, MY_DDE_TOPICNAME, CP_WINUNICODE);
 
@@ -307,26 +310,13 @@ void XAP_Win32Slurp::processCommand(HDDEDATA hData)
 
 			// ask the application to load this document into a window....
 
-			// let's create uri for comparison with filenames from command line
-			// TODO: That method does not always work. Some proper method should
-			//       be designed.
-			char *uri = UT_go_filename_to_uri(pathname);
-			XAP_Win32App *p_app = (XAP_Win32App *)XAP_App::getApp();
-			UT_sint32 ndx = p_app->findFrame(uri);
-			// A clean document already open is not a failure. Leaving
-			// error uninitialized made that path test a garbage value.
-			UT_Error error = UT_OK;
-			if ((ndx < 0) || p_app->getFrame(ndx)->isDirty()) {
-				error = p_app->fileOpen(p_app->getLastFocussedFrame(), uri);
-			}
-
-			if(error != UT_OK)
+			if (!m_bAcceptOpens)
 			{
-				UT_DEBUGMSG(("Could not load document given in DDE Open command [%s].\n",uri));
+				FREEP(m_szPendingPath);
+				m_szPendingPath = g_strdup(pathname);
+				goto Finished;
 			}
-
-			FREEP(uri);
-
+			_openPath(pathname);
 			goto Finished;
 		}
 
@@ -334,6 +324,61 @@ Finished:
 	FREEP(pBuf);
 	// XTYP_EXECUTE owns hData. DDEML frees it when the callback returns.
 	// https://learn.microsoft.com/en-us/windows/win32/dataxchg/dynamic-data-exchange-management-library
+}
+
+void XAP_Win32Slurp::acceptFileOpens(void)
+{
+	m_bAcceptOpens = true;
+	if (m_szPendingPath)
+	{
+		char * pending = m_szPendingPath;
+		m_szPendingPath = nullptr;
+		_openPath(pending);
+		FREEP(pending);
+	}
+}
+
+void XAP_Win32Slurp::_openPath(const char * pathname)
+{
+	if (!pathname || !*pathname)
+		return;
+
+	char *uri = UT_go_filename_to_uri(pathname);
+	XAP_App *p_app = XAP_App::getApp();
+	if (!p_app)
+	{
+		FREEP(uri);
+		return;
+	}
+
+	const char * pending = p_app->getPendingOpenUri();
+	if (pending && uri && p_app->sameDocumentName(pending, uri))
+	{
+		FREEP(uri);
+		return;
+	}
+
+	UT_sint32 ndx = uri ? p_app->findFrame(uri) : -1;
+	UT_Error error = UT_OK;
+	if (ndx >= 0)
+	{
+		XAP_Frame * existing = p_app->getFrame(ndx);
+		if (existing && !existing->isDirty())
+		{
+			existing->raise();
+			FREEP(uri);
+			return;
+		}
+	}
+	if ((ndx < 0) || (p_app->getFrame(ndx) && p_app->getFrame(ndx)->isDirty()))
+		error = static_cast<XAP_Win32App *>(p_app)->fileOpen(p_app->getLastFocussedFrame(), uri);
+
+	if(error != UT_OK)
+	{
+		UT_DEBUGMSG(("Could not load document given in DDE Open command [%s].\n", uri ? uri : pathname));
+	}
+
+	FREEP(uri);
 }
 
 ///////////////////////////////////////////////////////////////////

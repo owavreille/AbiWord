@@ -1451,6 +1451,10 @@ bool OXMLi_ListenerState_Image::addImage(const std::string & rawId, const std::s
 {
 	UT_Error err = UT_OK;
 	FG_ConstGraphicPtr pFG;
+
+	OXML_Document * existing = OXML_Document::getInstance();
+	if (existing && existing->getImageById(storedId))
+		return true;
 		
 	OXMLi_PackageManager * mgr = OXMLi_PackageManager::getInstance();
 	UT_ConstByteBufPtr imageData = mgr ? mgr->parseImageStream(rawId.c_str()) : UT_ConstByteBufPtr();

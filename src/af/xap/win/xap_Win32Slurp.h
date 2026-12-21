@@ -32,6 +32,7 @@ public:
 									   DWORD dwData1, DWORD dwData2);
 	bool					connectSlurper(void);
 	bool					disconnectSlurper(void);
+	void					acceptFileOpens(void);
 	void					processCommand(HDDEDATA hData);
 	void					stuffRegistry(const char * szSuffix,
 										  const char * szApplicationName,
@@ -43,8 +44,12 @@ protected:
 	bool					_askForUpdateExePathname(void) const;
 	bool					_askForStealMimeFromAnotherApplication(void) const;
 
+	void					_openPath(const char * pathname);
+
 	XAP_Win32App *			m_pApp;
 	bool					m_bInitialized;
+	bool					m_bAcceptOpens;
+	char *					m_szPendingPath;
 	HSZ						m_hszServerName;
 	HSZ						m_hszTopic;
 	DWORD					m_idDdeServerInst;

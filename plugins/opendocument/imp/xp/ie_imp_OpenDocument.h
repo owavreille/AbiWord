@@ -79,7 +79,11 @@ private:
     UT_Error _handleStream(GsfInfile* pGsfInfile,
                    const char* pStream, UT_XML::Listener& rListener);
 
+    UT_Error _readNamedStream(GsfInfile* pGsfInfile,
+                   const char* pStream, std::string & out);
+
     UT_Error _parseStream(GsfInput* pInput, UT_XML & parser);
+    UT_Error _parseBuffer(const std::string & data, UT_XML & parser);
 
     GsfInfile* m_pGsfInfile;
 

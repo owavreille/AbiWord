@@ -6066,3 +6066,222 @@ TFTEST_MAIN("DOC sample with an embedded image still opens")
 	TFPASS(UT_IS_IE_SUCCESS(err));
 	doc->unref();
 }
+
+TFTEST_MAIN("ABW without textmeta still imports body text")
+{
+	const char * abw =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+		"<abiword version=\"3.1.0\" fileformat=\"1.1\" xmlns=\"http://www.abisource.com/awml.dtd\">\n"
+		"<section>\n"
+		"<p>TexteSansMeta</p>\n"
+		"</section>\n"
+		"</abiword>\n";
+	PD_Document * doc = import_bytes(abw, ".abw");
+	if (TFPASS(doc != nullptr))
+	{
+		TFPASS(document_text(doc).find("TexteSansMeta") != std::string::npos);
+		doc->unref();
+	}
+}
+
+TFTEST_MAIN("ABW with paired textmeta still imports body text")
+{
+	const char * abw =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+		"<abiword version=\"3.1.0\" fileformat=\"1.1\" xmlns=\"http://www.abisource.com/awml.dtd\">\n"
+		"<section>\n"
+		"<p>TexteMetaPaire<textmeta xml:id=\"m1\">NoteConservee</textmeta></p>\n"
+		"</section>\n"
+		"</abiword>\n";
+	PD_Document * doc = import_bytes(abw, ".abw");
+	if (TFPASS(doc != nullptr))
+	{
+		TFPASS(document_text(doc).find("TexteMetaPaire") != std::string::npos);
+		doc->unref();
+	}
+}
+
+TFTEST_MAIN("Text import reads past an 8 KiB buffer")
+{
+	std::string longAscii(8192, 'b');
+	longAscii += "FinBlocTexte";
+	PD_Document * doc = import_bytes(longAscii, ".txt");
+	if (!TFPASS(doc != nullptr))
+		return;
+	const std::string text = document_text(doc);
+	doc->unref();
+	TFPASS(text.find("FinBlocTexte") != std::string::npos);
+}
+
+TFTEST_MAIN("ODT import still opens a document that contains settings.xml")
+{
+	ensure_plugin(".odt", "opendocument");
+	if (!TFPASS(exporter_known(".odt")))
+		return;
+
+	const char * content =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+		"<office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\""
+		" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\">"
+		"<office:body><office:text><text:p>CorpsAvecSettings</text:p></office:text></office:body>"
+		"</office:document-content>";
+	const char * settings =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+		"<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\">"
+		"<office:settings/></office:document-settings>";
+	const std::string path = UT_createTmpFile("fmtodtset", ".odt");
+	if (!TFPASS(!path.empty()) ||
+		!TFPASS(write_odt(path, content, std::string(), settings)))
+	{
+		std::remove(path.c_str());
+		return;
+	}
+
+	PD_Document * doc = new PD_Document();
+	const UT_Error err = doc->readFromFile(path.c_str(), IEFT_Unknown, nullptr);
+	std::remove(path.c_str());
+	if (!TFPASS(UT_IS_IE_SUCCESS(err)))
+	{
+		doc->unref();
+		return;
+	}
+	TFPASS(document_text(doc).find("CorpsAvecSettings") != std::string::npos);
+	doc->unref();
+}
+
+TFTEST_MAIN("DOCX import reuses a repeated image")
+{
+	ensure_plugin(".docx", "openxml");
+	if (!TFPASS(exporter_known(".docx")))
+		return;
+
+	const UT_ConstByteBufPtr png = tiny_png();
+	if (!TFPASS(png && png->getLength() > 0))
+		return;
+	const std::string pngBytes(reinterpret_cast<const char *>(png->getPointer(0)), png->getLength());
+
+	const std::string path = UT_createTmpFile("fmtdocximg", ".docx");
+	if (!TFPASS(!path.empty()))
+		return;
+
+	GError * error = nullptr;
+	GsfOutput * sink = gsf_output_stdio_new(path.c_str(), &error);
+	if (error)
+	{
+		g_error_free(error);
+		error = nullptr;
+	}
+	GsfOutfile * zip = sink ? gsf_outfile_zip_new(sink, &error) : nullptr;
+	if (error)
+	{
+		g_error_free(error);
+		error = nullptr;
+	}
+	if (!TFPASS(zip != nullptr))
+	{
+		if (sink)
+			g_object_unref(sink);
+		std::remove(path.c_str());
+		return;
+	}
+
+	const std::string contentTypes =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+		"<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
+		"<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+		"<Default Extension=\"png\" ContentType=\"image/png\"/>"
+		"<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>"
+		"</Types>";
+	const std::string rootRels =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+		"<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/>"
+		"</Relationships>";
+	const std::string docRels =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+		"<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/same.png\"/>"
+		"</Relationships>";
+	const std::string documentXml =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" "
+		"xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" "
+		"xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" "
+		"xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" "
+		"xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">"
+		"<w:body>"
+		"<w:p><w:r><w:drawing>"
+		"<wp:inline><wp:extent cx=\"914400\" cy=\"457200\"/>"
+		"<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">"
+		"<pic:pic><pic:blipFill><a:blip r:embed=\"rId1\"/></pic:blipFill></pic:pic>"
+		"</a:graphicData></a:graphic></wp:inline>"
+		"</w:drawing></w:r></w:p>"
+		"<w:p><w:r><w:drawing>"
+		"<wp:inline><wp:extent cx=\"914400\" cy=\"457200\"/>"
+		"<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">"
+		"<pic:pic><pic:blipFill><a:blip r:embed=\"rId1\"/></pic:blipFill></pic:pic>"
+		"</a:graphicData></a:graphic></wp:inline>"
+		"</w:drawing></w:r></w:p>"
+		"<w:p><w:r><w:t>DeuxImages</w:t></w:r></w:p>"
+		"</w:body></w:document>";
+
+	bool ok = zip_store(zip, "[Content_Types].xml", contentTypes);
+	GsfOutfile * reldir = ok ? zip_dir(zip, "_rels") : nullptr;
+	if (reldir)
+	{
+		ok = zip_store(reldir, ".rels", rootRels) && ok;
+		ok = gsf_output_close(GSF_OUTPUT(reldir)) && ok;
+		g_object_unref(reldir);
+	}
+	else
+		ok = false;
+	GsfOutfile * word = ok ? zip_dir(zip, "word") : nullptr;
+	if (word)
+	{
+		ok = zip_store(word, "document.xml", documentXml) && ok;
+		GsfOutfile * wordrels = ok ? zip_dir(word, "_rels") : nullptr;
+		if (wordrels)
+		{
+			ok = zip_store(wordrels, "document.xml.rels", docRels) && ok;
+			ok = gsf_output_close(GSF_OUTPUT(wordrels)) && ok;
+			g_object_unref(wordrels);
+		}
+		else
+			ok = false;
+		GsfOutfile * media = ok ? zip_dir(word, "media") : nullptr;
+		if (media)
+		{
+			ok = zip_store(media, "same.png", pngBytes) && ok;
+			ok = gsf_output_close(GSF_OUTPUT(media)) && ok;
+			g_object_unref(media);
+		}
+		else
+			ok = false;
+		ok = gsf_output_close(GSF_OUTPUT(word)) && ok;
+		g_object_unref(word);
+	}
+	else
+		ok = false;
+	ok = gsf_output_close(GSF_OUTPUT(zip)) && ok;
+	g_object_unref(zip);
+	ok = gsf_output_close(sink) && ok;
+	g_object_unref(sink);
+	if (!TFPASS(ok))
+	{
+		std::remove(path.c_str());
+		return;
+	}
+
+	PD_Document * doc = new PD_Document();
+	const UT_Error err = doc->readFromFile(path.c_str(), IEFT_Unknown, nullptr);
+	std::remove(path.c_str());
+	if (!TFPASS(UT_IS_IE_SUCCESS(err)))
+	{
+		doc->unref();
+		return;
+	}
+	TFPASS(document_text(doc).find("DeuxImages") != std::string::npos);
+	TFPASS(count_images(doc) >= 2);
+	doc->unref();
+}

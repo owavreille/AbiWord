@@ -22,6 +22,7 @@
 #pragma once
 
 #include <stdio.h>
+#include <stddef.h>
 #include <string>
 #include "ie_imp.h"
 #include "ut_mbtowc.h"
@@ -67,6 +68,9 @@ protected:
 	virtual bool _getByte(unsigned char &b) override;
 private:
 	GsfInput *m_pFile;
+	unsigned char m_buf[4096];
+	size_t m_pos;
+	size_t m_len;
 };
 
 // Clipboard stream class

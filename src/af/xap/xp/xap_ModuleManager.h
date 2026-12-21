@@ -54,6 +54,7 @@ public:
 	bool         loadModule (const char * szFilename);
 	void         deferModule (const char * szFilename);
 	bool         hasDeferredModules () const { return !m_deferredModules.empty(); }
+	void         armDeferredTimer ();
 	void         loadDeferredModules ();
 
 	bool         loadPreloaded (XAP_Plugin_Registration fnRegister,

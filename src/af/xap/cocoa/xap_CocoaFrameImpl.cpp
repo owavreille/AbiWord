@@ -278,7 +278,7 @@ void XAP_CocoaFrameImpl::_createTopLevelWindow(void)
 		s_iNewFrameOffsetX = (s_iNewFrameOffsetX <= 128) ? (s_iNewFrameOffsetX + 32) : 0;
 		s_iNewFrameOffsetY = (s_iNewFrameOffsetY <  128) ? (s_iNewFrameOffsetY + 32) : 0;
 
-		[theWindow setFrame:windowFrame display:YES];
+		[theWindow setFrame:windowFrame display:NO];
 	}
 }
 

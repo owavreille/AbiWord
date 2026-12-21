@@ -1236,6 +1236,7 @@ static void s_open(GApplication*, gpointer files, gint n_files, gchar* /*hint*/,
 void AP_UnixApp::_appActivate()
 {
 	openCmdLineFiles(m_args.get());
+	XAP_ModuleManager::instance().armDeferredTimer();
 }
 
 void AP_UnixApp::_appOpen(GFile* files[], gint n_files)
@@ -1252,6 +1253,7 @@ void AP_UnixApp::_appOpen(GFile* files[], gint n_files)
 			UT_DEBUGMSG(("can't get uri for file to open"));
 		}
 	}
+	XAP_ModuleManager::instance().armDeferredTimer();
 }
 
 /*****************************************************************/

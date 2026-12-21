@@ -59,6 +59,7 @@
 #include "xav_View.h"
 #include "xad_Document.h"
 #include "ut_rand.h"
+#include "ut_go_file.h"
 #include "gr_CharWidthsCache.h"
 #include "xav_Listener.h"
 #include "gr_EmbedManager.h"
@@ -91,6 +92,8 @@ XAP_App::XAP_App(const char * szAppName)
 	  m_pDict(nullptr),
 	  m_prefs(nullptr),
 	  m_lastFocussedFrame(nullptr),
+	  m_szPendingOpenUri(nullptr),
+	  m_pPendingOpenFrame(nullptr),
 	  m_pMenuFactory(nullptr),
 	  m_pToolbarFactory(nullptr),
 	  m_bAllowCustomizing(true),
@@ -142,6 +145,7 @@ XAP_App::~XAP_App()
 	// when can have nullptr pointers....
 
 	FREEP(m_szAbiSuiteLibDir);
+	FREEP(m_szPendingOpenUri);
 	DELETEP(m_pEMC);
 	DELETEP(m_pBindingSet);
 	DELETEP(m_pMenuActionSet);
@@ -807,6 +811,46 @@ UT_sint32 XAP_App::findFrame(XAP_Frame * pFrame) const
 	return m_vecFrames.findItem(pFrame);
 }
 	
+bool XAP_App::sameDocumentName(const char * a, const char * b) const
+{
+	if (!a || !*a || !b || !*b)
+		return false;
+	if (g_ascii_strcasecmp(a, b) == 0)
+		return true;
+
+	char * uriA = UT_go_shell_arg_to_uri(a);
+	char * uriB = UT_go_shell_arg_to_uri(b);
+	bool same = uriA && uriB && (g_ascii_strcasecmp(uriA, uriB) == 0);
+	if (!same)
+	{
+		char * pathA = UT_go_filename_from_uri(uriA ? uriA : a);
+		char * pathB = UT_go_filename_from_uri(uriB ? uriB : b);
+		if (pathA && pathB)
+			same = (g_ascii_strcasecmp(pathA, pathB) == 0);
+		FREEP(pathA);
+		FREEP(pathB);
+	}
+	FREEP(uriA);
+	FREEP(uriB);
+	return same;
+}
+
+void XAP_App::setPendingOpenUri(const char * szFilename, XAP_Frame * pFrame)
+{
+	FREEP(m_szPendingOpenUri);
+	m_pPendingOpenFrame = nullptr;
+	if (szFilename && *szFilename)
+	{
+		m_szPendingOpenUri = g_strdup(szFilename);
+		m_pPendingOpenFrame = pFrame;
+	}
+}
+
+const char * XAP_App::getPendingOpenUri(void) const
+{
+	return m_szPendingOpenUri;
+}
+
 UT_sint32 XAP_App::findFrame(const char * szFilename) const
 {
 	if (!szFilename || !*szFilename)
@@ -818,10 +862,16 @@ UT_sint32 XAP_App::findFrame(const char * szFilename) const
 		UT_continue_if_fail(f);
 		const char * s = f->getFilename();
 
-		if (s && *s && (0 == g_ascii_strcasecmp(szFilename, s)))
+		if (s && *s && sameDocumentName(szFilename, s))
 		{
 			return i;
 		}
+	}
+
+	if (m_szPendingOpenUri && sameDocumentName(szFilename, m_szPendingOpenUri))
+	{
+		if (m_pPendingOpenFrame)
+			return findFrame(m_pPendingOpenFrame);
 	}
 
 	return -1;

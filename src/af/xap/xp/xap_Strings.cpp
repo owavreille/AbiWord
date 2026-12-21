@@ -200,6 +200,18 @@ bool XAP_DiskStringSet::setValue(XAP_String_Id id, const gchar * szString)
 	
 	if (szString && *szString)
 	{
+		if (!strcmp(getEncoding(), "UTF-8") &&
+			XAP_App::getApp()->theOSHasBidiSupport() != XAP_App::BIDI_SUPPORT_NONE)
+		{
+			length = strlen(szString);
+			szDup = static_cast<gchar *>(g_try_malloc(length+1));
+			if (!szDup)
+				return false;
+			memcpy(szDup, szString, length);
+			szDup[length] = '\0';
+		}
+		else
+		{
 		UT_GrowBuf gb;
 		UT_decodeUTF8string(szString,strlen(szString),&gb);
 
@@ -270,7 +282,8 @@ bool XAP_DiskStringSet::setValue(XAP_String_Id id, const gchar * szString)
 		if (!szDup)
 				return false;
 		memcpy(szDup,ptr,length);
-		szDup[length]='\0';	
+		szDup[length]='\0';
+		}
 	}
 
     gchar* pOldValue = nullptr;

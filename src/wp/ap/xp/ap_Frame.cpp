@@ -443,7 +443,11 @@ UT_Error AP_Frame::loadDocument(const char * szFilename, int ieft, bool createNe
 		}
 	}
 	UT_Error errorCode;
+	if (szFilename && *szFilename)
+		pApp->setPendingOpenUri(szFilename, this);
 	errorCode =  _loadDocument(szFilename, static_cast<IEFileType>(ieft), createNew);
+	if (szFilename && *szFilename)
+		pApp->setPendingOpenUri(nullptr);
 	if (!UT_IS_IE_SUCCESS(errorCode))
 	{
 		// we could not load the document.

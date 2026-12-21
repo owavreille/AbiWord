@@ -138,14 +138,17 @@ void XAP_ModuleManager::deferModule (const char * szFilename)
 	if (!szFilename || !*szFilename)
 		return;
 	m_deferredModules.emplace_back(szFilename);
-	if (!m_pDeferredTimer)
+}
+
+void XAP_ModuleManager::armDeferredTimer ()
+{
+	if (m_deferredModules.empty() || m_pDeferredTimer)
+		return;
+	m_pDeferredTimer = UT_Timer::static_constructor(s_deferredTimerCb, nullptr);
+	if (m_pDeferredTimer)
 	{
-		m_pDeferredTimer = UT_Timer::static_constructor(s_deferredTimerCb, nullptr);
-		if (m_pDeferredTimer)
-		{
-			m_pDeferredTimer->set(100);
-			m_pDeferredTimer->start();
-		}
+		m_pDeferredTimer->set(100);
+		m_pDeferredTimer->start();
 	}
 }
 

@@ -134,6 +134,9 @@ public:
 	XAP_Frame * 					getFrame(UT_sint32 ndx) const;
 	UT_sint32					findFrame(XAP_Frame * pFrame) const;
 	UT_sint32					findFrame(const char * szFilename) const;
+	void						setPendingOpenUri(const char * szFilename, XAP_Frame * pFrame = nullptr);
+	const char *				getPendingOpenUri(void) const;
+	bool						sameDocumentName(const char * a, const char * b) const;
 
 	void						enumerateFrames(UT_Vector & v) const;
     std::list< AD_Document* >   getDocuments(const AD_Document * pExclude = nullptr) const;
@@ -300,6 +303,8 @@ protected:
 	typedef std::map<std::string, UT_GenericVector<XAP_Frame*>*> CloneMap;
 	CloneMap	m_hashClones;
 	XAP_Frame *					m_lastFocussedFrame;
+	char *						m_szPendingOpenUri;
+	XAP_Frame *					m_pPendingOpenFrame;
 	XAP_Menu_Factory *              	        m_pMenuFactory;
 	XAP_Toolbar_Factory *				m_pToolbarFactory;
 

@@ -198,12 +198,30 @@ bool XAP_Dictionary::_parseUTF8(void)
 	bool bEatLF = false;
 	gchar buf[] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
 
-	while (fread(buf, 1, sizeof(gchar), m_fp) > 0)
+	if (!m_fp)
+		return false;
+	if (fseek(m_fp, 0, SEEK_END) != 0)
+		return false;
+	const long fileSize = ftell(m_fp);
+	if (fileSize < 0)
+		return false;
+	if (fseek(m_fp, 0, SEEK_SET) != 0)
+		return false;
+
+	std::string data;
+	data.resize(static_cast<size_t>(fileSize));
+	if (fileSize > 0 &&
+		fread(&data[0], 1, static_cast<size_t>(fileSize), m_fp) != static_cast<size_t>(fileSize))
+		return false;
+
+	for (size_t i = 0; i < data.size(); )
 	{
+		buf[0] = data[i];
 		switch (buf[0])
 		{
 		case '\r':
 		case '\n':
+			++i;
 			if ((buf[0] == '\n') && bEatLF)
 			{
 				bEatLF = false;
@@ -214,9 +232,7 @@ bool XAP_Dictionary::_parseUTF8(void)
 			{
 				bEatLF = true;
 			}
-			
-			// we interprete either CRLF, CR, or LF as a word delimiter.
-			
+
 			if (gbBlock.getLength() > 0)
 			{
 				X_ReturnIfFail(addWord(reinterpret_cast<UT_UCS4Char*>(gbBlock.getPointer(0)), gbBlock.getLength()));
@@ -241,12 +257,11 @@ bool XAP_Dictionary::_parseUTF8(void)
 				else
 					return false;
 
+				if (i + static_cast<size_t>(expected) > data.size())
+					return false;
 				if (expected > 1)
-				{
-					const size_t nread = fread(buf + 1, 1, static_cast<size_t>(expected - 1), m_fp);
-					if (nread != static_cast<size_t>(expected - 1))
-						return false;
-				}
+					memcpy(buf + 1, data.data() + i + 1, static_cast<size_t>(expected - 1));
+				i += static_cast<size_t>(expected);
 
 				buf[expected] = 0;
 				const UT_UCS4Char uc = g_utf8_get_char_validated(buf, expected);
@@ -258,7 +273,7 @@ bool XAP_Dictionary::_parseUTF8(void)
 			}
 			break;
 		}
-	} 
+	}
 
 	if (gbBlock.getLength() > 0)
 	{

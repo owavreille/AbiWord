@@ -215,6 +215,12 @@ bool XAP_Win32App::initialize(const char * szKeyBindingsKey, const char * szKeyB
 	return true;
 }
 
+void XAP_Win32App::acceptDdeFileOpens(void)
+{
+	if (m_pSlurp)
+		m_pSlurp->acceptFileOpens();
+}
+
 void XAP_Win32App::reallyExit(void)
 {
 	PostQuitMessage (0);

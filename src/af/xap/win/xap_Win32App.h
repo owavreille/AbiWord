@@ -71,6 +71,7 @@ public:
 	virtual HICON							getSmallIcon(void) = 0;
 
 	virtual UT_Error						fileOpen(XAP_Frame * pFrame, const char * pNewFile) = 0;
+	void									acceptDdeFileOpens(void);
 
 	void									enableAllTopLevelWindows(bool);
 	virtual UT_sint32 				setupWindowFromPrefs(UT_sint32 iCmdShow, HWND hwndFrame);

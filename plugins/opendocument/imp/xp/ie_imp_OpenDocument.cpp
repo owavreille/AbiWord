@@ -374,17 +374,7 @@ UT_Error IE_Imp_OpenDocument::_handleMetaStream ()
  */
 UT_Error IE_Imp_OpenDocument::_handleSettingsStream ()
 {
-    if (gsf_infile_child_exists (m_pGsfInfile, "settings.xml")) {
-        UT_Error error;
-    
-	error = m_pStreamListener->setState("SettingsStream");
-	if (error != UT_OK) {
-	    return error;
-	}
-    
-	return _handleStream (m_pGsfInfile, "settings.xml", *m_pStreamListener);
-    }
-
+    // The settings listener ignores every event. Skip the inflate and SAX pass.
     return UT_OK;
 }
 
@@ -436,27 +426,30 @@ UT_Error IE_Imp_OpenDocument::_handleContentStream ()
     if (error != UT_OK) {
         return error;
     }
-    
-//    ODi_ListenerState* ls = m_pStreamListener->getCurrentState();
-    _handleStream (m_pGsfInfile, "content.xml", *m_pStreamListener);
+
+    std::string content;
+    error = _readNamedStream (m_pGsfInfile, "content.xml", content);
+    if (error != UT_OK) {
+        return error;
+    }
+
+    {
+        UT_XML matcher;
+        matcher.setListener ( m_pStreamListener );
+        _parseBuffer (content, matcher);
+    }
 
     UT_DEBUGMSG(("rangedAnnotations.sz:%lu\n", (long unsigned)m_pAbiData->m_rangedAnnotationNames.size() ));
-    
-    // if( ODi_ContentStreamAnnotationMatcher_ListenerState* matcher =
-    //     dynamic_cast<ODi_ContentStreamAnnotationMatcher_ListenerState*>(ls))
-    // {
-    //     const std::set< std::string >& rangedAnnotations = matcher->getRangedAnnotationNames();
-    //     UT_DEBUGMSG(("rangedAnnotations.sz:%ld\n", rangedAnnotations.size() ));
-    // }
     UT_DEBUGMSG(("rangedAnnotations xxx\n" ));
-    
 
     error = m_pStreamListener->setState("ContentStream");
     if (error != UT_OK) {
         return error;
     }
-    
-    return _handleStream (m_pGsfInfile, "content.xml", *m_pStreamListener);
+
+    UT_XML reader;
+    reader.setListener ( m_pStreamListener );
+    return _parseBuffer (content, reader);
 }
 
 
@@ -734,6 +727,57 @@ UT_Error IE_Imp_OpenDocument::_handleStream ( GsfInfile* pGsfInfile,
     g_object_unref (G_OBJECT (pInput));
 	
     return err;
+}
+
+UT_Error IE_Imp_OpenDocument::_readNamedStream ( GsfInfile* pGsfInfile,
+                   const char * pStream, std::string & out)
+{
+    out.clear();
+    GsfInput* pInput = gsf_infile_child_by_name(pGsfInfile, pStream);
+    UT_return_val_if_fail(pInput, UT_ERROR);
+
+    std::map<std::string, ODc_CryptoInfo>::iterator pos = m_cryptoInfo.find(pStream);
+    if (pos != m_cryptoInfo.end())
+    {
+        GsfInput* pDecryptedInput = nullptr;
+        UT_Error err = ODc_Crypto::decrypt(pInput, (*pos).second, m_sPassword.c_str(), &pDecryptedInput);
+        g_object_unref (G_OBJECT (pInput));
+        if (err != UT_OK) {
+            return err;
+        }
+        pInput = pDecryptedInput;
+    }
+
+    if (gsf_input_size (pInput) > (gsf_off_t)(256 * 1024 * 1024))
+    {
+        g_object_unref (G_OBJECT (pInput));
+        return UT_ERROR;
+    }
+
+    if (gsf_input_size (pInput) > 0) {
+        while (gsf_input_remaining (pInput) > 0) {
+            const size_t len = gsf_input_remaining (pInput);
+            guint8 const *data = gsf_input_read (pInput, len, nullptr);
+            if (!data) {
+                g_object_unref (G_OBJECT (pInput));
+                return UT_ERROR;
+            }
+            out.append(reinterpret_cast<const char *>(data), len);
+        }
+    }
+
+    g_object_unref (G_OBJECT (pInput));
+    return UT_OK;
+}
+
+UT_Error IE_Imp_OpenDocument::_parseBuffer (const std::string & data, UT_XML & parser)
+{
+    if (data.empty())
+        return UT_OK;
+    UT_Error ret = parser.parse (data.data(), static_cast<UT_uint32>(data.size()));
+    if (ret != UT_OK)
+        ret = UT_IE_TRY_RECOVER;
+    return ret;
 }
 
 

@@ -55,6 +55,7 @@
 #endif
 
 #include <sstream>
+#include <string>
 
 /*****************************************************************/
 /*****************************************************************/
@@ -278,10 +279,18 @@ UT_Error IE_Imp_AbiWord_1::_loadFile(GsfInput * input)
 	}
 	size_t num_bytes = static_cast<size_t>(inputSize);
 	char * bytes = (char *)gsf_input_read(input, num_bytes, nullptr);
-	std::string sanitized = abi_strip_orphan_textmeta(bytes, bytes ? num_bytes : 0);
+	const bool maybeTextmeta = bytes && g_strstr_len(bytes, static_cast<gssize>(num_bytes), "textmeta") != nullptr;
+	std::string sanitized;
+	const char * parseBytes = bytes ? bytes : "";
+	UT_uint32 parseLen = bytes ? static_cast<UT_uint32>(num_bytes) : 0;
+	if (maybeTextmeta)
+	{
+		sanitized = abi_strip_orphan_textmeta(bytes, num_bytes);
+		parseBytes = sanitized.empty() ? "" : sanitized.data();
+		parseLen = static_cast<UT_uint32>(sanitized.size());
+	}
 
-	UT_Error err = parser.parse(sanitized.empty() ? "" : sanitized.data(),
-		static_cast<UT_uint32>(sanitized.size()));
+	UT_Error err = parser.parse(parseBytes, parseLen);
 
 	if ((err != UT_OK) && (err != UT_IE_SKIPINVALID))
 		m_error = UT_IE_BOGUSDOCUMENT;

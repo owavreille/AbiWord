@@ -359,8 +359,7 @@ UT_Error ODi_Abi_Data::_loadStream (GsfInfile* oo,
 {
     guint8 const *data = nullptr;
     size_t len = 0;
-    static const size_t BUF_SZ = 4096;
-  
+
     buf->truncate(0);
     GsfInput * input = gsf_infile_child_by_name(oo, stream);
 
@@ -390,8 +389,8 @@ UT_Error ODi_Abi_Data::_loadStream (GsfInfile* oo,
     }
 
     if (gsf_input_size (input) > 0) {
-        while ((len = gsf_input_remaining (input)) > 0) {
-            len = UT_MIN (len, BUF_SZ);
+        len = gsf_input_remaining (input);
+        if (len > 0) {
             if (nullptr == (data = gsf_input_read (input, len, nullptr))) {
                 g_object_unref (G_OBJECT (input));
                 return UT_ERROR;

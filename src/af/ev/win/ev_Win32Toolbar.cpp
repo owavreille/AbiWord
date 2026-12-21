@@ -3097,6 +3097,25 @@ static void s_showColorPopup(EV_Win32Toolbar * toolbar, UINT cmd, XAP_Toolbar_Id
 	buttonTop.x = 0;
 	buttonTop.y = 0;
 	HWND toolbarHwnd = toolbar->getWindow();
+	int popupWidth = s_colorClientWidth(toolbarHwnd);
+	if (toolbarHwnd)
+	{
+		HDC hdc = GetDC(toolbarHwnd);
+		if (hdc)
+		{
+			const int dpi = toolbarIconDpi(toolbarHwnd);
+			HFONT old = static_cast<HFONT>(SelectObject(hdc, toolbarUIFont(dpi)));
+			SIZE clearSz = {};
+			SIZE moreSz = {};
+			GetTextExtentPoint32W(hdc, popup->clearText, static_cast<int>(wcslen(popup->clearText)), &clearSz);
+			GetTextExtentPoint32W(hdc, popup->moreText, static_cast<int>(wcslen(popup->moreText)), &moreSz);
+			SelectObject(hdc, old);
+			ReleaseDC(toolbarHwnd, hdc);
+			const int textW = ((clearSz.cx > moreSz.cx) ? clearSz.cx : moreSz.cx) + s_colorPad(toolbarHwnd) * 4;
+			if (textW > popupWidth)
+				popupWidth = textW;
+		}
+	}
 	if (toolbarHwnd && SendMessageW(toolbarHwnd, TB_GETRECT, cmd, reinterpret_cast<LPARAM>(&button)))
 	{
 		origin.x = button.left;
@@ -3112,7 +3131,7 @@ static void s_showColorPopup(EV_Win32Toolbar * toolbar, UINT cmd, XAP_Toolbar_Id
 		buttonTop = origin;
 	}
 
-	RECT windowRc = { 0, 0, s_colorClientWidth(toolbarHwnd), s_colorClientHeight(toolbarHwnd) };
+	RECT windowRc = { 0, 0, popupWidth, s_colorClientHeight(toolbarHwnd) };
 	AdjustWindowRectEx(&windowRc, WS_POPUP, FALSE, WS_EX_TOOLWINDOW | WS_EX_TOPMOST);
 	int width = windowRc.right - windowRc.left;
 	int height = windowRc.bottom - windowRc.top;

@@ -1918,7 +1918,7 @@ msgstr ""
 #. DLG_Background_TitleHighlight
 #: po/tmp/ap_String_Id.h
 msgid "Change Highlight Color"
-msgstr "Changer la couleur de mise en évidence"
+msgstr "Changer la couleur de fond"
 
 #. DLG_FormatTOC_ChangeStyle
 #: po/tmp/ap_String_Id.h
@@ -3414,7 +3414,7 @@ msgstr "Sélection de police"
 #. TOOLBAR_TOOLTIP_COLOR_FORE
 #: po/tmp/ap_String_Id.h
 msgid "Font color"
-msgstr "Premier plan"
+msgstr "Couleur du texte"
 
 #. DLG_Lists_ButtonFont
 #: po/tmp/ap_String_Id.h
@@ -3722,7 +3722,7 @@ msgstr "Cacher le texte sous les niveaux de liste"
 #. TOOLBAR_TOOLTIP_COLOR_BACK
 #: po/tmp/ap_String_Id.h
 msgid "Highlight"
-msgstr "Arrière plan"
+msgstr "Couleur de fond"
 
 #. MENU_LABEL_RDF_HIGHLIGHT
 #: po/tmp/ap_String_Id.h
@@ -7913,12 +7913,12 @@ msgstr "Choisissez un document à partir de la liste :"
 #. TB_ClearBackground
 #: po/tmp/xap_String_Id.h
 msgid "Clear Background"
-msgstr "Effacer le fond"
+msgstr "Effacer la couleur de fond"
 
 #. TB_ClearForeground
 #: po/tmp/xap_String_Id.h
 msgid "Clear Foreground"
-msgstr "Effacer le premier plan"
+msgstr "Effacer la couleur du texte"
 
 #. DLG_CLIPART_Title
 #: po/tmp/xap_String_Id.h

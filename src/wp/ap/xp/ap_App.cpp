@@ -35,6 +35,7 @@
 #include "xap_ModuleManager.h"
 #include "pd_Document.h"
 #include "ie_imp.h"
+#include "ut_go_file.h"
 
 #if defined(TOOLKIT_WIN)
 
@@ -104,7 +105,18 @@ bool AP_App::openCmdLineFiles(const AP_Args * args)
 		char * uri = nullptr;
 
 		uri = UT_go_shell_arg_to_uri (file);
-		XAP_Frame* pFrame = openFile(uri);
+		XAP_Frame* pFrame = nullptr;
+		UT_sint32 already = uri ? findFrame(uri) : -1;
+		if (already >= 0)
+		{
+			pFrame = getFrame(already);
+			if (pFrame)
+				pFrame->raise();
+		}
+		else
+		{
+			pFrame = openFile(uri);
+		}
 		g_free(uri);
 
 		kWindowsOpened++;

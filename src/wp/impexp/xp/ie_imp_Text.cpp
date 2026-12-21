@@ -23,6 +23,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <cstring>
 #include "ut_types.h"
 #include "ut_unicode.h"
 #include "ut_assert.h"
@@ -144,7 +145,9 @@ bool ImportStream::getRawChar(UT_UCS4Char &ucs)
  \param pFile File to read from
  */
 ImportStreamFile::ImportStreamFile(GsfInput *pFile) :
-	m_pFile(pFile)
+	m_pFile(pFile),
+	m_pos(0),
+	m_len(0)
 {
 }
 
@@ -160,7 +163,23 @@ bool ImportStreamFile::_getByte(unsigned char &b)
 {
 	UT_return_val_if_fail(m_pFile, false);
 
-	return (gsf_input_read(m_pFile, 1, &b) != nullptr);
+	if (m_pos >= m_len)
+	{
+		const gsf_off_t remaining = gsf_input_remaining(m_pFile);
+		if (remaining <= 0)
+			return false;
+		const size_t want = (remaining > static_cast<gsf_off_t>(sizeof(m_buf)))
+			? sizeof(m_buf) : static_cast<size_t>(remaining);
+		guint8 const * data = gsf_input_read(m_pFile, want, reinterpret_cast<guint8 *>(m_buf));
+		if (!data)
+			return false;
+		if (data != m_buf)
+			memcpy(m_buf, data, want);
+		m_len = want;
+		m_pos = 0;
+	}
+	b = m_buf[m_pos++];
+	return true;
 }
 
 /*!

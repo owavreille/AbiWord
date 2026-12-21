@@ -1547,6 +1547,8 @@ int AP_Win32App::WinMain(const char * szAppName, HINSTANCE hInstance,
 		releaseProcessRuntime();
 		return 0;
 	}
+	pMyWin32App->acceptDdeFileOpens();
+	XAP_ModuleManager::instance().armDeferredTimer();
 }
 //
 // This block is controlled by the Structured Exception Handle

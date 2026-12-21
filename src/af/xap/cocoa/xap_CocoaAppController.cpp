@@ -31,6 +31,7 @@
 #include "xap_CocoaApp.h"
 #include "xap_CocoaAppController.h"
 #include "xap_CocoaModule.h"
+#include "xap_ModuleManager.h"
 #include "xap_CocoaToolPalette.h"
 #include "xap_CocoaToolProvider.h"
 #include "xap_App.h"
@@ -451,8 +452,6 @@ static XAP_CocoaAppController * XAP_AppController_Instance = nil;
 		pCocoaMenuBar->buildAppMenu();
 		[self reappendPluginMenuItems];
 	}
-	[XAP_CocoaToolPalette instance:self];
-
 	if (m_bAutoLoadPluginsAfterLaunch)
 	{
 		UT_DEBUGMSG(("[...FinishLaunching] Auto-Loading plug-ins:\n"));
@@ -497,6 +496,9 @@ static XAP_CocoaAppController * XAP_AppController_Instance = nil;
 		[self applicationOpenUntitledFile:NSApp];
 	}
 	[self localizeWindowMenu];
+	// Palette and system font list wait until the first document window exists.
+	[XAP_CocoaToolPalette instance:self];
+	XAP_ModuleManager::instance().armDeferredTimer();
 }
 
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender // probably unused now that NSApp's terminate is overridden
