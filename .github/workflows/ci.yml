@@ -75,7 +75,7 @@ jobs:
             '-DG_DEFINE_TYPE(...)=' \
             '-DG_DECLARE_FINAL_TYPE(...)=' \
             '-Ddcl(...)=' \
-            '-DDeclareDialog(id,cls)=' \
+            '-DDeclareDialog(...)=' \
             '-DBeginLayout(...)=' \
             '-DMenuItem(id)=' \
             '-DBeginSubMenu(id)=' \
@@ -134,7 +134,7 @@ jobs:
             '-DG_DEFINE_TYPE(...)=' \
             '-DG_DECLARE_FINAL_TYPE(...)=' \
             '-Ddcl(...)=' \
-            '-DDeclareDialog(id,cls)=' \
+            '-DDeclareDialog(...)=' \
             '-DBeginLayout(...)=' \
             '-DMenuItem(id)=' \
             '-DBeginSubMenu(id)=' \
