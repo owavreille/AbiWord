@@ -1108,9 +1108,15 @@ void AP_UnixDialog_Lists::_setRadioButtonLabels(void)
 	PopulateDialogData();
 	// Button 0 is Start New List, button 2 is resume list
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_Start_New,s);
-	gtk_label_set_text( GTK_LABEL(m_wStartNew_label), s.c_str());
+	if (m_wStartNewList && GTK_IS_CHECK_BUTTON(m_wStartNewList))
+		gtk_check_button_set_label(GTK_CHECK_BUTTON(m_wStartNewList), s.c_str());
+	else if (m_wStartNew_label && GTK_IS_LABEL(m_wStartNew_label))
+		gtk_label_set_text(GTK_LABEL(m_wStartNew_label), s.c_str());
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Lists_Resume,s);
-	gtk_label_set_text( GTK_LABEL(m_wStartSub_label), s.c_str());
+	if (m_wStartSubList && GTK_IS_CHECK_BUTTON(m_wStartSubList))
+		gtk_check_button_set_label(GTK_CHECK_BUTTON(m_wStartSubList), s.c_str());
+	else if (m_wStartSub_label && GTK_IS_LABEL(m_wStartSub_label))
+		gtk_label_set_text(GTK_LABEL(m_wStartSub_label), s.c_str());
 }
 
 static void s_destroy_clicked(GtkWidget * /* widget */,

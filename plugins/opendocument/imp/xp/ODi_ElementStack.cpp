@@ -44,8 +44,10 @@ ODi_ElementStack::ODi_ElementStack() :
  */
 ODi_ElementStack::~ODi_ElementStack() {
 
-    UT_VECTOR_PURGEALL(ODi_StartTag*, (*m_pStartTags));
-    DELETEP(m_pStartTags);
+    if (m_pStartTags) {
+        UT_VECTOR_PURGEALL(ODi_StartTag*, (*m_pStartTags));
+        DELETEP(m_pStartTags);
+    }
 }
 
 
@@ -73,6 +75,7 @@ void ODi_ElementStack::startElement (const gchar* pName,
         
     } else {
         UT_ASSERT_HARMLESS(UT_SHOULD_NOT_HAPPEN);
+        return;
     }
     
     pStartTag->set(pName, ppAtts);
@@ -121,6 +124,9 @@ const ODi_StartTag* ODi_ElementStack::getStartTag(UT_sint32 level) {
  * @return True if at least one of the stack elements has the specified name.
  */
 bool ODi_ElementStack::hasElement(const gchar* pName) const {
+    if (!m_pStartTags) {
+        return false;
+    }
     UT_sint32 i;
     ODi_StartTag* pStartTag;
     
