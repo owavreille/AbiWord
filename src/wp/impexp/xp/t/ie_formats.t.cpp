@@ -2999,6 +2999,8 @@ TFTEST_MAIN("DOC export keeps footnotes, annotations and a second section")
 	TFPASS(ccp_text > 0 && ccp_ftn > 0 && ccp_atn > 0 && ccp_edn > 0 && ccp_hdd == 0);
 	// One note: (1 + 1) CPs and one 2-byte FRD, or one 30-byte ATRD.
 	TFPASS(word.size() >= 0x9A + 3 * 8 && le32(word, 0x9A + 2 * 8 + 4) == 10);
+	// One footnote: n+2 CPs in PlcffndTxt.
+	TFPASS(word.size() >= 0x9A + 4 * 8 && le32(word, 0x9A + 3 * 8 + 4) == 12);
 	TFPASS(word.size() >= 0x9A + 5 * 8 && le32(word, 0x9A + 4 * 8 + 4) == 38);
 	TFPASS(word.size() >= 0x9A + 47 * 8 && le32(word, 0x9A + 46 * 8 + 4) == 10);
 	// Two sections: 3 CPs and 2 SED entries of 12 bytes.
@@ -4626,8 +4628,156 @@ TFTEST_MAIN("DOC export keeps lists, links, colours, headings and nested tables"
 		TFPASS(first_strux_value(again, PTX_SectionAnnotation, "annotation-author") == "AliceDoc");
 		TFPASS(text_property(again, "RougeDoc", "color") == "ff0000");
 		TFPASS(text_property(again, "RougeDoc", "text-transform") == "uppercase");
-		TFPASS(first_strux_value(again, PTX_Block, "style") == "Normal" ||
-			first_strux_value(again, PTX_Block, "style") == "Heading 1");
+		TFPASS(block_value_for_text(again, "TitreDoc", "style") == "Heading 1");
+	}
+	again->unref();
+	std::remove(path.c_str());
+}
+
+TFTEST_MAIN("DOC export keeps lists, hyperlinks and fields inside notes")
+{
+	if (!exporter_known(".doc"))
+		return;
+
+	PD_Document * doc = new PD_Document();
+	if (!TFPASS(doc->newDocument() == UT_OK))
+	{
+		doc->unref();
+		return;
+	}
+	fl_AutoNumPtr list(new fl_AutoNum(1, 0, NUMBERED_LIST, 1, "%L.", ".", doc, nullptr));
+	doc->addList(list);
+	const PP_PropertyVector listAtts = {
+		"listid", "1",
+		"level", "1",
+		"parentid", "0"
+	};
+	const PP_PropertyVector href = {
+		"xlink:href", "https://example.test/note"
+	};
+	const PP_PropertyVector fieldAtts = {
+		"type", "page_number"
+	};
+	if (!TFPASS(doc->insertSpan(first_block_content(doc), std::string("CorpsNoteFmt"))) ||
+		!TFPASS(doc->insertStrux(document_end(doc), PTX_SectionFootnote)) ||
+		!TFPASS(doc->insertStrux(document_end(doc), PTX_Block, listAtts, PP_NOPROPS)) ||
+		!TFPASS(doc->insertSpan(document_end(doc), std::string("ListeNote"))) ||
+		!TFPASS(doc->insertStrux(document_end(doc), PTX_Block)) ||
+		!TFPASS(doc->insertObject(document_end(doc), PTO_Hyperlink, href, PP_NOPROPS)) ||
+		!TFPASS(doc->insertSpan(document_end(doc), std::string("LienNote"))) ||
+		!TFPASS(doc->insertObject(document_end(doc), PTO_Hyperlink, PP_NOPROPS, PP_NOPROPS)) ||
+		!TFPASS(doc->insertObject(document_end(doc), PTO_Field, fieldAtts, PP_NOPROPS)) ||
+		!TFPASS(doc->insertStrux(document_end(doc), PTX_EndFootnote)))
+	{
+		doc->unref();
+		return;
+	}
+
+	const std::string path = UT_createTmpFile("fmtnotefmt", ".doc");
+	if (!TFPASS(!path.empty()))
+	{
+		doc->unref();
+		return;
+	}
+	const UT_Error err = doc->AD_Document::saveAs(path.c_str(), IEFT_Unknown, false, nullptr);
+	doc->unref();
+	if (!TFPASS(err == UT_OK))
+	{
+		std::remove(path.c_str());
+		return;
+	}
+
+	GsfInput * input = nullptr;
+	GsfInfile * ole = package_open(path, input, gsf_infile_msole_new);
+	if (!TFPASS(ole != nullptr))
+	{
+		package_close(input, ole);
+		std::remove(path.c_str());
+		return;
+	}
+	const std::string word = ole_read(ole, "WordDocument");
+	TFPASS(word.find(utf16_ascii("ListeNote")) != std::string::npos);
+	TFPASS(word.find(utf16_ascii("LienNote")) != std::string::npos);
+	TFPASS(word.find(utf16_ascii("HYPERLINK")) != std::string::npos);
+	TFPASS(word.find(utf16_ascii("PAGE")) != std::string::npos);
+	package_close(input, ole);
+
+	PD_Document * again = new PD_Document();
+	if (TFPASS(UT_IS_IE_SUCCESS(again->readFromFile(path.c_str(), IEFT_Unknown, nullptr))))
+	{
+		const std::string text = document_text(again);
+		TFPASS(text.find("ListeNote") != std::string::npos);
+		TFPASS(text.find("LienNote") != std::string::npos);
+		TFPASS(!block_value_for_text(again, "ListeNote", "listid").empty());
+		TFPASS(!first_strux_value(again, PTX_SectionFootnote, "footnote-id").empty());
+	}
+	again->unref();
+	std::remove(path.c_str());
+}
+
+TFTEST_MAIN("DOC export flattens nested tables without Word 2000 itap")
+{
+	if (!exporter_known(".doc"))
+		return;
+
+	PD_Document * doc = new PD_Document();
+	if (!TFPASS(doc->newDocument() == UT_OK))
+	{
+		doc->unref();
+		return;
+	}
+	if (!TFPASS(doc->insertSpan(first_block_content(doc), std::string("CorpsImbrique"))) ||
+		!TFPASS(doc->insertStrux(document_end(doc), PTX_SectionTable)) ||
+		!TFPASS(doc->insertStrux(document_end(doc), PTX_SectionCell)) ||
+		!TFPASS(doc->insertStrux(document_end(doc), PTX_Block)) ||
+		!TFPASS(doc->insertSpan(document_end(doc), std::string("CelluleExt"))) ||
+		!TFPASS(doc->insertStrux(document_end(doc), PTX_SectionTable)) ||
+		!TFPASS(doc->insertStrux(document_end(doc), PTX_SectionCell)) ||
+		!TFPASS(doc->insertStrux(document_end(doc), PTX_Block)) ||
+		!TFPASS(doc->insertSpan(document_end(doc), std::string("CelluleInt"))) ||
+		!TFPASS(doc->insertStrux(document_end(doc), PTX_EndCell)) ||
+		!TFPASS(doc->insertStrux(document_end(doc), PTX_EndTable)) ||
+		!TFPASS(doc->insertStrux(document_end(doc), PTX_EndCell)) ||
+		!TFPASS(doc->insertStrux(document_end(doc), PTX_EndTable)))
+	{
+		doc->unref();
+		return;
+	}
+
+	const std::string path = UT_createTmpFile("fmtnest", ".doc");
+	if (!TFPASS(!path.empty()))
+	{
+		doc->unref();
+		return;
+	}
+	const UT_Error err = doc->AD_Document::saveAs(path.c_str(), IEFT_Unknown, false, nullptr);
+	doc->unref();
+	if (!TFPASS(err == UT_OK))
+	{
+		std::remove(path.c_str());
+		return;
+	}
+
+	GsfInput * input = nullptr;
+	GsfInfile * ole = package_open(path, input, gsf_infile_msole_new);
+	if (!TFPASS(ole != nullptr))
+	{
+		package_close(input, ole);
+		std::remove(path.c_str());
+		return;
+	}
+	const std::string word = ole_read(ole, "WordDocument");
+	TFPASS(word.find(utf16_ascii("CelluleExt")) != std::string::npos);
+	TFPASS(word.find(utf16_ascii("CelluleInt")) != std::string::npos);
+	TFPASS(word.find(std::string("\x49\x66", 2)) == std::string::npos);
+	package_close(input, ole);
+
+	PD_Document * again = new PD_Document();
+	if (TFPASS(UT_IS_IE_SUCCESS(again->readFromFile(path.c_str(), IEFT_Unknown, nullptr))))
+	{
+		const std::string text = document_text(again);
+		TFPASS(text.find("CelluleExt") != std::string::npos);
+		TFPASS(text.find("CelluleInt") != std::string::npos);
 	}
 	again->unref();
 	std::remove(path.c_str());

@@ -266,6 +266,11 @@ private:
 	bool        _findNextENoteSection();
 	bool        _shouldUseInsert()const;
 	bool        _ensureInBlock();
+	void        _savePendingNotePara(UT_uint32 listNum, const std::string & level,
+									 const std::string & listId, const std::string & parentId,
+									 UT_uint32 ixchFollow);
+	void        _appendNoteParaBlock();
+	void        _appendListLabel(UT_uint32 ixchFollow);
 	bool        _appendStrux(PTStruxType pts, const PP_PropertyVector & attributes);
 	bool        _appendObject(PTObjectType pto, const PP_PropertyVector & attributes);
 	bool        _appendSpan(const UT_UCS4Char * p, UT_uint32 length);
@@ -375,6 +380,14 @@ private:
 	UT_String   m_charStyle;
 	UT_String   m_paraProps;
 	UT_String   m_paraStyle;
+	bool        m_bPendingNotePara;
+	bool        m_bPendingNoteList;
+	UT_uint32   m_iPendingNoteFollow;
+	std::string m_pendingNoteProps;
+	std::string m_pendingNoteStyle;
+	std::string m_pendingNoteLevel;
+	std::string m_pendingNoteListId;
+	std::string m_pendingNoteParentId;
 
 	UT_uint32   m_iFootnotesStart;
 	UT_uint32   m_iFootnotesEnd;

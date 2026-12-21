@@ -798,7 +798,7 @@ static bool feed_table(OpenTable & table, PD_Document * doc, FontCatalog & fonts
 
 static void feed_body_note(OpenNote & note, std::vector<NoteStory> & notes,
 	PD_Document * doc, FontCatalog & fonts, unsigned content_w,
-	pf_Frag * frag, std::vector<Picture> & pics);
+	pf_Frag * frag, std::vector<Picture> & pics, ListCatalog * lists);
 
 static void append_utf8_units(std::u16string & text, const std::string & utf8)
 {
@@ -999,7 +999,7 @@ static BodyExport collect_paragraphs(PD_Document * doc, std::vector<Picture> & p
 	{
 		if (open_note.depth > 0)
 		{
-			feed_body_note(open_note, out.notes, doc, fonts, content_w, frag, pics);
+			feed_body_note(open_note, out.notes, doc, fonts, content_w, frag, pics, &lists);
 			continue;
 		}
 		if (accept && !frame_depth &&
@@ -1722,7 +1722,7 @@ static void close_note_paragraph(bool & open, Paragraph & paragraph, std::vector
 }
 
 static bool feed_table_note(OpenTable & table, PD_Document * doc, FontCatalog & fonts,
-	pf_Frag * frag, std::vector<Picture> & pics, std::vector<NoteStory> * notes)
+	pf_Frag * frag, std::vector<Picture> & pics, std::vector<NoteStory> * notes, ListCatalog * lists)
 {
 	if (!notes || notes->empty() || table.note_depth <= 0)
 		return false;
@@ -1760,7 +1760,7 @@ static bool feed_table_note(OpenTable & table, PD_Document * doc, FontCatalog & 
 			doc->getAttrProp(frag->getIndexAP(), &ap);
 			table.note_paragraph = Paragraph();
 			table.note_paragraph.block_ap = ap;
-			table.note_paragraph.pap_grpprl = paragraph_grpprl(doc, ap);
+			table.note_paragraph.pap_grpprl = paragraph_grpprl(doc, ap, lists);
 			table.note_paragraph.istd = style_istd(ap);
 			table.note_para = true;
 			return true;
@@ -1785,16 +1785,16 @@ static bool feed_table_note(OpenTable & table, PD_Document * doc, FontCatalog & 
 	if (frag->getType() == pf_Frag::PFT_Object)
 	{
 		const pf_Frag_Object * object = static_cast<const pf_Frag_Object *>(frag);
-		if (object->getObjectType() == PTO_Image)
+		if (object->getObjectType() == PTO_Image ||
+			object->getObjectType() == PTO_Hyperlink ||
+			object->getObjectType() == PTO_Field)
 		{
 			if (!table.note_para)
 			{
 				table.note_paragraph = Paragraph();
 				table.note_para = true;
 			}
-			const PP_AttrProp * ap = nullptr;
-			doc->getAttrProp(object->getIndexAP(), &ap);
-			append_image(doc, table.note_paragraph, ap, pics);
+			append_object_run(table.note_paragraph, doc, object, pics);
 		}
 		return true;
 	}
@@ -1815,13 +1815,13 @@ static bool feed_table_note(OpenTable & table, PD_Document * doc, FontCatalog & 
 
 static void feed_body_note(OpenNote & note, std::vector<NoteStory> & notes,
 	PD_Document * doc, FontCatalog & fonts, unsigned content_w,
-	pf_Frag * frag, std::vector<Picture> & pics)
+	pf_Frag * frag, std::vector<Picture> & pics, ListCatalog * lists)
 {
 	if (note.depth <= 0 || notes.empty())
 		return;
 	NoteStory & story = notes.back();
 	if (note.depth == 1 && note.frame == 0 &&
-		feed_table(note.table, doc, fonts, content_w, frag, pics, note.in_paragraph, note.paragraph, story.text, nullptr, nullptr))
+		feed_table(note.table, doc, fonts, content_w, frag, pics, note.in_paragraph, note.paragraph, story.text, nullptr, lists))
 		return;
 	if (frag->getType() == pf_Frag::PFT_Strux)
 	{
@@ -1856,7 +1856,7 @@ static void feed_body_note(OpenNote & note, std::vector<NoteStory> & notes,
 			doc->getAttrProp(frag->getIndexAP(), &ap);
 			note.paragraph = Paragraph();
 			note.paragraph.block_ap = ap;
-			note.paragraph.pap_grpprl = paragraph_grpprl(doc, ap);
+			note.paragraph.pap_grpprl = paragraph_grpprl(doc, ap, lists);
 			note.paragraph.istd = style_istd(ap);
 			note.in_paragraph = true;
 			return;
@@ -1881,16 +1881,16 @@ static void feed_body_note(OpenNote & note, std::vector<NoteStory> & notes,
 	if (frag->getType() == pf_Frag::PFT_Object)
 	{
 		const pf_Frag_Object * object = static_cast<const pf_Frag_Object *>(frag);
-		if (object->getObjectType() == PTO_Image)
+		if (object->getObjectType() == PTO_Image ||
+			object->getObjectType() == PTO_Hyperlink ||
+			object->getObjectType() == PTO_Field)
 		{
 			if (!note.in_paragraph)
 			{
 				note.paragraph = Paragraph();
 				note.in_paragraph = true;
 			}
-			const PP_AttrProp * ap = nullptr;
-			doc->getAttrProp(object->getIndexAP(), &ap);
-			append_image(doc, note.paragraph, ap, pics);
+			append_object_run(note.paragraph, doc, object, pics);
 		}
 		return;
 	}
@@ -1914,7 +1914,7 @@ static bool feed_table(OpenTable & table, PD_Document * doc, FontCatalog & fonts
 	std::vector<NoteStory> * notes, ListCatalog * lists)
 {
 	if (table.note_depth > 0)
-		return feed_table_note(table, doc, fonts, frag, pics, notes);
+		return feed_table_note(table, doc, fonts, frag, pics, notes, lists);
 	if (frag->getType() == pf_Frag::PFT_Strux)
 	{
 		const PTStruxType kind = static_cast<pf_Frag_Strux *>(frag)->getStruxType();
@@ -1970,7 +1970,8 @@ static bool feed_table(OpenTable & table, PD_Document * doc, FontCatalog & fonts
 				table.paragraph.block_ap = ap;
 				table.paragraph.pap_grpprl = paragraph_grpprl(doc, ap, lists);
 				table.paragraph.istd = style_istd(ap);
-				append_sprm(table.paragraph.pap_grpprl, 0x6649, static_cast<unsigned>(table.depth), 4); // sprmPItap
+				// Word 97 (nFib 0x00C1) has no nested tables. Flatten the
+				// inner cell into the parent cell as ordinary table text.
 				table.in_paragraph = true;
 			}
 			return true;
@@ -3450,7 +3451,10 @@ static WrittenNotes write_notes(const std::vector<NoteStory> & notes, int kind, 
 	out.ccp = static_cast<unsigned>(units.size()) - base;
 	if (!out.count || !out.ccp)
 		return WrittenNotes();
+	// MS-DOC PlcffndTxt/PlcfendTxt: n+2 CPs. The second-to-last CP ends the
+	// last note; the last CP is ignored and must not duplicate the previous.
 	out.txt_cp.push_back(out.ccp);
+	out.txt_cp.push_back(out.ccp + 1);
 	return out;
 }
 

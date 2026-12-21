@@ -1003,7 +1003,10 @@ IE_Imp_MsWord_97::IE_Imp_MsWord_97(PD_Document * pDocument)
 	m_bInTextboxes(false),
 	m_pTextboxEndSection(nullptr),
 	m_iLeftCellPos(0),
-	m_iLastAppendedHeader(0xffffffff)
+	m_iLastAppendedHeader(0xffffffff),
+	m_bPendingNotePara(false),
+	m_bPendingNoteList(false),
+	m_iPendingNoteFollow(0)
 {
   for(UT_uint32 i = 0; i < 9; i++)
 	  m_iListIdIncrement[i] = 0;
@@ -3440,6 +3443,14 @@ int IE_Imp_MsWord_97::_beginPara (wvParseStruct *ps, UT_uint32 /*tag*/,
 		m_bInSect = true ;
 	}
 
+	if (!m_bPendingNotePara && bDoNotInsertStrux &&
+		(ps->currentcp == m_iFootnotesStart || ps->currentcp + 1 == m_iFootnotesStart ||
+		 ps->currentcp == m_iEndnotesStart || ps->currentcp + 1 == m_iEndnotesStart ||
+		 ps->currentcp == m_iAnnotationsStart || ps->currentcp + 1 == m_iAnnotationsStart))
+	{
+		_savePendingNotePara(myListId, sLevel, sListId, sParentId, apap->linfo.ixchFollow);
+	}
+
 	if(!bDoNotInsertStrux)
 	{
 		xxx_UT_DEBUGMSG(("_beginPara: pos %d [text ends %d]\n", ps->currentcp, m_iFootnotesStart));
@@ -5626,10 +5637,12 @@ void IE_Imp_MsWord_97::_generateCharProps(UT_String &s, const CHP * achp, wvPars
 		s += propBuffer;
 	}
 
-	// superscript && subscript
-	if (achp->iss == 1 || (achp->iss == 0 && achp->hpsPos)) {
+	// superscript && subscript. iss is authoritative; otherwise the
+	// signed hpsPos offset (kept in super_sub) distinguishes the two.
+	if (achp->iss == 1 || (achp->iss == 0 && achp->super_sub > 0) ||
+		(achp->iss == 0 && achp->hpsPos && achp->super_sub == 0)) {
 		s += "text-position: superscript;";
-	} else if (achp->iss == 2) {
+	} else if (achp->iss == 2 || (achp->iss == 0 && achp->super_sub < 0)) {
 		s += "text-position: subscript;";
 	}
 
@@ -7167,13 +7180,7 @@ bool IE_Imp_MsWord_97::_handleNotesText(UT_uint32 iDocPosition)
 				"style",       m_charStyle.c_str()
 			};
 
-			const PP_PropertyVector attribsB = {
-				"props", m_paraProps.c_str(),
-				"style", m_paraStyle.c_str()
-			};
-
-			_appendStrux(PTX_Block, attribsB);
-			m_bInPara = true;
+			_appendNoteParaBlock();
 
 			if(m_pFootnotes[m_iNextFNote].type)
 			{
@@ -7238,13 +7245,7 @@ bool IE_Imp_MsWord_97::_handleNotesText(UT_uint32 iDocPosition)
 				"style", m_charStyle.c_str()
 			};
 
-			const PP_PropertyVector attribsB = {
-				"props", m_paraProps.c_str(),
-				"style", m_paraStyle.c_str()
-			};
-
-			_appendStrux(PTX_Block, attribsB);
-			m_bInPara = true;
+			_appendNoteParaBlock();
 
 			if(m_pEndnotes[m_iNextENote].type)
 			{
@@ -7601,8 +7602,7 @@ bool IE_Imp_MsWord_97::_handleAnnotationsText(UT_uint32 iDocPosition)
 				sattrs.push_back(props);
 			}
 			_appendStrux(PTX_SectionAnnotation, sattrs);
-			_appendStrux(PTX_Block, PP_NOPROPS);
-			m_bInPara = true;
+			_appendNoteParaBlock();
 			return true;
 		}
 	}
@@ -7811,6 +7811,70 @@ bool IE_Imp_MsWord_97::_findNextENoteSection()
 bool IE_Imp_MsWord_97::_shouldUseInsert() const
 {
 	return ((m_bInFNotes || m_bInENotes || m_bInAnnotations) && !m_bInHeaders && !m_bInTextboxes);
+}
+
+void IE_Imp_MsWord_97::_savePendingNotePara(UT_uint32 listNum, const std::string & level,
+										   const std::string & listIdStr, const std::string & parentId,
+										   UT_uint32 ixchFollow)
+{
+	m_bPendingNotePara = true;
+	m_bPendingNoteList = (listNum > 0);
+	m_iPendingNoteFollow = ixchFollow;
+	m_pendingNoteProps = m_paraProps.c_str();
+	m_pendingNoteStyle = m_paraStyle.c_str();
+	m_pendingNoteLevel = level;
+	m_pendingNoteListId = listIdStr;
+	m_pendingNoteParentId = parentId;
+}
+
+void IE_Imp_MsWord_97::_appendListLabel(UT_uint32 ixchFollow)
+{
+	PP_PropertyVector list_field_fmt = {
+		"type", "list_label",
+		"props", "text-decoration:none",
+	};
+	_appendObject(PTO_Field, list_field_fmt);
+	m_bInPara = true;
+
+	PP_PropertyVector attribs = {
+		"props", "text-decoration:none"
+	};
+	if (ixchFollow == 0)
+	{
+		_appendFmt(attribs);
+		UT_UCS4Char tab = UCS_TAB;
+		_appendSpan(&tab, 1);
+	}
+	else if (ixchFollow == 1)
+	{
+		_appendFmt(attribs);
+		UT_UCS4Char space = UCS_SPACE;
+		_appendSpan(&space, 1);
+	}
+}
+
+void IE_Imp_MsWord_97::_appendNoteParaBlock()
+{
+	PP_PropertyVector attribs = {
+		"props", m_bPendingNotePara ? m_pendingNoteProps.c_str() : m_paraProps.c_str(),
+		"style", m_bPendingNotePara ? m_pendingNoteStyle.c_str() : m_paraStyle.c_str()
+	};
+	const bool list = m_bPendingNotePara && m_bPendingNoteList && !m_pendingNoteListId.empty();
+	if (list)
+	{
+		attribs.push_back("level");
+		attribs.push_back(m_pendingNoteLevel);
+		attribs.push_back("listid");
+		attribs.push_back(m_pendingNoteListId);
+		attribs.push_back("parentid");
+		attribs.push_back(m_pendingNoteParentId);
+	}
+	_appendStrux(PTX_Block, attribs);
+	m_bInPara = true;
+	if (list)
+		_appendListLabel(m_iPendingNoteFollow);
+	m_bPendingNotePara = false;
+	m_bPendingNoteList = false;
 }
 
 bool IE_Imp_MsWord_97::_ensureInBlock()

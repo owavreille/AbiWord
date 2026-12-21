@@ -28,6 +28,15 @@
 #include "wv.h"
 #include "wvinternal.h"
 
+static void
+wvSetChpHpsPos (CHP * achp, S16 raise)
+{
+    /* MS-DOC: hpsPos is a signed half-point offset. CHP.hpsPos is a flag;
+       the signed value is kept in super_sub so subscript stays negative. */
+    achp->super_sub = raise;
+    achp->hpsPos = (raise != 0) ? 1 : 0;
+}
+
 /*
 void wvToggle(int ret,CHP *in,STSH *stsh,U8 toggle,type)
 
@@ -866,8 +875,8 @@ wvApplySprmFromBucket (wvVersion ver, U16 sprm, PAP * apap, CHP * achp,
 	  wvApplysprmCHpsInc (achp, pointer, pos);
 	  break;
       case sprmCHpsPos:
-	  /*incorrect marked as being a byte in docs ? */
-	  achp->hpsPos = bread_16ubit (pointer, pos);
+	  /* MS-DOC 2.9.80: signed 16-bit half-point offset. */
+	  wvSetChpHpsPos (achp, (S16) bread_16ubit (pointer, pos));
 	  break;
       case sprmCHpsPosAdj:
 	  wvApplysprmCHpsPosAdj (achp, pointer, pos);
@@ -2574,7 +2583,7 @@ wvApplysprmCSizePos (CHP * achp, U8 * pointer, U16 * pos)
     prevhpsPos = achp->hpsPos;
 
     if (temp.hpsPos != 128)
-	achp->hpsPos = temp.hpsPos;
+	wvSetChpHpsPos (achp, (S8) temp.hpsPos);
 #if 0
     /*else ? who knows ? */
     if ((temp.fAdjust) && (temp.hpsPos != 128) && (temp.hpsPos != 0)
@@ -2743,7 +2752,7 @@ wvApplysprmCHpsPosAdj (CHP * achp, U8 * pointer, U16 * pos)
 	  }
     }
 
-    achp->hpsPos = param ? 1 : 0;
+    wvSetChpHpsPos (achp, (S8) param);
     if (achp->iss == 0 && param)
 	achp->iss = ((S8) param < 0) ? 2 : 1;
     else if (param == 0)
@@ -2830,8 +2839,11 @@ wvApplysprmCMajority (CHP * achp, STSH * stsh, U8 * pointer, U16 * pos)
 	achp->ftc = orig.ftc;
     if (achp->hps == base.hps)
 	achp->hps = orig.hps;
-    if (achp->hpsPos == base.hpsPos)
+    if (achp->super_sub == base.super_sub)
+      {
 	achp->hpsPos = orig.hpsPos;
+	achp->super_sub = orig.super_sub;
+      }
     if (achp->kul == base.kul)
 	achp->kul = orig.kul;
     /* ????
@@ -2957,8 +2969,11 @@ wvApplysprmCMajority50 (CHP * achp, STSH * stsh, U8 * pointer, U16 * pos)
 	achp->ftc = orig.ftc;
     if (achp->hps == base.hps)
 	achp->hps = orig.hps;
-    if (achp->hpsPos == base.hpsPos)
+    if (achp->super_sub == base.super_sub)
+      {
 	achp->hpsPos = orig.hpsPos;
+	achp->super_sub = orig.super_sub;
+      }
     if (achp->kul == base.kul)
 	achp->kul = orig.kul;
     if (achp->ico == base.ico)
