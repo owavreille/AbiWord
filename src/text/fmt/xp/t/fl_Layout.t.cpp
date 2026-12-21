@@ -6,10 +6,10 @@
  * of the License, or (at your option) any later version.
  */
 
+#include <cstdio>
 #include <cstring>
 #include <set>
 #include <string>
-#include <unistd.h>
 
 #include "tf_test.h"
 #include "xap_App.h"
@@ -33,6 +33,7 @@
 #include "fv_View.h"
 #include "gr_Graphics.h"
 #include "spell_manager.h"
+#include "ut_path.h"
 #include "ut_string_class.h"
 #include "ut_vector.h"
 
@@ -640,17 +641,9 @@ static fl_HdrFtrSectionLayout * layout_find_hdrftr(FL_DocLayout * pLayout)
 	return nullptr;
 }
 
-static bool layout_write_all(int fd, const char * data, size_t len)
+static bool layout_write_all(FILE * out, const char * data, size_t len)
 {
-	while (len > 0)
-	{
-		const ssize_t n = write(fd, data, len);
-		if (n <= 0)
-			return false;
-		data += n;
-		len -= static_cast<size_t>(n);
-	}
-	return true;
+	return out && std::fwrite(data, 1, len, out) == len;
 }
 
 static void layout_spellcheck_block(fl_BlockLayout * pBL)
@@ -803,18 +796,25 @@ TFTEST_MAIN("header format survives a missing column and a null doc section")
 
 TFTEST_MAIN("XAP_Dictionary loads UTF-8 custom words and survives save reload")
 {
-	char tmpl[] = "/tmp/abiword-custom-dic-XXXXXX";
-	const int fd = mkstemp(tmpl);
-	TFPASS(fd >= 0);
-	if (fd < 0)
+	const std::string dictPath = UT_createTmpFile("abiword-custom-dic", ".dic");
+	TFPASS(!dictPath.empty());
+	if (dictPath.empty())
 		return;
 
+	FILE * out = std::fopen(dictPath.c_str(), "wb");
+	TFPASS(out != nullptr);
+	if (!out)
+	{
+		std::remove(dictPath.c_str());
+		return;
+	}
+
 	const char utf8Words[] = "привет\ncafé\n";
-	TFPASS(layout_write_all(fd, utf8Words, sizeof(utf8Words) - 1));
-	close(fd);
+	TFPASS(layout_write_all(out, utf8Words, sizeof(utf8Words) - 1));
+	std::fclose(out);
 
 	{
-		XAP_Dictionary dict(tmpl);
+		XAP_Dictionary dict(dictPath.c_str());
 		TFPASS(dict.load());
 
 		UT_UCS4String privet("привет");
@@ -830,7 +830,7 @@ TFTEST_MAIN("XAP_Dictionary loads UTF-8 custom words and survives save reload")
 	}
 
 	{
-		XAP_Dictionary reloaded(tmpl);
+		XAP_Dictionary reloaded(dictPath.c_str());
 		TFPASS(reloaded.load());
 		UT_UCS4String privet("привет");
 		UT_UCS4String cafe("café");
@@ -845,7 +845,7 @@ TFTEST_MAIN("XAP_Dictionary loads UTF-8 custom words and survives save reload")
 		reloaded.suggestWord(nullptr, privet.ucs4_str(), static_cast<UT_uint32>(privet.size()));
 	}
 
-	unlink(tmpl);
+	std::remove(dictPath.c_str());
 }
 
 TFTEST_MAIN("personal dictionary is consulted by layout spell check")
@@ -940,7 +940,7 @@ TFTEST_MAIN("spell checker language cache follows FV_View layout")
 	pLayout->updateLayout();
 	layout_spellcheck_block(pBL);
 
-	TFPASS(doc->changeSpanFmt(PTC_AddFmt, body, body + 5, PP_NOPROPS, langEn));
+	TFPASS(doc->changeSpanFmt(PTC_AddFmt, body, body + 19, PP_NOPROPS, langEn));
 	pLayout->updateLayout();
 	layout_spellcheck_block(pBL);
 #ifdef ENABLE_SPELL

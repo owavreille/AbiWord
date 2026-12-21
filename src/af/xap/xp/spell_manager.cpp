@@ -248,7 +248,9 @@ SpellManager::requestDictionary (const char * szLang)
 	// first look up the entry in the hashtable
 	if (m_map.contains(szLang, nullptr))
 	{
-		return static_cast<SpellCheckerClass *>(const_cast<void *>(m_map.pick (szLang)));
+		checker = static_cast<SpellCheckerClass *>(const_cast<void *>(m_map.pick (szLang)));
+		m_lastDict = checker;
+		return checker;
 	}
 	
 	// not found, so insert it

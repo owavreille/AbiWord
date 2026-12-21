@@ -34,6 +34,7 @@
 #include "ut_assert.h"
 
 #include "ie_impGraphic_Win32Native.h"
+#include "ie_impGraphic_Metafile.h"
 
 /*******************************************************************/
 /*******************************************************************/
@@ -187,7 +188,19 @@ UT_Error IE_ImpGraphic_Win32Native::importGraphic(const UT_ConstByteBufPtr& pBB,
 {
 	std::string mimetype;
     UT_Error err = _convertGraphic(pBB, mimetype); 
-    if (err != UT_OK) return err;
+    if (err != UT_OK)
+	{
+		// GDI+/OleLoadPicture reject some EMF/WMF files that the software
+		// rasterizer can still decode, including overflowed rclBounds.
+		IE_ImpGraphic_Metafile fallback;
+		FG_ConstGraphicPtr alt;
+		if (fallback.importGraphic(pBB, alt) == UT_OK && alt)
+		{
+			pfg = alt;
+			return UT_OK;
+		}
+		return err;
+	}
     
     /* Send Data back to AbiWord as PNG */
     FG_GraphicRasterPtr pFGR(new FG_GraphicRaster);

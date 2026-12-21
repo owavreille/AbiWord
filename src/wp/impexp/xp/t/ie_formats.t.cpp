@@ -5685,14 +5685,17 @@ TFTEST_MAIN("Cocoa PDF export keeps extractable e-acute text")
 	std::remove(path.c_str());
 	TFPASS(bytes.compare(0, 5, "%PDF-") == 0);
 	const std::string decoded = pdf_inflate_streams(bytes);
-	const bool hasAcute =
-		pdf_has_text(bytes, "\xc3\xa9") ||
-		bytes.find(std::string("\x00\xe9", 2)) != std::string::npos ||
-		decoded.find(std::string("\x00\xe9", 2)) != std::string::npos ||
+	const std::string literals = pdf_literals(bytes) + pdf_literals(decoded);
+	const std::string utf16CafePdf("c\0a\0f\0\xe9\0P\0d\0f", 14);
+	const bool cmapHasAcute =
+		decoded.find("00E9") != std::string::npos ||
+		decoded.find("00e9") != std::string::npos ||
 		bytes.find("00E9") != std::string::npos ||
-		bytes.find("00e9") != std::string::npos ||
-		bytes.find("C3A9") != std::string::npos ||
-		bytes.find("c3a9") != std::string::npos;
+		bytes.find("00e9") != std::string::npos;
+	const bool hasAcute =
+		pdf_has_text(bytes, "caf\xc3\xa9Pdf") ||
+		literals.find(utf16CafePdf) != std::string::npos ||
+		(cmapHasAcute && pdf_has_text(bytes, "caf") && pdf_has_text(bytes, "Pdf"));
 	TFPASS(hasAcute);
 }
 

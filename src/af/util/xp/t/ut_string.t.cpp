@@ -22,9 +22,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <unistd.h>
 
 #include "tf_test.h"
+#include "ut_path.h"
 #include "ut_string.h"
 #include "ut_string_class.h"
 #include "ut_xml.h"
@@ -105,14 +105,13 @@ TFTEST_MAIN("UT_XML empty document")
 	UT_XML parser;
 	parser.setListener(&listener);
 
-	char tmpl[] = "/tmp/abiword-empty-xml-XXXXXX";
-	int fd = mkstemp(tmpl);
-	TFPASS(fd >= 0);
-	if (fd >= 0)
-		close(fd);
+	const std::string emptyPath = UT_createTmpFile("abiword-empty-xml", ".xml");
+	TFPASS(!emptyPath.empty());
+	if (emptyPath.empty())
+		return;
 
-	TFPASS(parser.parse(tmpl) != UT_OK);
-	unlink(tmpl);
+	TFPASS(parser.parse(emptyPath.c_str()) != UT_OK);
+	std::remove(emptyPath.c_str());
 
 	const char valid[] = "<d k=\"v\"/>";
 	TFPASS(parser.parse(valid, static_cast<UT_uint32>(sizeof(valid) - 1)) == UT_OK);

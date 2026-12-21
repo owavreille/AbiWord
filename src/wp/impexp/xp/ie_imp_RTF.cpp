@@ -2822,6 +2822,21 @@ UT_Error IE_Imp_RTF::_parseFile(GsfInput* fp)
 	m_pImportFile = fp;
 	_resetReadBuffer();
 
+	// The sniffer accepts a UTF-8 BOM before {\rtf. Skip it here so the
+	// parser still sees the opening brace as the first token.
+	if (m_pImportFile)
+	{
+		guint8 bom[3] = {0, 0, 0};
+		const gsf_off_t start = gsf_input_tell(m_pImportFile);
+		const guint8 * got = gsf_input_read(m_pImportFile, 3, bom);
+		if (!(got && bom[0] == 0xEF && bom[1] == 0xBB && bom[2] == 0xBF))
+		{
+			if (start >= 0)
+				gsf_input_seek(m_pImportFile, start, G_SEEK_SET);
+		}
+		_resetReadBuffer();
+	}
+
 	m_currentRTFState.m_internalState = RTFStateStore::risNorm;
 	m_currentRTFState.m_destinationState = RTFStateStore::rdsNorm;
 	m_currentHdrID = 0;

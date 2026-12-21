@@ -3539,6 +3539,17 @@ fp_Container* fl_HdrFtrSectionLayout::getNewContainer(const fp_Container* /*pFir
 		return m_pHdrFtrContainer;
 	}
 
+	if (m_pHdrFtrContainer && m_pHdrFtrContainer->getWidth() == iWidth)
+	{
+		return m_pHdrFtrContainer;
+	}
+
+	// Lines still point at the live container. Drop them before replacing it.
+	if (m_pHdrFtrContainer)
+	{
+		_localCollapse();
+	}
+
 	DELETEP(m_pHdrFtrContainer);
 	m_pHdrFtrContainer = static_cast<fp_Container *>(new fp_HdrFtrContainer(iWidth, static_cast<fl_SectionLayout *>(this)));
 	return m_pHdrFtrContainer;
