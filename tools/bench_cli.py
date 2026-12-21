@@ -20,6 +20,7 @@ import tempfile
 import time
 import xml.etree.ElementTree as ET
 import zipfile
+import zlib
 from pathlib import Path
 
 LOREM_A = (
@@ -94,6 +95,31 @@ def generate_large_abw(path: Path, chapters: int, paras_per_chapter: int) -> Non
     path.write_text("".join(parts), encoding="utf-8")
 
 
+def count_pdf_pages(data: bytes) -> int:
+    """Count PDF pages across both raw objects and FlateDecode /ObjStm streams."""
+    chunks = [data]
+    for m in re.finditer(rb"stream\r?\n(.*?)\r?\n?endstream", data, re.DOTALL):
+        body = m.group(1)
+        try:
+            chunks.append(zlib.decompress(body))
+        except zlib.error:
+            pass
+
+    leaf_pages = sum(
+        len(re.findall(rb"/Type\s*/Page(?![sA-Za-z])", chunk)) for chunk in chunks
+    )
+    if leaf_pages > 0:
+        return leaf_pages
+
+    declared = 0
+    for chunk in chunks:
+        for m in re.finditer(rb"/Type\s*/Pages\b[^>]*/Count\s+(\d+)", chunk, re.DOTALL):
+            declared = max(declared, int(m.group(1)))
+        for m in re.finditer(rb"/Count\s+(\d+)[^>]*/Type\s*/Pages\b", chunk, re.DOTALL):
+            declared = max(declared, int(m.group(1)))
+    return declared
+
+
 def validate_output(fmt: str, out_path: Path, min_pages: int) -> dict[str, object]:
     if not out_path.is_file() or out_path.stat().st_size == 0:
         raise RuntimeError(f"Output file missing or empty: {out_path}")
@@ -104,8 +130,7 @@ def validate_output(fmt: str, out_path: Path, min_pages: int) -> dict[str, objec
         data = out_path.read_bytes()
         if not data.startswith(b"%PDF-"):
             raise RuntimeError(f"{out_path} does not start with %PDF-")
-        # Count leaf /Page objects (exclude /Pages)
-        pages = len(re.findall(rb"/Type\s*/Page(?![sA-Za-z])", data))
+        pages = count_pdf_pages(data)
         info["pages"] = pages
         if pages < min_pages:
             raise RuntimeError(
