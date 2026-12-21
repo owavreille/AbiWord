@@ -10,8 +10,10 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <string>
 
+#include <glib/gstdio.h>
 #include <gtk/gtk.h>
 
 #include "ap_UnixApp.h"
@@ -51,7 +53,11 @@ int close_secondary_windows(GtkWidget * mainWin, gint responseId)
 			if (w != mainWin && gtk_widget_get_visible(w))
 			{
 				if (abi_gtk_is_window_dialog(w))
+				{
 					abi_gtk_window_dialog_response(w, responseId);
+					if (gtk_widget_get_visible(w))
+						gtk_window_close(GTK_WINDOW(w));
+				}
 				else
 					gtk_window_close(GTK_WINDOW(w));
 				++closed;
@@ -136,15 +142,63 @@ struct SmokeContext {
 	bool ok;
 };
 
+std::string write_rich_smoke_abw()
+{
+	const char * tmpDir = g_get_tmp_dir();
+	std::string path = std::string(tmpDir ? tmpDir : "/tmp")
+		+ "/abiword-ui-smoke-rich.abw";
+	std::ofstream out(path, std::ios::binary | std::ios::trunc);
+	if (!out)
+		return std::string();
+	out << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+		<< "<abiword template=\"false\" styles=\"unlocked\" fileformat=\"1.1\" version=\"3.1.0\" xml:space=\"preserve\">\n"
+		<< "<styles>\n"
+		<< "<s type=\"P\" name=\"Normal\" basedon=\"\" followedby=\"Current Settings\" props=\"font-family:Times New Roman; font-size:12pt\"/>\n"
+		<< "<s type=\"P\" name=\"Heading 1\" basedon=\"Normal\" followedby=\"Normal\" props=\"font-weight:bold; font-size:16pt\"/>\n"
+		<< "</styles>\n"
+		<< "<pagesize pagetype=\"A4\" orientation=\"portrait\" width=\"210.000000\" height=\"297.000000\" units=\"mm\" page-scale=\"1.000000\"/>\n"
+		<< "<section>\n"
+		<< "<p style=\"Heading 1\"><c>GTK 4 UI Smoke Test</c></p>\n"
+		<< "<p style=\"Normal\"><c props=\"font-weight:bold\">Rich document</c><c> with table and embedded PNG image: </c>"
+		<< "<image dataid=\"smoke_img\" props=\"width:0.5in; height:0.5in\"/></p>\n"
+		<< "<table>\n"
+		<< "<cell props=\"left-attach:0; right-attach:1; top-attach:0; bot-attach:1\"><p style=\"Normal\"><c>Cell A1</c></p></cell>\n"
+		<< "<cell props=\"left-attach:1; right-attach:2; top-attach:0; bot-attach:1\"><p style=\"Normal\"><c>Cell B1</c></p></cell>\n"
+		<< "<cell props=\"left-attach:0; right-attach:1; top-attach:1; bot-attach:2\"><p style=\"Normal\"><c>Cell A2</c></p></cell>\n"
+		<< "<cell props=\"left-attach:1; right-attach:2; top-attach:1; bot-attach:2\"><p style=\"Normal\"><c>Cell B2</c></p></cell>\n"
+		<< "</table>\n"
+		<< "<p style=\"Normal\"><c>End of smoke document.</c></p>\n"
+		<< "</section>\n"
+		<< "<data>\n"
+		<< "<d name=\"smoke_img\" mime-type=\"image/png\" base64=\"yes\">"
+		<< "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+		<< "</d>\n"
+		<< "</data>\n"
+		<< "</abiword>\n";
+	out.close();
+	return path;
+}
+
 void s_smoke_activate(GApplication * gapp, gpointer data)
 {
 	auto * ctx = static_cast<SmokeContext *>(data);
 	g_application_hold(gapp);
 
-	XAP_Frame * frame = ctx->app->newFrame();
-	if (!frame || frame->loadDocument(static_cast<const char *>(nullptr), IEFT_Unknown) != UT_OK)
+	const std::string richPath = write_rich_smoke_abw();
+	if (richPath.empty())
 	{
-		std::fprintf(stderr, "FAIL: could not create main frame / empty document\n");
+		std::fprintf(stderr, "FAIL: could not write rich smoke document\n");
+		ctx->ok = false;
+		g_application_release(gapp);
+		g_application_quit(gapp);
+		return;
+	}
+
+	XAP_Frame * frame = ctx->app->newFrame();
+	if (!frame || frame->loadDocument(richPath.c_str(), IEFT_Unknown) != UT_OK)
+	{
+		std::fprintf(stderr, "FAIL: could not create main frame / load rich document\n");
+		g_unlink(richPath.c_str());
 		ctx->ok = false;
 		g_application_release(gapp);
 		g_application_quit(gapp);
@@ -153,7 +207,7 @@ void s_smoke_activate(GApplication * gapp, gpointer data)
 
 	AV_View * view = frame->getCurrentView();
 	GtkWidget * mainWin = static_cast<XAP_UnixFrameImpl *>(frame->getFrameImpl())->getTopLevelWindow();
-	pump_events(150);
+	pump_events(200);
 
 	bool ok = true;
 	ok &= smoke_dialog(ctx->app, view, mainWin, "dlgOptions", true);
@@ -161,12 +215,19 @@ void s_smoke_activate(GApplication * gapp, gpointer data)
 	ok &= smoke_dialog(ctx->app, view, mainWin, "dlgParagraph", true);
 	ok &= smoke_dialog(ctx->app, view, mainWin, "dlgBorders", false);
 	ok &= smoke_dialog(ctx->app, view, mainWin, "replace", false);
+	ok &= smoke_dialog(ctx->app, view, mainWin, "dlgStyle", true);
+	ok &= smoke_dialog(ctx->app, view, mainWin, "dlgBullets", false);
+	ok &= smoke_dialog(ctx->app, view, mainWin, "dlgFont", true);
+	ok &= smoke_dialog(ctx->app, view, mainWin, "dlgTabs", true);
+	ok &= smoke_dialog(ctx->app, view, mainWin, "insertTable", true);
+	ok &= smoke_dialog(ctx->app, view, mainWin, "insSymbol", false);
 	if (ctx->pluginDir && *ctx->pluginDir)
 		ok &= smoke_dialog(ctx->app, view, mainWin, "llmConfigureAction", true);
 
 	ctx->ok = ok;
 	ctx->app->forgetFrame(frame);
 	delete frame;
+	g_unlink(richPath.c_str());
 	g_application_release(gapp);
 	g_application_quit(gapp);
 }
