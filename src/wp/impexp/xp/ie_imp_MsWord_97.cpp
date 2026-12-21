@@ -3630,12 +3630,12 @@ int IE_Imp_MsWord_97::_beginChar (wvParseStruct *ps, UT_uint32 /*tag*/,
 	m_charStyle.clear();
 
 	UT_uint32 iFontType = 0;
-	if(achp->xchSym && ps->fonts.ffn)
+	if(achp->xchSym && ps->fonts.ffn && achp->ftcSym >= 0 && achp->ftcSym < ps->fonts.nostrings)
 	{
 		// inserting a symbol char ...
 		iFontType = ps->fonts.ffn[achp->ftcSym].chs;
 	}
-	else if(ps->fonts.ffn && (achp->ftcAscii < ps->fonts.nostrings))
+	else if(ps->fonts.ffn && achp->ftcAscii >= 0 && achp->ftcAscii < ps->fonts.nostrings)
 	{
 		iFontType = ps->fonts.ffn[achp->ftcAscii].chs;
 	}
@@ -3698,7 +3698,7 @@ int IE_Imp_MsWord_97::_beginChar (wvParseStruct *ps, UT_uint32 /*tag*/,
 		const STD * pSTD = ps->stsh.std;
 		UT_uint32 iCount = ps->stsh.Stshi.cstd;
 		
-		if(achp->istd != istdNil && achp->istd < iCount)
+		if(pSTD && achp->istd != istdNil && achp->istd < iCount)
 		{
 			propsArray[propsOffset++] = static_cast<const gchar *>("style");
 			char * t = nullptr;
@@ -6002,7 +6002,7 @@ void IE_Imp_MsWord_97::_handleStyleSheet(const wvParseStruct *ps)
 			}
 		}
 
-		if(pSTD->istdBase != istdNil)
+		if(pSTD->istdBase != istdNil && pSTD->istdBase < iCount)
 		{
 			attribs[iOffset++] = PT_BASEDON_ATTRIBUTE_NAME;
 			const char * t = s_translateStyleId(pSTD->istdBase);
@@ -6037,7 +6037,7 @@ void IE_Imp_MsWord_97::_handleStyleSheet(const wvParseStruct *ps)
 		}
 
 		// remove trailing semicolon
-		if(props[props.size()-1] == ';')
+		if(!props.empty() && props[props.size()-1] == ';')
 		{
 			props[props.size()-1] = 0;
 		}

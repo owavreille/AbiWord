@@ -334,7 +334,7 @@ UT_UCS4Char XAP_Draw_Symbol::calcSymbol(UT_uint32 x, UT_uint32 y)
 	UT_uint32 ix;
 	UT_uint32 iy;
 	
-	if (x > width || y > height)
+	if (width < 32 || height < 7 || x > width || y > height)
 		return static_cast<UT_UCS4Char>(0);
 
 	iy = m_gc->tlu(y) / (height / 7);
