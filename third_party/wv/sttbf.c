@@ -429,6 +429,7 @@ wvGetGrpXst (STTBF * anS, U32 offset, U32 len, wvStream * fd)
 {
     U16 slen, i;
     U32 pos = 0;
+    size_t streamSize;
 
     anS->extendedflag = 1;
     anS->nostrings = 0;
@@ -436,24 +437,42 @@ wvGetGrpXst (STTBF * anS, U32 offset, U32 len, wvStream * fd)
     anS->s8strings = NULL;
     anS->u16strings = NULL;
     anS->extradata = NULL;
-    if (len == 0)
+    if (!fd || len == 0)
 	return;
-    wvStream_goto (fd, offset);
+    streamSize = wvStream_size (fd);
+    if ((size_t) offset >= streamSize)
+	return;
+    if ((size_t) len > streamSize - (size_t) offset)
+	len = (U32) (streamSize - (size_t) offset);
+    if (len > 4u * 1024u * 1024u)
+	len = 4u * 1024u * 1024u;
+    if (wvStream_goto (fd, offset) == (U32) -1)
+	return;
 
-    while (pos < len)
+    while (pos + 2 <= len && anS->nostrings < 0xffff)
       {
+	  U16 **new_arr;
+	  U16 *str;
+
 	  slen = read_16ubit (fd);
 	  pos += 2;
-	  anS->nostrings++;
-	  anS->u16strings =
+	  if ((U32) slen * 2 > len - pos)
+	      break;
+	  new_arr =
 	      (U16 **) realloc (anS->u16strings,
-				sizeof (U16 *) * anS->nostrings);
-	  anS->u16strings[anS->nostrings - 1] =
-	      (U16 *) wvMalloc (sizeof (U16) * (slen + 1));
+				sizeof (U16 *) * ((size_t) anS->nostrings + 1));
+	  if (!new_arr)
+	      break;
+	  anS->u16strings = new_arr;
+	  str = (U16 *) wvMalloc (sizeof (U16) * ((size_t) slen + 1));
+	  if (!str)
+	      break;
+	  anS->u16strings[anS->nostrings] = str;
+	  anS->nostrings++;
 	  for (i = 0; i < slen; i++)
-	      anS->u16strings[anS->nostrings - 1][i] = read_16ubit (fd);
-	  anS->u16strings[anS->nostrings - 1][i] = 0;
-	  pos += (i * 2);
+	      str[i] = read_16ubit (fd);
+	  str[i] = 0;
+	  pos += ((U32) i * 2);
       }
 
 }
