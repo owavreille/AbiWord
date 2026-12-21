@@ -74,6 +74,8 @@ AP_RID_TI_FMT_DOM_DIRECTION BITMAP DISCARDABLE "../../../wp/ap/win/ToolbarIcons/
 AP_RID_TI_FMT_HYPERLINK BITMAP DISCARDABLE "../../../wp/ap/win/ToolbarIcons/fmt_hyperlink.bmp"
 AP_RID_TI_FMT_ITALIC BITMAP DISCARDABLE "../../../wp/ap/win/ToolbarIcons/fmt_italic.bmp"
 AP_RID_TI_FMT_OVERLINE BITMAP DISCARDABLE "../../../wp/ap/win/ToolbarIcons/fmt_overline.bmp"
+AP_RID_TI_FMT_SIZE_DECREASE BITMAP DISCARDABLE "../../../wp/ap/win/ToolbarIcons/fmt_size_decrease.bmp"
+AP_RID_TI_FMT_SIZE_INCREASE BITMAP DISCARDABLE "../../../wp/ap/win/ToolbarIcons/fmt_size_increase.bmp"
 AP_RID_TI_FMT_STRIKE BITMAP DISCARDABLE "../../../wp/ap/win/ToolbarIcons/fmt_strike.bmp"
 AP_RID_TI_FMT_SUBSCRIPT BITMAP DISCARDABLE "../../../wp/ap/win/ToolbarIcons/fmt_subscript.bmp"
 AP_RID_TI_FMT_SUPERSCRIPT BITMAP DISCARDABLE "../../../wp/ap/win/ToolbarIcons/fmt_superscript.bmp"

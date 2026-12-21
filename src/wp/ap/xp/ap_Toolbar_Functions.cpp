@@ -45,6 +45,7 @@
 #include "xap_Clipboard.h"
 #include "xap_Frame.h"
 #include "fv_View.h"
+#include "pp_AttrProp.h"
 #include "gr_Graphics.h"
 #include "fl_AutoNum.h"
 #include "fl_BlockLayout.h"
@@ -62,6 +63,68 @@
 #include "fp_TableContainer.h"
 
 #define ABIWORD_VIEW  	FV_View * pView = static_cast<FV_View *>(pAV_View)
+
+namespace {
+AV_View * s_fmtCacheView = nullptr;
+PP_PropertyVector s_fmtCharProps;
+PP_PropertyVector s_fmtBlockProps;
+bool s_fmtCharLoaded = false;
+bool s_fmtBlockLoaded = false;
+bool s_fmtCharOk = false;
+bool s_fmtBlockOk = false;
+}
+
+void ap_ToolbarFormatCacheBegin(AV_View * pView)
+{
+	s_fmtCacheView = pView;
+	s_fmtCharLoaded = false;
+	s_fmtBlockLoaded = false;
+	s_fmtCharOk = false;
+	s_fmtBlockOk = false;
+	s_fmtCharProps.clear();
+	s_fmtBlockProps.clear();
+}
+
+void ap_ToolbarFormatCacheEnd(void)
+{
+	s_fmtCacheView = nullptr;
+	s_fmtCharLoaded = false;
+	s_fmtBlockLoaded = false;
+	s_fmtCharProps.clear();
+	s_fmtBlockProps.clear();
+}
+
+static bool s_getCharFormatCached(FV_View * pView, PP_PropertyVector & props)
+{
+	if (s_fmtCacheView == pView)
+	{
+		if (!s_fmtCharLoaded)
+		{
+			s_fmtCharProps.clear();
+			s_fmtCharOk = pView->getCharFormat(s_fmtCharProps);
+			s_fmtCharLoaded = true;
+		}
+		props = s_fmtCharProps;
+		return s_fmtCharOk;
+	}
+	return pView->getCharFormat(props);
+}
+
+static bool s_getBlockFormatCached(FV_View * pView, PP_PropertyVector & props)
+{
+	if (s_fmtCacheView == pView)
+	{
+		if (!s_fmtBlockLoaded)
+		{
+			s_fmtBlockProps.clear();
+			s_fmtBlockOk = pView->getBlockFormat(s_fmtBlockProps);
+			s_fmtBlockLoaded = true;
+		}
+		props = s_fmtBlockProps;
+		return s_fmtBlockOk;
+	}
+	return pView->getBlockFormat(props);
+}
 
 #if 0
 
@@ -578,7 +641,7 @@ Defun_EV_GetToolbarItemState_Fn(ap_ToolbarGetState_CharFmt)
 		// get current char properties from pView
 		PP_PropertyVector props_in;
 
-		if (!pView->getCharFormat(props_in))
+		if (!s_getCharFormatCached(pView, props_in))
 			return s;
 
 		// NB: maybe *no* properties are consistent across the selection
@@ -783,7 +846,7 @@ Defun_EV_GetToolbarItemState_Fn(ap_ToolbarGetState_BlockFmt)
 		// get current block properties from pView
 		PP_PropertyVector props_in;
 
-		if (!pView->getBlockFormat(props_in))
+		if (!s_getBlockFormatCached(pView, props_in))
 			return s;
 
 		// NB: maybe *no* properties are consistent across the selection
@@ -882,6 +945,37 @@ Defun_EV_GetToolbarItemState_Fn(ap_ToolbarGetState_StylesLocked)
         }
 
         return EV_TIS_ZERO;
+}
+
+Defun_EV_GetToolbarItemState_Fn(ap_ToolbarGetState_Color)
+{
+	ABIWORD_VIEW;
+	UT_return_val_if_fail(pView, EV_TIS_Gray);
+
+	if (pszState)
+		*pszState = nullptr;
+
+	if (!pView->getDocument() || pView->getDocument()->areStylesLocked())
+		return EV_TIS_Gray;
+
+	PP_PropertyVector props_in;
+	if (!s_getCharFormatCached(pView, props_in))
+		return EV_TIS_ZERO;
+
+	const gchar * prop = (id == (XAP_Toolbar_Id)AP_TOOLBAR_ID_COLOR_BACK) ? "bgcolor" : "color";
+	const std::string & sz = PP_getAttribute(prop, props_in);
+	static std::string s_color;
+	if (!sz.empty())
+		s_color = sz;
+	else if (id == (XAP_Toolbar_Id)AP_TOOLBAR_ID_COLOR_BACK)
+		s_color = "transparent";
+	else
+		s_color = "000000";
+
+	if (pszState)
+		*pszState = s_color.c_str();
+
+	return EV_TIS_UseString;
 }
 
 Defun_EV_GetToolbarItemState_Fn(ap_ToolbarGetState_Table)

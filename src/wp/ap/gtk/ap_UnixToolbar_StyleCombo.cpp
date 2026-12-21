@@ -74,43 +74,15 @@ bool AP_UnixToolbar_StyleCombo::populate(void)
 	// clear anything that's already there
 	m_vecContents.clear();
 
-	// populate the vector
+	if (repopulate())
+		return true;
 
-#if 1
-	// HACK: for now, just hardwire it
-	// NB if you change the case of the labels, it will stop working
-	// unless you also change all the places where the style appears!
 	m_vecContents.addItem("Normal");
 	m_vecContents.addItem("Heading 1");
 	m_vecContents.addItem("Heading 2");
 	m_vecContents.addItem("Heading 3");
 	m_vecContents.addItem("Plain Text");
 	m_vecContents.addItem("Block Text");
-#else
-
-	AD_Document * pAD_Doc = m_pFrame->getCurrentDoc();
-	if(!pAD_Doc)
-	{
-		return false;
-	}
-	PD_Document *pDocument = static_cast<PD_Document *>(pAD_Doc);
-
-	// TODO: need a view/doc pointer to get this right
-	// ALSO: will need to repopulate as new styles added
-	// HYP:  only call this method from shared code? 
-	const PD_Style * pStyle;
-
-	UT_GenericVector<PD_Style*> * pStyles = nullptr;
-	pDocument->enumStyles(pStyles);
-	for (UT_uint32 k=0; k < pStyles->getItemCount(); k++)
-	{
-		pStyle = pStyles->getNthItem(k);
-		if (pStyle && pStyle->isDisplayed()) {
-			m_vecContents.addItem(pStyle->getName());
-		}
-	}
-	DELETEP(pStyles);
-#endif 
 
 	return true;
 }

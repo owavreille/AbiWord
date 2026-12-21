@@ -32,11 +32,18 @@ BeginLayout(FormatOps, AP_STRING_ID_TB_Format, AP_PREF_KEY_FormatBarVisible)
 	ToolbarItem(AP_TOOLBAR_ID_FMT_STYLE)
 	ToolbarItem(AP_TOOLBAR_ID_FMT_FONT)
 	ToolbarItem(AP_TOOLBAR_ID_FMT_SIZE)
+	ToolbarItem(AP_TOOLBAR_ID_FMT_SIZE_DECREASE)
+	ToolbarItem(AP_TOOLBAR_ID_FMT_SIZE_INCREASE)
 
 	Spacer()
 	ToolbarItem(AP_TOOLBAR_ID_FMT_BOLD)
 	ToolbarItem(AP_TOOLBAR_ID_FMT_ITALIC)
 	ToolbarItem(AP_TOOLBAR_ID_FMT_UNDERLINE)
+	ToolbarItem(AP_TOOLBAR_ID_FMT_STRIKE)
+
+	Spacer()
+	ToolbarItem(AP_TOOLBAR_ID_FMT_SUPERSCRIPT)
+	ToolbarItem(AP_TOOLBAR_ID_FMT_SUBSCRIPT)
 
 	Spacer()
 	ToolbarItem(AP_TOOLBAR_ID_ALIGN_LEFT)
@@ -45,9 +52,18 @@ BeginLayout(FormatOps, AP_STRING_ID_TB_Format, AP_PREF_KEY_FormatBarVisible)
 	ToolbarItem(AP_TOOLBAR_ID_ALIGN_JUSTIFY)
 
 	Spacer()
+	ToolbarItem(AP_TOOLBAR_ID_UNINDENT)
+	ToolbarItem(AP_TOOLBAR_ID_INDENT)
+
+	Spacer()
 
 	ToolbarItem(AP_TOOLBAR_ID_LISTS_NUMBERS)
 	ToolbarItem(AP_TOOLBAR_ID_LISTS_BULLETS)
+
+	Spacer()
+	ToolbarItem(AP_TOOLBAR_ID_SINGLE_SPACE)
+	ToolbarItem(AP_TOOLBAR_ID_MIDDLE_SPACE)
+	ToolbarItem(AP_TOOLBAR_ID_DOUBLE_SPACE)
 
 	Spacer()
 	ToolbarItem(AP_TOOLBAR_ID_COLOR_BACK)

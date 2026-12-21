@@ -78,6 +78,8 @@ protected:
 
 	GdkEvent *                      m_eEvent;
 	GtkWidget *						m_wToolbar;
+	GtkWidget *						m_wClip;
+	GtkWidget *						_hostWidget(void) const;
 	GtkSizeGroup *					m_wHSizeGroup;
 	GtkSizeGroup *					m_wVSizeGroup;
 	UT_GenericVector<_wd*>			m_vecToolbarWidgets;

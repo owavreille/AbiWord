@@ -62,6 +62,8 @@
 #define ABIWORD_HELP_ABOUT				"abiword-help-about"		// GTK_STOCK_ABOUT
 #define ABIWORD_FMT_FONT				"abiword-fmt-font"
 #define ABIWORD_FMT_BOLD				"abiword-fmt-bold"
+#define ABIWORD_FMT_SIZE_DECREASE		"abiword-fmt-size-decrease"
+#define ABIWORD_FMT_SIZE_INCREASE		"abiword-fmt-size-increase"
 #define ABIWORD_FMT_ITALIC				"abiword-fmt-italic"
 #define ABIWORD_FMT_UNDERLINE			"abiword-fmt-underline"
 

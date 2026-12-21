@@ -104,7 +104,15 @@ static XAP_CocoaToolbarWindow_Controller * s_pSharedToolbar = nil;
 	for (NSTitlebarAccessoryViewController * accessory in m_accessories)
 	{
 		for (NSView * sub in [[[accessory view] subviews] copy])
+		{
+			if ([sub isKindOfClass:[NSScrollView class]])
+			{
+				NSView * doc = [(NSScrollView *)sub documentView];
+				[(NSScrollView *)sub setDocumentView:nil];
+				[doc removeFromSuperview];
+			}
 			[sub removeFromSuperview];
+		}
 	}
 	NSWindow * host = m_host;
 	if (host)
@@ -139,6 +147,85 @@ static XAP_CocoaToolbarWindow_Controller * s_pSharedToolbar = nil;
 	m_SummaryID = @"";
 	m_bounds.size.height = 0;
 	[self _detachAccessories];
+}
+
+- (NSView *)_toolbarViewOnShelf:(NSView *)shelf
+{
+	for (NSView * sub in [shelf subviews])
+	{
+		if ([sub isKindOfClass:[NSScrollView class]])
+			return [(NSScrollView *)sub documentView];
+		return sub;
+	}
+	return nil;
+}
+
+- (void)_placeToolbarView:(NSView *)view onShelf:(NSView *)shelf width:(CGFloat)shelfWidth insetX:(CGFloat)insetX insetY:(CGFloat)insetY
+{
+	if (!view || !shelf)
+		return;
+
+	for (NSView * sub in [[shelf subviews] copy])
+	{
+		if ([sub isKindOfClass:[NSScrollView class]])
+			[(NSScrollView *)sub setDocumentView:nil];
+		[sub removeFromSuperview];
+	}
+
+	NSRect viewFrame = [view frame];
+	CGFloat avail = shelfWidth - (insetX * 2.0);
+	if (avail < 40.0)
+		avail = 40.0;
+
+	[view setAutoresizingMask:NSViewNotSizable];
+	[view setAutoresizesSubviews:NO];
+
+	if (NSWidth(viewFrame) > avail)
+	{
+		NSScrollView * scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(insetX, insetY, avail, NSHeight(viewFrame))];
+		[scroll setBorderType:NSNoBorder];
+		[scroll setDrawsBackground:NO];
+		[scroll setHasHorizontalScroller:YES];
+		[scroll setHasVerticalScroller:NO];
+		[scroll setAutohidesScrollers:YES];
+		[scroll setScrollerStyle:NSScrollerStyleOverlay];
+		[scroll setHorizontalScrollElasticity:NSScrollElasticityAllowed];
+		[view setFrame:NSMakeRect(0, 0, NSWidth(viewFrame), NSHeight(viewFrame))];
+		[scroll setDocumentView:view];
+		[shelf addSubview:scroll];
+	}
+	else
+	{
+		[view setFrame:NSMakeRect(insetX, insetY, NSWidth(viewFrame), NSHeight(viewFrame))];
+		[shelf addSubview:view];
+	}
+}
+
+- (void)_relayoutShelves:(NSWindow *)docWindow toolbars:(NSArray *)toolbars
+{
+	if (!docWindow || !toolbars)
+		return;
+
+	static const CGFloat kInsetX = 10.0;
+	static const CGFloat kInsetY = 4.0;
+	CGFloat shelfWidth = NSWidth([[docWindow contentView] bounds]);
+	if (shelfWidth < 1.0)
+		shelfWidth = NSWidth([docWindow frame]);
+
+	NSUInteger count = [toolbars count];
+	if ([m_accessories count] != count)
+		return;
+
+	for (NSUInteger i = 0; i < count; i++)
+	{
+		NSTitlebarAccessoryViewController * accessory = [m_accessories objectAtIndex:i];
+		NSView * shelf = [accessory view];
+		NSView * view = [toolbars objectAtIndex:i];
+		NSRect shelfFrame = [shelf frame];
+		shelfFrame.size.width = shelfWidth;
+		[shelf setFrame:shelfFrame];
+		[self _placeToolbarView:view onShelf:shelf width:shelfWidth insetX:kInsetX insetY:kInsetY];
+	}
 }
 
 - (void)autoResize
@@ -193,8 +280,8 @@ static XAP_CocoaToolbarWindow_Controller * s_pSharedToolbar = nil;
 		for (NSUInteger i = 0; i < count; i++)
 		{
 			NSTitlebarAccessoryViewController * accessory = [m_accessories objectAtIndex:i];
-			NSArray * subs = [[accessory view] subviews];
-			if ([subs count] != 1 || [subs objectAtIndex:0] != [toolbars objectAtIndex:i])
+			NSView * shown = [self _toolbarViewOnShelf:[accessory view]];
+			if (shown != [toolbars objectAtIndex:i])
 			{
 				sameViews = NO;
 				break;
@@ -202,6 +289,7 @@ static XAP_CocoaToolbarWindow_Controller * s_pSharedToolbar = nil;
 		}
 		if (sameViews)
 		{
+			[self _relayoutShelves:docWindow toolbars:toolbars];
 			m_showing = NO;
 			return;
 		}
@@ -237,10 +325,7 @@ static XAP_CocoaToolbarWindow_Controller * s_pSharedToolbar = nil;
 		[shelf setDrawsSeparator:YES];
 		[[shelf heightAnchor] constraintEqualToConstant:rowH].active = YES;
 
-		[view setAutoresizingMask:NSViewNotSizable];
-		[view setAutoresizesSubviews:NO];
-		[view setFrame:NSMakeRect(kInsetX, kInsetY, NSWidth(viewFrame), NSHeight(viewFrame))];
-		[shelf addSubview:view];
+		[self _placeToolbarView:view onShelf:shelf width:shelfWidth insetX:kInsetX insetY:kInsetY];
 
 		NSTitlebarAccessoryViewController * accessory = [[NSTitlebarAccessoryViewController alloc] init];
 		[accessory setLayoutAttribute:NSLayoutAttributeBottom];

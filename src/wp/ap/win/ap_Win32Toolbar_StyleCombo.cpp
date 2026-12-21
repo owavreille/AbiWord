@@ -70,36 +70,15 @@ bool AP_Win32Toolbar_StyleCombo::populate(void)
 	// clear anything that's already there
 	m_vecContents.clear();
 
-	// populate the vector
+	if (repopulate())
+		return true;
 
-#if 1
-	// HACK: for now, just hardwire it
 	m_vecContents.addItem("Normal");
 	m_vecContents.addItem("Heading 1");
 	m_vecContents.addItem("Heading 2");
 	m_vecContents.addItem("Heading 3");
 	m_vecContents.addItem("Plain Text");
 	m_vecContents.addItem("Block Text");
-#else
-	// TODO: need a view/doc pointer to get this right
-	// ALSO: will need to repopulate as new styles added
-	// HYP:  only call this method from shared code? 
-	const PD_Style * pStyle;
-
-	UT_GenericVector<PD_Style*> * pStyles = nullptr;
-	pDoc->enumStyles(pStyles);
-	UT_return_val_if_fail( pStyles, false );
-	UT_uint32 iStyleCount = getDoc()->getStyleCount();
-	
-	for (UT_uint32 k=0; k < iStyleCount; k++)
-	{
-		pStyle = pStyles->getNthItem(k);
-		UT_return_val_if_fail( pStyle );
-		m_vecContents.addItem(pStyle->getName());
-	}
-
-	delete pStyles;
-#endif 
 
 	return true;
 }

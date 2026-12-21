@@ -77,6 +77,9 @@ typedef void GOColorGroup;
 #include "xap_GtkComboBoxHelpers.h"
 #include "ap_FontMenu.h"
 #include "xap_GtkUtils.h"
+#include "ap_Toolbar_Functions.h"
+#include "ut_color.h"
+#include "xap_Gtk4Compat.h"
 
 #ifdef ENABLE_MENUBUTTON
 #include "ev_UnixMenuBar.h"
@@ -143,8 +146,17 @@ toolbar_append_item (GtkBox *toolbar,
 	g_signal_connect(help, "enter", G_CALLBACK(toolbar_help_enter), nullptr);
 	g_signal_connect(help, "leave", G_CALLBACK(toolbar_help_leave), nullptr);
 	gtk_widget_add_controller(widget, help);
+	if (text && *text)
+		gtk_accessible_update_property(GTK_ACCESSIBLE(widget),
+			GTK_ACCESSIBLE_PROPERTY_LABEL, text, -1);
 #else
 	gtk_widget_set_tooltip_text(widget, text);
+	if (text && *text)
+	{
+		AtkObject * accessible = gtk_widget_get_accessible(widget);
+		if (accessible)
+			atk_object_set_name(accessible, text);
+	}
 #endif
 
 	abi_gtk_box_append(GTK_BOX(toolbar), widget, FALSE, FALSE);
@@ -925,9 +937,15 @@ EV_UnixToolbar::EV_UnixToolbar(XAP_UnixApp 	*pUnixApp,
 	m_pViewListener(nullptr),
 	m_eEvent(nullptr),
 	m_wToolbar(nullptr),
+	m_wClip(nullptr),
 	m_wHSizeGroup(nullptr),
 	m_wVSizeGroup(nullptr)
 {}
+
+GtkWidget * EV_UnixToolbar::_hostWidget(void) const
+{
+	return m_wClip ? m_wClip : m_wToolbar;
+}
 
 EV_UnixToolbar::~EV_UnixToolbar(void)
 {
@@ -1016,7 +1034,7 @@ UT_sint32 EV_UnixToolbar::destroy(void)
 	     !bFound && child;
 	     child = gtk_widget_get_next_sibling(child))
 	{
-		if (child == m_wToolbar) {
+		if (child == _hostWidget()) {
 			bFound = true;
 			break;
 		}
@@ -1026,7 +1044,7 @@ UT_sint32 EV_UnixToolbar::destroy(void)
 	GList *list = nullptr;
 	for( list = gtk_container_get_children(GTK_CONTAINER(wBox)); !bFound && list; list = list->next)
 	{
-		if(GTK_WIDGET (list->data) == m_wToolbar)
+		if(GTK_WIDGET (list->data) == _hostWidget())
 		{
 			bFound = true;
 			break;
@@ -1048,11 +1066,18 @@ UT_sint32 EV_UnixToolbar::destroy(void)
 //
 // Finally destroy the old toolbar widget
 //
+	if (_hostWidget())
+	{
 #if GTK_CHECK_VERSION(4, 0, 0)
-	gtk_box_remove(wBox, m_wToolbar);
+		gtk_box_remove(wBox, _hostWidget());
 #else
-	gtk_container_remove(GTK_CONTAINER(gtk_widget_get_parent(m_wToolbar)), m_wToolbar);
+		GtkWidget * parent = gtk_widget_get_parent(_hostWidget());
+		if (parent)
+			gtk_container_remove(GTK_CONTAINER(parent), _hostWidget());
 #endif
+	}
+	m_wClip = nullptr;
+	m_wToolbar = nullptr;
 	return pos;
 }
 
@@ -1076,9 +1101,9 @@ void EV_UnixToolbar::rebuildToolbar(UT_sint32 oldpos)
 			child = gtk_widget_get_next_sibling(child);
 		sibling = child;
 	}
-	gtk_box_reorder_child_after(wBox, m_wToolbar, sibling);
+	gtk_box_reorder_child_after(wBox, _hostWidget(), sibling);
 #else
-	abi_gtk_box_reorder_child(wBox, m_wToolbar, oldpos);
+	abi_gtk_box_reorder_child(wBox, _hostWidget(), oldpos);
 #endif
 //
 // bind  view listener
@@ -1101,7 +1126,9 @@ bool EV_UnixToolbar::synthesize(void)
 
 	m_wToolbar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
 	UT_ASSERT(m_wToolbar);
+	gtk_widget_set_hexpand(m_wToolbar, FALSE);
 	gtk_widget_set_vexpand(m_wToolbar, FALSE);
+	gtk_widget_set_halign(m_wToolbar, GTK_ALIGN_START);
 	gtk_widget_set_valign(m_wToolbar, GTK_ALIGN_START);
 	gtk_widget_set_margin_top(m_wToolbar, TOOLBAR_VSPACING);
 	gtk_widget_set_margin_bottom(m_wToolbar, TOOLBAR_VSPACING);
@@ -1405,8 +1432,20 @@ bool EV_UnixToolbar::synthesize(void)
 	// show the complete thing
 	gtk_widget_set_visible(m_wToolbar, TRUE);
 
-	// put it in the vbox
-	abi_gtk_box_append(wBox, m_wToolbar, FALSE, FALSE);
+	m_wClip = abi_gtk_scrolled_window_new();
+	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(m_wClip),
+		GTK_POLICY_AUTOMATIC, GTK_POLICY_NEVER);
+	gtk_scrolled_window_set_propagate_natural_height(GTK_SCROLLED_WINDOW(m_wClip), TRUE);
+#if !GTK_CHECK_VERSION(4, 0, 0)
+	gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(m_wClip), GTK_SHADOW_NONE);
+#endif
+	gtk_widget_set_hexpand(m_wClip, TRUE);
+	gtk_widget_set_vexpand(m_wClip, FALSE);
+	abi_gtk_scrolled_window_set_child(m_wClip, m_wToolbar);
+	gtk_widget_set_visible(m_wClip, TRUE);
+
+	// put it in the vbox so a narrow window can scroll the row
+	abi_gtk_box_append(wBox, m_wClip, TRUE, TRUE);
 
 	setDetachable(getDetachable());
 
@@ -1435,6 +1474,7 @@ bool EV_UnixToolbar::bindListenerToView(AV_View * pView)
 	m_pViewListener->setLID(m_lid);
 	if(pView->isDocumentPresent())
 	{
+		repopulateStyles();
 		refreshToolbar(pView, AV_CHG_ALL);
 	}
 	return bResult;
@@ -1447,6 +1487,8 @@ bool EV_UnixToolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 
 	const EV_Toolbar_ActionSet * pToolbarActionSet = m_pUnixApp->getToolbarActionSet();
 	UT_ASSERT(pToolbarActionSet);
+
+	ap_ToolbarFormatCacheBegin(pView);
 	
 	UT_uint32 nrLabelItemsInLayout = m_pToolbarLayout->getLayoutItemCount();
 	for (UT_uint32 k=0; (k < nrLabelItemsInLayout); k++)
@@ -1514,8 +1556,11 @@ bool EV_UnixToolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 					bool bGrayed = EV_TIS_ShouldBeGray(tis);
 					_wd * wd = m_vecToolbarWidgets.getNthItem(k);
 
-					UT_nonnull_or_return(wd, false);
-					UT_nonnull_or_return(wd->m_widget, false);
+					if (!wd || !wd->m_widget)
+					{
+						ap_ToolbarFormatCacheEnd();
+						return false;
+					}
 
 					GtkWidget * combo = wd->m_widget;
 					UT_ASSERT(combo);
@@ -1595,6 +1640,35 @@ bool EV_UnixToolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 					UT_ASSERT(wd);
 					UT_ASSERT(wd->m_widget);
 					gtk_widget_set_sensitive(GTK_WIDGET(wd->m_widget), !bGrayed);   // Disable/enable toolbar item
+					if (szState && EV_TIS_ShouldUseString(tis))
+					{
+						AbiColorCombo * cc = static_cast<AbiColorCombo *>(g_object_get_data(G_OBJECT(wd->m_widget), "abi-color-combo"));
+						if (cc && cc->indicator)
+						{
+							if (cc->is_back && strcmp(szState, "transparent") == 0)
+							{
+								g_object_set_data(G_OBJECT(cc->indicator), "abi-clear", GINT_TO_POINTER(1));
+							}
+							else
+							{
+								UT_RGBColor rgb;
+								if (rgb.setColor(szState))
+								{
+									guint packed = (static_cast<guint>(rgb.m_red) << 16) | (static_cast<guint>(rgb.m_grn) << 8) | static_cast<guint>(rgb.m_blu);
+									g_object_set_data(G_OBJECT(cc->indicator), "abi-clear", nullptr);
+									g_object_set_data(G_OBJECT(cc->indicator), "abi-rgb", GUINT_TO_POINTER(packed));
+								}
+							}
+							gtk_widget_queue_draw(cc->indicator);
+						}
+#if GTK_CHECK_VERSION(4, 0, 0)
+						gtk_accessible_update_property(GTK_ACCESSIBLE(wd->m_widget),
+							GTK_ACCESSIBLE_PROPERTY_DESCRIPTION, szState, -1);
+#else
+						if (AtkObject * accessible = gtk_widget_get_accessible(wd->m_widget))
+							atk_object_set_description(accessible, szState);
+#endif
+					}
                 }
 				break;
 
@@ -1620,6 +1694,7 @@ bool EV_UnixToolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 		}
 	}
 
+	ap_ToolbarFormatCacheEnd();
 	return true;
 }
 
@@ -1635,16 +1710,16 @@ XAP_Frame * EV_UnixToolbar::getFrame(void)
 
 void EV_UnixToolbar::show(void)
 {
-	if (m_wToolbar) {
-		gtk_widget_set_visible(m_wToolbar, TRUE);
+	if (_hostWidget()) {
+		gtk_widget_set_visible(_hostWidget(), TRUE);
 	}
 }
 
 void EV_UnixToolbar::hide(void)
 {
 
-	if (m_wToolbar) {
-		gtk_widget_set_visible(m_wToolbar, FALSE);
+	if (_hostWidget()) {
+		gtk_widget_set_visible(_hostWidget(), FALSE);
 	}
 	EV_Toolbar::hide();
 }

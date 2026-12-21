@@ -45,7 +45,14 @@
 #include "xap_CocoaFrameImpl.h"
 #include "gr_CocoaGraphics.h"
 #include "pd_Style.h"
+#include "pd_Document.h"
 #include "pt_PieceTable.h"
+#include "fv_View.h"
+#include "pp_AttrProp.h"
+#include "ap_Toolbar_Functions.h"
+#include "ut_color.h"
+#include "xap_App.h"
+#include "xap_Toolbar_ControlFactory.h"
 
 #import <Cocoa/Cocoa.h>
 #import "xap_CocoaToolbarWindow.h"
@@ -179,15 +186,35 @@
 
 				if (tlbrID == AP_TOOLBAR_ID_COLOR_FORE)
 				{
-					// [colorPanel setTitle:@"Foreground Color"]; // TODO: Localize
-					// [colorPanel setColor:[oColor_FG color]];
 					[colorPanel setAction:@selector(aColor_FG:)];
 				}
 				else
 				{
-					// [colorPanel setTitle:@"Background Color"]; // TODO: Localize
-					// [colorPanel setColor:[oColor_BG color]];
 					[colorPanel setAction:@selector(aColor_BG:)];
+				}
+				if (_xap)
+				{
+					if (EV_Toolbar_LabelSet * pLabelSet = const_cast<EV_Toolbar_LabelSet *>(_xap->getToolbarLabelSet()))
+					if (EV_Toolbar_Label * pLabel = pLabelSet->getLabel(tlbrID))
+					{
+						if (const char * szTitle = pLabel->getToolbarLabel())
+							[colorPanel setTitle:[NSString stringWithUTF8String:szTitle]];
+					}
+					if (AP_CocoaFrame * pFrame = _xap->getFrame())
+					{
+						if (FV_View * pView = static_cast<FV_View *>(pFrame->getCurrentView()))
+						{
+							PP_PropertyVector props;
+							if (pView->getCharFormat(props))
+							{
+								const char * prop = (tlbrID == AP_TOOLBAR_ID_COLOR_BACK) ? "bgcolor" : "color";
+								const std::string & sz = PP_getAttribute(prop, props);
+								UT_RGBColor rgb;
+								if (!sz.empty() && sz != "transparent" && rgb.setColor(sz.c_str()))
+									[colorPanel setColor:GR_CocoaGraphics::_utRGBColorToNSColor(rgb)];
+							}
+						}
+					}
 				}
 				[colorPanel orderFront:self];
 				[colorPanel setTarget:self];
@@ -600,6 +627,12 @@ bool EV_CocoaToolbar::synthesize(void)
 					[comboBox setEditable:YES];
 					[comboBox setTarget:m_target];
 					[comboBox setAction:@selector(toolbarSelected:)];
+					if (szToolTip && *szToolTip)
+					{
+						NSString * tip = [NSString stringWithUTF8String:szToolTip];
+						[comboBox setToolTip:tip];
+						[comboBox setAccessibilityLabel:tip];
+					}
 
 					btnX += [comboBox frame].size.width;
 				}
@@ -613,6 +646,12 @@ bool EV_CocoaToolbar::synthesize(void)
 					[popupButton setTag:(int)tlbrID];
 					[popupButton setTarget:m_target];
 					[popupButton setAction:@selector(toolbarSelected:)];
+					if (szToolTip && *szToolTip)
+					{
+						NSString * tip = [NSString stringWithUTF8String:szToolTip];
+						[popupButton setToolTip:tip];
+						[popupButton setAccessibilityLabel:tip];
+					}
 
 					btnX += [popupButton frame].size.width;
 				}
@@ -749,7 +788,7 @@ bool EV_CocoaToolbar::synthesize(void)
 	[m_wToolbar invalidateIntrinsicContentSize];
 	for (NSView * sub in [m_wToolbar subviews])
 		[sub setAutoresizingMask:NSViewNotSizable];
-	//TODO here we should add the toolbar
+	repopulateStyles();
 	return true;
 }
 
@@ -782,6 +821,7 @@ bool EV_CocoaToolbar::bindListenerToView(AV_View * pView)
 		m_pBoundView = pView;
 
 	if (pView->isDocumentPresent()) {
+		repopulateStyles();
 		refreshToolbar(pView, AV_CHG_ALL);
 	}
 	return bResult;
@@ -794,6 +834,8 @@ bool EV_CocoaToolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 	
 	const EV_Toolbar_ActionSet * pToolbarActionSet = XAP_App::getApp()->getToolbarActionSet();
 	UT_ASSERT(pToolbarActionSet);
+
+	ap_ToolbarFormatCacheBegin(pView);
 	
 	UT_uint32 nrLabelItemsInLayout = m_pToolbarLayout->getLayoutItemCount();
 	for (UT_uint32 j=0; (j < nrLabelItemsInLayout); j++)
@@ -829,6 +871,12 @@ bool EV_CocoaToolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 					UT_ASSERT([item isKindOfClass:[NSButton class]]);
 					// Disable/enable toolbar item
 					[item setEnabled:(bGrayed?NO:YES)];
+					if ((pAction->getItemType() == EV_TBIT_ColorFore || pAction->getItemType() == EV_TBIT_ColorBack)
+						&& szState && EV_TIS_ShouldUseString(tis))
+					{
+						NSString * colorValue = [NSString stringWithUTF8String:szState];
+						[item setAccessibilityValue:colorValue];
+					}
      					
 					//UT_DEBUGMSG(("refreshToolbar: PushButton [%s] is %s\n",
 					//			 m_pToolbarLabelSet->getLabel(id)->getToolbarLabel(),
@@ -886,38 +934,6 @@ bool EV_CocoaToolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 
 						[popupButton setEnabled:(bGrayed ? NO : YES)];
 
-						if ((tlbrid == AP_TOOLBAR_ID_FMT_STYLE) && m_pCocoaFrame)
-						{
-							NSInteger count = [popupButton numberOfItems];
-
-							NSMutableArray * styles = [NSMutableArray arrayWithCapacity:(count ? count : 32)];
-
-							if (PD_Document * pDoc = static_cast<PD_Document *>(m_pCocoaFrame->getCurrentDoc()))
-							{
-
-								UT_GenericVector<PD_Style*>* pStyles = nullptr;
-								pDoc->enumStyles(pStyles);
-								UT_uint32 nStyles = pStyles->getItemCount();
-								for (UT_uint32 k = 0; k < nStyles; k++) {
-									PD_Style *pStyle = pStyles->getNthItem(k);
-									const char * name;
-									if (pStyle && (name = pStyle->getName())) {
-										std::string loc;
-										pt_PieceTable::s_getLocalisedStyleName(name, loc);
-										NSString * title = [NSString stringWithUTF8String:loc.c_str()];
-										if (title)
-											[styles addObject:title];
-									}
-								}
-								DELETEP(pStyles);
-								// TODO: Make style names reflect properties such as: font, size, alignment ??
-							}
-							[styles sortUsingSelector:@selector(compare:)];
-
-							[popupButton removeAllItems];
-							[popupButton addItemsWithTitles:styles];
-						}
-
 						if (!szState) {
 							break; // Mixed selection...
 						}
@@ -935,6 +951,8 @@ bool EV_CocoaToolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 								std::string loc;
 								pt_PieceTable::s_getLocalisedStyleName([state UTF8String], loc);
 								state = [NSString stringWithUTF8String:loc.c_str()];
+								if ([popupButton indexOfItemWithTitle:state] < 0)
+									repopulateStyles();
 							}
 							[popupButton selectItemWithTitle:state];
 						}
@@ -1000,6 +1018,7 @@ bool EV_CocoaToolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 		}
 	}
 
+	ap_ToolbarFormatCacheEnd();
 	return true;
 }
 
@@ -1078,5 +1097,52 @@ void EV_CocoaToolbar::refillFontMenu(void)
 
 bool EV_CocoaToolbar::repopulateStyles(void)
 {
+	if (m_wToolbar == nil)
+		return false;
+
+	NSPopUpButton * popupButton = [m_wToolbar viewWithTag:AP_TOOLBAR_ID_FMT_STYLE];
+	if (popupButton == nil || ![popupButton isKindOfClass:[NSPopUpButton class]])
+		return false;
+
+	NSString * current = [popupButton titleOfSelectedItem];
+	SEL action = [popupButton action];
+	id target = [popupButton target];
+	[popupButton setAction:nil];
+
+	NSMutableArray * styles = [NSMutableArray arrayWithCapacity:32];
+	if (m_pCocoaFrame)
+	{
+		if (PD_Document * pDoc = static_cast<PD_Document *>(m_pCocoaFrame->getCurrentDoc()))
+		{
+			UT_GenericVector<PD_Style*>* pStyles = nullptr;
+			pDoc->enumStyles(pStyles);
+			if (pStyles)
+			{
+				UT_uint32 nStyles = pStyles->getItemCount();
+				for (UT_uint32 k = 0; k < nStyles; k++) {
+					PD_Style *pStyle = pStyles->getNthItem(k);
+					const char * name;
+					if (pStyle && (name = pStyle->getName())) {
+						std::string loc;
+						pt_PieceTable::s_getLocalisedStyleName(name, loc);
+						NSString * title = [NSString stringWithUTF8String:loc.c_str()];
+						if (title)
+							[styles addObject:title];
+					}
+				}
+				DELETEP(pStyles);
+			}
+		}
+	}
+	[styles sortUsingSelector:@selector(compare:)];
+	[popupButton removeAllItems];
+	if ([styles count])
+		[popupButton addItemsWithTitles:styles];
+
+	if (current && [popupButton indexOfItemWithTitle:current] >= 0)
+		[popupButton selectItemWithTitle:current];
+
+	[popupButton setTarget:target];
+	[popupButton setAction:action];
 	return true;
 }

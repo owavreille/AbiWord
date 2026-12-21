@@ -153,10 +153,12 @@
     <file alias="24x24/actions/tb_text_dom_direction_rtl.png">wp/ap/xp/ToolbarIcons/tb_text_dom_direction_rtl.png</file>
     <file alias="24x24/actions/tb_text_fgcolor.png">wp/ap/xp/ToolbarIcons/tb_text_fgcolor.png</file>
     <file alias="24x24/actions/tb_text_font.png">wp/ap/xp/ToolbarIcons/tb_text_font.png</file>
+    <file alias="24x24/actions/tb_text_grow.png">wp/ap/xp/ToolbarIcons/tb_text_grow.png</file>
     <file alias="24x24/actions/tb_text_indent.png">wp/ap/xp/ToolbarIcons/tb_text_indent.png</file>
     <file alias="24x24/actions/tb_text_italic.png">wp/ap/xp/ToolbarIcons/tb_text_italic.png</file>
     <file alias="24x24/actions/tb_text_justify.png">wp/ap/xp/ToolbarIcons/tb_text_justify.png</file>
     <file alias="24x24/actions/tb_text_overline.png">wp/ap/xp/ToolbarIcons/tb_text_overline.png</file>
+    <file alias="24x24/actions/tb_text_shrink.png">wp/ap/xp/ToolbarIcons/tb_text_shrink.png</file>
     <file alias="24x24/actions/tb_text_strikeout.png">wp/ap/xp/ToolbarIcons/tb_text_strikeout.png</file>
     <file alias="24x24/actions/tb_text_subscript.png">wp/ap/xp/ToolbarIcons/tb_text_subscript.png</file>
     <file alias="24x24/actions/tb_text_superscript.png">wp/ap/xp/ToolbarIcons/tb_text_superscript.png</file>

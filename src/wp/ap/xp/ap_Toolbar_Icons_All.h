@@ -59,10 +59,12 @@
 #	include "tb_text_align_right.xpm"
 #	include "tb_text_bold.xpm"
 #	include "tb_text_font.xpm"
+#	include "tb_text_grow.xpm"
 #	include "tb_text_italic.xpm"
 #	include "tb_text_strikeout.xpm"
 #	include "tb_text_underline.xpm"
 #	include "tb_text_overline.xpm"
+#	include "tb_text_shrink.xpm"
 #	include "tb_text_topline.xpm"
 #	include "tb_text_bottomline.xpm"
 #	include "tb_text_superscript.xpm"
@@ -338,10 +340,12 @@
 	DefineToolbarIcon(tb_text_dom_direction_rtl_xpm)
 	DefineToolbarIcon(tb_text_fgcolor_xpm)
 	DefineToolbarIcon(tb_text_font_xpm)
+	DefineToolbarIcon(tb_text_grow_xpm)
 	DefineToolbarIcon(tb_text_indent_xpm)
 	DefineToolbarIcon(tb_text_italic_xpm)
 	DefineToolbarIcon(tb_text_justify_xpm)
 	DefineToolbarIcon(tb_text_overline_xpm)
+	DefineToolbarIcon(tb_text_shrink_xpm)
 	DefineToolbarIcon(tb_text_strikeout_xpm)
 	DefineToolbarIcon(tb_text_subscript_xpm)
 	DefineToolbarIcon(tb_text_superscript_xpm)

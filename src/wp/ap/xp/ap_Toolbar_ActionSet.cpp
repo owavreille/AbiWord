@@ -94,9 +94,8 @@ EV_Toolbar_ActionSet * AP_CreateToolbarActionSet(void)
 #endif
 	_s(AP_TOOLBAR_ID_IMG,			EV_TBIT_PushButton,		"fileInsertGraphic", AV_CHG_NONE,	nullptr);
 	_s(AP_TOOLBAR_ID_HELP,			EV_TBIT_PushButton,		"helpContents",	AV_CHG_NONE,		nullptr);
-	// This changes as a document property only, is there a less frequent action than AV_CHG_FRAMEDATA?
-	_s(AP_TOOLBAR_ID_COLOR_FORE,	EV_TBIT_ColorFore,		"colorForeTB",	AV_CHG_FRAMEDATA,	ap_ToolbarGetState_StylesLocked);
-	_s(AP_TOOLBAR_ID_COLOR_BACK,	EV_TBIT_ColorBack,		"colorBackTB",	AV_CHG_FRAMEDATA,	ap_ToolbarGetState_StylesLocked);
+	_s(AP_TOOLBAR_ID_COLOR_FORE,	EV_TBIT_ColorFore,		"colorForeTB",	AV_CHG_FMTCHAR | AV_CHG_MOTION,	ap_ToolbarGetState_Color);
+	_s(AP_TOOLBAR_ID_COLOR_BACK,	EV_TBIT_ColorBack,		"colorBackTB",	AV_CHG_FMTCHAR | AV_CHG_MOTION,	ap_ToolbarGetState_Color);
 	_s(AP_TOOLBAR_ID_EDIT_UNDO,		EV_TBIT_PushButton,		"undo",			AV_CHG_ALL,			ap_ToolbarGetState_Changes);
 	_s(AP_TOOLBAR_ID_EDIT_REDO,		EV_TBIT_PushButton,		"redo",			AV_CHG_ALL,			ap_ToolbarGetState_Changes);
 	_s(AP_TOOLBAR_ID_EDIT_CUT,		EV_TBIT_PushButton,		"cut",			AV_CHG_ALL,	ap_ToolbarGetState_Selection);
@@ -117,6 +116,8 @@ EV_Toolbar_ActionSet * AP_CreateToolbarActionSet(void)
 #endif
 
 	_s(AP_TOOLBAR_ID_FMT_SIZE,		EV_TBIT_ComboBox,		"fontSize",		AV_CHG_FMTCHAR | AV_CHG_MOTION,		ap_ToolbarGetState_CharFmt);
+	_s(AP_TOOLBAR_ID_FMT_SIZE_DECREASE,	EV_TBIT_PushButton,	"fontSizeDecrease",	AV_CHG_FMTCHAR | AV_CHG_MOTION,	ap_ToolbarGetState_StylesLocked);
+	_s(AP_TOOLBAR_ID_FMT_SIZE_INCREASE,	EV_TBIT_PushButton,	"fontSizeIncrease",	AV_CHG_FMTCHAR | AV_CHG_MOTION,	ap_ToolbarGetState_StylesLocked);
 	_s(AP_TOOLBAR_ID_FMT_BOLD,		EV_TBIT_ToggleButton,	"toggleBold",	AV_CHG_FMTCHAR | AV_CHG_MOTION,		ap_ToolbarGetState_CharFmt);
 	_s(AP_TOOLBAR_ID_FMT_ITALIC,	EV_TBIT_ToggleButton,	"toggleItalic",	AV_CHG_FMTCHAR | AV_CHG_MOTION,		ap_ToolbarGetState_CharFmt);
 	_s(AP_TOOLBAR_ID_FMT_UNDERLINE,	EV_TBIT_ToggleButton,	"toggleUline",	AV_CHG_FMTCHAR | AV_CHG_MOTION,		ap_ToolbarGetState_CharFmt);

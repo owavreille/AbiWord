@@ -3382,6 +3382,28 @@ msgstr "Sélection de police"
 msgid "Font Size"
 msgstr "Taille"
 
+#. TOOLBAR_LABEL_FMT_SIZE_DECREASE
+#: po/tmp/ap_String_Id.h
+msgid "Decrease Font Size"
+msgstr "Réduire la taille de police"
+
+#. TOOLBAR_STATUSLINE_FMT_SIZE_DECREASE
+#. TOOLBAR_TOOLTIP_FMT_SIZE_DECREASE
+#: po/tmp/ap_String_Id.h
+msgid "Decrease font size"
+msgstr "Réduire la taille de police"
+
+#. TOOLBAR_LABEL_FMT_SIZE_INCREASE
+#: po/tmp/ap_String_Id.h
+msgid "Increase Font Size"
+msgstr "Augmenter la taille de police"
+
+#. TOOLBAR_STATUSLINE_FMT_SIZE_INCREASE
+#. TOOLBAR_TOOLTIP_FMT_SIZE_INCREASE
+#: po/tmp/ap_String_Id.h
+msgid "Increase font size"
+msgstr "Augmenter la taille de police"
+
 #. TOOLBAR_LABEL_FMT_CHOOSE
 #: po/tmp/ap_String_Id.h
 msgid "Font choose"

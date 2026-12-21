@@ -184,6 +184,8 @@ static struct AbiStockMapping {
 
 //  { ABIWORD_FMT_FONT,				AP_MENU_ID_FMT_FONT,			GTK_STOCK_SELECT_FONT },
   { ABIWORD_FMT_BOLD,				AP_MENU_ID_FMT_BOLD,			"tb_text_bold" },
+  { ABIWORD_FMT_SIZE_DECREASE,		(_Ap_Menu_Id)0,					"tb_text_shrink" },
+  { ABIWORD_FMT_SIZE_INCREASE,		(_Ap_Menu_Id)0,					"tb_text_grow" },
   { ABIWORD_FMT_ITALIC,				AP_MENU_ID_FMT_ITALIC,			"tb_text_italic" },
   { ABIWORD_FMT_UNDERLINE,			AP_MENU_ID_FMT_UNDERLINE,		"tb_text_underline" },
 //  { ABIWORD_FMT_CHOOSE,             (_Ap_Menu_Id)0,                 GTK_STOCK_SELECT_FONT },

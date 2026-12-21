@@ -30,6 +30,11 @@
 
 #include "ev_Toolbar_Actions.h"
 
+class AV_View;
+
+void ap_ToolbarFormatCacheBegin(AV_View * pView);
+void ap_ToolbarFormatCacheEnd(void);
+
 Defun_EV_GetToolbarItemState_Fn(ap_ToolbarGetState_ScriptsActive);
 Defun_EV_GetToolbarItemState_Fn(ap_ToolbarGetState_Changes);
 Defun_EV_GetToolbarItemState_Fn(ap_ToolbarGetState_Selection);
@@ -44,6 +49,7 @@ Defun_EV_GetToolbarItemState_Fn(ap_ToolbarGetState_Zoom);
 Defun_EV_GetToolbarItemState_Fn(ap_ToolbarGetState_View);
 Defun_EV_GetToolbarItemState_Fn(ap_ToolbarGetState_HdrFtr);
 Defun_EV_GetToolbarItemState_Fn(ap_ToolbarGetState_StylesLocked);
+Defun_EV_GetToolbarItemState_Fn(ap_ToolbarGetState_Color);
 Defun_EV_GetToolbarItemState_Fn(ap_ToolbarGetState_Indents);
 Defun_EV_GetToolbarItemState_Fn(ap_ToolbarGetState_Spelling);
 Defun_EV_GetToolbarItemState_Fn(ap_ToolbarGetState_Table);

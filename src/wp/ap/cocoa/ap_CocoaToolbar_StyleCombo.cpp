@@ -66,37 +66,15 @@ bool AP_CocoaToolbar_StyleCombo::populate(void)
 	// clear anything that's already there
 	m_vecContents.clear();
 
-	// populate the vector
+	if (repopulate())
+		return true;
 
-#if 1
-	// HACK: for now, just hardwire it
-	// NB if you change the case of the labels, it will stop working
-	// unless you also change all the places where the style appears!
 	m_vecContents.addItem("Normal");
 	m_vecContents.addItem("Heading 1");
 	m_vecContents.addItem("Heading 2");
 	m_vecContents.addItem("Heading 3");
 	m_vecContents.addItem("Plain Text");
 	m_vecContents.addItem("Block Text");
-#else
-	// TODO: need a view/doc pointer to get this right
-	// ALSO: will need to repopulate as new styles added
-	// HYP:  only call this method from shared code? 
-
-	UT_GenericVector<const PD_Styles*> pStyles = nullptr;
-	pDoc->enumStyles(pStyles);
-	UT_uint32 nStyles = pStyles->getItemCount();
-
-	for (UT_uint32 k = 0; k < nStyles; k++)
-	{
-		const PD_Style * pStyle;
-		pStyle = pStyles->getNthItem(k);
-		if(pStyle) {
-			m_vecContents.addItem(pStyle->getName());
-		}
-	}
-	DELETEP(pStyles);
-#endif 
 
 	return true;
 }

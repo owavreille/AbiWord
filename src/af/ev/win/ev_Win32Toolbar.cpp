@@ -30,6 +30,8 @@
 
 #include <windows.h>
 #include <commctrl.h>   // includes the common control header
+#include <objbase.h>
+#include <oleacc.h>
 #include <cstring>
 #include <map>
 #include <string>
@@ -66,10 +68,30 @@
 #include "ap_Win32Toolbar_StyleCombo.h"
 #include "ap_Win32App.h"
 #include "ap_Strings.h"
+#include "ap_Toolbar_Functions.h"
 #include "ut_Win32LocaleString.h"
 #include <stdio.h>
 #include <string.h>
 
+
+static void s_setToolbarAccessibleName(HWND hwnd, const wchar_t * name)
+{
+	if (!hwnd || !name || !*name)
+		return;
+
+	static const CLSID clsidAccPropServices =
+		{0xb5f8350b, 0x0548, 0x48b1, {0xa6, 0xee, 0x88, 0xbd, 0x00, 0xb4, 0xa5, 0xe7}};
+	static const IID iidAccPropServices =
+		{0x6e26e776, 0x04f0, 0x495d, {0x80, 0xe4, 0x33, 0x30, 0x35, 0x2e, 0x31, 0x69}};
+
+	IAccPropServices * props = nullptr;
+	if (FAILED(CoCreateInstance(clsidAccPropServices, nullptr, CLSCTX_INPROC_SERVER,
+			iidAccPropServices, reinterpret_cast<void **>(&props))) || !props)
+		return;
+
+	props->SetHwndPropStr(hwnd, static_cast<DWORD>(OBJID_CLIENT), CHILDID_SELF, PROPID_ACC_NAME, name);
+	props->Release();
+}
 
 #ifndef TBSTYLE_EX_DRAWDDARROWS
 #define TBSTYLE_EX_DRAWDDARROWS 0x00000001
@@ -1160,6 +1182,18 @@ bool EV_Win32Toolbar::synthesize(void)
 							UT_DEBUGMSG(("Toolbar: Failed to get handle of combos edit controls. Not setting read-only.\n"));
 						else
 							SendMessageW(hwndEdit, EM_SETREADONLY, (WPARAM)TRUE, (LPARAM)0);
+
+						const char * accUtf8 = pLabel->getToolTip();
+						if (!accUtf8 || !*accUtf8)
+							accUtf8 = pLabel->getToolbarLabel();
+						if (accUtf8 && *accUtf8)
+						{
+							UT_Win32LocaleString accName;
+							accName.fromUTF8(accUtf8);
+							s_setToolbarAccessibleName(hwndCombo, accName.c_str());
+							if (hwndEdit)
+								s_setToolbarAccessibleName(hwndEdit, accName.c_str());
+						}
 						HFONT hComboFont = toolbarUIFont(dpi);
 						SendMessageW(hwndCombo, WM_SETFONT, (WPARAM)hComboFont, MAKELPARAM(TRUE, 0));
 						SendMessageW(hwndCombo, CB_SETITEMHEIGHT, static_cast<WPARAM>(-1),
@@ -1784,6 +1818,33 @@ LRESULT EV_Win32Toolbar::onCustomDraw(LPNMTBCUSTOMDRAW lpcd)
 				XAP_Win32Toolbar_Icons::drawPremultipliedIcon(hdc, iconBmp,
 					iconX, iconY, m_iconPx, m_iconPx, disabled ? 128 : 255);
 			}
+
+			if ((id == AP_TOOLBAR_ID_COLOR_FORE || id == AP_TOOLBAR_ID_COLOR_BACK) && m_pWin32Frame)
+			{
+				XAP_Win32FrameImpl * fimpl = static_cast<XAP_Win32FrameImpl *>(m_pWin32Frame->getFrameImpl());
+				const char * hex = nullptr;
+				if (fimpl)
+					hex = (id == AP_TOOLBAR_ID_COLOR_BACK) ? fimpl->m_sColorBack.utf8_str() : fimpl->m_sColorFore.utf8_str();
+				COLORREF bar = RGB(0, 0, 0);
+				bool clear = hex && strcmp(hex, "transparent") == 0;
+				if (hex && !clear)
+				{
+					UT_RGBColor rgb;
+					if (rgb.setColor(hex))
+						bar = RGB(rgb.m_red, rgb.m_grn, rgb.m_blu);
+				}
+				const int barH = UT_ui_px_at_dpi(3, dpi);
+				RECT barRc = {
+					iconX,
+					iconY + m_iconPx - barH,
+					iconX + m_iconPx,
+					iconY + m_iconPx
+				};
+				HBRUSH barBrush = static_cast<HBRUSH>(GetStockObject(DC_BRUSH));
+				COLORREF prevBar = SetDCBrushColor(hdc, clear ? RGB(220, 220, 220) : bar);
+				FillRect(hdc, &barRc, barBrush);
+				SetDCBrushColor(hdc, prevBar);
+			}
 		}
 		else if (m_pToolbarLabelSet)
 		{
@@ -1911,6 +1972,7 @@ bool EV_Win32Toolbar::bindListenerToView(AV_View * pView)
 
 	if(pView->isDocumentPresent())
 	{
+		repopulateStyles();
 		refreshToolbar(pView, AV_CHG_ALL);
 	}
 	
@@ -1927,6 +1989,8 @@ bool EV_Win32Toolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 	
 	const EV_Toolbar_ActionSet * pToolbarActionSet = m_pWin32App->getToolbarActionSet();
 	UT_ASSERT(pToolbarActionSet);
+
+	ap_ToolbarFormatCacheBegin(pView);
 	
 	UT_uint32 nrLabelItemsInLayout = m_pToolbarLayout->getLayoutItemCount();
 	for (UT_uint32 k=0; (k < nrLabelItemsInLayout); k++)
@@ -1957,6 +2021,7 @@ bool EV_Win32Toolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 		}
 	}
 
+	ap_ToolbarFormatCacheEnd();
 	return true;
 }
 
@@ -1989,6 +2054,25 @@ bool EV_Win32Toolbar::_refreshItem(AV_View * pView, const EV_Toolbar_Action * pA
 		// These two are unhandled and for the moment drop down to PushButton
 		case EV_TBIT_ColorFore:
 		case EV_TBIT_ColorBack:
+			{
+				bool bGrayed = EV_TIS_ShouldBeGray(tis);
+				SendMessageW(m_hwnd, TB_ENABLEBUTTON, u, (!bGrayed ? 1 : 0));
+				if (szState && EV_TIS_ShouldUseString(tis) && m_pWin32Frame)
+				{
+					XAP_Win32FrameImpl * fimpl = static_cast<XAP_Win32FrameImpl *>(m_pWin32Frame->getFrameImpl());
+					if (fimpl)
+					{
+						UT_UTF8String & slot = (id == AP_TOOLBAR_ID_COLOR_BACK)
+							? fimpl->m_sColorBack : fimpl->m_sColorFore;
+						if (!slot.utf8_str() || strcmp(slot.utf8_str(), szState) != 0)
+						{
+							slot = szState;
+							InvalidateRect(m_hwnd, nullptr, FALSE);
+						}
+					}
+				}
+			}
+			break;
 
 		case EV_TBIT_PushButton:
 			{
@@ -2101,7 +2185,24 @@ bool EV_Win32Toolbar::_refreshItem(AV_View * pView, const EV_Toolbar_Action * pA
 						break;
 
 					case AP_TOOLBAR_ID_FMT_STYLE:
-						UT_DEBUGMSG(("refreshToolbar: Unknown string selected in style combo.\n"));
+						{
+							static bool s_styleRetry = false;
+							if (!s_styleRetry)
+							{
+								s_styleRetry = true;
+								repopulateStyles();
+								s_styleRetry = false;
+								idx = SendMessageW(hwndCombo, CB_FINDSTRINGEXACT, (WPARAM)-1, (LPARAM)localised.c_str());
+								if (idx != CB_ERR)
+								{
+									SendMessageW(hwndCombo, CB_SETCURSEL, idx, 0);
+									break;
+								}
+							}
+							idx = SendMessageW(hwndCombo, CB_ADDSTRING, 0, (LPARAM)localised.c_str());
+							if (idx != CB_ERR)
+								SendMessageW(hwndCombo, CB_SETCURSEL, idx, 0);
+						}
 						break;
 					default:
 						UT_DEBUGMSG(("refreshToolbar: Unknown string selected in unknown combo.\n"));
@@ -2181,8 +2282,23 @@ bool EV_Win32Toolbar::getToolTip(LPARAM lParam)
 	if (!szToolTip || !*szToolTip)
 		return true;
 
+	std::string tip(szToolTip);
+	if ((id == AP_TOOLBAR_ID_COLOR_FORE || id == AP_TOOLBAR_ID_COLOR_BACK) && m_pWin32Frame)
+	{
+		XAP_Win32FrameImpl * fimpl = static_cast<XAP_Win32FrameImpl *>(m_pWin32Frame->getFrameImpl());
+		const char * hex = nullptr;
+		if (fimpl)
+			hex = (id == AP_TOOLBAR_ID_COLOR_BACK) ? fimpl->m_sColorBack.utf8_str() : fimpl->m_sColorFore.utf8_str();
+		if (hex && *hex)
+		{
+			tip += " (";
+			tip += hex;
+			tip += ")";
+		}
+	}
+
 	UT_Win32LocaleString str;
-	str.fromUTF8(szToolTip);
+	str.fromUTF8(tip.c_str());
 	if (str.c_str() == nullptr)
 		return true;
 
@@ -3066,6 +3182,7 @@ void EV_Win32Toolbar::showChevron(POINT screen)
 		return;
 
 	int added = 0;
+	std::vector<HWND> clippedCombos;
 	for (int i = 0; i < count; ++i)
 	{
 		TBBUTTON btn;
@@ -3073,7 +3190,38 @@ void EV_Win32Toolbar::showChevron(POINT screen)
 		if (!SendMessageW(m_hwnd, TB_GETBUTTON, i, (LPARAM)&btn))
 			continue;
 		if (btn.fsStyle & TBSTYLE_SEP)
+		{
+			HWND combo = reinterpret_cast<HWND>(btn.dwData);
+			if (!combo)
+				continue;
+			const bool hidden = (btn.fsState & TBSTATE_HIDDEN) != 0;
+			RECT item;
+			const BOOL haveRect = (BOOL)SendMessageW(m_hwnd, TB_GETITEMRECT, i, (LPARAM)&item);
+			if (!hidden)
+			{
+				if (!haveRect)
+					continue;
+				if (item.left >= bar.left && item.right <= bar.right
+				    && item.top >= bar.top && item.bottom <= bar.bottom)
+					continue;
+			}
+			XAP_Toolbar_Id id = ItemIdFromWmCommand(btn.idCommand);
+			EV_Toolbar_Label * pLabel = m_pToolbarLabelSet->getLabel(id);
+			const char * utf8 = pLabel ? pLabel->getToolbarLabel() : nullptr;
+			if (!utf8 || !*utf8)
+				utf8 = pLabel ? pLabel->getToolTip() : nullptr;
+			if (!utf8 || !*utf8)
+				continue;
+			UT_Win32LocaleString text;
+			text.fromUTF8(utf8);
+			const UINT comboCmd = 0xF000 + static_cast<UINT>(clippedCombos.size());
+			if (AppendMenuW(menu, MF_STRING, comboCmd, text.c_str()))
+			{
+				clippedCombos.push_back(combo);
+				++added;
+			}
 			continue;
+		}
 
 		// TB_GETITEMRECT refuses a button in the TBSTATE_HIDDEN state.
 		// HIDECLIPPEDBUTTONS sets that state on every button that does
@@ -3124,7 +3272,16 @@ void EV_Win32Toolbar::showChevron(POINT screen)
 		screen.x, screen.y, 0, frame, nullptr);
 	PostMessageW(frame, WM_NULL, 0, 0);
 	DestroyMenu(menu);
-	if (cmd)
+	if (cmd >= 0xF000)
+	{
+		const UINT index = cmd - 0xF000;
+		if (index < clippedCombos.size() && clippedCombos[index])
+		{
+			SetFocus(clippedCombos[index]);
+			SendMessageW(clippedCombos[index], CB_SHOWDROPDOWN, TRUE, 0);
+		}
+	}
+	else if (cmd)
 		SendMessageW(frame, WM_COMMAND, MAKEWPARAM(cmd, 0), (LPARAM)m_hwnd);
 }
 
