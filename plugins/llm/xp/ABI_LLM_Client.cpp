@@ -1132,24 +1132,31 @@ bool abi_llm_url_allowed(const std::string & url)
 	if (lower.compare(0, 7, "http://") != 0)
 		return false;
 	std::string rest = lower.substr(7);
-	std::string host;
-	if (!rest.empty() && rest[0] == '[')
+	// Reject userinfo ('@'), backslash, whitespace, or control chars in the authority
+	// so URLs like http://127.0.0.1:80@evil.example/v1 cannot bypass the localhost check.
+	const std::string::size_type authEnd = rest.find_first_of("/?#");
+	const std::string authority = (authEnd == std::string::npos) ? rest : rest.substr(0, authEnd);
+	if (authority.empty() || authority.find('@') != std::string::npos || authority.find('\\') != std::string::npos)
+		return false;
+	for (unsigned char c : authority)
 	{
-		const std::string::size_type end = rest.find(']');
+		if (c <= 0x20 || c >= 0x7f)
+			return false;
+	}
+	std::string host;
+	if (authority[0] == '[')
+	{
+		const std::string::size_type end = authority.find(']');
 		if (end == std::string::npos)
 			return false;
-		host = rest.substr(0, end + 1);
+		if (end + 1 < authority.size() && authority[end + 1] != ':')
+			return false;
+		host = authority.substr(0, end + 1);
 	}
 	else
 	{
-		std::string::size_type end = rest.size();
-		const std::string::size_type slash = rest.find('/');
-		const std::string::size_type colon = rest.find(':');
-		if (slash != std::string::npos)
-			end = slash;
-		if (colon != std::string::npos && colon < end)
-			end = colon;
-		host = rest.substr(0, end);
+		const std::string::size_type colon = authority.find(':');
+		host = (colon == std::string::npos) ? authority : authority.substr(0, colon);
 	}
 	return host == "localhost" || host == "127.0.0.1" || host == "::1" || host == "[::1]";
 }

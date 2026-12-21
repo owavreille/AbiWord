@@ -264,6 +264,17 @@ int main()
 	expect_has(geminiHist, "{\"role\":\"user\",\"parts\":[{\"text\":\"Premier tour\"}]}", "Gemini inclut le tour utilisateur");
 	expect_has(geminiHist, "{\"role\":\"model\",\"parts\":[{\"text\":\"Premiere reponse\"}]}", "Gemini convertit assistant en role model");
 
+	// Politique URL : HTTPS ou HTTP strictement local (rejet userinfo '@', '?', '#', '\')
+	expect(abi_llm_url_allowed("https://api.openai.com/v1/chat/completions"), "HTTPS distant autorise");
+	expect(abi_llm_url_allowed("http://127.0.0.1:11434/api/chat"), "HTTP loopback IPv4 autorise");
+	expect(abi_llm_url_allowed("http://localhost:8080/v1/chat/completions"), "HTTP localhost autorise");
+	expect(abi_llm_url_allowed("http://[::1]:11434/api/chat"), "HTTP loopback IPv6 autorise");
+	expect(!abi_llm_url_allowed("http://evil.example/v1/chat/completions"), "HTTP distant refuse");
+	expect(!abi_llm_url_allowed("http://127.0.0.1:80@evil.example/v1"), "userinfo @ vers hote distant refuse");
+	expect(!abi_llm_url_allowed("http://localhost@evil.example/v1"), "userinfo localhost@ refuse");
+	expect(!abi_llm_url_allowed("http://[::1]@evil.example/v1"), "userinfo [::1]@ refuse");
+	expect(!abi_llm_url_allowed("http://localhost\\@evil.example/v1"), "antislash dans autorite refuse");
+
 	if (g_failures != 0)
 	{
 		std::fprintf(stderr, "%d echec(s)\n", g_failures);

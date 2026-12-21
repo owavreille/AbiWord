@@ -58,9 +58,12 @@ This unofficial port continues the **3.1** series (`meson.build` version
 3.1.0) and builds the Windows x64 installer, the Debian package, and the
 Cocoa application for macOS arm64.
 
-The currently published Windows installer was built from the commit listed
-below. A push to `main` replaces it and automatically updates the file name,
-size, digest, signature, and commit in this table.
+The currently published Windows installer is built on GitHub Actions from `main`
+(the latest size, SHA-256 digest, signature status, and source commit are
+published automatically in the GitHub Release notes and `.sha256` asset; this
+table records a snapshot). Authenticode signing runs automatically in CI when
+the `WINDOWS_CERT_BASE64` repository secret is configured; otherwise the
+published installer is unsigned.
 
 | | |
 | --- | --- |
@@ -125,8 +128,8 @@ sudo apt install ./abiword_3.1.0-1_amd64.deb
 An Apple Silicon disk image (`AbiWord-3.1.0-macos-arm64.dmg`) and its digest
 `AbiWord-3.1.0-macos-arm64.dmg.sha256` are published on the
 [v3.1-macos](https://github.com/owavreille/AbiWord/releases/tag/v3.1-macos)
-release. A push to `main` rebuilds this image and automatically updates its
-size, digest, and commit in the table below.
+release. A push to `main` rebuilds this image and automatically updates the
+GitHub Release notes and `.sha256` digest (the table below records a snapshot).
 
 It is compiled on macOS 26 arm64 with a macOS 26.0 deployment target. The
 interface is native Cocoa. PDF export is rendered via Core Graphics at 72 DPI.

@@ -71,8 +71,7 @@ XAP_UnixApp::XAP_UnixApp(const char * szAppName, const char* app_id)
 	  m_dialogFactory(new AP_UnixDialogFactory(this)),
 	  m_controlFactory(new AP_UnixToolbar_ControlFactory()),
 	  m_szTmpFile(nullptr),
-	  // XXX maybe we need better flags as we handle command line
-	  m_gtkApp(gtk_application_new(app_id, G_APPLICATION_DEFAULT_FLAGS))
+	  m_gtkApp(gtk_application_new(app_id, G_APPLICATION_HANDLES_OPEN))
 {
 	_setAbiSuiteLibDir();
 

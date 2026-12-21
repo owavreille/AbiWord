@@ -68,6 +68,7 @@ fi
 cp "$BUILDDIR"/po/*.strings "$DEST/share/abiword-3.1/strings/"
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)
 cp "$ROOT/src/wp/ap/win/ToolbarIcons/LICENSE.icons.txt" "$DEST/share/abiword-3.1/"
+cp "$ROOT/TRADEMARK.TXT" "$DEST/TRADEMARK.TXT"
 cp "$ROOT"/user/wp/system.profile* "$DEST/share/abiword-3.1/"
 cp "$ROOT"/user/wp/templates/normal.awt* "$DEST/share/abiword-3.1/templates/"
 cp "$ROOT"/user/wp/clipart/*.png "$DEST/share/abiword-3.1/clipart/"
@@ -91,6 +92,14 @@ for f in /usr/share/hunspell/*.dic /usr/share/hunspell/*.aff; do
 		continue
 	fi
 	cp "$f" "$DEST/share/hunspell/"
+done
+mkdir -p "$DEST/share/hunspell/licenses"
+for licdir in /usr/share/licenses/hunspell-* /usr/share/doc/hunspell-*; do
+	if [[ -d "$licdir" ]]; then
+		base=$(basename "$licdir")
+		mkdir -p "$DEST/share/hunspell/licenses/$base"
+		cp -a "$licdir"/. "$DEST/share/hunspell/licenses/$base/"
+	fi
 done
 
 mapfile -t search_dirs < <(

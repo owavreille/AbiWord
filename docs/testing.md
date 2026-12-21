@@ -1,66 +1,72 @@
-Testing AbiWord
-===============
+# Testing AbiWord
 
-## Built-in test suite
+AbiWord 3.1 uses **Meson / Ninja** (`meson test`) for all unit, integration,
+UI smoke, fuzzing, and CLI benchmark suites across Linux (GTK 4), macOS
+(Cocoa), and Windows (Win32).
 
-AbiWord 3.1, an unofficial port, has a built-in testsuite.
+## Unit and regression test suites
 
-It is build as the `AbiTest` plugin. Its code is in
-`plugins/testharness/xp`
+Configure with `-Dtests=true` (enabled by default), build, and run all suites:
 
-The test harness (testing framework) source code is in `src/af/tf/xp`
-It gets linked to the plugin. The plugin links to libabiword (what it
-tests).
-
-It all gets build when you build AbiWord. As of now, it needs to be
-installed like any other plugins.
-
-To run it:
-
-```shell
-$ abiword --plugin=AbiTest
+```sh
+meson setup build -Dtests=true
+meson compile -C build
+meson test -C build --print-errorlogs
 ```
 
-In case of test failure, `abiword` will return a non-zero code.
+Registered targets include:
 
-### Test data files
+- **`AbiWord-test`** — Core XP + platform suites (`src/af/`, `src/text/ptbl/`,
+  `src/text/fmt/`, `src/wp/ap/` including `ap_Recovery`, `src/wp/impexp/`
+  including `ie_formats.t.cpp`, `ie_imp_memory.t.cpp`, `ie_Table.t.cpp`).
+- **`test_llm`** — Unit tests for the LLM plugin (`plugins/llm/xp/t/test_LLM.cpp`).
+- **`test_collab`** — Unit tests for TCP collaboration packets and session logic
+  (`plugins/collab/core/t/test_Collab.cpp`).
+- **`wv-hardening`**, **`wv-sprm`**, **`wv-ole`** — Security and format tests
+  for the in-tree `third_party/wv` Word 97–2003 library.
 
-Ensure either `ABI_TEST_SRC_DIR` or `top_srcdir` is set to
-the top of the source dir.
+Individual suites inside `AbiWord-test` can be filtered with `-E`:
 
-### Individual tests
-
-Test are *.t.cpp files. Usually in a `t` subdirectory of what they are
-testing. They are built and linked directly into the plugin.
-
-To add such a file make sure that:
-- the 't' directory is in `DIST_SUBDIR`
-- the test source file is in `EXTRA_DIST`
-- the test source file is in `plugins/testharness/xp/Makefile.am`
-
-When they are run from the AbiTest harness all the basics are setup.
-
-Each test source must define `TFSUITE` to a string that will
-name the test. Example:
-
-```C++
-#define TFSUITE "core.wp.impexp.table"
+```sh
+./build/src/AbiWord-test -E core.wp.impexp.table
 ```
 
-This is the id that can be passed at runtime to select test to run.
-Like:
+## GTK 4 UI smoke test (Linux)
 
-```shell
-$ abiword --plugin=AbiTest -E core.wp.impexp.table
+`abiword-ui-smoke` (`src/wp/test/unix/ui_smoke_gtk4.cpp`) opens a rich document
+(styles, table, embedded PNG) and exercises 12 GTK 4 dialogs under
+`G_DEBUG=fatal-criticals`:
+
+```sh
+G_DEBUG=fatal-criticals GDK_BACKEND=x11 GSK_RENDERER=cairo \
+  ABI_TEST_PLUGIN_DIR="$PWD/build/plugins" \
+  xvfb-run -a ./build/src/abiword-ui-smoke
 ```
 
-This will only the test(s) in that suite.
+## Parser fuzzing (libFuzzer + ASan/UBSan)
 
-## Debugging
+Configure with Clang and `-Dfuzz=true -Db_sanitize=address,undefined`:
 
-You can set these env variable to assist in test and debugging:
+```sh
+CC=clang CXX=clang++ meson setup build-fuzz -Dfuzz=true \
+  -Db_sanitize=address,undefined -Db_lundef=false -Dtests=false
+meson compile -C build-fuzz
+ABI_TEST_PLUGIN_DIR="$PWD/build-fuzz/plugins" \
+  GDK_BACKEND=x11 xvfb-run -a ./build-fuzz/src/abiword-fuzz \
+  src/wp/test/fuzz/corpus -max_total_time=30
+```
 
-* `ABI_TEST_SRC_DIR`: set the top srcdir for the test harness. (see
-  above)
-* `ABI_DEBUG_SILENT`: set to 1 to silence `UT_DEBUGMSG()` and ignore
-  `UT_ASSERT()` in a debug build.
+## Automated 100+ page CLI benchmark
+
+`tools/bench_cli.py` generates a deterministic ~117-page `.abw` document and
+measures CLI exports (`pdf`, `docx`, `odt`, `rtf`) with structural validation:
+
+```sh
+python3 tools/bench_cli.py --abiword ./build/src/abiword --min-pages 100
+```
+
+## Environment variables
+
+- `ABI_TEST_SRC_DIR`: source tree root for locating test fixtures and nibs.
+- `ABI_TEST_PLUGIN_DIR`: directory containing compiled plugins (`.so` / `.dll`).
+- `ABI_DEBUG_SILENT`: set to `1` to silence `UT_DEBUGMSG()` and assertions in debug builds.

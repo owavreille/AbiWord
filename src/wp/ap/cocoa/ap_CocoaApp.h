@@ -112,6 +112,6 @@ private:	// JCA: Why in the hell we have so many (any) protected variables?
 // C/C++ conflict over pointers to member functions. It is,
 // however, what the C++ FAQ reccommends.
 
-void signalWrapper(int) ABI_NORETURN;
+// global wrapper for XAP_App::signalWrapper is inherited directly from XAP_App
 
 #endif /* AP_COCOAAPP_H */

@@ -130,8 +130,9 @@ void AP_offerRecovery(XAP_Frame * frame)
 	if (g_getenv("ABI_TEST_SRC_DIR"))
 		return;
 
-	const char * stored = frame->getFilename();
-	std::string original = recovery_fs_path(stored);
+	const char * rawStored = frame->getFilename();
+	const std::string stored = rawStored ? rawStored : std::string();
+	std::string original = recovery_fs_path(stored.c_str());
 	if (original.empty())
 		original = AP_recoveryUntitledBase(frame->getUntitledNumber());
 	if (original.empty())
@@ -158,8 +159,8 @@ void AP_offerRecovery(XAP_Frame * frame)
 	AD_Document * doc = frame->getCurrentDoc();
 	if (doc)
 	{
-		if (stored && *stored)
-			doc->setFilename(stored);
+		if (!stored.empty())
+			doc->setFilename(stored.c_str());
 		else
 			doc->clearFilename();
 		doc->forceDirty();

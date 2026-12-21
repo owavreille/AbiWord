@@ -300,13 +300,13 @@ std::string protect_api_key(const std::string & plain, bool & protectedOk)
 
 	HMODULE crypt32 = LoadLibraryExW(L"crypt32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
 	if (!crypt32)
-		return plain;
+		return std::string();
 	CryptProtectDataFn fn = reinterpret_cast<CryptProtectDataFn>(
 		reinterpret_cast<void *>(GetProcAddress(crypt32, "CryptProtectData")));
 	if (!fn)
 	{
 		FreeLibrary(crypt32);
-		return plain;
+		return std::string();
 	}
 
 	DATA_BLOB inBlob;
@@ -316,7 +316,7 @@ std::string protect_api_key(const std::string & plain, bool & protectedOk)
 	outBlob.cbData = 0;
 	outBlob.pbData = nullptr;
 
-	std::string encoded = plain;
+	std::string encoded;
 	if (fn(&inBlob, L"AbiWord-LLM-API-Key", nullptr, nullptr, nullptr,
 		   CRYPTPROTECT_UI_FORBIDDEN, &outBlob) && outBlob.pbData)
 	{
@@ -573,8 +573,9 @@ bool save_settings(const ABI_LLM_Settings & settings)
 	bool storedSecurely = true;
 #ifdef TOOLKIT_WIN
 	const std::string protectedKey = protect_api_key(settings.apiKey, storedSecurely);
-	prefs->setValue(KEY_API, protectedKey);
-	prefs->setValue(apiKeyPref.c_str(), protectedKey);
+	// Never persist a plaintext API key into AbiWord.profile if DPAPI fails.
+	prefs->setValue(KEY_API, storedSecurely ? protectedKey : std::string());
+	prefs->setValue(apiKeyPref.c_str(), storedSecurely ? protectedKey : std::string());
 #elif defined(TOOLKIT_COCOA)
 	static const char * const KEYCHAIN_MARKER = "keychain:";
 	if (settings.apiKey.empty())
@@ -591,8 +592,9 @@ bool save_settings(const ABI_LLM_Settings & settings)
 	else
 	{
 		storedSecurely = false;
-		prefs->setValue(apiKeyPref.c_str(), settings.apiKey);
-		prefs->setValue(KEY_API, settings.apiKey);
+		// Never persist a plaintext API key into AbiWord.profile if Keychain fails.
+		prefs->setValue(apiKeyPref.c_str(), std::string());
+		prefs->setValue(KEY_API, std::string());
 	}
 #elif defined(HAVE_LIBSECRET)
 	if (settings.apiKey.empty())
@@ -609,14 +611,15 @@ bool save_settings(const ABI_LLM_Settings & settings)
 	else
 	{
 		storedSecurely = false;
-		prefs->setValue(apiKeyPref.c_str(), settings.apiKey);
-		prefs->setValue(KEY_API, settings.apiKey);
+		// Never persist a plaintext API key into AbiWord.profile if libsecret fails.
+		prefs->setValue(apiKeyPref.c_str(), std::string());
+		prefs->setValue(KEY_API, std::string());
 	}
 #else
 	if (!settings.apiKey.empty())
 		storedSecurely = false;
-	prefs->setValue(apiKeyPref.c_str(), settings.apiKey);
-	prefs->setValue(KEY_API, settings.apiKey);
+	prefs->setValue(apiKeyPref.c_str(), std::string());
+	prefs->setValue(KEY_API, std::string());
 #endif
 	prefs->setValue(KEY_PROMPT, settings.prompt);
 	prefs->setValue(promptKey.c_str(), settings.prompt);

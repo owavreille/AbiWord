@@ -137,4 +137,4 @@ private:
 // C/C++ conflict over pointers to member functions. It is,
 // however, what the C++ FAQ reccommends.
 
-void signalWrapper(int);
+// XAP_App::signalWrapper is inherited directly from XAP_App

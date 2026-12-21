@@ -142,7 +142,7 @@ static CFDataRef cocoa_pdf_ensure_extractable(CFDataRef source, const std::strin
 			});
 			if (page)
 				[page drawWithBox:kPDFDisplayBoxMediaBox toContext:pdf];
-			if (line)
+			if (line && i == 0)
 			{
 				CGContextSaveGState(pdf);
 				CGContextSetTextDrawingMode(pdf, kCGTextInvisible);

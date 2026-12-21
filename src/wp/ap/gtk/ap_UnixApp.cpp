@@ -345,7 +345,7 @@ bool AP_UnixApp::initialize(bool has_display)
 		std::string stringSet;
 		if (getPrefsValue(AP_PREF_KEY_StringSet, stringSet)
 			&& !stringSet.empty()
-			&& stringSet == AP_PREF_DEFAULT_StringSet) {
+			&& stringSet != AP_PREF_DEFAULT_StringSet) {
 			m_pStringSet = loadStringsFromDisk(stringSet.c_str(), pBuiltinStringSet);
 		}
 

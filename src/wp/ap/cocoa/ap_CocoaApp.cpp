@@ -1134,7 +1134,7 @@ int AP_CocoaApp::main(const char * szAppName, int argc, char ** argv)
 		
 		struct sigaction sa;
 		
-		sa.sa_handler = signalWrapper;
+		sa.sa_handler = &XAP_App::signalWrapper;
 		
 		sigfillset(&sa.sa_mask);  // We don't want to hear about other signals
 		sigdelset(&sa.sa_mask, SIGABRT); // But we will call abort(), so we can't ignore that

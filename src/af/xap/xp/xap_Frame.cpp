@@ -944,14 +944,26 @@ UT_Error XAP_Frame::backup(const char* szExt, UT_sint32 iEFT)
 //
 	XAP_App::getApp()->getPrefs()->setIgnoreNextRecent();
 	
-	if(iEFT < 0)
+	if (iEFT < 0)
 	{
-	        iEFT = 1; // *.abw format
-		error = m_pDoc->saveAs(backupName.c_str(), iEFT, false);
+		iEFT = 1; // *.abw format
+	}
+
+	// Write to a sibling temporary file and atomically replace backupName so an
+	// interrupted or failing autosave never truncates the previous valid backup.
+	const std::string tmpBackup = backupName + ".tmp";
+	error = m_pDoc->saveAs(tmpBackup.c_str(), iEFT, false);
+	if (error == UT_OK)
+	{
+		if (g_rename(tmpBackup.c_str(), backupName.c_str()) != 0)
+		{
+			g_unlink(tmpBackup.c_str());
+			error = UT_SAVE_EXPORTERROR;
+		}
 	}
 	else
 	{
-		error = m_pDoc->saveAs(backupName.c_str(), iEFT, false);
+		g_unlink(tmpBackup.c_str());
 	}
 
 	if(error == UT_OK)

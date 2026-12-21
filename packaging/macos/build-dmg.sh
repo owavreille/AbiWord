@@ -84,6 +84,13 @@ if command -v brew >/dev/null 2>&1 && [[ -d "$(brew --prefix)/lib/enchant-2" ]];
 	if [[ -d "$HUNSPELL" ]]; then
 		mkdir -p "$RES/enchant-root/share/hunspell"
 		cp -R "$HUNSPELL"/. "$RES/enchant-root/share/hunspell/"
+		# Copier également les fichiers de licence Hunspell associés si présents.
+		for docdir in "$(brew --prefix)/share/doc/hunspell"* "$(brew --prefix)/opt/hunspell/share/doc/hunspell"*; do
+			if [[ -d "$docdir" ]]; then
+				mkdir -p "$RES/enchant-root/share/hunspell/licenses/$(basename "$docdir")"
+				cp -R "$docdir"/. "$RES/enchant-root/share/hunspell/licenses/$(basename "$docdir")/"
+			fi
+		done
 	fi
 	if [[ -z "$(find "$RES/enchant-root/lib/enchant-2" -name '*.so' -print -quit)" ]]; then
 		echo "Aucun module Enchant copié dans le bundle." >&2

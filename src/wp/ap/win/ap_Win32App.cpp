@@ -1640,38 +1640,10 @@ catch (...)
 #ifdef DEBUG
 	throw;
 #endif
-
-	AP_Win32App *pApp = (AP_Win32App *) XAP_App::getApp();
-	
-	UT_return_val_if_fail (pApp,1);
-
-	// first of all, try to save the current prefs (so that any log entries are dumped
-	// onto disk -- this allows us to save useful info for dbg purposes) we will enclose
-	// this inside of a try/catch block, so that in the (unlikely) case something goes
-	// badly wrong when writing the prefs file, we still get chance to save the open
-	// documents
-
-	try
-	{
-		if(pApp->getPrefs())
-		{
-			pApp->getPrefs()->savePrefsFile();
-		}
-	}
-	catch(...)
-	{
-		// do nothing
-	}
-
-	pApp->saveRecoveryFiles();
-
-	// Tell the user was has just happened
-	AP_Win32Frame * curFrame = (AP_Win32Frame*)pApp->m_vecFrames[0];
-	if (curFrame)
-	{
-		curFrame->showMessageBox(AP_STRING_ID_MSG_Exception,XAP_Dialog_MessageBox::b_O, XAP_Dialog_MessageBox::a_OK);
-		
-	}
+	// Do not invoke saveRecoveryFiles() or savePrefsFile() after an unknown C++
+	// exception: heap/document state may already be corrupted. Periodic autosave
+	// backups remain intact on disk and are offered on next launch via AP_offerRecovery().
+	return 1;
 }// end of except
 
 	SET_CRT_DEBUG_FIELD( _CRTDBG_LEAK_CHECK_DF );
