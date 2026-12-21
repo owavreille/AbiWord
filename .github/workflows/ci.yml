@@ -72,6 +72,8 @@ jobs:
             '-DGSF_CLASS_FULL(Prefix,prefix,class_init,instance_init,base_init,base_finalize,class_finalize,parent,flags,ifaces)=' \
             '-DGSF_INTERFACE(init,type)=' \
             '-DG_DEFINE_TYPE_WITH_PRIVATE(TN,t_n,T_P)=' \
+            '-DG_DEFINE_TYPE(...)=' \
+            '-DG_DECLARE_FINAL_TYPE(...)=' \
             '-Ddcl(...)=' \
             '-DDeclareDialog(id,cls)=' \
             '-DBeginLayout(...)=' \
@@ -129,6 +131,8 @@ jobs:
             '-DGSF_CLASS_FULL(Prefix,prefix,class_init,instance_init,base_init,base_finalize,class_finalize,parent,flags,ifaces)=' \
             '-DGSF_INTERFACE(init,type)=' \
             '-DG_DEFINE_TYPE_WITH_PRIVATE(TN,t_n,T_P)=' \
+            '-DG_DEFINE_TYPE(...)=' \
+            '-DG_DECLARE_FINAL_TYPE(...)=' \
             '-Ddcl(...)=' \
             '-DDeclareDialog(id,cls)=' \
             '-DBeginLayout(...)=' \
@@ -208,7 +212,7 @@ jobs:
           CCACHE_MAXSIZE: 1G
         run: |
           ccache -z
-          meson setup build-meson --prefix=/usr --buildtype=debugoptimized -Dgtk4=true -Dredland=enabled -Dspell=enabled -Dtests=true
+          meson setup build-meson --prefix=/usr --buildtype=debugoptimized -Dredland=enabled -Dspell=enabled -Dtests=true
           meson compile -C build-meson
           ccache -s
           xvfb-run -a meson test -C build-meson --print-errorlogs
@@ -409,8 +413,8 @@ jobs:
             gcc gcc-c++ libasan libubsan \
             boost-devel fribidi-devel glib2-devel libgsf-devel \
             libxslt-devel libxml2-devel \
-            gtk3-devel cairo-devel pango-devel librsvg2-devel \
-            goffice-devel enchant2-devel \
+            gtk4-devel cairo-devel pango-devel librsvg2-devel \
+            enchant2-devel \
             libjpeg-turbo-devel libpng-devel zlib-devel pcre2-devel \
             libcurl-devel libsecret-devel redland-devel \
             libgcrypt-devel xorg-x11-server-Xvfb
@@ -418,9 +422,9 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: .ccache-asan
-          key: ccache-asan-fedora45-${{ github.sha }}
+          key: ccache-asan-gtk4-fedora45-${{ github.sha }}
           restore-keys: |
-            ccache-asan-fedora45-
+            ccache-asan-gtk4-fedora45-
 
       - name: Compiler et lancer la suite sous ASan/UBSan
         env:
@@ -440,13 +444,12 @@ jobs:
             --buildtype=debug \
             -Doptimization=1 \
             -Db_sanitize=address,undefined \
-            -Dgtk4=false \
             -Dredland=disabled \
             -Dspell=enabled \
             -Dtests=true
           meson compile -C build-sanitizers
           ccache -s
-          xvfb-run -a meson test -C build-sanitizers --print-errorlogs
+          GDK_BACKEND=x11 xvfb-run -a meson test -C build-sanitizers --print-errorlogs
 
   test-fuzz:
     name: 2. Fuzzing Linux (libFuzzer / ASan)
@@ -464,17 +467,17 @@ jobs:
             clang compiler-rt lld \
             boost-devel fribidi-devel glib2-devel libgsf-devel \
             libxslt-devel libxml2-devel \
-            gtk3-devel cairo-devel pango-devel librsvg2-devel \
-            goffice-devel enchant2-devel \
+            gtk4-devel cairo-devel pango-devel librsvg2-devel \
+            enchant2-devel \
             libjpeg-turbo-devel libpng-devel zlib-devel pcre2-devel \
             libgcrypt-devel xorg-x11-server-Xvfb
 
       - uses: actions/cache@v6
         with:
           path: .ccache-fuzz
-          key: ccache-fuzz-fedora45-${{ github.sha }}
+          key: ccache-fuzz-gtk4-fedora45-${{ github.sha }}
           restore-keys: |
-            ccache-fuzz-fedora45-
+            ccache-fuzz-gtk4-fedora45-
 
       - name: Compiler et exécuter le fuzzer des parseurs (30 s)
         env:
@@ -493,7 +496,6 @@ jobs:
             --buildtype=debugoptimized \
             -Db_sanitize=address,undefined \
             -Db_lundef=false \
-            -Dgtk4=false \
             -Dfuzz=true \
             -Dredland=disabled \
             -Dspell=enabled \
@@ -505,7 +507,7 @@ jobs:
           cp src/wp/test/fuzz/corpus/* /tmp/fuzz-corpus/
           cp user/wp/readme.abw user/wp/templates/normal.awt /tmp/fuzz-corpus/
           ABI_TEST_PLUGIN_DIR="$PWD/build-fuzz/plugins" \
-            xvfb-run -a ./build-fuzz/src/abiword-fuzz \
+            GDK_BACKEND=x11 xvfb-run -a ./build-fuzz/src/abiword-fuzz \
               /tmp/fuzz-corpus \
               -artifact_prefix=/tmp/fuzz-crashes/ \
               -max_total_time=30 \
@@ -549,19 +551,11 @@ jobs:
           restore-keys: |
             ccache-gtk4-fedora45-
 
-      - name: Convertir et valider les fichiers GtkBuilder .ui (GTK 4)
+      - name: Valider les fichiers GtkBuilder .ui (GTK 4)
         run: |
-          python3 tools/gtk4/convert_ui_3to4.py \
-            --gresource src/wp/main/gtk/resources.xml \
-            --src-root src \
-            --out-dir /tmp/gtk4-ui \
-            --out-xml /tmp/gtk4-ui/resources-gtk4.xml
-          for f in plugins/collab/core/dialogs/unix/*.ui; do
-            python3 tools/gtk4/convert_ui_3to4.py "$f" "/tmp/gtk4-ui/collab/$(basename "$f")"
-          done
           invalid=0
           total=0
-          for f in $(find /tmp/gtk4-ui -name '*.ui' | sort); do
+          for f in $(find src plugins -name '*.ui' | sort); do
             total=$((total + 1))
             # Sans écran, l'outil refuse chaque fichier avant de lire le XML.
             if ! GDK_BACKEND=x11 xvfb-run -a gtk4-builder-tool validate "$f" >/tmp/ui-val.err 2>&1; then
@@ -581,7 +575,7 @@ jobs:
           CCACHE_MAXSIZE: 1G
         run: |
           ccache -z
-          meson setup build-gtk4 --prefix=/usr --buildtype=debugoptimized -Dgtk4=true -Dredland=enabled -Dspell=enabled -Dtests=true
+          meson setup build-gtk4 --prefix=/usr --buildtype=debugoptimized -Dredland=enabled -Dspell=enabled -Dtests=true
           meson compile -C build-gtk4
           ccache -s
           GDK_BACKEND=x11 xvfb-run -a meson test -C build-gtk4 --print-errorlogs

@@ -45,12 +45,7 @@ void AP_UnixPreview_Annotation::runModeless(XAP_Frame * pFrame)
 	if(m_pPreviewWindow)
 	{
 		DELETEP(m_gc);
-#if GTK_CHECK_VERSION(4, 0, 0)
 		gtk_window_set_child(GTK_WINDOW(m_pPreviewWindow), nullptr);
-#else
-		gtk_container_remove(GTK_CONTAINER(gtk_widget_get_parent(m_pDrawingArea)),
-				     m_pDrawingArea);
-#endif
 		abi_gtk_widget_destroy(m_pPreviewWindow); // TOPLEVEL
 		m_pPreviewWindow = nullptr;
 		m_pDrawingArea = nullptr;
@@ -87,7 +82,6 @@ void  AP_UnixPreview_Annotation::_constructWindow(void)
 {
 	XAP_App::getApp()->rememberModelessId(getDialogId(), static_cast<XAP_Dialog_Modeless *>(this));
 	UT_DEBUGMSG(("Contructing Window width %d height %d left %d top %d \n",m_width,m_height,m_left,m_top));
-#if GTK_CHECK_VERSION(4, 0, 0)
 	m_pPreviewWindow = gtk_window_new();
 	gtk_window_set_decorated(GTK_WINDOW(m_pPreviewWindow), FALSE);
 	gtk_widget_set_size_request(m_pPreviewWindow, m_width, m_height);
@@ -95,18 +89,6 @@ void  AP_UnixPreview_Annotation::_constructWindow(void)
 	gtk_widget_set_visible(GTK_WIDGET(m_pDrawingArea), TRUE);
 	gtk_window_set_child(GTK_WINDOW(m_pPreviewWindow), m_pDrawingArea);
 	abi_gtk_widget_show_all(GTK_WIDGET(m_pPreviewWindow));
-#else
-	m_pPreviewWindow = gtk_window_new(GTK_WINDOW_POPUP);
-	gtk_widget_set_size_request(m_pPreviewWindow, m_width, m_height);
-	gint root_x,root_y;
-	gtk_window_get_position (GTK_WINDOW(m_pPreviewWindow),&root_x,&root_y);
-	m_pDrawingArea = gtk_drawing_area_new();
-	gtk_widget_set_visible(GTK_WIDGET(m_pDrawingArea), TRUE);
-	gtk_container_add(GTK_CONTAINER(m_pPreviewWindow), m_pDrawingArea);
-	root_y -= (m_height/2 + m_Offset);
-	gtk_window_move(GTK_WINDOW(m_pPreviewWindow), root_x, root_y);
-	abi_gtk_widget_show_all(GTK_WIDGET(m_pPreviewWindow));
-#endif
 }
 
 void  AP_UnixPreview_Annotation::destroy(void)

@@ -29,13 +29,7 @@ static AP_UnixApp *app = nullptr;
 
 void init_platform(void)
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	const bool has_display = (gtk_init_check() == TRUE);
-#else
-	int argc = 0;
-	char **argv = nullptr;
-	const bool has_display = (gtk_init_check(&argc, &argv) == TRUE);
-#endif
 	app = new AP_UnixApp(PACKAGE);
 	app->initialize(has_display);
 }

@@ -35,26 +35,15 @@ public:
 	void				eventAddBuddy();
 	void				eventRefresh();
 	void				eventOpen();
-#if GTK_CHECK_VERSION(4, 0, 0)
 	void				eventSelectionChanged();
 	GListStore*			getModel()
 		{ return m_wModel; }
-#else
-	void				eventSelectionChanged(GtkTreeView *treeview);
-	GtkTreeStore*		getModel()
-		{ return m_wModel; }
-#endif
 
 private:
 	GtkWidget*	 		_constructWindow(void);
 	void				_populateWindowData(void);
-#if GTK_CHECK_VERSION(4, 0, 0)
 	GListStore*			_constructModel();
 	void				_setModel(GListStore* model);
-#else
-	GtkTreeStore*		_constructModel();
-	void				_setModel(GtkTreeStore* model);
-#endif
 	virtual void _refreshWindow() override;
 	virtual void _enableBuddyAddition(bool bEnabled) override;
 	virtual void _addDocument(BuddyPtr pBuddy, DocHandle* pDocHandle) override;
@@ -62,11 +51,7 @@ private:
 	GtkWidget*			m_wWindowMain;
 	GtkWidget*			m_wAddBuddy;
 	GtkWidget*			m_wRefresh;
-#if GTK_CHECK_VERSION(4, 0, 0)
 	GListStore*			m_wModel;
-#else
-	GtkTreeStore*		m_wModel;
-#endif
 	GtkWidget *			m_wBuddyTree;
 	GtkWidget*			m_wOpen;
 };

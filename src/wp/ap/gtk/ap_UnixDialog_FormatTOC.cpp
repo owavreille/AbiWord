@@ -139,7 +139,6 @@ static void s_response_triggered(GtkWidget * widget, gint resp, AP_UnixDialog_Fo
 	  abiDestroyWidget(widget);
 }
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 static void s_Text_changed_leave(GtkEventControllerFocus * ctrl, AP_UnixDialog_FormatTOC * me)
 {
 	GtkWidget * widget = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(ctrl));
@@ -149,18 +148,6 @@ static void s_Text_changed_leave(GtkEventControllerFocus * ctrl, AP_UnixDialog_F
 	sProp += sNum.c_str();
 	me->setTOCProperty(sProp, sVal);
 }
-#else
-static gboolean s_Text_changed (GtkWidget *widget, GdkEvent */*event*/, AP_UnixDialog_FormatTOC *me)
-{
-	std::string sVal(XAP_gtk_entry_get_text(GTK_ENTRY(widget)));
-	std::string sProp;
-	sProp = static_cast<const char *>(g_object_get_data(G_OBJECT(widget), "toc-prop"));
-	UT_String sNum = UT_String_sprintf("%d", me->getDetailsLevel());
-	sProp += sNum.c_str();
-	me->setTOCProperty(sProp, sVal);
-	return FALSE;
-}
-#endif
 
 XAP_Dialog * AP_UnixDialog_FormatTOC::static_constructor(XAP_DialogFactory * pFactory,
 														  XAP_Dialog_Id id)
@@ -830,21 +817,10 @@ void  AP_UnixDialog_FormatTOC::_connectSignals(void)
 	abi_gtk_dropdown_connect_changed(_getWidget("wTabLeaderChoose"),
 					 G_CALLBACK(s_TabLeader_changed),
 					 (gpointer) this);
-#if GTK_CHECK_VERSION(4, 0, 0)
 	GtkEventController * beforeFocus = gtk_event_controller_focus_new();
 	g_signal_connect(beforeFocus, "leave", G_CALLBACK(s_Text_changed_leave), (gpointer) this);
 	gtk_widget_add_controller(_getWidget("edTextBefore"), beforeFocus);
 	GtkEventController * afterFocus = gtk_event_controller_focus_new();
 	g_signal_connect(afterFocus, "leave", G_CALLBACK(s_Text_changed_leave), (gpointer) this);
 	gtk_widget_add_controller(_getWidget("edTextAfter"), afterFocus);
-#else
-	g_signal_connect(G_OBJECT(_getWidget("edTextBefore")),
-					 "focus-out-event",
-					 G_CALLBACK(s_Text_changed),
-					 (gpointer) this);
-	g_signal_connect(G_OBJECT(_getWidget("edTextAfter")),
-					 "focus-out-event",
-					 G_CALLBACK(s_Text_changed),
-					 (gpointer) this);
-#endif
 }

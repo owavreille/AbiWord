@@ -43,8 +43,3 @@ option('fuzz',
   type: 'boolean',
   value: false,
   description: 'Compiler le harnais libFuzzer des parseurs de documents (requiert Clang)')
-
-option('gtk4',
-  type: 'boolean',
-  value: true,
-  description: 'Utiliser GTK 4 par défaut sur Linux (-Dgtk4=false / GTK 3.24 est déprécié et destiné à être retiré)')

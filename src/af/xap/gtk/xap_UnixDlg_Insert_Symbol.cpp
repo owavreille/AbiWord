@@ -312,7 +312,6 @@ static void s_new_row(GtkWidget * /*widget*/, XAP_UnixDialog_Insert_Symbol * dlg
 	dlg->New_Row();
 }
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 static gboolean s_scroll_cb(GtkEventControllerScroll * /*ctrl*/, gdouble /*dx*/, gdouble dy, XAP_UnixDialog_Insert_Symbol * dlg)
 {
 	if (dy != 0.0) {
@@ -351,50 +350,6 @@ static gboolean s_key_pressed_cb(GtkEventControllerKey *, guint keyval, guint /*
 {
 	return dlg->Key_Pressed(keyval);
 }
-#else
-static void  s_scroll_event(GtkWidget * /*widget*/, GdkEventScroll * event, XAP_UnixDialog_Insert_Symbol * dlg)
-{
-	GdkScrollDirection ev_direction = (GdkScrollDirection)0;
-	gdk_event_get_scroll_direction((GdkEvent*)event, &ev_direction);
-	dlg->Scroll_Event (static_cast<int>(ev_direction));
-}
-
-static gboolean s_sym_SymbolMap_draw(GtkWidget * /*widget*/, cairo_t * /*cr*/, XAP_UnixDialog_Insert_Symbol * dlg)
-{
-	dlg->SymbolMap_exposed();
-	return FALSE;
-}
-
-static gboolean s_size_request(GtkWidget *, GtkAllocation* req, XAP_UnixDialog_Insert_Symbol * dlg)
-{
-	dlg->setSymbolMap_size (req->width, req->height);
-	return FALSE;
-}
-
-
-static gboolean s_Symbolarea_draw(GtkWidget * , cairo_t * , XAP_UnixDialog_Insert_Symbol * dlg)
-{
-	dlg->Symbolarea_exposed();
-	return FALSE;
-}
-
-static gboolean  s_SymbolMap_clicked(GtkWidget *, GdkEvent * e, XAP_UnixDialog_Insert_Symbol * dlg)
-{
-	dlg->SymbolMap_clicked( e );
-	return FALSE; 
-}
-
-static gboolean  s_CurrentSymbol_clicked(GtkWidget *, GdkEvent * e, XAP_UnixDialog_Insert_Symbol * dlg)
-{
-	dlg->CurrentSymbol_clicked( e );
-	return FALSE; 
-}
-
-static gboolean s_keypressed(GtkWidget *, GdkEventKey * e,  XAP_UnixDialog_Insert_Symbol * dlg)
-{
-	return dlg->Key_Pressed( e );
-}
-#endif
 
 /*****************************************************************/
 
@@ -459,23 +414,12 @@ void XAP_UnixDialog_Insert_Symbol::setSymbolMap_size(UT_uint32 width, UT_uint32 
 // This function allows the symbol to be selected via the keyboard
 //
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 gboolean XAP_UnixDialog_Insert_Symbol::Key_Pressed(guint ev_keyval)
 {
 	int move = 0;
 	UT_uint32 ix = m_ix;
 	UT_uint32 iy = m_iy;
 	UT_DEBUGMSG(("Current Symbol %x \n",m_CurrentSymbol));
-#else
-gboolean XAP_UnixDialog_Insert_Symbol::Key_Pressed(GdkEventKey * e)
-{
-	int move = 0;
-	UT_uint32 ix = m_ix;
-	UT_uint32 iy = m_iy;
-	UT_DEBUGMSG(("Current Symbol %x \n",m_CurrentSymbol));
-	guint ev_keyval = 0;
-	gdk_event_get_keyval((GdkEvent*)e, &ev_keyval);
-#endif
 	switch (ev_keyval)
 	{
 	case GDK_KEY_Up:
@@ -567,7 +511,6 @@ gboolean XAP_UnixDialog_Insert_Symbol::Key_Pressed(GdkEventKey * e)
 	return FALSE ;
 }
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 void XAP_UnixDialog_Insert_Symbol::SymbolMap_clicked(gdouble x, gdouble y, gint n_press)
 {
 	XAP_Draw_Symbol * iDrawSymbol = _getCurrentSymbolMap();
@@ -584,29 +527,6 @@ void XAP_UnixDialog_Insert_Symbol::SymbolMap_clicked(gdouble x, gdouble y, gint 
 			event_Insert();
 	}
 }
-#else
-void XAP_UnixDialog_Insert_Symbol::SymbolMap_clicked( GdkEvent * event)
-{
-	gdouble x, y;
-	x = y = 0;
-	gdk_event_get_coords(event, &x, &y);
-
-	XAP_Draw_Symbol * iDrawSymbol = _getCurrentSymbolMap();
-	UT_return_if_fail(iDrawSymbol);
-	UT_UCS4Char c = iDrawSymbol->calcSymbol(x, y);
-	if (c)
-	{
-		m_PreviousSymbol = m_CurrentSymbol;
-	 	m_CurrentSymbol = c;
-		iDrawSymbol->calculatePosition(m_CurrentSymbol, m_ix, m_iy);
-		iDrawSymbol->drawarea(m_CurrentSymbol, m_PreviousSymbol);
-
-		// double click should also insert the symbol
-		if (gdk_event_get_event_type(event) == GDK_DOUBLE_BUTTON_PRESS)
-			event_Insert();
-	}
-}
-#endif
 
 GtkWidget *XAP_UnixDialog_Insert_Symbol::_previewNew (int w, int h)
 {
@@ -614,33 +534,13 @@ GtkWidget *XAP_UnixDialog_Insert_Symbol::_previewNew (int w, int h)
 	gtk_widget_set_visible(pre, TRUE);
 	gtk_widget_set_size_request (pre, w, h);
 
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	// Enable button press events
-	gtk_widget_add_events(pre, GDK_BUTTON_PRESS_MASK);
-	gtk_widget_add_events(pre, GDK_BUTTON_RELEASE_MASK);
-	gtk_widget_add_events(pre, GDK_KEY_PRESS_MASK);
-	gtk_widget_add_events(pre, GDK_KEY_RELEASE_MASK);
-	gtk_widget_add_events(pre, GDK_EXPOSURE_MASK);
-	gtk_widget_add_events(pre, GDK_ENTER_NOTIFY_MASK);
-	gtk_widget_add_events(pre, GDK_LEAVE_NOTIFY_MASK);
-	gtk_widget_add_events(pre, GDK_SCROLL_MASK);
-#endif
 	return pre;
 }
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 void XAP_UnixDialog_Insert_Symbol::CurrentSymbol_clicked(void)
 {
 	event_Insert();
 }
-#else
-void XAP_UnixDialog_Insert_Symbol::CurrentSymbol_clicked(GdkEvent *event)
-{
-	// have single-click insert the symbol
-	if (gdk_event_get_event_type(event) == GDK_BUTTON_PRESS)
-	    event_Insert();
-}
-#endif
 
 void XAP_UnixDialog_Insert_Symbol::destroy(void)
 {
@@ -663,9 +563,6 @@ GtkWidget * XAP_UnixDialog_Insert_Symbol::_constructWindow(void)
 	ConstructWindowName();
 
 	m_windowMain = abiDialogNew ("insert symbol dialog", TRUE, m_WindowName);
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	gtk_window_set_position(GTK_WINDOW(m_windowMain), GTK_WIN_POS_MOUSE);
-#endif
 
 	// Now put in a Vbox to hold our 3 widgets (Font Selector, Symbol Table
 	// and OK -Selected Symbol- Cancel
@@ -802,7 +699,6 @@ void XAP_UnixDialog_Insert_Symbol::_connectSignals (void)
 			   G_CALLBACK(s_destroy_clicked),
 			   static_cast<gpointer>(this));
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	GtkGesture * mapClick = gtk_gesture_click_new();
 	g_signal_connect(mapClick, "pressed", G_CALLBACK(s_SymbolMap_pressed_cb), static_cast<gpointer>(this));
 	gtk_widget_add_controller(m_SymbolMap, GTK_EVENT_CONTROLLER(mapClick));
@@ -824,52 +720,6 @@ void XAP_UnixDialog_Insert_Symbol::_connectSignals (void)
 	GtkEventController * scrollCtrl = gtk_event_controller_scroll_new(GTK_EVENT_CONTROLLER_SCROLL_VERTICAL);
 	g_signal_connect(scrollCtrl, "scroll", G_CALLBACK(s_scroll_cb), static_cast<gpointer>(this));
 	gtk_widget_add_controller(m_SymbolMap, scrollCtrl);
-#else
-	// The event to choose the Symbol!
-	g_signal_connect(G_OBJECT(m_SymbolMap),
-					 "button_press_event",
-					 G_CALLBACK(s_SymbolMap_clicked),
-					 static_cast<gpointer>(this));
-
-	// The event to choose the Symbol!
-	g_signal_connect(G_OBJECT(m_areaCurrentSym),
-					 "button_press_event",
-					 G_CALLBACK(s_CurrentSymbol_clicked),
-					 static_cast<gpointer>(this));
-
-	// Look for keys pressed
-	g_signal_connect(G_OBJECT(m_windowMain),
-					 "key_press_event",
-					 G_CALLBACK(s_keypressed),
-					 static_cast<gpointer>(this));
-
-	g_signal_connect(G_OBJECT(m_windowMain),
-					 "size-allocate",
-					 G_CALLBACK(s_size_request),
-					 static_cast<gpointer>(this));
-	
-	// the expose event of the m_SymbolMap
-	g_signal_connect(G_OBJECT(m_SymbolMap),
-					 "draw",
-					 G_CALLBACK(s_sym_SymbolMap_draw),
-					 static_cast<gpointer>(this));
-
-	g_signal_connect(G_OBJECT(m_areaCurrentSym),
-					 "draw",
-					   G_CALLBACK(s_Symbolarea_draw),
-					   static_cast<gpointer>(this));
-        // VScrollbar events
-	g_signal_connect(G_OBJECT(m_vadjust),
-	                                 "value-changed",
-					 G_CALLBACK(s_new_row),
-		                         static_cast<gpointer>(this));
-        
-	// Mouse wheel events
-	g_signal_connect(G_OBJECT(m_SymbolMap),
-	                                 "scroll_event",
-					 G_CALLBACK(s_scroll_event),
-		                         static_cast<gpointer>(this));
-#endif
 
 }
 

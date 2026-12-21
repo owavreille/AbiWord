@@ -41,7 +41,6 @@
 
 /*****************************************************************/
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 
 enum {
 	ABI_HIST_PROP_0 = 0,
@@ -198,31 +197,6 @@ static void s_history_selection_changed(GtkSelectionModel *model, guint, guint, 
 	dlg->setSelectionId(static_cast<UT_uint32>(row->item_id));
 }
 
-#else
-static void s_history_selected(GtkTreeView *treeview,
-                            XAP_UnixDialog_History * dlg)
-{
-	UT_ASSERT(treeview && dlg);
-
-	GtkTreeSelection * selection;
-	GtkTreeIter iter;
-	GtkTreeModel * model;
-	UT_sint32 item;
-	selection = gtk_tree_view_get_selection( GTK_TREE_VIEW(treeview) );
-	if (!selection || !gtk_tree_selection_get_selected (selection, &model, &iter)) {
-		return;
-	}
-	UT_DEBUGMSG(("In s_history_selected \n"));
-	// Get the row and col number
-	GValue value;
-    value.g_type = 0;
-	gtk_tree_model_get_value (model, &iter,3,&value);
-	item = g_value_get_int(&value);
-	UT_DEBUGMSG(("Vlaue of id selected %d \n",item));
-    g_value_unset(&value);
-	dlg->setSelectionId(item);
-}
-#endif
 XAP_Dialog * XAP_UnixDialog_History::static_constructor(XAP_DialogFactory * pFactory,
 													 XAP_Dialog_Id id)
 {
@@ -283,19 +257,10 @@ GtkWidget * XAP_UnixDialog_History::_constructWindow(void)
 
 	_fillHistoryTree();
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	g_signal_connect(gtk_column_view_get_model(GTK_COLUMN_VIEW(m_wTreeView)),
 			 "selection-changed",
 			 G_CALLBACK(s_history_selection_changed),
 			 static_cast<gpointer>(this));
-#else
-	// set the single selection mode for the TreeView
-    gtk_tree_selection_set_mode (gtk_tree_view_get_selection (GTK_TREE_VIEW (m_wTreeView)), GTK_SELECTION_SINGLE);	
-	g_signal_connect_after(G_OBJECT(m_wTreeView),
-						   "cursor-changed",
-						   G_CALLBACK(s_history_selected),
-						   static_cast<gpointer>(this));
-#endif
 	abi_gtk_scrolled_window_set_child (m_wListWindow, m_wTreeView);
 	abi_gtk_widget_show_all(m_wTreeView);	
 
@@ -308,7 +273,6 @@ GtkWidget * XAP_UnixDialog_History::_constructWindow(void)
 
 void XAP_UnixDialog_History::_fillHistoryTree(void)
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	GListStore *store = g_list_store_new(abi_history_row_get_type());
 	GtkSingleSelection *selection = gtk_single_selection_new(G_LIST_MODEL(store));
 	gtk_single_selection_set_autoselect(selection, FALSE);
@@ -334,53 +298,6 @@ void XAP_UnixDialog_History::_fillHistoryTree(void)
 		g_object_unref(row);
 		g_free(itime);
 	}
-#else
-	UT_uint32 i;
-	
-	GtkTreeIter iter;
-
-	GtkTreeStore * model = gtk_tree_store_new (4, // Total number of columns
-                                          G_TYPE_STRING,   //Version number
-										  G_TYPE_STRING, //           
-										  G_TYPE_STRING,
-										  G_TYPE_INT); //
-
-	// build a list of all items
-    for (i = 0; i < getListItemCount(); i++)
-	{
-		// Add a new row to the model
-		gchar *itime = g_locale_to_utf8(getListValue(i, 1).c_str(), -1, nullptr, nullptr, nullptr);
-		gtk_tree_store_append (model, &iter,nullptr);
-		gtk_tree_store_set (model, &iter, 0, getListValue(i, 0).c_str(),
-							1, itime,
-							2, getListValue(i, 2).c_str(),
-							3, getListItemId(i),
-							-1);
-		g_free(itime);
-	}
-    m_wTreeView = gtk_tree_view_new_with_model (GTK_TREE_MODEL (model));
-
-	g_object_unref (model);	
-//
-// Renderer for the view
-//
-	GtkCellRenderer * renderer = gtk_cell_renderer_text_new ();
-//
-// Now create columns and add them to the tree
-//
-	GtkTreeViewColumn * column0 = gtk_tree_view_column_new_with_attributes (getListHeader(0), renderer,
-                                                      "text", 0,
-                                                      nullptr);
-	gtk_tree_view_append_column (GTK_TREE_VIEW (m_wTreeView), column0);
-	GtkTreeViewColumn * column1 = gtk_tree_view_column_new_with_attributes (getListHeader(1), renderer,
-                                                      "text", 1,
-                                                      nullptr);
-	gtk_tree_view_append_column (GTK_TREE_VIEW (m_wTreeView), column1);
-	GtkTreeViewColumn * column2 = gtk_tree_view_column_new_with_attributes (getListHeader(2), renderer,
-                                                      "text", 2,
-                                                      nullptr);
-	gtk_tree_view_append_column (GTK_TREE_VIEW (m_wTreeView), column2);
-#endif
 	
 	// now select first item in box
  	gtk_widget_grab_focus (m_wTreeView);

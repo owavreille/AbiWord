@@ -1,7 +1,6 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!-- Generated with glade 3.22.1 -->
+<?xml version='1.0' encoding='utf-8'?>
 <interface>
-  <requires lib="gtk+" version="3.20"/>
+  <requires lib="gtk" version="4.0" />
   <object class="GtkAdjustment" id="adjustment1">
     <property name="upper">100</property>
     <property name="value">1</property>
@@ -13,451 +12,382 @@
     <property name="step-increment">1</property>
     <property name="page-increment">10</property>
   </object>
-  <object class="GtkDialog" id="xap_UnixDlg_Image">
-    <property name="border-width">5</property>
+  <object class="GtkWindow" id="xap_UnixDlg_Image">
     <property name="title" translatable="yes">Image Properties</property>
-    <property name="window-position">center-on-parent</property>
-    <property name="type-hint">dialog</property>
-    <child internal-child="vbox">
+    <child>
       <object class="GtkBox" id="dialog-vbox1">
-        <property name="visible">1</property>
         <property name="orientation">vertical</property>
-        <child internal-child="action_area">
-          <object class="GtkButtonBox" id="dialog-action_area1">
-            <property name="visible">1</property>
-            <property name="layout-style">end</property>
-            <child>
-              <object class="GtkButton" id="btCancel">
-                <property name="label">gtk-cancel</property>
-                <property name="visible">1</property>
-                <property name="can-focus">1</property>
-                <property name="can-default">1</property>
-                <property name="use-stock">1</property>
-              </object>
-              <packing>
-                <property name="fill">0</property>
-              </packing>
-            </child>
-            <child>
-              <object class="GtkButton" id="btOK">
-                <property name="label">gtk-ok</property>
-                <property name="visible">1</property>
-                <property name="can-focus">1</property>
-                <property name="can-default">1</property>
-                <property name="use-stock">1</property>
-              </object>
-              <packing>
-                <property name="fill">0</property>
-                <property name="position">1</property>
-              </packing>
-            </child>
-          </object>
-          <packing>
-            <property name="pack-type">end</property>
-          </packing>
-        </child>
+        <property name="name">abi-content-area</property>
+        <property name="margin-top">12</property>
+        <property name="margin-bottom">12</property>
+        <property name="margin-start">12</property>
+        <property name="margin-end">12</property>
         <child>
           <object class="GtkNotebook" id="notebook1">
-            <property name="visible">1</property>
             <property name="can-focus">1</property>
             <child>
               <object class="GtkGrid" id="grDescTab">
-                <property name="visible">1</property>
-                <property name="border-width">12</property>
                 <property name="row-spacing">6</property>
                 <property name="column-spacing">12</property>
+                <property name="margin-top">12</property>
+                <property name="margin-bottom">12</property>
+                <property name="margin-start">12</property>
+                <property name="margin-end">12</property>
                 <child>
                   <object class="GtkLabel" id="lbSize">
-                    <property name="visible">1</property>
                     <property name="label" translatable="yes">&lt;b&gt;%s&lt;/b&gt;</property>
                     <property name="use-markup">1</property>
                     <property name="xalign">0</property>
+                    <layout>
+                      <property name="column">0</property>
+                      <property name="row">0</property>
+                      <property name="column-span">3</property>
+                    </layout>
                   </object>
-                  <packing>
-                    <property name="left-attach">0</property>
-                    <property name="top-attach">0</property>
-                    <property name="width">3</property>
-                  </packing>
                 </child>
                 <child>
                   <object class="GtkLabel" id="lbHeight">
-                    <property name="visible">1</property>
-                    <property name="margin-left">18</property>
+                    <property name="margin-start">18</property>
                     <property name="label" translatable="yes">Height:</property>
                     <property name="xalign">0</property>
+                    <layout>
+                      <property name="column">0</property>
+                      <property name="row">1</property>
+                    </layout>
                   </object>
-                  <packing>
-                    <property name="left-attach">0</property>
-                    <property name="top-attach">1</property>
-                  </packing>
                 </child>
                 <child>
                   <object class="GtkLabel" id="lbWidth">
-                    <property name="visible">1</property>
-                    <property name="margin-left">18</property>
+                    <property name="margin-start">18</property>
                     <property name="label" translatable="yes">Width:</property>
                     <property name="xalign">0</property>
+                    <layout>
+                      <property name="column">0</property>
+                      <property name="row">2</property>
+                    </layout>
                   </object>
-                  <packing>
-                    <property name="left-attach">0</property>
-                    <property name="top-attach">2</property>
-                  </packing>
                 </child>
                 <child>
                   <object class="GtkCheckButton" id="cbAspect">
                     <property name="label" translatable="yes">Preserve aspect ratio</property>
-                    <property name="visible">1</property>
                     <property name="can-focus">1</property>
-                    <property name="margin-left">18</property>
+                    <property name="margin-start">18</property>
                     <property name="use-underline">1</property>
-                    <property name="draw-indicator">1</property>
+                    <layout>
+                      <property name="column">0</property>
+                      <property name="row">3</property>
+                      <property name="column-span">3</property>
+                    </layout>
                   </object>
-                  <packing>
-                    <property name="left-attach">0</property>
-                    <property name="top-attach">3</property>
-                    <property name="width">3</property>
-                  </packing>
                 </child>
                 <child>
                   <object class="GtkEntry" id="edHeight">
-                    <property name="visible">1</property>
                     <property name="can-focus">1</property>
-                    <property name="invisible-char">•</property>
+                    <layout>
+                      <property name="column">1</property>
+                      <property name="row">1</property>
+                    </layout>
                   </object>
-                  <packing>
-                    <property name="left-attach">1</property>
-                    <property name="top-attach">1</property>
-                  </packing>
                 </child>
                 <child>
                   <object class="GtkEntry" id="edWidth">
-                    <property name="visible">1</property>
                     <property name="can-focus">1</property>
-                    <property name="invisible-char">•</property>
+                    <layout>
+                      <property name="column">1</property>
+                      <property name="row">2</property>
+                    </layout>
                   </object>
-                  <packing>
-                    <property name="left-attach">1</property>
-                    <property name="top-attach">2</property>
-                  </packing>
                 </child>
                 <child>
                   <object class="GtkSpinButton" id="sbHeight">
-                    <property name="visible">1</property>
                     <property name="can-focus">1</property>
-                    <property name="invisible-char">•</property>
                     <property name="adjustment">adjustment2</property>
                     <property name="climb-rate">1</property>
+                    <layout>
+                      <property name="column">2</property>
+                      <property name="row">1</property>
+                    </layout>
                   </object>
-                  <packing>
-                    <property name="left-attach">2</property>
-                    <property name="top-attach">1</property>
-                  </packing>
                 </child>
                 <child>
                   <object class="GtkSpinButton" id="sbWidth">
-                    <property name="visible">1</property>
                     <property name="can-focus">1</property>
-                    <property name="invisible-char">•</property>
                     <property name="adjustment">adjustment1</property>
                     <property name="climb-rate">1</property>
+                    <layout>
+                      <property name="column">2</property>
+                      <property name="row">2</property>
+                    </layout>
                   </object>
-                  <packing>
-                    <property name="left-attach">2</property>
-                    <property name="top-attach">2</property>
-                  </packing>
                 </child>
                 <child>
                   <object class="GtkLabel" id="lbImageDescription">
-                    <property name="visible">1</property>
                     <property name="margin-top">12</property>
                     <property name="label" translatable="yes">&lt;b&gt;%s&lt;/b&gt;</property>
                     <property name="use-markup">1</property>
                     <property name="xalign">0</property>
+                    <layout>
+                      <property name="column">0</property>
+                      <property name="row">4</property>
+                      <property name="column-span">3</property>
+                    </layout>
                   </object>
-                  <packing>
-                    <property name="left-attach">0</property>
-                    <property name="top-attach">4</property>
-                    <property name="width">3</property>
-                  </packing>
                 </child>
                 <child>
                   <object class="GtkLabel" id="lbTitle">
-                    <property name="visible">1</property>
-                    <property name="margin-left">18</property>
+                    <property name="margin-start">18</property>
                     <property name="label" translatable="yes">Title:</property>
                     <property name="xalign">0</property>
+                    <layout>
+                      <property name="column">0</property>
+                      <property name="row">5</property>
+                    </layout>
                   </object>
-                  <packing>
-                    <property name="left-attach">0</property>
-                    <property name="top-attach">5</property>
-                  </packing>
                 </child>
                 <child>
                   <object class="GtkEntry" id="edTitle">
-                    <property name="visible">1</property>
                     <property name="can-focus">1</property>
-                    <property name="invisible-char">•</property>
+                    <layout>
+                      <property name="column">1</property>
+                      <property name="row">5</property>
+                      <property name="column-span">2</property>
+                    </layout>
                   </object>
-                  <packing>
-                    <property name="left-attach">1</property>
-                    <property name="top-attach">5</property>
-                    <property name="width">2</property>
-                  </packing>
                 </child>
                 <child>
                   <object class="GtkLabel" id="lbDescription">
-                    <property name="visible">1</property>
-                    <property name="margin-left">18</property>
+                    <property name="margin-start">18</property>
                     <property name="label" translatable="yes">Description:</property>
                     <property name="xalign">0</property>
+                    <layout>
+                      <property name="column">0</property>
+                      <property name="row">6</property>
+                    </layout>
                   </object>
-                  <packing>
-                    <property name="left-attach">0</property>
-                    <property name="top-attach">6</property>
-                  </packing>
                 </child>
                 <child>
                   <object class="GtkEntry" id="edDescription">
-                    <property name="visible">1</property>
                     <property name="can-focus">1</property>
-                    <property name="invisible-char">•</property>
+                    <layout>
+                      <property name="column">1</property>
+                      <property name="row">6</property>
+                      <property name="column-span">2</property>
+                    </layout>
                   </object>
-                  <packing>
-                    <property name="left-attach">1</property>
-                    <property name="top-attach">6</property>
-                    <property name="width">2</property>
-                  </packing>
                 </child>
               </object>
             </child>
             <child type="tab">
               <object class="GtkLabel" id="lbDescTab">
-                <property name="visible">1</property>
                 <property name="label" translatable="yes">Description</property>
               </object>
-              <packing>
-                <property name="tab-fill">0</property>
-              </packing>
             </child>
             <child>
               <object class="GtkGrid" id="grWrapping">
-                <property name="visible">1</property>
-                <property name="border-width">12</property>
                 <property name="row-spacing">6</property>
+                <property name="margin-top">12</property>
+                <property name="margin-bottom">12</property>
+                <property name="margin-start">12</property>
+                <property name="margin-end">12</property>
                 <child>
                   <object class="GtkLabel" id="lbTextWrapping">
-                    <property name="visible">1</property>
                     <property name="label" translatable="yes">&lt;b&gt;%s&lt;/b&gt;</property>
                     <property name="use-markup">1</property>
                     <property name="xalign">0</property>
+                    <layout>
+                      <property name="column">0</property>
+                      <property name="row">0</property>
+                    </layout>
                   </object>
-                  <packing>
-                    <property name="left-attach">0</property>
-                    <property name="top-attach">0</property>
-                  </packing>
                 </child>
                 <child>
-                  <object class="GtkRadioButton" id="rbInLine">
+                  <object class="GtkCheckButton" id="rbInLine">
                     <property name="label" translatable="yes">Image placed in line</property>
-                    <property name="visible">1</property>
                     <property name="can-focus">1</property>
-                    <property name="margin-left">18</property>
+                    <property name="margin-start">18</property>
                     <property name="use-underline">1</property>
                     <property name="active">1</property>
-                    <property name="draw-indicator">1</property>
+                    <layout>
+                      <property name="column">0</property>
+                      <property name="row">1</property>
+                    </layout>
                   </object>
-                  <packing>
-                    <property name="left-attach">0</property>
-                    <property name="top-attach">1</property>
-                  </packing>
                 </child>
                 <child>
-                  <object class="GtkRadioButton" id="rbNone">
+                  <object class="GtkCheckButton" id="rbNone">
                     <property name="label" translatable="yes">No Text wrapping</property>
-                    <property name="visible">1</property>
                     <property name="can-focus">1</property>
-                    <property name="margin-left">18</property>
+                    <property name="margin-start">18</property>
                     <property name="use-underline">1</property>
-                    <property name="draw-indicator">1</property>
                     <property name="group">rbInLine</property>
+                    <layout>
+                      <property name="column">0</property>
+                      <property name="row">2</property>
+                    </layout>
                   </object>
-                  <packing>
-                    <property name="left-attach">0</property>
-                    <property name="top-attach">2</property>
-                  </packing>
                 </child>
                 <child>
-                  <object class="GtkRadioButton" id="rbWrappedRight">
+                  <object class="GtkCheckButton" id="rbWrappedRight">
                     <property name="label" translatable="yes">Text wrapped to the right of Image</property>
-                    <property name="visible">1</property>
                     <property name="can-focus">1</property>
-                    <property name="margin-left">18</property>
+                    <property name="margin-start">18</property>
                     <property name="use-underline">1</property>
-                    <property name="draw-indicator">1</property>
                     <property name="group">rbInLine</property>
+                    <layout>
+                      <property name="column">0</property>
+                      <property name="row">3</property>
+                    </layout>
                   </object>
-                  <packing>
-                    <property name="left-attach">0</property>
-                    <property name="top-attach">3</property>
-                  </packing>
                 </child>
                 <child>
-                  <object class="GtkRadioButton" id="rbWrappedLeft">
+                  <object class="GtkCheckButton" id="rbWrappedLeft">
                     <property name="label" translatable="yes">Text wrapped to Left of Image</property>
-                    <property name="visible">1</property>
                     <property name="can-focus">1</property>
-                    <property name="margin-left">18</property>
+                    <property name="margin-start">18</property>
                     <property name="use-underline">1</property>
-                    <property name="draw-indicator">1</property>
                     <property name="group">rbInLine</property>
+                    <layout>
+                      <property name="column">0</property>
+                      <property name="row">4</property>
+                    </layout>
                   </object>
-                  <packing>
-                    <property name="left-attach">0</property>
-                    <property name="top-attach">4</property>
-                  </packing>
                 </child>
                 <child>
-                  <object class="GtkRadioButton" id="rbWrappedBoth">
+                  <object class="GtkCheckButton" id="rbWrappedBoth">
                     <property name="label" translatable="yes">Text wrapped on both sizes of the image</property>
-                    <property name="visible">1</property>
                     <property name="can-focus">1</property>
-                    <property name="margin-left">18</property>
+                    <property name="margin-start">18</property>
                     <property name="use-underline">1</property>
-                    <property name="draw-indicator">1</property>
                     <property name="group">rbInLine</property>
+                    <layout>
+                      <property name="column">0</property>
+                      <property name="row">5</property>
+                    </layout>
                   </object>
-                  <packing>
-                    <property name="left-attach">0</property>
-                    <property name="top-attach">5</property>
-                  </packing>
                 </child>
                 <child>
                   <object class="GtkLabel" id="lbImagePlacement">
-                    <property name="visible">1</property>
                     <property name="margin-top">12</property>
                     <property name="label" translatable="yes">&lt;b&gt;%s&lt;/b&gt;</property>
                     <property name="use-markup">1</property>
                     <property name="xalign">0</property>
+                    <layout>
+                      <property name="column">0</property>
+                      <property name="row">6</property>
+                    </layout>
                   </object>
-                  <packing>
-                    <property name="left-attach">0</property>
-                    <property name="top-attach">6</property>
-                  </packing>
                 </child>
                 <child>
-                  <object class="GtkRadioButton" id="rbPlaceParagraph">
+                  <object class="GtkCheckButton" id="rbPlaceParagraph">
                     <property name="label" translatable="yes">Position relative to nearest paragraph</property>
-                    <property name="visible">1</property>
                     <property name="can-focus">1</property>
-                    <property name="margin-left">18</property>
+                    <property name="margin-start">18</property>
                     <property name="use-underline">1</property>
                     <property name="active">1</property>
-                    <property name="draw-indicator">1</property>
+                    <layout>
+                      <property name="column">0</property>
+                      <property name="row">7</property>
+                    </layout>
                   </object>
-                  <packing>
-                    <property name="left-attach">0</property>
-                    <property name="top-attach">7</property>
-                  </packing>
                 </child>
                 <child>
-                  <object class="GtkRadioButton" id="rbPlaceColumn">
+                  <object class="GtkCheckButton" id="rbPlaceColumn">
                     <property name="label" translatable="yes">Position relative to its column</property>
-                    <property name="visible">1</property>
                     <property name="can-focus">1</property>
-                    <property name="margin-left">18</property>
+                    <property name="margin-start">18</property>
                     <property name="use-underline">1</property>
-                    <property name="draw-indicator">1</property>
                     <property name="group">rbPlaceParagraph</property>
+                    <layout>
+                      <property name="column">0</property>
+                      <property name="row">8</property>
+                    </layout>
                   </object>
-                  <packing>
-                    <property name="left-attach">0</property>
-                    <property name="top-attach">8</property>
-                  </packing>
                 </child>
                 <child>
-                  <object class="GtkRadioButton" id="rbPlacePage">
+                  <object class="GtkCheckButton" id="rbPlacePage">
                     <property name="label" translatable="yes">Position relative to its Page</property>
-                    <property name="visible">1</property>
                     <property name="can-focus">1</property>
-                    <property name="margin-left">18</property>
+                    <property name="margin-start">18</property>
                     <property name="use-underline">1</property>
-                    <property name="draw-indicator">1</property>
                     <property name="group">rbPlaceParagraph</property>
+                    <layout>
+                      <property name="column">0</property>
+                      <property name="row">9</property>
+                    </layout>
                   </object>
-                  <packing>
-                    <property name="left-attach">0</property>
-                    <property name="top-attach">9</property>
-                  </packing>
                 </child>
                 <child>
                   <object class="GtkLabel" id="lbWrapType">
-                    <property name="visible">1</property>
                     <property name="margin-top">12</property>
                     <property name="label" translatable="yes">&lt;b&gt;%s&lt;/b&gt;</property>
                     <property name="use-markup">1</property>
                     <property name="xalign">0</property>
+                    <layout>
+                      <property name="column">0</property>
+                      <property name="row">10</property>
+                    </layout>
                   </object>
-                  <packing>
-                    <property name="left-attach">0</property>
-                    <property name="top-attach">10</property>
-                  </packing>
                 </child>
                 <child>
-                  <object class="GtkRadioButton" id="rbTightWrap">
+                  <object class="GtkCheckButton" id="rbTightWrap">
                     <property name="label" translatable="yes">Tight Wrap</property>
-                    <property name="visible">1</property>
                     <property name="can-focus">1</property>
-                    <property name="margin-left">18</property>
+                    <property name="margin-start">18</property>
                     <property name="use-underline">1</property>
                     <property name="active">1</property>
-                    <property name="draw-indicator">1</property>
                     <property name="group">rbSquareWrap</property>
+                    <layout>
+                      <property name="column">0</property>
+                      <property name="row">12</property>
+                    </layout>
                   </object>
-                  <packing>
-                    <property name="left-attach">0</property>
-                    <property name="top-attach">12</property>
-                  </packing>
                 </child>
                 <child>
-                  <object class="GtkRadioButton" id="rbSquareWrap">
+                  <object class="GtkCheckButton" id="rbSquareWrap">
                     <property name="label" translatable="yes">Square Wrap</property>
-                    <property name="visible">1</property>
                     <property name="can-focus">1</property>
-                    <property name="margin-left">18</property>
+                    <property name="margin-start">18</property>
                     <property name="use-underline">1</property>
-                    <property name="draw-indicator">1</property>
+                    <layout>
+                      <property name="column">0</property>
+                      <property name="row">11</property>
+                    </layout>
                   </object>
-                  <packing>
-                    <property name="left-attach">0</property>
-                    <property name="top-attach">11</property>
-                  </packing>
                 </child>
               </object>
-              <packing>
-                <property name="position">1</property>
-              </packing>
             </child>
             <child type="tab">
               <object class="GtkLabel" id="lbWrapTab">
-                <property name="visible">1</property>
                 <property name="label" translatable="yes">Wrapping</property>
               </object>
-              <packing>
-                <property name="position">1</property>
-                <property name="tab-fill">0</property>
-              </packing>
             </child>
           </object>
-          <packing>
-            <property name="padding">6</property>
-            <property name="position">1</property>
-          </packing>
+        </child>
+        <child>
+          <object class="GtkBox" id="dialog-action_area1">
+            <property name="name">abi-action-area</property>
+            <property name="halign">end</property>
+            <property name="spacing">6</property>
+            <property name="margin-top">6</property>
+            <child>
+              <object class="GtkButton" id="btCancel">
+                <property name="label">_Cancel</property>
+                <property name="can-focus">1</property>
+                <property name="name">abi-resp:-6</property>
+                <property name="use-underline">1</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkButton" id="btOK">
+                <property name="label">_OK</property>
+                <property name="can-focus">1</property>
+                <property name="name">abi-resp:-5</property>
+                <property name="use-underline">1</property>
+              </object>
+            </child>
+          </object>
         </child>
       </object>
     </child>
-    <action-widgets>
-      <action-widget response="-6">btCancel</action-widget>
-      <action-widget response="-5">btOK</action-widget>
-    </action-widgets>
   </object>
 </interface>

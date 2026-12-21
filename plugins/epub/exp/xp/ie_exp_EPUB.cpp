@@ -18,6 +18,7 @@
  * 02110-1301 USA.
  */
 
+#include <set>
 #include "ut_std_string.h"
 #include "ie_exp_EPUB.h"
 
@@ -332,7 +333,8 @@ UT_Error IE_Exp_EPUB::EPUB2_writeNavigation()
                 itemFilename = m_pHmtlExporter->getNavigationHelper()
 					->getFilenameByPosition(itemPos).utf8_str();
 
-                if (itemFilename.length() == 0 || (itemFilename[0] ==  '.'))
+                if (itemFilename.length() == 0 || (itemFilename[0] == '.')
+                    || !UT_go_file_exists((m_oebpsDir + "/" + itemFilename).c_str()))
                 {
                     itemFilename = "index.xhtml";
                 }
@@ -475,7 +477,8 @@ UT_Error IE_Exp_EPUB::EPUB3_writeNavigation()
                 itemFilename = m_pHmtlExporter->getNavigationHelper()
 					->getFilenameByPosition(itemPos).utf8_str();
 
-                if ((itemFilename == "") || itemFilename.length() == 0)
+                if (itemFilename.empty() || itemFilename[0] == '.'
+                    || !UT_go_file_exists((m_oebpsDir + "/" + itemFilename).c_str()))
                 {
                     itemFilename = "index.xhtml";
                 }
@@ -647,10 +650,12 @@ UT_Error IE_Exp_EPUB::package()
 	std::vector<std::string> listing = getFileList(_baseDir);
 	FREEP(basedir);
 
+	std::set<std::string> manifestIds;
 	for (std::vector<std::string>::iterator i = listing.begin(); i
             != listing.end(); i++)
     {
       std::string idStr = escapeForId(*i);
+      manifestIds.insert(idStr);
       std::string fullItemPath = m_oebpsDir + "/" + *i;
         gsf_xml_out_start_element(opfXml, "item");
         if (m_pHmtlExporter->hasMathML((*i)))
@@ -693,11 +698,25 @@ UT_Error IE_Exp_EPUB::package()
         gsf_xml_out_end_element(opfXml);
     }
     
+    bool addedSpineItem = false;
     for(std::vector<std::string>::iterator i = m_opsId.begin(); i != m_opsId.end(); i++)
     {
+        if (manifestIds.find(*i) == manifestIds.end())
+            continue;
         gsf_xml_out_start_element(opfXml, "itemref");
         gsf_xml_out_add_cstr(opfXml, "idref", (*i).c_str());
         gsf_xml_out_end_element(opfXml);
+        addedSpineItem = true;
+    }
+    if (!addedSpineItem)
+    {
+        const std::string fallbackId = escapeForId("index.xhtml");
+        if (manifestIds.find(fallbackId) != manifestIds.end())
+        {
+            gsf_xml_out_start_element(opfXml, "itemref");
+            gsf_xml_out_add_cstr(opfXml, "idref", fallbackId.c_str());
+            gsf_xml_out_end_element(opfXml);
+        }
     }
 
 

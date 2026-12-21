@@ -178,10 +178,8 @@ void AP_UnixDialog_Options::event_ChooseTransparentColor ( void )
     abiDialogSetTitle ( dlg, "%s", s.c_str() );
 
     colorsel = WID ( "csColorSel" );
-#if GTK_CHECK_VERSION(4, 0, 0)
     /* Le .ui garde GtkColorChooserWidget (GTK 3 et le validateur). */
     colorsel = abi_color_palette_take(colorsel);
-#endif
 
     // quiet hacky. Fetch defaults button from colsel GtkBuilder UI file and store it inside
     // the main dialog, because we'll need this for sensitivity toggling
@@ -195,11 +193,7 @@ void AP_UnixDialog_Options::event_ChooseTransparentColor ( void )
     UT_parseColor ( m_CurrentTransparentColor,c );
 	GdkRGBA *gcolor = UT_UnixRGBColorToGdkRGBA(c);
 
-#if GTK_CHECK_VERSION(4, 0, 0)
     abi_color_palette_set_rgba(colorsel, gcolor);
-#else
-    gtk_color_chooser_set_rgba(GTK_COLOR_CHOOSER(colorsel), gcolor);
-#endif
 	gdk_rgba_free(gcolor);
 
     // run into the gtk main loop for this window. If the reponse is 0, the user pressed Defaults.
@@ -211,20 +205,12 @@ void AP_UnixDialog_Options::event_ChooseTransparentColor ( void )
 
         UT_parseColor (m_CurrentTransparentColor, c);
         gcolor = UT_UnixRGBColorToGdkRGBA(c);
-#if GTK_CHECK_VERSION(4, 0, 0)
         abi_color_palette_set_rgba(colorsel, gcolor);
-#else
-        gtk_color_chooser_set_rgba(GTK_COLOR_CHOOSER(colorsel), gcolor);
-#endif
         gdk_rgba_free(gcolor);
     }
 
     GdkRGBA cc;
-#if GTK_CHECK_VERSION(4, 0, 0)
     abi_color_palette_get_rgba(colorsel, &cc);
-#else
-    gtk_color_chooser_get_rgba(GTK_COLOR_CHOOSER(colorsel), &cc);
-#endif
     s_real_color_changed(cc, this);
 //
 // Finish up here after a close or window delete signal.
@@ -524,15 +510,11 @@ GtkWidget* AP_UnixDialog_Options::_constructWindow ()
         UT_ASSERT ( g_object_get_data ( G_OBJECT ( w ), "tControl" ) == nullptr );
 
         g_object_set_data ( G_OBJECT ( w ), "tControl", reinterpret_cast<gpointer> ( i ) );
-#if GTK_CHECK_VERSION(4, 0, 0)
         if ( GTK_IS_DROP_DOWN ( w ) )
             abi_gtk_dropdown_connect_changed ( w,
                                                G_CALLBACK ( s_control_changed ),
                                                static_cast<gpointer> ( this ) );
         else if ( GTK_IS_ENTRY ( w ) )
-#else
-        if ( GTK_IS_COMBO_BOX ( w ) || GTK_IS_ENTRY ( w ) )
-#endif
             g_signal_connect ( G_OBJECT ( w ),
                                "changed",
                                G_CALLBACK ( s_control_changed ),

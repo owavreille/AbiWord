@@ -49,7 +49,6 @@
 
 #include <sstream>
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 
 typedef struct _AbiRdfEditorRow AbiRdfEditorRow;
 typedef struct _AbiRdfEditorRowClass AbiRdfEditorRowClass;
@@ -237,11 +236,6 @@ static void abi_rdf_editor_selection_changed(GtkSelectionModel *, guint, guint, 
 	dlg->onCursorChanged();
 }
 
-#else
-
-const char* GOBJ_COL_NUM = "GOBJ_COL_NUM";
-
-#endif
 
 void
 AP_UnixDialog_RDFEditor__onActionNew(GAction*, GVariant*, gpointer data)
@@ -266,17 +260,6 @@ static void s_OnXMLIDChanged(GtkWidget * widget, AP_UnixDialog_RDFEditor* dlg)
    	dlg->setRestrictedXMLID( xmlid );
 }
 
-#if !GTK_CHECK_VERSION(4, 0, 0)
-void cell_edited_cb ( GtkCellRendererText *cell,
-                      gchar *path_string,
-                      gchar *new_text,
-                      gpointer data )
-{
-	AP_UnixDialog_RDFEditor *dlg = static_cast <AP_UnixDialog_RDFEditor *>(data);
-    int cidx = GPOINTER_TO_INT(g_object_get_data( G_OBJECT(cell), GOBJ_COL_NUM ));
-    dlg->onCellEdited( cell, path_string, new_text, cidx );
-}
-#endif
 
 
 void
@@ -328,7 +311,6 @@ AP_UnixDialog_RDFEditor__onDialogResponse ( GtkDialog * /*dialog*/,
 /*!
 * Event dispatcher for window.
 */
-#if GTK_CHECK_VERSION(4, 0, 0)
 static gboolean
 AP_UnixDialog_RDFEditor__onCloseRequest ( GtkWindow * /*window*/, gpointer data )
 {
@@ -339,31 +321,7 @@ AP_UnixDialog_RDFEditor__onCloseRequest ( GtkWindow * /*window*/, gpointer data 
 	}
 	return TRUE;
 }
-#else
-gboolean
-AP_UnixDialog_RDFEditor__onDeleteWindow ( GtkWidget * /*widget*/,
-                                          GdkEvent  * /*event*/,
-                                          gpointer  data )
-{
-	AP_UnixDialog_RDFEditor *dlg = static_cast <AP_UnixDialog_RDFEditor *>(data);
-	if (dlg->getWindow ())
-    {
-		dlg->destroy ();
-	}
-	return TRUE;
-}
-#endif
 
-#if !GTK_CHECK_VERSION(4, 0, 0)
-gboolean
-AP_UnixDialog_RDFEditor__onCursorChanged ( GtkTreeView*,
-                                           gpointer  data )
-{
-	AP_UnixDialog_RDFEditor *dlg = static_cast <AP_UnixDialog_RDFEditor *>(data);
-    dlg->onCursorChanged();
-    return TRUE;
-}
-#endif
 
 
 /*!
@@ -413,12 +371,8 @@ void
 AP_UnixDialog_RDFEditor::clear()
 {
     AP_Dialog_RDFEditor::clear();
-#if GTK_CHECK_VERSION(4, 0, 0)
     if (m_resultsModel)
         g_list_store_remove_all(m_resultsModel);
-#else
-    gtk_tree_store_clear( m_resultsModel );
-#endif
 }
 
 void
@@ -426,70 +380,19 @@ AP_UnixDialog_RDFEditor::addStatement( const PD_RDFStatement& stc )
 {
     AP_Dialog_RDFEditor::addStatement(stc);
     PD_RDFStatement st = stc.uriToPrefixed( getModel() );
-#if GTK_CHECK_VERSION(4, 0, 0)
     AbiRdfEditorRow *row = abi_rdf_editor_row_new(
         st.getSubject().toString().c_str(),
         st.getPredicate().toString().c_str(),
         st.getObject().toString().c_str());
     g_list_store_append(m_resultsModel, row);
     g_object_unref(row);
-#else
-    GtkTreeStore* m = m_resultsModel;
-    GtkTreeIter iter;
-    gtk_tree_store_append(m, &iter, nullptr);
-    gtk_tree_store_set( m, &iter,
-                        C_SUBJ_COLUMN, st.getSubject().  toString().c_str(),
-                        C_PRED_COLUMN, st.getPredicate().toString().c_str(),
-                        C_OBJ_COLUMN,  st.getObject().   toString().c_str(),
-                        -1 );
-#endif
 }
 
-#if !GTK_CHECK_VERSION(4, 0, 0)
-PD_RDFStatement
-AP_UnixDialog_RDFEditor::GIterToStatement( GtkTreeIter* giter )
-{
-    gchar* s;
-    gchar* p;
-    gchar* o;
-    gtk_tree_model_get( GTK_TREE_MODEL(m_resultsModel), giter,
-                        C_SUBJ_COLUMN, &s,
-                        C_PRED_COLUMN, &p,
-                        C_OBJ_COLUMN,  &o,
-                        -1 );
-    PD_RDFStatement st( getModel(), PD_URI(s), PD_URI(p), PD_Object(o) );
-    return st;
-}
-
-GtkTreeIter
-AP_UnixDialog_RDFEditor::getGIter( PD_RDFStatement st )
-{
-    GtkTreeModel* model = GTK_TREE_MODEL( m_resultsModel );
-     
-    GtkTreeIter ret;
-    memset( &ret, 0, sizeof(GtkTreeIter));
-    gtk_tree_model_get_iter_first( model, &ret );
-    for( ; true; )
-    {
-        PD_RDFStatement stg = GIterToStatement( &ret );
-        if( stg == st )
-        {
-            return ret;
-        }
-        
-        if( !gtk_tree_model_iter_next( model, &ret) )
-            break;
-    }
-    
-    return ret;
-}
-#endif
 
 
 void
 AP_UnixDialog_RDFEditor::setSelection( const std::list< PD_RDFStatement >& l )
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
     GtkSelectionModel *selection = m_resultsView
         ? gtk_column_view_get_model(GTK_COLUMN_VIEW(m_resultsView)) : nullptr;
     guint first = GTK_INVALID_LIST_POSITION;
@@ -503,21 +406,6 @@ AP_UnixDialog_RDFEditor::setSelection( const std::list< PD_RDFStatement >& l )
     }
     if (first != GTK_INVALID_LIST_POSITION)
         gtk_column_view_scroll_to(GTK_COLUMN_VIEW(m_resultsView), first, nullptr, GTK_LIST_SCROLL_FOCUS, nullptr);
-#else
-    for( std::list< PD_RDFStatement >::const_iterator iter = l.begin();
-         iter != l.end(); ++iter )
-    {
-        GtkTreeIter giter = getGIter( *iter );
-        selectIter( m_resultsView, &giter );
-    }
-
-    if( !l.empty() )
-    {
-        std::list< PD_RDFStatement >::const_iterator iter = l.begin();
-        GtkTreeIter giter = getGIter( *iter );
-        scrollToIter( m_resultsView, &giter );
-    }
-#endif
 }
 
 
@@ -564,7 +452,6 @@ AP_UnixDialog_RDFEditor::onShowAllClicked()
 PD_RDFStatement
 AP_UnixDialog_RDFEditor::next( const PD_RDFStatement& st )
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
     PD_RDFStatement ret;
     GtkSelectionModel *selection = m_resultsView
         ? gtk_column_view_get_model(GTK_COLUMN_VIEW(m_resultsView)) : nullptr;
@@ -578,18 +465,6 @@ AP_UnixDialog_RDFEditor::next( const PD_RDFStatement& st )
     ret = abi_rdf_editor_statement(this, row);
     g_object_unref(row);
     return ret;
-#else
-    GtkTreeIter giter = getGIter( st );
-    if( gtk_tree_model_iter_next( GTK_TREE_MODEL(m_resultsModel), &giter ) )
-    {
-        PD_RDFStatement ret = GIterToStatement( &giter );
-        return ret;
-    }
-    
-    // no good old chum
-    PD_RDFStatement ret;
-    return ret;
-#endif
 }
 
 void
@@ -629,7 +504,6 @@ AP_UnixDialog_RDFEditor::onDelClicked()
 }
 
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 static void
 abi_rdf_editor_editing_notify(GObject *object, GParamSpec *, gpointer data)
 {
@@ -667,51 +541,6 @@ abi_rdf_editor_editing_notify(GObject *object, GParamSpec *, gpointer data)
     gtk_editable_set_text(GTK_EDITABLE(object), old_text);
     g_signal_handlers_unblock_by_func(object, (gpointer)abi_rdf_editor_editing_notify, dlg);
 }
-#else
-void
-AP_UnixDialog_RDFEditor::onCellEdited( GtkCellRendererText * /*cell*/,
-                                       gchar *path_string,
-                                       gchar *new_text,
-                                       int cidx )
-{
-    xxx_UT_DEBUGMSG(("onCellEdited() nt: %s\n", new_text));
-
-    GtkTreeIter giter;
-    GtkTreeModel* model = GTK_TREE_MODEL( m_resultsModel );
-    GtkTreePath*  path  = gtk_tree_path_new_from_string (path_string);
-    gtk_tree_model_get_iter (model, &giter, path);
-
-    PD_URI n( new_text );
-    n = n.prefixedToURI( getModel() );
-    
-    PD_RDFStatement oldst = GIterToStatement( &giter );
-    PD_RDFStatement newst;
-    switch( cidx )
-    {
-        case C_SUBJ_COLUMN:
-            newst = PD_RDFStatement( n, oldst.getPredicate(), oldst.getObject() );
-            break;
-        case C_PRED_COLUMN:
-            newst = PD_RDFStatement( oldst.getSubject(), n, oldst.getObject() );
-            break;
-        case C_OBJ_COLUMN:
-            newst = PD_RDFStatement( oldst.getSubject(), oldst.getPredicate(), PD_Object( n.toString() ) );
-            break;
-        default:
-            UT_ASSERT_NOT_REACHED();
-    }
-    
-    PD_DocumentRDFMutationHandle m = getModel()->createMutation();
-    if( m->add( newst ) )
-    {
-        m->remove( oldst );
-        m->commit();
-        gtk_tree_store_set (GTK_TREE_STORE (model), &giter, cidx, new_text, -1);
-    }
-    gtk_tree_path_free (path);
-    
-}
-#endif
 
 static std::string tostr( GsfInput* gsf )
 {
@@ -798,11 +627,7 @@ AP_UnixDialog_RDFEditor::_constructWindow (XAP_Frame * /*pFrame*/)
 	m_wDialog = GTK_WIDGET(gtk_builder_get_object(builder, "ap_UnixDialog_RDFEditor"));
 	m_btClose = GTK_WIDGET(gtk_builder_get_object(builder, "btClose"));
     m_btShowAll = GTK_WIDGET(gtk_builder_get_object(builder, "btShowAll"));
-#if GTK_CHECK_VERSION(4, 0, 0)
 	m_resultsView   = GTK_WIDGET(gtk_builder_get_object(builder, "resultsView"));
-#else
-	m_resultsView   = GTK_TREE_VIEW(gtk_builder_get_object(builder, "resultsView"));
-#endif
     m_status        = GTK_WIDGET(gtk_builder_get_object(builder, "status"));
     m_selectedxmlid = GTK_WIDGET(gtk_builder_get_object(builder, "selectedxmlid"));
     m_restrictxmlidhidew = GTK_WIDGET(gtk_builder_get_object(builder, "restrictxmlidhidew"));
@@ -828,7 +653,6 @@ AP_UnixDialog_RDFEditor::_constructWindow (XAP_Frame * /*pFrame*/)
     localizeButton(m_btShowAll, pSS, AP_STRING_ID_DLG_RDF_Editor_ShowAll);
     localizeLabel(GTK_WIDGET(gtk_builder_get_object(builder, "lbRestrict")), pSS, AP_STRING_ID_DLG_RDF_Editor_Restrict);
 
-#if GTK_CHECK_VERSION(4, 0, 0)
     m_resultsModel = g_list_store_new(abi_rdf_editor_row_get_type());
     GtkWidget *loaded = m_resultsView;
     m_resultsView = abi_column_view_take(loaded, nullptr);
@@ -847,69 +671,13 @@ AP_UnixDialog_RDFEditor::_constructWindow (XAP_Frame * /*pFrame*/)
                      "selection-changed",
                      G_CALLBACK(abi_rdf_editor_selection_changed),
                      static_cast<gpointer>(this));
-#else
-    GObject *selection;
-    selection = G_OBJECT (gtk_tree_view_get_selection (GTK_TREE_VIEW (m_resultsView)));
-    gtk_tree_selection_set_mode (GTK_TREE_SELECTION (selection), GTK_SELECTION_MULTIPLE);
-    gtk_tree_view_set_headers_clickable(GTK_TREE_VIEW (m_resultsView), true );
-
-    GtkTreeStore* m = gtk_tree_store_new( C_COLUMN_COUNT, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING );
-    gtk_tree_view_set_model( m_resultsView, GTK_TREE_MODEL( m ) );
-    m_resultsModel = m;
-
-    int colid = 0;
-    GtkCellRenderer* ren = nullptr;
-
-    colid = C_SUBJ_COLUMN;
-    ren = gtk_cell_renderer_text_new ();
-    g_object_set(ren, "editable", 1, 0, nullptr);
-    g_object_set_data( G_OBJECT(ren), GOBJ_COL_NUM,  GINT_TO_POINTER(colid));
-    g_signal_connect_data( G_OBJECT( ren ), "edited",
-                           G_CALLBACK (cell_edited_cb),
-                           (gpointer)this, nullptr, GConnectFlags(0));
-    pSS->getValueUTF8(AP_STRING_ID_DLG_RDF_Query_Column_Subject, text);
-    w_cols[ colid ] = gtk_tree_view_column_new_with_attributes( text.c_str(), ren, "text", colid, nullptr);
-    gtk_tree_view_append_column( GTK_TREE_VIEW( m_resultsView ), w_cols[ colid ] );
-    gtk_tree_view_column_set_sort_column_id( w_cols[ colid ], colid );
-    gtk_tree_view_column_set_resizable ( w_cols[ colid ], true );
-    
-    colid = C_PRED_COLUMN;
-    ren = gtk_cell_renderer_text_new ();
-    g_object_set(ren, "editable", 1, 0, nullptr );
-    g_object_set_data( G_OBJECT(ren), GOBJ_COL_NUM, GINT_TO_POINTER(colid) );
-    g_signal_connect_data( G_OBJECT( ren ), "edited",
-                           G_CALLBACK (cell_edited_cb),
-                           (gpointer)this, nullptr, GConnectFlags(0));
-    pSS->getValueUTF8(AP_STRING_ID_DLG_RDF_Query_Column_Predicate, text);
-    w_cols[ colid ] = gtk_tree_view_column_new_with_attributes( text.c_str(), ren, "text", colid, nullptr);
-    gtk_tree_view_append_column( GTK_TREE_VIEW( m_resultsView ), w_cols[ colid ] );
-    gtk_tree_view_column_set_sort_column_id( w_cols[ colid ], colid );
-    gtk_tree_view_column_set_resizable ( w_cols[ colid ], true );
-
-    colid = C_OBJ_COLUMN;
-    ren = gtk_cell_renderer_text_new ();
-    g_object_set(ren, "editable", 1, 0, nullptr );
-    g_object_set_data( G_OBJECT(ren), GOBJ_COL_NUM, GINT_TO_POINTER(colid) );
-    g_signal_connect_data( G_OBJECT( ren ), "edited",
-                           G_CALLBACK (cell_edited_cb),
-                           (gpointer)this, nullptr, GConnectFlags(0));
-    pSS->getValueUTF8(AP_STRING_ID_DLG_RDF_Query_Column_Object, text);
-    w_cols[ colid ] = gtk_tree_view_column_new_with_attributes( text.c_str(), ren, "text", colid, nullptr);
-    gtk_tree_view_append_column( GTK_TREE_VIEW( m_resultsView ), w_cols[ colid ] );
-    gtk_tree_view_column_set_sort_column_id( w_cols[ colid ], colid );
-    gtk_tree_view_column_set_resizable ( w_cols[ colid ], true );
-#endif
 
     if( m_hideRestrictionXMLID )
     {
         UT_DEBUGMSG(("AP_UnixDialog_RDFEditor, no restriction HIDING! w:%p\n", m_restrictxmlidhidew ));
         if( GtkWidget* w = GTK_WIDGET(gtk_builder_get_object(builder, "topvbox")))
         {
-#if GTK_CHECK_VERSION(4, 0, 0)
             gtk_box_remove( GTK_BOX(w), m_restrictxmlidhidew );
-#else
-            gtk_container_remove( GTK_CONTAINER(w),  m_restrictxmlidhidew );
-#endif
         }
 //        gtk_widget_set_visible(m_restrictxmlidhidew, FALSE);
 //        gtk_widget_set_visible(GTK_WIDGET(m_selectedxmlid), FALSE);
@@ -963,11 +731,7 @@ AP_UnixDialog_RDFEditor::_constructWindow (XAP_Frame * /*pFrame*/)
                                  G_CALLBACK(s_OnXMLIDChanged),
                                  (gpointer) this);
             }
-#if GTK_CHECK_VERSION(4, 0, 0)
             else gtk_box_remove(GTK_BOX(gtk_builder_get_object(builder, "topvbox")), m_restrictxmlidhidew);
-#else
-            else gtk_container_remove(GTK_CONTAINER(gtk_builder_get_object(builder, "topvbox")),  m_restrictxmlidhidew);
-#endif
         }
     }
     
@@ -989,17 +753,8 @@ AP_UnixDialog_RDFEditor::_constructWindow (XAP_Frame * /*pFrame*/)
 					  G_CALLBACK (AP_UnixDialog_RDFEditor__onActionExportRDFXML), static_cast <gpointer>(this));
     abi_gtk_dialog_connect_response(m_wDialog,
 					  G_CALLBACK (AP_UnixDialog_RDFEditor__onDialogResponse), static_cast <gpointer>(this));
-#if GTK_CHECK_VERSION(4, 0, 0)
 	g_signal_connect (m_wDialog, "close-request",
 					  G_CALLBACK (AP_UnixDialog_RDFEditor__onCloseRequest), static_cast <gpointer>(this));
-#else
-	g_signal_connect (m_wDialog, "delete-event",
-					  G_CALLBACK (AP_UnixDialog_RDFEditor__onDeleteWindow), static_cast <gpointer>(this));
-#endif
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	g_signal_connect (m_resultsView, "cursor-changed",
-					  G_CALLBACK (AP_UnixDialog_RDFEditor__onCursorChanged), static_cast <gpointer>(this));
-#endif
 
 #ifndef WITH_REDLAND
 	g_simple_action_set_enabled(m_aimportrdfxml, FALSE);
@@ -1060,16 +815,13 @@ AP_UnixDialog_RDFEditor::destroy ()
 		abi_gtk_widget_destroy(m_wDialog); // TOPLEVEL
 		m_wDialog = nullptr;
 	}
-#if GTK_CHECK_VERSION(4, 0, 0)
 	g_clear_object(&m_resultsModel);
 	m_resultsView = nullptr;
-#endif
 }
 
 void
 AP_UnixDialog_RDFEditor::removeStatement( const PD_RDFStatement& st )
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
     const int idx = abi_rdf_editor_find(m_resultsView, this, st);
     GtkSelectionModel *selection = m_resultsView
         ? gtk_column_view_get_model(GTK_COLUMN_VIEW(m_resultsView)) : nullptr;
@@ -1080,17 +832,12 @@ AP_UnixDialog_RDFEditor::removeStatement( const PD_RDFStatement& st )
     if (g_list_store_find(m_resultsModel, row, &pos))
         g_list_store_remove(m_resultsModel, pos);
     g_object_unref(row);
-#else
-    GtkTreeIter giter = getGIter( st );
-    gtk_tree_store_remove( m_resultsModel, &giter );
-#endif
 }
 
 std::list< PD_RDFStatement >
 AP_UnixDialog_RDFEditor::getSelection()
 {
     std::list< PD_RDFStatement > ret;
-#if GTK_CHECK_VERSION(4, 0, 0)
     GtkSelectionModel *selection = m_resultsView
         ? gtk_column_view_get_model(GTK_COLUMN_VIEW(m_resultsView)) : nullptr;
     if (!selection)
@@ -1104,29 +851,6 @@ AP_UnixDialog_RDFEditor::getSelection()
         g_object_unref(row);
     }
     return ret;
-#else
-    GtkTreeModel* model = GTK_TREE_MODEL(m_resultsModel);
-    list_gtktreeiter_t l = getIterList( GTK_WIDGET(m_resultsView), true );
-    for( list_gtktreeiter_t::iterator iter = l.begin(); iter != l.end(); ++iter )
-    {
-        GtkTreeIter giter = *iter;
-        gchar* s;
-        gchar* p;
-        gchar* o;
-        
-        gtk_tree_model_get( model, &giter,
-                            C_SUBJ_COLUMN, &s,
-                            C_PRED_COLUMN, &p,
-                            C_OBJ_COLUMN,  &o,
-                            -1 );
-
-        PD_RDFStatement st( getModel(), PD_URI(s), PD_URI(p), PD_Object(o) );
-        ret.push_back( st );
-        xxx_UT_DEBUGMSG(("getSelection() st: %s\n", st.toString().utf8_str()));
-    }
-    
-    return ret;
-#endif
 }
 
 void

@@ -31,11 +31,9 @@
 
 #include <gtk/gtk.h>
 #include <gdk/gdkkeysyms.h>
-#if GTK_CHECK_VERSION(4, 0, 0)
 #include <dlfcn.h>
 #ifdef GDK_WINDOWING_X11
 #include <gdk/x11/gdkx.h>
-#endif
 #endif
 
 #include <stdio.h>
@@ -91,102 +89,6 @@ enum: uint8_t {
 	TARGET_UNKNOWN
 };
 
-#if !GTK_CHECK_VERSION(4, 0, 0)
-static const GtkTargetEntry XAP_UnixFrameImpl__knownDragTypes[] = {
-	{(gchar *)"text/uri-list", 	0, TARGET_URI_LIST},
-	{(gchar *)"_NETSCAPE_URL", 	0, TARGET_URL},
-	{(gchar *)"image/gif", 	0, TARGET_IMAGE},
-	{(gchar *)"image/jpeg", 	0, TARGET_IMAGE},
-	{(gchar *)"image/png", 	0, TARGET_IMAGE},
-	{(gchar *)"image/tiff", 	0, TARGET_IMAGE},
-	{(gchar *)"image/vnd", 	0, TARGET_IMAGE},
-	{(gchar *)"image/bmp", 	0, TARGET_IMAGE},
-	{(gchar *)"image/x-xpixmap", 	0, TARGET_IMAGE},
-
-    // RDF types
-    {(gchar *)"text/x-vcard", 0, TARGET_DOCUMENT}
-};
-
-struct DragInfo {
-	GtkTargetEntry * entries;
-	guint			 count;
-
-	DragInfo()
-		: entries(nullptr), count(0)
-	{
-	}
-
-	~DragInfo()
-	{
-		for(guint i = 0; i < count; i++)
-			g_free(entries[i].target);
-
-		g_free(entries);
-	}
-
-	void addEntry(const char * target, guint flags, guint info)
-	{
-		count++;
-		entries = (GtkTargetEntry *)g_realloc(entries, count * sizeof(GtkTargetEntry));
-		entries[count - 1].target = g_strdup(target);
-		entries[count - 1].flags = flags;
-		entries[count - 1].info = info;
-	}
-
-private:
-	DragInfo& operator=(const DragInfo & rhs);
-	DragInfo(const DragInfo & rhs);
-};
-
-/*!
- * Build targets table from supported mime types.
- */
-static DragInfo * s_getDragInfo ()
-{
-	static DragInfo dragInfo;
-	bool			isInitialized = FALSE;
-
-	if (isInitialized) {
-		return &dragInfo;
-	}
-
-	std::vector<std::string>::const_iterator iter;
-	std::vector<std::string>::const_iterator end;
-
-	// static types
-	for (gsize idx = 0; idx < G_N_ELEMENTS(XAP_UnixFrameImpl__knownDragTypes); idx++) {
-		dragInfo.addEntry(XAP_UnixFrameImpl__knownDragTypes[idx].target,
-						   XAP_UnixFrameImpl__knownDragTypes[idx].flags,
-						   XAP_UnixFrameImpl__knownDragTypes[idx].info);
-	}
-
-	// document types
-    {
-        const std::vector<std::string> &mimeTypes = IE_Imp::getSupportedMimeTypes();
-        iter = mimeTypes.begin();
-        end = mimeTypes.end();
-        while (iter != end) {
-            dragInfo.addEntry((*iter).c_str(), 0, TARGET_DOCUMENT);
-            iter++;
-        }
-    }
-
-	// image types
-    {
-        const std::vector<std::string> &mimeTypes = IE_ImpGraphic::getSupportedMimeTypes();
-        iter = mimeTypes.begin();
-        end = mimeTypes.end();
-        while (iter != end) {
-            dragInfo.addEntry((*iter).c_str(), 0, TARGET_IMAGE);
-            iter++;
-        }
-    }
-
-	isInitialized = TRUE;
-
-	return &dragInfo;
-}
-#endif /* !GTK_CHECK_VERSION(4, 0, 0) */
 
 static int s_mapMimeToUriType (const char * uri)
 {
@@ -422,7 +324,6 @@ s_pasteText (XAP_Frame * pFrame, const char * target_name,
 		}
 }
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 static gboolean
 s_gtk4_drop(GtkDropTarget *, const GValue *value, double x, double y, gpointer data)
 {
@@ -494,223 +395,7 @@ s_gtk4_drop(GtkDropTarget *, const GValue *value, double x, double y, gpointer d
 
 	return FALSE;
 }
-#endif
 
-#if !GTK_CHECK_VERSION(4, 0, 0)
-static void
-s_drag_data_get_cb (GtkWidget        * /*widget*/,
-					GdkDragContext   * /*context*/,
-					GtkSelectionData *selection,
-					guint             /*_info*/,
-					guint             /*_time*/,
-					gpointer          /*user_data*/)
-{
-	void * data = nullptr;
-	UT_uint32 dataLen = 0;
-	const char * formatFound = nullptr;
-
-	GdkAtom target = gtk_selection_data_get_target(selection);
-	char *targetName = gdk_atom_name(target);
-	char *formatList[2];
-
-	formatList[0] = targetName;
-	formatList[1] = nullptr;
-
-	XAP_UnixApp * pApp = static_cast<XAP_UnixApp *>(XAP_App::getApp ());
-	XAP_Frame * pFrame = pApp->getLastFocussedFrame();
-	if(!pFrame)
-		return;
-	FV_View * pView = static_cast<FV_View *>(pFrame->getCurrentView());
-	if(!pView)
-		return;
-	UT_DEBUGMSG(("UnixFrameImpl: s_drag_data_get_cb(%s)\n", targetName));
-	if(strcmp(targetName,"text/uri-list") == 0)
-	{
-		char * szName = *pApp->getTmpFile();
-		if(!szName)
-			return;
-		UT_sint32 iLen = strlen(szName);
-		UT_DEBUGMSG(("Gave name %s to Nautilus \n",szName));
-		gtk_selection_data_set (selection,
-								target,
-								8,
-								(guchar *) szName,
-								iLen);
-
-		g_free(targetName);
-		return;
-	}
-	EV_EditMouseContext emc = pView->getLastMouseContext();
-	if(emc == EV_EMC_VISUALTEXTDRAG )
-	{
-		const UT_ByteBuf * pBuf = pView->getLocalBuf();
-		UT_DEBUGMSG(("pBuf %p \n",pBuf));
-		if(pBuf)
-			{
-				UT_DEBUGMSG((" data length %p \n", pBuf->getPointer(0)));
-			}
-		gtk_selection_data_set (selection,
-								target,
-								8,
-								(guchar *) pBuf->getPointer(0),
-								pBuf->getLength());
-	}
-	if(emc == EV_EMC_IMAGE)
-	{
-		return;
-	}
-	if(emc == EV_EMC_POSOBJECT)
-	{
-		UT_DEBUGMSG(("Dragging positioned object \n"));
-		FV_FrameEdit * fvFrame	= pView->getFrameEdit();
-		UT_ConstByteBufPtr pBuf;
-		fvFrame->getPNGImage(pBuf);
-		if(pBuf)
-		{
-			UT_DEBUGMSG(("Got data of length %d \n",pBuf->getLength()));
-				gtk_selection_data_set (selection,
-										target,
-										8,
-										(guchar *) pBuf->getPointer(0),
-										pBuf->getLength());
-
-		}
-		return;
-	}
-	if (pApp->getCurrentSelection((const char **)formatList, &data, &dataLen, &formatFound))
-		{
-			UT_DEBUGMSG(("DOM: s_drag_data_get_cb SUCCESS!\n"));
-			gtk_selection_data_set (selection,
-									target,
-									8,
-									(guchar *)data,
-									dataLen);
-		}
-
-	g_free (targetName);
-}
-
-static void
-s_dndDropEvent(GtkWidget        *widget,
-			   GdkDragContext   * /*context*/,
-				 gint              x,
-				 gint              y,
-				 GtkSelectionData *selection_data,
-				 guint             info,
-				 guint             /*time*/,
-				 XAP_UnixFrameImpl * pFrameImpl)
-{
-	UT_DEBUGMSG(("DOM: dnd_drop_event being handled\n"));
-
-	UT_return_if_fail(widget != nullptr);
-
-	XAP_Frame * pFrame = pFrameImpl->getFrame ();
-	FV_View   * pView  = static_cast<FV_View*>(pFrame->getCurrentView ());
-
-	char *targetName = gdk_atom_name(gtk_selection_data_get_target(selection_data));
-	UT_DEBUGMSG(("JK: target in selection = %s \n", targetName));
-
-	if (info == TARGET_URI_LIST)
-	{
-		const char * rawChar = reinterpret_cast<const char *>(gtk_selection_data_get_data(selection_data));
-		UT_DEBUGMSG(("DOM: text in selection = %s \n", rawChar));
-		s_loadUriList (pFrame,rawChar,x,y);
-	}
-	else if (info == TARGET_DOCUMENT)
-	{
-        if( !strcmp( targetName, "text/x-vcard" ))
-        {
-            UT_DEBUGMSG(("MIQ: Document target is a vcard/contact\n"));
-            
-//            pView->cmdCharInsert( "fred" );
-            s_pasteText (pFrame, targetName, gtk_selection_data_get_data(selection_data),
-                         gtk_selection_data_get_length(selection_data));
-        }
-        else
-        {
-            UT_DEBUGMSG(("JK: Document target as data buffer\n"));
-            s_pasteText (pFrame, targetName, gtk_selection_data_get_data(selection_data),
-                         gtk_selection_data_get_length(selection_data));
-        }
-	}
-	else if (info == TARGET_IMAGE)
-	{
-		UT_ByteBufPtr bytes(new UT_ByteBuf(gtk_selection_data_get_length(selection_data)));
-
-		UT_DEBUGMSG(("JK: Image target\n"));
-		bytes->append (gtk_selection_data_get_data(selection_data),
-		              gtk_selection_data_get_length(selection_data));
-		s_loadImage (bytes, pView,pFrame,x,y);
-	}
-	else if (info == TARGET_URL)
-	{
-		const char * uri = reinterpret_cast<const char *>(gtk_selection_data_get_data(selection_data));
-		UT_DEBUGMSG(("DOM: hyperlink: %s\n", uri));
-		//
-		// Look to see if this is actually an image.
-		//
-		std::string suffix = UT_pathSuffix(uri);
-		if (!suffix.empty()) 
-		{
-			UT_DEBUGMSG(("Suffix of uri is %s \n",suffix.c_str()));
-			if ((suffix.substr(1,3) == "jpg") ||
-				  (suffix.substr(1,4) == "jpeg") ||
-				  (suffix.substr(1,3) == "png") ||
-				  (suffix.substr(1,3) == "svg") ||
-				  (suffix.substr(1,3) == "gif"))
-			{
-
-				UT_UTF8String sUri = uri;
-				UT_uint32 i = 0;
-				if(sUri.length())
-				{
-					for(i=0;i<sUri.length()-1;i++)
-					{
-						if((sUri.substr(i,1) == "\n") || 
-						   (sUri.substr(i,1) == " ")  )
-						{
-							sUri = sUri.substr(0,i);
-							break;
-						}
-					}
-				}
-				UT_DEBUGMSG(("trimmed Uri is (%s) \n",sUri.utf8_str()));
-				s_loadImage(sUri,pView,pFrame,x,y);
-				g_free (targetName);
-				return;
-			}
-		}
-		pView->cmdInsertHyperlink(uri);
-	}
-
-	g_free (targetName);
-}
-
-static void
-s_dndRealDropEvent (GtkWidget *widget, GdkDragContext * context,
-					gint /*x*/, gint /*y*/, guint time, gpointer /*ppFrame*/)
-{
-	UT_DEBUGMSG(("DOM: dnd drop event\n"));
-	GdkAtom selection = gdk_drag_get_selection(context);
-
-	UT_DEBUGMSG(("RealDrag and drop event: target in selection = %s \n", gdk_atom_name(selection)));
-	gtk_drag_get_data (widget,context,selection,time);
-}
-
-static void
-s_dndDragEnd (GtkWidget  *, GdkDragContext *, gpointer /*ppFrame*/)
-{
-	UT_DEBUGMSG(("DOM: dnd end event\n"));
-
-//	XAP_UnixApp * pApp = static_cast<XAP_UnixApp *>(XAP_App::getApp ());
-}
-
-static void
-s_dndDragBegin (GtkWidget  *, GdkDragContext *, gpointer /*ppFrame*/)
-{
-	UT_DEBUGMSG(("DOM: dnd begin event\n"));
-}
-#endif /* !GTK_CHECK_VERSION(4, 0, 0) */
 
 void XAP_UnixFrameImpl::dragText()
 {
@@ -773,29 +458,6 @@ XAP_UnixFrameImpl::~XAP_UnixFrameImpl()
 }
 
 
-#if !GTK_CHECK_VERSION(4, 0, 0)
-void XAP_UnixFrameImpl::_fe::realize(GtkWidget *, GdkEvent * /*e*/,gpointer /*data*/)
-{
-}
-
-void XAP_UnixFrameImpl::_fe::unrealize(GtkWidget *, GdkEvent * /*e*/,gpointer /*data*/)
-{
-}
-
-void XAP_UnixFrameImpl::_fe::sizeAllocate(GtkWidget *, GdkEvent * /*e*/,gpointer /*data*/)
-{
-}
-
-gint XAP_UnixFrameImpl::_fe::focusIn(GtkWidget *, GdkEvent * /*e*/,gpointer /*data*/)
-{
-	return FALSE;
-}
-
-gint XAP_UnixFrameImpl::_fe::focusOut(GtkWidget * /* w*/, GdkEvent * /*e*/,gpointer /*data*/)
-{
-  return FALSE;
-}
-#endif
 
 void XAP_UnixFrameImpl::focusIMIn ()
 {
@@ -819,7 +481,6 @@ void XAP_UnixFrameImpl::resetIMContext()
     }
 }
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 void XAP_UnixFrameImpl::_fe::focus_enter(GtkEventControllerFocus * ctrl, gpointer /*user_data*/)
 {
 	GtkWidget * w = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(ctrl));
@@ -893,87 +554,6 @@ void XAP_UnixFrameImpl::_fe::gesture_released(GtkGestureClick * gesture, gint /*
 		pUnixMouse->mouseUp(pView, button, x, y, state);
 	}
 }
-#else
-gboolean XAP_UnixFrameImpl::_fe::focus_in_event(GtkWidget *w,GdkEvent */*event*/,gpointer /*user_data*/)
-{
-	XAP_UnixFrameImpl * pFrameImpl = static_cast<XAP_UnixFrameImpl *>(g_object_get_data(G_OBJECT(w), "user_data"));
-	UT_return_val_if_fail(pFrameImpl,FALSE);
-
-	XAP_Frame* pFrame = pFrameImpl->getFrame();
-	g_object_set_data(G_OBJECT(w), "toplevelWindowFocus",
-						GINT_TO_POINTER(TRUE));
-	if (pFrame->getCurrentView())
-	{
-		pFrame->getCurrentView()->focusChange(gtk_grab_get_current() == nullptr || gtk_grab_get_current() == w ? AV_FOCUS_HERE : AV_FOCUS_NEARBY);
-	}
-	pFrameImpl->focusIMIn ();
-	//
-	// Note: GTK2's focus handler will send a superfluous expose event
-	// which could cause the screen to be completely redrawn and flicker.
-	// This function used to return TRUE to work around this, but that
-	// causes gail not to see the focus event, either, which is not what
-	// we want.  So we depend on code elsewhere to disable the class
-	// focus handler.
-	//
-	return FALSE;
-}
-
-gboolean XAP_UnixFrameImpl::_fe::focus_out_event(GtkWidget *w,GdkEvent */*event*/,gpointer /*user_data*/)
-{
-	XAP_UnixFrameImpl * pFrameImpl = static_cast<XAP_UnixFrameImpl *>(g_object_get_data(G_OBJECT(w), "user_data"));
-	UT_return_val_if_fail(pFrameImpl,FALSE);
-
-	XAP_Frame* pFrame = pFrameImpl->getFrame();
-	g_object_set_data(G_OBJECT(w), "toplevelWindowFocus",
-						GINT_TO_POINTER(FALSE));
-	if (pFrame->getCurrentView())
-		pFrame->getCurrentView()->focusChange(AV_FOCUS_NONE);
-	pFrameImpl->focusIMOut();
-	//
-	// Note: GTK2's focus handler will send a superfluous expose event
-	// which could cause the screen to be completely redrawn and flicker.
-	// This function used to return TRUE to work around this, but that
-	// causes gail not to see the focus event, either, which is not what
-	// we want.  So we depend on code elsewhere to disable the class
-	// focus handler.
-	//
-	return FALSE;
-}
-
-gint XAP_UnixFrameImpl::_fe::button_press_event(GtkWidget * w, GdkEventButton * e)
-{
-	XAP_UnixFrameImpl * pUnixFrameImpl = static_cast<XAP_UnixFrameImpl *>(g_object_get_data(G_OBJECT(w), "user_data"));
-	XAP_Frame* pFrame = pUnixFrameImpl->getFrame();
-	pUnixFrameImpl->setTimeOfLastEvent(gdk_event_get_time((GdkEvent*)e));
-	AV_View * pView = pFrame->getCurrentView();
-	EV_UnixMouse * pUnixMouse = static_cast<EV_UnixMouse *>(pFrame->getMouse());
-
-	gtk_grab_add(w);
-
-	pUnixFrameImpl->resetIMContext ();
-
-	if (pView)
-		pUnixMouse->mouseClick(pView,e);
-	return 1;
-}
-
-gint XAP_UnixFrameImpl::_fe::button_release_event(GtkWidget * w, GdkEventButton * e)
-{
-	XAP_UnixFrameImpl * pUnixFrameImpl = static_cast<XAP_UnixFrameImpl *>(g_object_get_data(G_OBJECT(w), "user_data"));
-	XAP_Frame* pFrame = pUnixFrameImpl->getFrame();
-	pUnixFrameImpl->setTimeOfLastEvent(gdk_event_get_time((GdkEvent*)e));
-	AV_View * pView = pFrame->getCurrentView();
-
-	EV_UnixMouse * pUnixMouse = static_cast<EV_UnixMouse *>(pFrame->getMouse());
-
-	gtk_grab_remove(w);
-
-	if (pView)
-		pUnixMouse->mouseUp(pView,e);
-
-	return 1;
-}
-#endif
 
 /*!
  * Background zoom updater. It updates the view zoom level after all configure
@@ -1124,7 +704,6 @@ gint XAP_UnixFrameImpl::_fe::do_ZoomUpdate(gpointer /* XAP_UnixFrameImpl * */ p)
 	return FALSE;
 }
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 void XAP_UnixFrameImpl::_fe::resize_cb(GtkDrawingArea * area, int width, int height, gpointer /*user_data*/)
 {
 	GtkWidget * w = GTK_WIDGET(area);
@@ -1311,250 +890,6 @@ void XAP_UnixFrameImpl::_fe::draw_func(GtkDrawingArea * area, cairo_t * cr, int 
 		}
 	}
 }
-#else
-gint XAP_UnixFrameImpl::_fe::configure_event(GtkWidget* w, GdkEventConfigure *e)
-{
-	// This is basically a resize event.
-
-	XAP_UnixFrameImpl * pUnixFrameImpl = static_cast<XAP_UnixFrameImpl *>(g_object_get_data(G_OBJECT(w), "user_data"));
-	XAP_Frame* pFrame = pUnixFrameImpl->getFrame();
-	AV_View * pView = pFrame->getCurrentView();
-	if (pView)
-	{
-		gdouble ev_x, ev_y;
-		ev_x = ev_y = 0.0f;
-		gdk_event_get_coords((GdkEvent*)e, &ev_x, &ev_y);
-		if (pUnixFrameImpl->m_iNewWidth == e->width &&
-		    pUnixFrameImpl->m_iNewHeight == e->height &&
-		    pUnixFrameImpl->m_iNewY == static_cast<gint>(ev_y) &&
-		    pUnixFrameImpl->m_iNewX == static_cast<gint>(ev_x))
-			return 1;
-		pUnixFrameImpl->m_iNewWidth = e->width;
-		pUnixFrameImpl->m_iNewHeight = e->height;
-		pUnixFrameImpl->m_iNewY = ev_y;
-		pUnixFrameImpl->m_iNewX = ev_x;
-		xxx_UT_DEBUGMSG(("Drawing in zoom at x %f y %f height %d width %d \n", ev_x, ev_y, e->height, e->width));
-		XAP_App * pApp = XAP_App::getApp();
-		UT_sint32 x,y;
-		UT_uint32 width,height,flags;
-		pApp->getGeometry(&x,&y,&width,&height,&flags);
-//
-// Who ever wants to change this code in the future. The height and widths you
-// get from the event struct are the height and widths of the drawable area of
-// the screen. We want the height and width of the entire widget which we get
-// from the m_wTopLevelWindow widget.
-// -- MES
-//
-
-        GtkWindow * pWin = nullptr;
-		if(pFrame->getFrameMode() == XAP_NormalFrame) {
-			pWin = GTK_WINDOW(pUnixFrameImpl->m_wTopLevelWindow);
-			// worth remembering size?
-			GdkWindowState state = gdk_window_get_state (gtk_widget_get_window(GTK_WIDGET(pWin)));
-			if (!(state & GDK_WINDOW_STATE_ICONIFIED ||
-				  state & GDK_WINDOW_STATE_MAXIMIZED ||
-				  state & GDK_WINDOW_STATE_FULLSCREEN)) {
-
-				gint gwidth,gheight;
-				gtk_window_get_size(pWin,&gwidth,&gheight);
-				pApp->setGeometry(ev_x, ev_y, gwidth, gheight, flags);
-			}
-		}
-
-		// Dynamic Zoom Implementation
-
-		if(!pUnixFrameImpl->m_bDoZoomUpdate && (pUnixFrameImpl->m_iZoomUpdateID == 0))
-		{
-			pUnixFrameImpl->m_iZoomUpdateID = g_idle_add(reinterpret_cast<GSourceFunc>(do_ZoomUpdate), static_cast<gpointer>(pUnixFrameImpl));
-		}
-			
-	}
-	gtk_widget_grab_focus(w);
-	return 1;
-}
-
-gint XAP_UnixFrameImpl::_fe::motion_notify_event(GtkWidget* w, GdkEventMotion* e)
-{
-	XAP_UnixFrameImpl * pUnixFrameImpl = static_cast<XAP_UnixFrameImpl *>(g_object_get_data(G_OBJECT(w), "user_data"));
-	if (gdk_event_get_event_type((GdkEvent*)e) == GDK_MOTION_NOTIFY)
-	{
-		//
-		// swallow queued drag events and just get the last one.
-		//
-		GdkEvent  * eNext = gdk_event_peek();
-		if (eNext && gdk_event_get_event_type(eNext) == GDK_MOTION_NOTIFY)
-		{
-			g_object_unref(G_OBJECT(e));
-			e = reinterpret_cast<GdkEventMotion *>(eNext);
-			while (eNext && gdk_event_get_event_type(eNext) == GDK_MOTION_NOTIFY)
-			{
-				xxx_UT_DEBUGMSG(("Swallowing drag event \n"));
-				gdk_event_free(eNext);
-				eNext = gdk_event_get();
-				gdk_event_free(reinterpret_cast<GdkEvent *>(e));
-				e = reinterpret_cast<GdkEventMotion *>(eNext);
-				eNext = gdk_event_peek();
-			}
-			if(eNext != nullptr)
-			{
-				gdk_event_free(eNext);
-			}
-		}
-	}
-
-	XAP_Frame* pFrame = pUnixFrameImpl->getFrame();
-	pUnixFrameImpl->setTimeOfLastEvent(gdk_event_get_time((GdkEvent*)e));
-	AV_View * pView = pFrame->getCurrentView();
-	EV_UnixMouse * pUnixMouse = static_cast<EV_UnixMouse *>(pFrame->getMouse());
-
-	if (pView)
-		pUnixMouse->mouseMotion(pView, e);
-
-	return 1;
-}
-
-gint XAP_UnixFrameImpl::_fe::scroll_notify_event(GtkWidget* w, GdkEventScroll* e)
-{
-	xxx_UT_DEBUGMSG(("Scroll event \n"));
-	XAP_UnixFrameImpl * pUnixFrameImpl = static_cast<XAP_UnixFrameImpl *>(g_object_get_data(G_OBJECT(w), "user_data"));
-	XAP_Frame* pFrame = pUnixFrameImpl->getFrame();
-	pUnixFrameImpl->setTimeOfLastEvent(gdk_event_get_time((GdkEvent*)e));
-	AV_View * pView = pFrame->getCurrentView();
-	EV_UnixMouse * pUnixMouse = static_cast<EV_UnixMouse *>(pFrame->getMouse());
-
-	if (pView)
-		pUnixMouse->mouseScroll(pView, e);
-
-	return 1;
-}
-
-gint XAP_UnixFrameImpl::_fe::key_release_event(GtkWidget* w, GdkEventKey* e)
-{
-	XAP_UnixFrameImpl * pUnixFrameImpl = static_cast<XAP_UnixFrameImpl *>(g_object_get_data(G_OBJECT(w), "user_data"));
-
-	// Let IM handle the event first.
-	if (gtk_im_context_filter_keypress(pUnixFrameImpl->getIMContext(), e)) {
-		guint ev_keyval = 0;
-		gdk_event_get_keyval((GdkEvent*)e, &ev_keyval);
-		UT_DEBUGMSG(("IMCONTEXT keyevent swallow: %u\n", ev_keyval));
-		pUnixFrameImpl->queueIMReset ();
-	    return 0;
-	}
-	return TRUE;
-}
-
-gint XAP_UnixFrameImpl::_fe::key_press_event(GtkWidget* w, GdkEventKey* e)
-{
-	XAP_UnixFrameImpl * pUnixFrameImpl = static_cast<XAP_UnixFrameImpl *>(g_object_get_data(G_OBJECT(w), "user_data"));
-
-	guint ev_keyval = 0;
-	gdk_event_get_keyval((GdkEvent*)e, &ev_keyval);
-
-	// Let IM handle the event first.
-	if (gtk_im_context_filter_keypress(pUnixFrameImpl->getIMContext(), e)) {
-		pUnixFrameImpl->queueIMReset ();
-
-		GdkModifierType ev_state = (GdkModifierType)0;
-		gdk_event_get_state((GdkEvent*)e, &ev_state);
-		if ((ev_state & GDK_MOD1_MASK) ||
-			(ev_state & GDK_MOD3_MASK) ||
-			(ev_state & GDK_MOD4_MASK))
-			return 0;
-
-		// ... else, stop this signal
-		g_signal_stop_emission (G_OBJECT(w),
-								g_signal_lookup ("key_press_event",
-												 G_OBJECT_TYPE (w)), 0);
-		return 1;
-	}
-
-	XAP_Frame* pFrame = pUnixFrameImpl->getFrame();
-	pUnixFrameImpl->setTimeOfLastEvent(gdk_event_get_time((GdkEvent*)e));
-	AV_View * pView = pFrame->getCurrentView();
-	ev_UnixKeyboard * pUnixKeyboard = static_cast<ev_UnixKeyboard *>(pFrame->getKeyboard());
-
-	if (pView)
-		pUnixKeyboard->keyPressEvent(pView, e);
-
-	// stop emission for keys that would take the focus away from the document widget
-	switch (ev_keyval) {
-	case GDK_KEY_Tab: 
-	case GDK_KEY_ISO_Left_Tab:
-	case GDK_KEY_Left: 
-	case GDK_KEY_Up: 
-	case GDK_KEY_Right: 
-	case GDK_KEY_Down: 
-		return TRUE;
-		break;
-	}
-
-	return FALSE;
-}
-
-gint XAP_UnixFrameImpl::_fe::delete_event(GtkWidget * w, GdkEvent * /*event*/, gpointer /*data*/)
-{
-	XAP_UnixFrameImpl * pUnixFrameImpl = static_cast<XAP_UnixFrameImpl *>(g_object_get_data(G_OBJECT(w), "user_data"));
-	XAP_Frame* pFrame = pUnixFrameImpl->getFrame();
-	XAP_App * pApp = XAP_App::getApp();
-	UT_return_val_if_fail(pApp,FALSE);
-
-	UT_ASSERT(pApp->getMenuActionSet());
-
-	const EV_EditMethodContainer * pEMC = pApp->getEditMethodContainer();
-	UT_return_val_if_fail(pEMC,FALSE);
-
-	// was "closeWindow", TRUE, FALSE
-	const EV_EditMethod * pEM = pEMC->findEditMethodByName("closeWindowX");
-	UT_ASSERT_HARMLESS(pEM);
-
-	if (pEM)
-	{
-		if (pEM->Fn(pFrame->getCurrentView(),nullptr))
-		{
-			// returning FALSE means destroy the window, continue along the
-			// chain of Gtk destroy events
-
-			return FALSE;
-		}
-	}
-
-	// returning TRUE means do NOT destroy the window; halt the message
-	// chain so it doesn't see destroy
-	return TRUE;
-}
-
-gboolean XAP_UnixFrameImpl::_fe::draw(GtkWidget *w, cairo_t *cr, gpointer)
-{
-	XAP_UnixFrameImpl * pUnixFrameImpl = static_cast<XAP_UnixFrameImpl *>(g_object_get_data(G_OBJECT(w), "user_data"));
-	FV_View * pView = static_cast<FV_View *>(pUnixFrameImpl->getFrame()->getCurrentView());
-	double x, y, width, height;
-	cairo_clip_extents (cr, &x, &y, &width, &height);
-	width -= x;
-	height -= y;
-/* Jean: commenting out next lines since the zoom update code does draw only
- * part of what needs to be updated. */
-//	if((pUnixFrameImpl->m_bDoZoomUpdate) || (pUnixFrameImpl->m_iZoomUpdateID != 0))
-//	{
-//		return TRUE;
-//	}
-	if(pView)
-	{
-		GR_CairoGraphics * pGr = static_cast<GR_CairoGraphics*>(pView->getGraphics());
-		UT_Rect rClip;
-		if (pGr->getPaintCount () > 0)
-			return TRUE;
-		xxx_UT_DEBUGMSG(("Expose area: x %g y %g width %g  height %g \n",x,y,width,height));
-		rClip.left = pGr->tlu(x);
-		rClip.top = pGr->tlu(y);
-		rClip.width = pGr->tlu(width);
-		rClip.height = pGr->tlu(height);
-		pGr->setCairo(cr);
-		pView->drawImmediate(&rClip);
-		pGr->setCairo(nullptr);
-	}
-	return TRUE;
-}
-#endif /* GTK_CHECK_VERSION(4, 0, 0) */
 
 static bool bScrollWait = false;
 
@@ -1651,7 +986,6 @@ void XAP_UnixFrameImpl::_setCursor(GR_Graphics::Cursor c)
 
 	const char* cursor_name = GR_UnixCairoGraphics::_getCursor(c);
 	xxx_UT_DEBUGMSG(("Set cursor number in Frame %d to %s\n", c, cursor_name));
-#if GTK_CHECK_VERSION(4, 0, 0)
 	gtk_widget_set_cursor_from_name(getTopLevelWindow(), cursor_name);
 	if (getVBoxWidget())
 		gtk_widget_set_cursor_from_name(getVBoxWidget(), cursor_name);
@@ -1659,19 +993,6 @@ void XAP_UnixFrameImpl::_setCursor(GR_Graphics::Cursor c)
 		gtk_widget_set_cursor_from_name(m_wSunkenBox, cursor_name);
 	if (m_wStatusBar)
 		gtk_widget_set_cursor_from_name(m_wStatusBar, cursor_name);
-#else
-	GdkCursor * cursor = gdk_cursor_new_from_name(
-		gtk_widget_get_display(getTopLevelWindow()), cursor_name);
-	gdk_window_set_cursor(gtk_widget_get_window(getTopLevelWindow()), cursor);
-	gdk_window_set_cursor(gtk_widget_get_window(getVBoxWidget()), cursor);
-
-	gdk_window_set_cursor(gtk_widget_get_window(m_wSunkenBox), cursor);
-
-	if (m_wStatusBar)
-		gdk_window_set_cursor(gtk_widget_get_window(m_wStatusBar), cursor);
-
-	g_object_unref(cursor);
-#endif
 }
 
 UT_sint32 XAP_UnixFrameImpl::_setInputMode(const char * szName)
@@ -1722,9 +1043,6 @@ void XAP_UnixFrameImpl::_createTopLevelWindow(void)
 		gtk_window_set_title(GTK_WINDOW(m_wTopLevelWindow),
 				     XAP_App::getApp()->getApplicationTitleForTitleBar());
 		gtk_window_set_resizable(GTK_WINDOW(m_wTopLevelWindow), TRUE);
-#if !GTK_CHECK_VERSION(4, 0, 0)
-		gtk_window_set_role(GTK_WINDOW(m_wTopLevelWindow), "topLevelWindow");
-#endif
 
 		g_object_set_data(G_OBJECT(m_wTopLevelWindow), "ic_attr", nullptr);
 		g_object_set_data(G_OBJECT(m_wTopLevelWindow), "ic", nullptr);
@@ -1738,7 +1056,6 @@ void XAP_UnixFrameImpl::_createTopLevelWindow(void)
 
 	_setGeometry ();
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	g_signal_connect(G_OBJECT(m_wTopLevelWindow), "close-request",
 					 G_CALLBACK(_fe::close_request), nullptr);
 	g_signal_connect(G_OBJECT(m_wTopLevelWindow), "destroy",
@@ -1755,65 +1072,6 @@ void XAP_UnixFrameImpl::_createTopLevelWindow(void)
 	g_object_set_data(G_OBJECT(m_wTopLevelWindow), "vbox", m_wVBox);
 	g_object_set_data(G_OBJECT(m_wVBox), "user_data", this);
 	gtk_window_set_child(GTK_WINDOW(m_wTopLevelWindow), m_wVBox);
-#else
-	g_signal_connect(G_OBJECT(m_wTopLevelWindow), "realize",
-					   G_CALLBACK(_fe::realize), nullptr);
-	g_signal_connect(G_OBJECT(m_wTopLevelWindow), "unrealize",
-					   G_CALLBACK(_fe::unrealize), nullptr);
-	g_signal_connect(G_OBJECT(m_wTopLevelWindow), "size_allocate",
-					   G_CALLBACK(_fe::sizeAllocate), nullptr);
-
-	g_signal_connect(G_OBJECT(m_wTopLevelWindow), "focus_in_event",
-					   G_CALLBACK(_fe::focusIn), nullptr);
-	g_signal_connect(G_OBJECT(m_wTopLevelWindow), "focus_out_event",
-					   G_CALLBACK(_fe::focusOut), nullptr);
-
-	DragInfo * dragInfo = s_getDragInfo();
-
-	gtk_drag_dest_set (m_wTopLevelWindow,
-					   GTK_DEST_DEFAULT_ALL,
-					   dragInfo->entries,
-					   dragInfo->count,
-					   GDK_ACTION_COPY);
-
-	gtk_drag_dest_add_text_targets (m_wTopLevelWindow);
-
-	g_signal_connect (G_OBJECT (m_wTopLevelWindow),
-					  "drag_data_received",
-					  G_CALLBACK (s_dndDropEvent),
-					  static_cast<gpointer>(this));
-  	g_signal_connect (G_OBJECT (m_wTopLevelWindow),
-					  "drag_drop",
-					  G_CALLBACK (s_dndRealDropEvent),
-					  static_cast<gpointer>(this));
-
-  	g_signal_connect (G_OBJECT (m_wTopLevelWindow),
-					  "drag_end",
-					  G_CALLBACK (s_dndDragEnd),
-					  static_cast<gpointer>(this));
-
-	g_signal_connect (G_OBJECT (m_wTopLevelWindow),
-					  "drag_begin",
-					  G_CALLBACK (s_dndDragBegin),
-					  static_cast<gpointer>(this));
-	g_signal_connect (G_OBJECT (m_wTopLevelWindow), "drag_data_get",
-					  G_CALLBACK (s_drag_data_get_cb), this);
-
-	g_signal_connect(G_OBJECT(m_wTopLevelWindow), "delete_event",
-					   G_CALLBACK(_fe::delete_event), nullptr);
-	// here we connect the "destroy" event to a signal handler.
-	// This event occurs when we call gtk_widget _destroy() on the window,
-	// or if we return 'FALSE' in the "delete_event" callback.
-	g_signal_connect(G_OBJECT(m_wTopLevelWindow), "destroy",
-					   G_CALLBACK(_fe::destroy), nullptr);
-
-	// create a VBox inside it.
-
-	m_wVBox = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
-	g_object_set_data(G_OBJECT(m_wTopLevelWindow), "vbox", m_wVBox);
-	g_object_set_data(G_OBJECT(m_wVBox),"user_data", this);
-	gtk_container_add(GTK_CONTAINER(m_wTopLevelWindow), m_wVBox);
-#endif
 
 	if (m_iFrameMode != XAP_NoMenusWindowLess) {
 		// synthesize a menu from the info in our base class.
@@ -1832,11 +1090,7 @@ void XAP_UnixFrameImpl::_createTopLevelWindow(void)
 	if(m_iFrameMode == XAP_NormalFrame)
 		gtk_widget_realize(m_wTopLevelWindow);
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	_createIMContext(m_wTopLevelWindow);
-#else
-	_createIMContext(gtk_widget_get_window(m_wTopLevelWindow));
-#endif
 
 	/* If refactoring the toolbars code, please make sure that toolbars
 	 * are created AFTER the main menu bar has been synthesized, otherwise
@@ -1876,7 +1130,6 @@ void XAP_UnixFrameImpl::_createTopLevelWindow(void)
 		_setWindowIcon();
 }
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 void XAP_UnixFrameImpl::_createIMContext(GtkWidget *w)
 {
 	m_imContext = gtk_im_multicontext_new();
@@ -1884,15 +1137,6 @@ void XAP_UnixFrameImpl::_createIMContext(GtkWidget *w)
 	gtk_im_context_set_use_preedit (m_imContext, FALSE);
 
 	gtk_im_context_set_client_widget(m_imContext, w);
-#else
-void XAP_UnixFrameImpl::_createIMContext(GdkWindow *w)
-{
-	m_imContext = gtk_im_multicontext_new();
-
-	gtk_im_context_set_use_preedit (m_imContext, FALSE);
-
-	gtk_im_context_set_client_window(m_imContext, w);
-#endif
 
 	g_signal_connect(G_OBJECT(m_imContext), "commit",
 					 G_CALLBACK(_imCommit_cb), this);
@@ -2022,18 +1266,11 @@ gint XAP_UnixFrameImpl::_imRetrieveSurrounding_cb (GtkIMContext *context,
 
 	const gint cursorIndex = static_cast<gint>(
 		g_utf8_offset_to_pointer(utf.utf8_str(), here - begin_p) - utf.utf8_str());
-#if GTK_CHECK_VERSION(4, 2, 0)
 	gtk_im_context_set_surrounding_with_selection (context,
 												   utf.utf8_str(),
 												   utf.byteLength (),
 												   cursorIndex,
 												   cursorIndex);
-#else
-	gtk_im_context_set_surrounding (context,
-									utf.utf8_str(),
-									utf.byteLength (),
-									cursorIndex);
-#endif
 
 	return TRUE;
 }
@@ -2097,7 +1334,6 @@ GtkIMContext * XAP_UnixFrameImpl::getIMContext()
 	return m_imContext;
 }
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 struct AbiWindowPlace {
 	gint x;
 	gint y;
@@ -2136,7 +1372,6 @@ static void s_place_on_map(GtkWidget *window, gpointer)
 	s_move_x11_window(window, place->x, place->y);
 	g_object_set_data(G_OBJECT(window), "abi-place", nullptr);
 }
-#endif
 
 void XAP_UnixFrameImpl::_setGeometry ()
 {
@@ -2215,7 +1450,6 @@ void XAP_UnixFrameImpl::_setGeometry ()
 
 	if(getFrame()->getFrameMode() == XAP_NormalFrame)
 	{
-#if GTK_CHECK_VERSION(4, 0, 0)
 		gtk_widget_set_size_request(m_wTopLevelWindow, 100, 100);
 		if (GdkDisplay* display = gdk_display_get_default()) {
 			GListModel * monitors = gdk_display_get_monitors(display);
@@ -2231,24 +1465,6 @@ void XAP_UnixFrameImpl::_setGeometry ()
 			}
 		}
 		gtk_window_set_default_size (GTK_WINDOW(m_wTopLevelWindow), user_w, user_h);
-#else
-		GdkGeometry geom;
-		geom.min_width   = 100;
-		geom.min_height	 = 100;
-		gtk_window_set_geometry_hints (GTK_WINDOW(m_wTopLevelWindow), m_wTopLevelWindow, &geom,
-									   static_cast<GdkWindowHints>(GDK_HINT_MIN_SIZE));
-
-		GdkDisplay* display = gdk_display_get_default();
-		GdkMonitor* monitor = gdk_display_get_primary_monitor(display);
-		if (monitor)
-		{
-			GdkRectangle geometry;
-			gdk_monitor_get_geometry(monitor, &geometry);
-			user_w = (user_w < geometry.width ? user_w : geometry.width);
-			user_h = (user_h < geometry.height ? user_h : geometry.height);
-		}
-		gtk_window_set_default_size (GTK_WINDOW(m_wTopLevelWindow), user_w, user_h);
-#endif
 	}
 
 	// Because we're clever, we only honor this flag when we
@@ -2260,15 +1476,11 @@ void XAP_UnixFrameImpl::_setGeometry ()
 	if (pApp->getFrameCount () <= 1)
 		if (user_f & XAP_UnixApp::GEOMETRY_FLAG_POS)
 			{
-#if GTK_CHECK_VERSION(4, 0, 0)
 				AbiWindowPlace *place = g_new(AbiWindowPlace, 1);
 				place->x = user_x;
 				place->y = user_y;
 				g_object_set_data_full(G_OBJECT(m_wTopLevelWindow), "abi-place", place, g_free);
 				g_signal_connect(m_wTopLevelWindow, "map", G_CALLBACK(s_place_on_map), nullptr);
-#else
-				gtk_window_move (GTK_WINDOW(m_wTopLevelWindow), user_x, user_y);
-#endif
 			}
 
 	// Remember geometry settings for next time
@@ -2384,7 +1596,6 @@ bool XAP_UnixFrameImpl::_runModalContextMenu(AV_View * pView, const char * szMen
 
 	if (m_pUnixPopup && m_pUnixPopup->synthesizeMenuPopup())
 	{
-#if GTK_CHECK_VERSION(4, 0, 0)
 		m_pUnixPopup->refreshMenu(pView);
 		GtkWidget * popover = m_pUnixPopup->getMenuHandle();
 		GtkWidget * anchor = getViewWidget() ? getViewWidget() : m_wTopLevelWindow;
@@ -2414,37 +1625,6 @@ bool XAP_UnixFrameImpl::_runModalContextMenu(AV_View * pView, const char * szMen
 			g_main_loop_unref(loop);
 			gtk_widget_unparent(popover);
 		}
-#else
-		(void)pView;
-		(void)x;
-		(void)y;
-		// the popup will steal the mouse and so we won't get the
-		// button_release_event and we won't know to release our
-		// grab.  so let's do it here.  (when raised from a keyboard
-		// context menu, we may not have a grab, but that should be ok.
-		GtkWidget * w = gtk_grab_get_current();
-		if (w)
-			gtk_grab_remove(w);
-
-		//
-		// OK lets not immediately drop the menu if the user releases the mouse button.
-		// From the gtk FAQ.
-		//
-		GdkEvent * event = gtk_get_current_event();
-		if(!event)
-		{
-			DELETEP(m_pUnixPopup);
-			return false;
-		}
-
-		gtk_menu_popup_at_pointer(GTK_MENU(m_pUnixPopup->getMenuHandle()), event);
-
-		// We run this menu synchronously, since GTK doesn't.
-		// Popup menus have a special "unmap" function to call
-		// gtk_main_quit() when they're done.
-		gdk_event_free(event);
-		gtk_main();
-#endif
 	}
 
 	if (pFrame && pFrame->getCurrentView())

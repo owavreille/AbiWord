@@ -55,12 +55,7 @@ private:
 	void            _fillTree(void);
 
 	GtkWidget * m_wStyleList;
-#if GTK_CHECK_VERSION(4, 0, 0)
 	GListStore * m_wModel;
-#else
-	GtkCellRenderer * m_wRenderer;
-	GtkTreeStore * m_wModel;
-#endif
 	GtkWidget * m_wStyleListContainer;
 };
 

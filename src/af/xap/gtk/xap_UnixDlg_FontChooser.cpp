@@ -62,7 +62,6 @@
 		OPACITY
 	};
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 static gint searchFontList(GtkWidget * list, const char * compareText)
 {
 	if (!compareText || !list)
@@ -85,69 +84,6 @@ static GtkWidget * createFontTabList(GtkWidget * scrolled)
 	abi_gtk_scrolled_window_set_child(scrolled, placeholder);
 	return abi_gtk_string_list_view_take(placeholder);
 }
-#else
-//
-// List store model , used as model for GtkTreeView
-	enum: uint8_t {
-		TEXT_COLUMN,
-		N_COLUMNS
-	};
-
-static gint searchFontList(GtkWidget * list, const char * compareText)
-{
-       GtkTreeView * tv = GTK_TREE_VIEW(list);
-       GtkTreeModel* model;
-       GtkTreeIter iter;
-       char* text;
-
-       UT_ASSERT(tv);
-
-       // if text is null, it's not found
-       if (!compareText)
-               return -1;
-
-       model = gtk_tree_view_get_model(GTK_TREE_VIEW(tv));
-       if (! gtk_tree_model_get_iter_first(model, &iter) )
-		return -1;
-
-       gint i = 0;
-       do {
-           gtk_tree_model_get(model, &iter, TEXT_COLUMN, &text, -1);
-           if (!g_ascii_strcasecmp(text, compareText)) {
-               g_free(text);
-               return i;
-           }
-           i++;
-           g_free(text);
-       } while(gtk_tree_model_iter_next (model, &iter));
-
-       return -1;
-   }
-
-//
-// Create GtkTreeView that is similar to a CList
-// ie single text column, with no header
-static GtkWidget* createFontTabTreeView()
-{
-	GtkWidget* treeView;
-	GtkListStore* listStore;
-	GtkTreeViewColumn* column;
-	GtkCellRenderer* renderer;
-
-	treeView = gtk_tree_view_new();
-	listStore = gtk_list_store_new(N_COLUMNS, G_TYPE_STRING);
-	gtk_tree_view_set_model(GTK_TREE_VIEW(treeView), GTK_TREE_MODEL(listStore));
-	column = gtk_tree_view_column_new();
-	renderer = gtk_cell_renderer_text_new();
-	gtk_tree_view_column_pack_start(column, renderer, TRUE);
-	gtk_tree_view_column_set_attributes(column, renderer, "text", TEXT_COLUMN, nullptr);
-	gtk_tree_view_column_set_sizing(column, GTK_TREE_VIEW_COLUMN_AUTOSIZE);
-	gtk_tree_view_append_column(GTK_TREE_VIEW(treeView), column);
-	gtk_tree_view_set_headers_visible(GTK_TREE_VIEW(treeView), FALSE);
-
-	return treeView;
-}
-#endif
 
 
 /*****************************************************************/
@@ -214,14 +150,10 @@ static gint s_bgcolor_update(GtkWidget * /* widget */,
 	return FALSE;
 }
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 static void s_select_row_font(GtkSelectionModel * /*selection*/,
                                guint /*position*/,
                                guint /*n_items*/,
                                XAP_UnixDialog_FontChooser * dlg)
-#else
-static void s_select_row_font(GtkTreeSelection * /* widget */, XAP_UnixDialog_FontChooser * dlg)
-#endif
 {
 	UT_return_if_fail(dlg);
     // update the row number and show the changed preview
@@ -229,14 +161,10 @@ static void s_select_row_font(GtkTreeSelection * /* widget */, XAP_UnixDialog_Fo
 	dlg->fontRowChanged();
 }
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 static void s_select_row_style(GtkSelectionModel * /*selection*/,
                                 guint /*position*/,
                                 guint /*n_items*/,
                                 XAP_UnixDialog_FontChooser * dlg)
-#else
-static void s_select_row_style(GtkTreeSelection * /* widget */, XAP_UnixDialog_FontChooser * dlg)
-#endif
 {
 	UT_return_if_fail(dlg);
 
@@ -244,14 +172,10 @@ static void s_select_row_style(GtkTreeSelection * /* widget */, XAP_UnixDialog_F
 	dlg->styleRowChanged();
 }
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 static void s_select_row_size(GtkSelectionModel * /*selection*/,
                                guint /*position*/,
                                guint /*n_items*/,
                                XAP_UnixDialog_FontChooser * dlg)
-#else
-static void s_select_row_size(GtkTreeSelection * /* widget */, XAP_UnixDialog_FontChooser * dlg)
-#endif
 {
 	UT_return_if_fail(dlg);
 
@@ -420,29 +344,12 @@ void XAP_UnixDialog_FontChooser::textTransformChanged(void)
 void XAP_UnixDialog_FontChooser::fontRowChanged(void)
 {
 	static char szFontFamily[60];
-#if GTK_CHECK_VERSION(4, 0, 0)
 	const char * text = abi_gtk_string_list_view_get_selected_text(m_fontList);
 	if (text)
 	{
 		g_snprintf(szFontFamily, 50, "%s", text);
 		addOrReplaceVecProp("font-family", static_cast<gchar*>(szFontFamily));
 	}
-#else
-	GtkTreeSelection *selection;
-	GtkTreeModel *model;
-	GtkTreeIter iter;
-	gchar *text;
-
-	model = gtk_tree_view_get_model(GTK_TREE_VIEW(m_fontList));
-	selection = gtk_tree_view_get_selection(GTK_TREE_VIEW(m_fontList));
-	if ( gtk_tree_selection_get_selected (selection, &model, &iter) )
-	{
-		gtk_tree_model_get(model, &iter, TEXT_COLUMN, &text, -1);
-		g_snprintf(szFontFamily, 50, "%s",text);
-		g_free(text), text = nullptr;
-		addOrReplaceVecProp("font-family",static_cast<gchar*>(szFontFamily));
-	}
-#endif
 
 	updatePreview();
 }
@@ -450,22 +357,7 @@ void XAP_UnixDialog_FontChooser::fontRowChanged(void)
 void XAP_UnixDialog_FontChooser::styleRowChanged(void)
 {
 	gint rowNumber = -1;
-#if GTK_CHECK_VERSION(4, 0, 0)
 	rowNumber = abi_gtk_string_list_view_get_selected(m_styleList);
-#else
-	GtkTreeSelection* selection;
-	GtkTreeModel* model;
-	GtkTreeIter iter;
-	GtkTreePath* path;
-
-	selection = gtk_tree_view_get_selection(GTK_TREE_VIEW(m_styleList));
-	if ( gtk_tree_selection_get_selected (selection, &model, &iter) )
-	{
-		path = gtk_tree_model_get_path(model, &iter);
-		rowNumber = gtk_tree_path_get_indices(path)[0];
-		gtk_tree_path_free(path);
-	}
-#endif
 
 	if (rowNumber >= 0)
 	{
@@ -504,7 +396,6 @@ void XAP_UnixDialog_FontChooser::sizeRowChanged(void)
 {
 	// used similarly to convert between text and numeric arguments
 	static char szFontSize[50];
-#if GTK_CHECK_VERSION(4, 0, 0)
 	const char * text = abi_gtk_string_list_view_get_selected_text(m_sizeList);
 	if (text)
 	{
@@ -512,34 +403,12 @@ void XAP_UnixDialog_FontChooser::sizeRowChanged(void)
 				   static_cast<const gchar *>(XAP_EncodingManager::fontsizes_mapping.lookupByTarget(text)));
 		addOrReplaceVecProp("font-size",static_cast<gchar *>(szFontSize));
 	}
-#else
-	GtkTreeSelection* selection;
-	GtkTreeModel* model;
-	GtkTreeIter iter;
-	gchar* text;
-
-	selection = gtk_tree_view_get_selection(GTK_TREE_VIEW(m_sizeList));
-	if ( gtk_tree_selection_get_selected (selection, &model, &iter) )
-	{
-		gtk_tree_model_get(model, &iter, TEXT_COLUMN, &text, -1);
-		UT_ASSERT(text);
-		g_snprintf(szFontSize, 50, "%spt",
-				   static_cast<const gchar *>(XAP_EncodingManager::fontsizes_mapping.lookupByTarget(text)));
-		g_free(text), text = nullptr;
-		addOrReplaceVecProp("font-size",static_cast<gchar *>(szFontSize));
-	}
-#endif
 	updatePreview();
 }
 
 void XAP_UnixDialog_FontChooser::fgColorChanged(void)
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	abi_color_palette_get_rgba(m_colorSelector, &m_currentFGColor);
-#else
-	gtk_color_chooser_get_rgba (GTK_COLOR_CHOOSER(m_colorSelector),
-							   &m_currentFGColor);
-#endif
 	UT_RGBColor * rgbcolor = UT_UnixGdkRGBAToRGBColor(m_currentFGColor);
 	UT_HashColor hash_color;
 	const char * c = hash_color.setColor(*rgbcolor);
@@ -551,12 +420,7 @@ void XAP_UnixDialog_FontChooser::fgColorChanged(void)
 
 void XAP_UnixDialog_FontChooser::bgColorChanged(void)
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	abi_color_palette_get_rgba(m_bgcolorSelector, &m_currentBGColor);
-#else
-	gtk_color_chooser_get_rgba (GTK_COLOR_CHOOSER(m_bgcolorSelector),
-								&m_currentBGColor);
-#endif
 	UT_RGBColor * rgbcolor = UT_UnixGdkRGBAToRGBColor(m_currentBGColor);
 	UT_HashColor hash_color;
 	abi_gtk_toggle_set_active(m_checkTransparency, FALSE);
@@ -577,9 +441,6 @@ GtkWidget * XAP_UnixDialog_FontChooser::constructWindow(void)
 	std::string s;
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_UFS_FontTitle,s);
 	windowFontSelection = abiDialogNew ( "font dialog", TRUE, s.c_str() ) ;
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	gtk_window_set_position(GTK_WINDOW(windowFontSelection), GTK_WIN_POS_CENTER_ON_PARENT);
-#endif
 
 	vboxOuter = abi_gtk_dialog_get_content_area(windowFontSelection);
 
@@ -668,12 +529,7 @@ GtkWidget * XAP_UnixDialog_FontChooser::constructWindowContents(GtkWidget *)
 	gtk_grid_attach(GTK_GRID(grid1), scrolledwindow1, 0, 1, 1, 3);
 	gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scrolledwindow1), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	listFonts = createFontTabList(scrolledwindow1);
-#else
-	listFonts = createFontTabTreeView();
-	abi_gtk_scrolled_window_set_child (scrolledwindow1, listFonts);
-#endif
 	gtk_widget_set_visible(listFonts, TRUE);
 
 	pSS->getValueUTF8(XAP_STRING_ID_DLG_UFS_StyleLabel,s);
@@ -687,12 +543,7 @@ GtkWidget * XAP_UnixDialog_FontChooser::constructWindowContents(GtkWidget *)
 	gtk_grid_attach(GTK_GRID(grid1), scrolledwindow2, 1, 1, 1, 1);
 	gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scrolledwindow2), GTK_POLICY_NEVER, GTK_POLICY_NEVER);
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	listStyles = createFontTabList(scrolledwindow2);
-#else
-	listStyles = createFontTabTreeView();
-	abi_gtk_scrolled_window_set_child (scrolledwindow2, listStyles);
-#endif
 	gtk_widget_set_name (listStyles, "listStyles");
 	gtk_widget_set_visible(listStyles, TRUE);
 
@@ -707,12 +558,7 @@ GtkWidget * XAP_UnixDialog_FontChooser::constructWindowContents(GtkWidget *)
 	gtk_grid_attach(GTK_GRID(grid1), scrolledwindow3, 2, 1, 1, 1);
 	gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scrolledwindow3), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	listSizes = createFontTabList(scrolledwindow3);
-#else
-	listSizes = createFontTabTreeView();
-	abi_gtk_scrolled_window_set_child (scrolledwindow3, listSizes);
-#endif
 	gtk_widget_set_visible(listSizes, TRUE);
 
 	grEffectRows = gtk_grid_new();
@@ -769,10 +615,8 @@ GtkWidget * XAP_UnixDialog_FontChooser::constructWindowContents(GtkWidget *)
 
 	hbox1 = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
 	gtk_widget_set_visible(hbox1, TRUE);
-#if GTK_CHECK_VERSION(4, 0, 0)
 	gtk_widget_set_hexpand(hbox1, TRUE);
 	gtk_widget_set_vexpand(hbox1, TRUE);
-#endif
 
     // Label for second page of the notebook
 
@@ -785,15 +629,8 @@ GtkWidget * XAP_UnixDialog_FontChooser::constructWindowContents(GtkWidget *)
 //
     gtk_notebook_append_page(GTK_NOTEBOOK(notebookMain), hbox1,labelTabColor);
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	colorSelector = abi_color_palette_new();
-#else
-	colorSelector = gtk_color_chooser_widget_new ();
-#endif
 	XAP_gtk_widget_set_margin(colorSelector, 6);
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	gtk_color_chooser_set_use_alpha(GTK_COLOR_CHOOSER(colorSelector), FALSE);
-#endif
 	gtk_widget_set_visible(colorSelector, TRUE);
 	abi_gtk_box_append (GTK_BOX (hbox1), colorSelector, TRUE, TRUE);
 
@@ -801,10 +638,8 @@ GtkWidget * XAP_UnixDialog_FontChooser::constructWindowContents(GtkWidget *)
 
 	GtkWidget * vboxBG = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
 	gtk_widget_set_visible(vboxBG, TRUE);
-#if GTK_CHECK_VERSION(4, 0, 0)
 	gtk_widget_set_hexpand(vboxBG, TRUE);
 	gtk_widget_set_vexpand(vboxBG, TRUE);
-#endif
 
     // Label for third page of the notebook
 
@@ -816,15 +651,8 @@ GtkWidget * XAP_UnixDialog_FontChooser::constructWindowContents(GtkWidget *)
 //
     gtk_notebook_append_page(GTK_NOTEBOOK(notebookMain), vboxBG,labelTabBGColor);
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	colorBGSelector = abi_color_palette_new();
-#else
-	colorBGSelector = gtk_color_chooser_widget_new ();
-#endif
 	XAP_gtk_widget_set_margin(colorBGSelector, 6);
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	gtk_color_chooser_set_use_alpha(GTK_COLOR_CHOOSER(colorBGSelector), FALSE);
-#endif
 	gtk_widget_set_visible(colorBGSelector, TRUE);
 	abi_gtk_box_append (GTK_BOX (vboxBG), colorBGSelector, TRUE, TRUE);
 
@@ -840,9 +668,6 @@ GtkWidget * XAP_UnixDialog_FontChooser::constructWindowContents(GtkWidget *)
 	/* frame with preview */
 
 	frame4 = gtk_frame_new (nullptr);
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	gtk_frame_set_shadow_type(GTK_FRAME(frame4), GTK_SHADOW_NONE);
-#endif
 	gtk_widget_set_visible(frame4, TRUE);
 	abi_gtk_box_append (GTK_BOX (vboxMain), frame4, FALSE, FALSE);
 	// setting the height takes into account the border applied on all
@@ -851,16 +676,10 @@ GtkWidget * XAP_UnixDialog_FontChooser::constructWindowContents(GtkWidget *)
 	XAP_gtk_widget_set_margin(frame4, PREVIEW_BOX_BORDER_WIDTH_PIXELS);
 
 	entryArea = gtk_drawing_area_new();
-#if GTK_CHECK_VERSION(4, 0, 0)
 	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(entryArea),
 		+[](GtkDrawingArea * area, cairo_t * cr, int, int, gpointer) {
 			s_drawing_area_draw(GTK_WIDGET(area), cr);
 		}, nullptr, nullptr);
-#else
-	gtk_widget_set_events(entryArea, GDK_EXPOSURE_MASK);
-	g_signal_connect(G_OBJECT(entryArea), "draw",
-					   G_CALLBACK(s_drawing_area_draw), nullptr);
-#endif
 	gtk_widget_set_size_request (entryArea, -1, PREVIEW_BOX_HEIGHT_PIXELS);
 	gtk_widget_set_visible(entryArea, TRUE);
 	abi_gtk_frame_set_child (frame4, entryArea);
@@ -917,7 +736,6 @@ GtkWidget * XAP_UnixDialog_FontChooser::constructWindowContents(GtkWidget *)
 					   G_CALLBACK(s_transparency_toggled),
 					   static_cast<gpointer>(this));
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	g_signal_connect(abi_gtk_string_list_view_selection(listFonts),
 					   "selection-changed",
 					   G_CALLBACK(s_select_row_font),
@@ -932,29 +750,6 @@ GtkWidget * XAP_UnixDialog_FontChooser::constructWindowContents(GtkWidget *)
 					   "selection-changed",
 					   G_CALLBACK(s_select_row_size),
 					   static_cast<gpointer>(this));
-#else
-	GtkTreeSelection *selection;
-	selection = gtk_tree_view_get_selection(GTK_TREE_VIEW(listFonts));
-	g_signal_connect(G_OBJECT(selection),
-					   "changed",
-					   G_CALLBACK(s_select_row_font),
-					   static_cast<gpointer>(this));
-	selection = nullptr;
-
-	selection = gtk_tree_view_get_selection(GTK_TREE_VIEW(listStyles));
-	g_signal_connect(G_OBJECT(selection),
-					   "changed",
-					   G_CALLBACK(s_select_row_style),
-					   static_cast<gpointer>(this));
-	selection = nullptr;
-
-	selection = gtk_tree_view_get_selection(GTK_TREE_VIEW(listSizes));
-	g_signal_connect(G_OBJECT(selection),
-					   "changed",
-					   G_CALLBACK(s_select_row_size),
-					   static_cast<gpointer>(this));
-	selection = nullptr;
-#endif
 
 	// This is a catch-all color selector callback which catches any
 	// real-time updating of the color so we can refresh our preview
@@ -991,7 +786,6 @@ GtkWidget * XAP_UnixDialog_FontChooser::constructWindowContents(GtkWidget *)
 	const gchar * text;
 
 	// update the styles list
-#if GTK_CHECK_VERSION(4, 0, 0)
 	abi_gtk_string_list_view_clear(m_styleList);
 	text = pSS->getValue(XAP_STRING_ID_DLG_UFS_StyleRegular);
 	abi_gtk_string_list_view_append(m_styleList, text);
@@ -1012,41 +806,6 @@ GtkWidget * XAP_UnixDialog_FontChooser::constructWindowContents(GtkWidget *)
 			abi_gtk_string_list_view_append(m_sizeList, text);
 		}
 	}
-#else
-	GtkTreeModel* model;
-	GtkTreeIter iter;
-
-	model = gtk_tree_view_get_model(GTK_TREE_VIEW(m_styleList));
-	gtk_list_store_clear(GTK_LIST_STORE(model));
-	
-	text = pSS->getValue(XAP_STRING_ID_DLG_UFS_StyleRegular); 
-	gtk_list_store_append(GTK_LIST_STORE(model), &iter);
-	gtk_list_store_set(GTK_LIST_STORE(model), &iter, TEXT_COLUMN, text, -1);
-	text = pSS->getValue(XAP_STRING_ID_DLG_UFS_StyleItalic);
-	gtk_list_store_append(GTK_LIST_STORE(model), &iter);
-	gtk_list_store_set(GTK_LIST_STORE(model), &iter, TEXT_COLUMN, text, -1);
-	text = pSS->getValue(XAP_STRING_ID_DLG_UFS_StyleBold);
-	gtk_list_store_append(GTK_LIST_STORE(model), &iter);
-	gtk_list_store_set(GTK_LIST_STORE(model), &iter, TEXT_COLUMN, text, -1);
-	text = pSS->getValue(XAP_STRING_ID_DLG_UFS_StyleBoldItalic);  
-	gtk_list_store_append(GTK_LIST_STORE(model), &iter);
-	gtk_list_store_set(GTK_LIST_STORE(model), &iter, TEXT_COLUMN, text, -1);
-
-
-
-	model = gtk_tree_view_get_model(GTK_TREE_VIEW(m_sizeList));
-	gtk_list_store_clear(GTK_LIST_STORE(model));
-	// TODO perhaps populate the list based on the selected font/style?
-	{
-		int sz = XAP_EncodingManager::fontsizes_mapping.size();
-		for (int i = 0; i < sz; ++i)
-		{
-			text = XAP_EncodingManager::fontsizes_mapping.nth2(i);
-			gtk_list_store_append(GTK_LIST_STORE(model), &iter);
-			gtk_list_store_set(GTK_LIST_STORE(model), &iter, TEXT_COLUMN, text, -1);
-	    }
-	}
-#endif
 
 	return vboxMain;
 }
@@ -1067,15 +826,7 @@ void XAP_UnixDialog_FontChooser::runModal(XAP_Frame * pFrame)
 	// to sort out dupes
     std::set<std::string> fontSet;
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	abi_gtk_string_list_view_clear(m_fontList);
-#else
-	GtkTreeModel* model;
-	GtkTreeIter iter;
-
-	model = gtk_tree_view_get_model(GTK_TREE_VIEW(m_fontList));
-	gtk_list_store_clear(GTK_LIST_STORE(model));
-#endif
 
 	GR_GraphicsFactory * pGF = XAP_App::getApp()->getGraphicsFactory();
 	if(!pGF)
@@ -1094,13 +845,7 @@ void XAP_UnixDialog_FontChooser::runModal(XAP_Frame * pFrame)
 		{
             fontSet.insert(fName);
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 		    abi_gtk_string_list_view_append(m_fontList, fName.c_str());
-#else
-		    gtk_list_store_append(GTK_LIST_STORE(model), &iter);
-		    gtk_list_store_set(GTK_LIST_STORE(model), &iter, TEXT_COLUMN, 
-                               fName.c_str(), -1);
-#endif
 		    
 		  }
 	}
@@ -1113,14 +858,7 @@ void XAP_UnixDialog_FontChooser::runModal(XAP_Frame * pFrame)
 
 	// select and scroll to font name
 	if (foundAt >= 0) {
-#if GTK_CHECK_VERSION(4, 0, 0)
 		abi_gtk_string_list_view_select(m_fontList, foundAt);
-#else
-		GtkTreePath* path = gtk_tree_path_new_from_indices(foundAt, -1);
-		gtk_tree_view_set_cursor(GTK_TREE_VIEW(m_fontList), path, nullptr, FALSE);
-		gtk_tree_view_scroll_to_cell(GTK_TREE_VIEW(m_fontList), path, nullptr, TRUE, 0.5 , 0.0);
-		gtk_tree_path_free(path);
-#endif
 	}
 
 	// this is pretty messy
@@ -1151,14 +889,7 @@ void XAP_UnixDialog_FontChooser::runModal(XAP_Frame * pFrame)
 
 	// select and scroll to style name
 	if (st != LIST_STYLE_NONE) {
-#if GTK_CHECK_VERSION(4, 0, 0)
 		abi_gtk_string_list_view_select(m_styleList, static_cast<gint>(st));
-#else
-		GtkTreePath* path = gtk_tree_path_new_from_indices(st, -1);
-		gtk_tree_view_set_cursor(GTK_TREE_VIEW(m_styleList), path, nullptr, FALSE);
-		gtk_tree_view_scroll_to_cell(GTK_TREE_VIEW(m_styleList), path, nullptr, TRUE, 0.5 , 0.0);
-		gtk_tree_path_free(path);
-#endif
 	}
 
 	g_snprintf(sizeString, 60, "%s", std_size_string(UT_convertToPoints(getVal("font-size").c_str())));
@@ -1167,14 +898,7 @@ void XAP_UnixDialog_FontChooser::runModal(XAP_Frame * pFrame)
 
 	// select and scroll to size name
 	if (foundAt >= 0) {
-#if GTK_CHECK_VERSION(4, 0, 0)
 		abi_gtk_string_list_view_select(m_sizeList, foundAt);
-#else
-		GtkTreePath* path = gtk_tree_path_new_from_indices(foundAt, -1);
-		gtk_tree_view_set_cursor(GTK_TREE_VIEW(m_sizeList), path, nullptr, FALSE);
-		gtk_tree_view_scroll_to_cell(GTK_TREE_VIEW(m_sizeList), path, nullptr, TRUE, 0.5 , 0.0);
-		gtk_tree_path_free(path);	
-#endif
 	}
 
 	// Set color in the color selector
@@ -1187,11 +911,7 @@ void XAP_UnixDialog_FontChooser::runModal(XAP_Frame * pFrame)
 		GdkRGBA *color = UT_UnixRGBColorToGdkRGBA(c);
 		m_currentFGColor = *color;
 		gdk_rgba_free(color);
-#if GTK_CHECK_VERSION(4, 0, 0)
 		abi_color_palette_set_rgba(m_colorSelector, &m_currentFGColor);
-#else
-		gtk_color_chooser_set_rgba(GTK_COLOR_CHOOSER(m_colorSelector), &m_currentFGColor);
-#endif
 	}
 	else
 	{
@@ -1200,11 +920,7 @@ void XAP_UnixDialog_FontChooser::runModal(XAP_Frame * pFrame)
 		// the cases except where the user specifically enters -1 for
 		// all Red, Green and Blue attributes manually.  This user
 		// should expect it not to touch the color.  :)
-#if GTK_CHECK_VERSION(4, 0, 0)
 		abi_color_palette_set_rgba(m_colorSelector, &m_funkyColor);
-#else
-		gtk_color_chooser_set_rgba(GTK_COLOR_CHOOSER(m_colorSelector), &m_funkyColor);
-#endif
 	}
 
 	// Set color in the color selector
@@ -1218,11 +934,7 @@ void XAP_UnixDialog_FontChooser::runModal(XAP_Frame * pFrame)
 		m_currentBGColor = *color;
 		gdk_rgba_free(color);
 		abi_gtk_toggle_set_active(m_checkTransparency, FALSE);
-#if GTK_CHECK_VERSION(4, 0, 0)
 		abi_color_palette_set_rgba(m_bgcolorSelector, &m_currentBGColor);
-#else
-		gtk_color_chooser_set_rgba(GTK_COLOR_CHOOSER(m_bgcolorSelector), &m_currentBGColor);
-#endif
 	}
 	else
 		abi_gtk_toggle_set_active(m_checkTransparency, TRUE);

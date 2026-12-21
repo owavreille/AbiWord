@@ -71,7 +71,6 @@ static inline gpointer abi_tag_pointer(int value)
 GtkBuilder * newDialogBuilder(const char * name);
 GtkBuilder* newDialogBuilderFromResource(const char* name);
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 /* Prépare un GtkListView de textes.
  * Un GtkListView qui a déjà un GtkSelectionModel est renvoyé tel quel.
  * Un GtkListView sans modèle reçoit le GtkStringList, la sélection et
@@ -95,7 +94,6 @@ GtkWidget * abi_color_palette_new(void);
 GtkWidget * abi_color_palette_take(GtkWidget * chooser);
 void abi_color_palette_get_rgba(GtkWidget * palette, GdkRGBA * rgba);
 void abi_color_palette_set_rgba(GtkWidget * palette, const GdkRGBA * rgba);
-#endif
 void connectFocus(GtkWidget *widget,const XAP_Frame *frame);
 void connectFocusModeless(GtkWidget *widget,const XAP_App *pApp);
 void connectFocusModelessOther(GtkWidget *widget, const XAP_App *pApp,
@@ -118,25 +116,9 @@ void abiDestroyWidget(GtkWidget * me);
 
 GtkWidget* abiAddButton(GtkWidget * me, std::string label, gint response_id);
 
-#if !GTK_CHECK_VERSION(4, 0, 0)
-inline void abiSetupModalDialog(GtkDialog * me, XAP_Frame *pFrame, XAP_Dialog * pDlg, gint dfl_id)
-{ abiSetupModalDialog(GTK_WIDGET(me), pFrame, pDlg, dfl_id); }
-inline gint abiRunModalDialog(GtkDialog * me, bool destroyDialog, AtkRole role = ATK_ROLE_DIALOG)
-{ return abiRunModalDialog(GTK_WIDGET(me), destroyDialog, role); }
-inline gint abiRunModalDialog(GtkDialog * me, XAP_Frame *pFrame, XAP_Dialog * pDlg, gint dfl_id, bool destroyDialog, AtkRole role = ATK_ROLE_DIALOG)
-{ return abiRunModalDialog(GTK_WIDGET(me), pFrame, pDlg, dfl_id, destroyDialog, role); }
-inline void abiSetupModelessDialog(GtkDialog * me, XAP_Frame * pFrame, XAP_Dialog * pDlg, gint dfl_id, bool abi_modeless = true, AtkRole role = ATK_ROLE_DIALOG)
-{ abiSetupModelessDialog(GTK_WIDGET(me), pFrame, pDlg, dfl_id, abi_modeless, role); }
-inline GtkWidget* abiAddButton(GtkDialog * me, std::string label, gint response_id)
-{ return abiAddButton(GTK_WIDGET(me), std::move(label), response_id); }
-#endif
 
 GtkWidget * abiDialogNew(const char * role, gboolean resizable = FALSE);
 GtkWidget * abiDialogNew(const char * role, gboolean resizable, const char * title, ...);
-#if !GTK_CHECK_VERSION(4, 10, 0)
-GtkWidget * abiMessageDialogNew(GtkWindow * parent, GtkDialogFlags flags,
-	GtkMessageType type, GtkButtonsType buttons, const char * text);
-#endif
 
 void abiDialogSetTitle(GtkWidget * dlg, const char * title, ...)
     ABI_PRINTF_FORMAT(2,3);

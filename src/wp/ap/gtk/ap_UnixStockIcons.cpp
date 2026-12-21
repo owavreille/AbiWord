@@ -214,17 +214,10 @@ abi_stock_init (void)
 	if (is_initialized) {
 		return;
 	}
-#if GTK_CHECK_VERSION(4, 0, 0)
 	GdkDisplay * display = gdk_display_get_default();
 	if (display == nullptr)
 		return;
 	GtkIconTheme * theme = gtk_icon_theme_get_for_display(display);
-#else
-	if (gdk_screen_get_default() == nullptr) {
-		return;
-	}
-	GtkIconTheme * theme = gtk_icon_theme_get_default();
-#endif
 	if (theme == nullptr) {
 		return;
 	}

@@ -46,37 +46,22 @@ class AP_UnixDialog_ListRevisions: public AP_Dialog_ListRevisions
 
 	virtual GtkWidget * constructWindow () ;
 
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	static void select_row_cb(GtkTreeSelection * select,
-							   AP_UnixDialog_ListRevisions * me);
-	static void row_activated_cb(GtkTreeView *, GtkTreePath *,
-								 GtkTreeViewColumn*,
-								 AP_UnixDialog_ListRevisions * me);
-#endif
 
 	void event_OK () ;
 	void event_Cancel () ;
 
  private:
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	static void selection_changed_cb(GtkSelectionModel * model, guint position,
 									 guint n_items, AP_UnixDialog_ListRevisions * me);
 	static void row_activated_cb(GtkColumnView * view, guint position,
 								 AP_UnixDialog_ListRevisions * me);
-#endif
 
 	void constructWindowContents ( GtkWidget * container ) ;
 
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	void select_Row (GtkTreeIter iter) ;
-#endif
 	void unselect_Row () ;
 
 	GtkWidget* m_mainWindow;
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	GtkListStore* m_treeModel;
-#endif
 
     enum: uint8_t
     {

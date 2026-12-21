@@ -898,35 +898,12 @@ abiword_exe_sources = []
 abiword_exe_link_args = []
 abiword_exe_subsystem = 'console'
 if toolkit == 'gtk'
-  if with_gtk4
-    python3 = find_program('python3')
-    abi_gtk4_resources_xml = custom_target('resources-gtk4.xml',
-      input: 'wp/main/gtk/resources.xml',
-      output: 'resources-gtk4.xml',
-      command: [
-        python3,
-        meson.project_source_root() / 'tools/gtk4/convert_ui_3to4.py',
-        '--gresource', '@INPUT@',
-        '--src-root', meson.current_source_dir(),
-        '--out-dir', meson.current_build_dir() / 'gtk4-ui',
-        '--out-xml', '@OUTPUT@',
-      ],
-      depend_files: [meson.project_source_root() / 'tools/gtk4/convert_ui_3to4.py'],
-    )
-    abi_resources = gnome.compile_resources(
-      'abi-resources',
-      abi_gtk4_resources_xml,
-      source_dir: [meson.current_build_dir() / 'gtk4-ui', meson.current_source_dir()],
-      c_name: 'abi',
-    )
-  else
-    abi_resources = gnome.compile_resources(
-      'abi-resources',
-      'wp/main/gtk/resources.xml',
-      source_dir: '.',
-      c_name: 'abi',
-    )
-  endif
+  abi_resources = gnome.compile_resources(
+    'abi-resources',
+    'wp/main/gtk/resources.xml',
+    source_dir: '.',
+    c_name: 'abi',
+  )
   libabiword_sources += [abi_resources, files('wp/main/gtk/libabiword.cpp')]
   main_src = files('wp/main/gtk/UnixMain.cpp')
 elif toolkit == 'win'
@@ -1044,7 +1021,7 @@ if get_option('tests')
     timeout: 180,
   )
 
-  if with_gtk4
+  if toolkit == 'gtk'
     abiword_ui_smoke_exe = executable(
       'abiword-ui-smoke',
       files('wp/test/unix/ui_smoke_gtk4.cpp'),

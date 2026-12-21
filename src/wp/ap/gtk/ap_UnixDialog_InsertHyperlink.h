@@ -62,12 +62,10 @@ public:
 	    BUTTON_CANCEL = GTK_RESPONSE_CANCEL
         };
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	static void s_blist_selected(GtkSelectionModel * selection,
 								 guint position,
 								 guint n_items,
 								 AP_UnixDialog_InsertHyperlink * me);
-#endif
 
 	GtkWidget * m_clist;
 	GtkWidget * m_swindow;

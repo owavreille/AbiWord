@@ -22,13 +22,11 @@ static inline void abi_gtk_set_buttonish_use_underline(GtkWidget * widget, gbool
 {
 	if (!widget)
 		return;
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (GTK_IS_CHECK_BUTTON(widget))
 	{
 		gtk_check_button_set_use_underline(GTK_CHECK_BUTTON(widget), use);
 		return;
 	}
-#endif
 	if (GTK_IS_BUTTON(widget))
 		gtk_button_set_use_underline(GTK_BUTTON(widget), use);
 }
@@ -37,13 +35,11 @@ static inline void abi_gtk_set_buttonish_label(GtkWidget * widget, const char * 
 {
 	if (!widget)
 		return;
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (GTK_IS_CHECK_BUTTON(widget))
 	{
 		gtk_check_button_set_label(GTK_CHECK_BUTTON(widget), label ? label : "");
 		return;
 	}
-#endif
 	if (GTK_IS_BUTTON(widget))
 		gtk_button_set_label(GTK_BUTTON(widget), label ? label : "");
 }
@@ -52,10 +48,8 @@ static inline const char * abi_gtk_get_buttonish_label(GtkWidget * widget)
 {
 	if (!widget)
 		return nullptr;
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (GTK_IS_CHECK_BUTTON(widget))
 		return gtk_check_button_get_label(GTK_CHECK_BUTTON(widget));
-#endif
 	if (GTK_IS_BUTTON(widget))
 		return gtk_button_get_label(GTK_BUTTON(widget));
 	return nullptr;
@@ -66,17 +60,12 @@ static inline void abi_gtk_set_border_margin(GtkWidget * widget, int px)
 {
 	if (!widget || px < 0)
 		return;
-#if GTK_CHECK_VERSION(4, 0, 0)
 	gtk_widget_set_margin_top(widget, px);
 	gtk_widget_set_margin_bottom(widget, px);
 	gtk_widget_set_margin_start(widget, px);
 	gtk_widget_set_margin_end(widget, px);
-#else
-	g_object_set(G_OBJECT(widget), "border-width", px, nullptr);
-#endif
 }
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 
 using AtkRole = GtkAccessibleRole;
 #ifndef ATK_ROLE_DIALOG
@@ -291,28 +280,20 @@ static inline void abi_gtk_color_button_get_rgba(GtkWidget * btn, GdkRGBA * rgba
 {
 	if (!btn || !rgba)
 		return;
-#if GTK_CHECK_VERSION(4, 10, 0)
 	if (GTK_IS_COLOR_DIALOG_BUTTON(btn))
 	{
 		const GdkRGBA * c = gtk_color_dialog_button_get_rgba(GTK_COLOR_DIALOG_BUTTON(btn));
 		if (c)
 			*rgba = *c;
 	}
-#else
-	gtk_color_chooser_get_rgba(GTK_COLOR_CHOOSER(btn), rgba);
-#endif
 }
 
 static inline void abi_gtk_color_button_set_rgba(GtkWidget * btn, const GdkRGBA * rgba)
 {
 	if (!btn || !rgba)
 		return;
-#if GTK_CHECK_VERSION(4, 10, 0)
 	if (GTK_IS_COLOR_DIALOG_BUTTON(btn))
 		gtk_color_dialog_button_set_rgba(GTK_COLOR_DIALOG_BUTTON(btn), rgba);
-#else
-	gtk_color_chooser_set_rgba(GTK_COLOR_CHOOSER(btn), rgba);
-#endif
 }
 
 static inline void abi_gtk4_begin_file_drag(GtkWidget * widget,
@@ -387,7 +368,6 @@ static inline void abi_gtk_window_dialog_connect_response(GtkWidget * dialog,
 	g_signal_connect(dialog, "close-request", G_CALLBACK(on_close), nullptr);
 }
 
-#if GTK_CHECK_VERSION(4, 10, 0)
 static inline void abi_gtk_alert_ok(GtkWindow * parent, const char * message, const char * button_label)
 {
 	GtkAlertDialog * alert = gtk_alert_dialog_new("%s", message ? message : "");
@@ -408,7 +388,6 @@ static inline void abi_gtk_alert_ok(GtkWindow * parent, const char * message, co
 	g_main_loop_unref(loop);
 	g_object_unref(alert);
 }
-#endif
 
 static inline GtkWidget * abi_gtk_window_dialog_new(const char * title, GtkWindow * parent, bool modal)
 {
@@ -702,307 +681,5 @@ static inline gulong abi_gtk_dropdown_connect_changed(GtkWidget * w,
 	return g_signal_connect_data(w, "notify::selected", G_CALLBACK(on_notify), d, destroy_data, GConnectFlags(0));
 }
 
-#else /* GTK 3 */
-
-static inline void abi_gtk_box_append(GtkBox * box, GtkWidget * child, gboolean expand, gboolean fill)
-{
-	gtk_box_pack_start(box, child, expand, fill, 0);
-}
-
-static inline void abi_gtk_box_prepend(GtkBox * box, GtkWidget * child)
-{
-	gtk_box_pack_start(box, child, FALSE, FALSE, 0);
-	gtk_box_reorder_child(box, child, 0);
-}
-
-static inline void abi_gtk_widget_show_all(GtkWidget * widget)
-{
-	if (widget)
-		gtk_widget_show_all(widget);
-}
-
-static inline void abi_gtk_widget_destroy(GtkWidget * widget)
-{
-	if (widget)
-		gtk_widget_destroy(widget);
-}
-
-static inline const char * abi_gtk_entry_get_text(GtkWidget * entry)
-{
-	return gtk_entry_get_text(GTK_ENTRY(entry));
-}
-
-static inline void abi_gtk_entry_set_text(GtkWidget * entry, const char * text)
-{
-	gtk_entry_set_text(GTK_ENTRY(entry), text ? text : "");
-}
-
-static inline int abi_gtk_widget_get_width(GtkWidget * widget)
-{
-	return gtk_widget_get_allocated_width(widget);
-}
-
-static inline int abi_gtk_widget_get_height(GtkWidget * widget)
-{
-	return gtk_widget_get_allocated_height(widget);
-}
-
-static inline GtkWidget * abi_gtk_widget_get_toplevel(GtkWidget * widget)
-{
-	return widget ? gtk_widget_get_toplevel(widget) : nullptr;
-}
-
-static inline GtkWidget * abi_gtk_button_get_child(GtkWidget * button)
-{
-	return button ? gtk_bin_get_child(GTK_BIN(button)) : nullptr;
-}
-
-GtkWidget * abi_gtk_combo_text_get_entry(GtkWidget * combo);
-
-static inline GtkWidget * abi_gtk_combo_box_get_child(GtkWidget * combo)
-{
-	if (!combo)
-		return nullptr;
-	GtkWidget * entry = abi_gtk_combo_text_get_entry(combo);
-	if (entry)
-		return entry;
-	if (GTK_IS_COMBO_BOX(combo))
-		return gtk_bin_get_child(GTK_BIN(combo));
-	return nullptr;
-}
-
-static inline GtkWidget * abi_gtk_image_new_from_icon_name(const char * icon_name)
-{
-	return gtk_image_new_from_icon_name(icon_name, GTK_ICON_SIZE_LARGE_TOOLBAR);
-}
-
-static inline void abi_gtk_button_set_icon_widget(GtkWidget * btn, GtkWidget * icon)
-{
-	gtk_button_set_relief(GTK_BUTTON(btn), GTK_RELIEF_NONE);
-	gtk_button_set_image(GTK_BUTTON(btn), icon);
-}
-
-static inline GtkWidget * abi_gtk_scrolled_window_new(void)
-{
-	return gtk_scrolled_window_new(nullptr, nullptr);
-}
-
-static inline void abi_gtk_scrolled_window_set_child(GtkWidget * sw, GtkWidget * child)
-{
-	gtk_container_add(GTK_CONTAINER(sw), child);
-}
-
-static inline void abi_gtk_frame_set_child(GtkWidget * frame, GtkWidget * child)
-{
-	gtk_container_add(GTK_CONTAINER(frame), child);
-}
-
-static inline void abi_gtk_widget_get_allocation(GtkWidget * widget, GtkAllocation * alloc)
-{
-	gtk_widget_get_allocation(widget, alloc);
-}
-
-static inline void abi_gtk_box_reorder_child(GtkBox * box, GtkWidget * child, int position)
-{
-	gtk_box_reorder_child(box, child, position);
-}
-
-static inline GtkWidget * abi_gtk_image_new_from_icon_name_button(const char * icon_name)
-{
-	return gtk_image_new_from_icon_name(icon_name, GTK_ICON_SIZE_BUTTON);
-}
-
-static inline void abi_gtk_button_set_image(GtkWidget * button, GtkWidget * image)
-{
-	gtk_button_set_image(GTK_BUTTON(button), image);
-}
-
-static inline GtkWidget * abi_gtk_radio_button_new(GtkWidget * group_member, const char * label)
-{
-	GSList * group = nullptr;
-	if (group_member)
-		group = gtk_radio_button_get_group(GTK_RADIO_BUTTON(group_member));
-	return gtk_radio_button_new_with_label(group, label);
-}
-
-static inline gboolean abi_gtk_is_toggle(GtkWidget * widget)
-{
-	return widget && GTK_IS_TOGGLE_BUTTON(widget);
-}
-
-static inline void abi_gtk_toggle_set_active(GtkWidget * widget, gboolean active)
-{
-	if (widget)
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(widget), active);
-}
-
-static inline gboolean abi_gtk_toggle_get_active(GtkWidget * widget)
-{
-	return widget ? gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(widget)) : FALSE;
-}
-
-static inline void abi_gtk_widget_unparent(GtkWidget * child)
-{
-	if (child && gtk_widget_get_parent(child))
-		gtk_container_remove(GTK_CONTAINER(gtk_widget_get_parent(child)), child);
-}
-
-static inline gint abi_gtk_dialog_run(GtkDialog * dialog)
-{
-	return gtk_dialog_run(dialog);
-}
-
-static inline void abi_gtk_color_button_get_rgba(GtkWidget * btn, GdkRGBA * rgba)
-{
-	if (btn && rgba)
-		gtk_color_chooser_get_rgba(GTK_COLOR_CHOOSER(btn), rgba);
-}
-
-static inline void abi_gtk_color_button_set_rgba(GtkWidget * btn, const GdkRGBA * rgba)
-{
-	if (btn && rgba)
-		gtk_color_chooser_set_rgba(GTK_COLOR_CHOOSER(btn), rgba);
-}
-
-static inline GtkWidget * abi_gtk_window_dialog_new(const char * title, GtkWindow * parent, bool modal)
-{
-	GtkWidget * dlg = gtk_dialog_new();
-	if (title)
-		gtk_window_set_title(GTK_WINDOW(dlg), title);
-	if (parent)
-	{
-		gtk_window_set_transient_for(GTK_WINDOW(dlg), parent);
-		gtk_window_set_destroy_with_parent(GTK_WINDOW(dlg), TRUE);
-	}
-	if (modal)
-		gtk_window_set_modal(GTK_WINDOW(dlg), TRUE);
-	return dlg;
-}
-
-static inline GtkWidget * abi_gtk_window_dialog_get_content_area(GtkWidget * dialog)
-{
-	return dialog ? gtk_dialog_get_content_area(GTK_DIALOG(dialog)) : nullptr;
-}
-
-static inline GtkWidget * abi_gtk_window_dialog_add_button(GtkWidget * dialog, const char * label, gint response_id)
-{
-	return dialog ? gtk_dialog_add_button(GTK_DIALOG(dialog), label ? label : "", response_id) : nullptr;
-}
-
-static inline void abi_gtk_window_dialog_response(GtkWidget * dialog, gint response_id)
-{
-	if (dialog)
-		gtk_dialog_response(GTK_DIALOG(dialog), response_id);
-}
-
-static inline void abi_gtk_window_dialog_connect_response(GtkWidget * dialog,
-                                                          void (*callback)(GtkWidget *, gint, gpointer),
-                                                          gpointer user_data)
-{
-	if (dialog && callback)
-		g_signal_connect(G_OBJECT(dialog), "response", G_CALLBACK(callback), user_data);
-}
-
-static inline gint abi_gtk_window_dialog_run(GtkWidget * dialog)
-{
-	return dialog ? gtk_dialog_run(GTK_DIALOG(dialog)) : GTK_RESPONSE_NONE;
-}
-
-static inline GtkWidget * abi_gtk_dialog_get_content_area(GtkWidget * dialog)
-{
-	return dialog ? gtk_dialog_get_content_area(GTK_DIALOG(dialog)) : nullptr;
-}
-
-static inline GtkWidget * abi_gtk_dialog_add_button(GtkWidget * dialog, const char * label, gint response_id)
-{
-	return dialog ? gtk_dialog_add_button(GTK_DIALOG(dialog), label ? label : "", response_id) : nullptr;
-}
-
-static inline void abi_gtk_dialog_response(GtkWidget * dialog, gint response_id)
-{
-	if (dialog)
-		gtk_dialog_response(GTK_DIALOG(dialog), response_id);
-}
-
-static inline void abi_gtk_dialog_set_default_response(GtkWidget * dialog, gint response_id)
-{
-	if (dialog)
-		gtk_dialog_set_default_response(GTK_DIALOG(dialog), response_id);
-}
-
-static inline void abi_gtk_dialog_set_response_sensitive(GtkWidget * dialog, gint response_id, gboolean sensitive)
-{
-	if (dialog)
-		gtk_dialog_set_response_sensitive(GTK_DIALOG(dialog), response_id, sensitive);
-}
-
-static inline gint abi_gtk_dialog_run_widget(GtkWidget * dialog)
-{
-	return dialog ? gtk_dialog_run(GTK_DIALOG(dialog)) : GTK_RESPONSE_NONE;
-}
-
-static inline void abi_gtk_dialog_connect_response(GtkWidget * dialog, GCallback callback, gpointer user_data)
-{
-	if (dialog && callback)
-		g_signal_connect(G_OBJECT(dialog), "response", callback, user_data);
-}
-
-static inline GtkWidget * abi_gtk_dropdown_new(void)
-{
-	return gtk_combo_box_text_new();
-}
-
-static inline void abi_gtk_dropdown_append(GtkWidget * w, const char * text)
-{
-	if (w)
-		gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(w), text ? text : "");
-}
-
-static inline void abi_gtk_dropdown_append_id(GtkWidget * w, const char * id, const char * text)
-{
-	if (w)
-		gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(w), id, text ? text : "");
-}
-
-static inline void abi_gtk_dropdown_remove_all(GtkWidget * w)
-{
-	if (w)
-		gtk_combo_box_text_remove_all(GTK_COMBO_BOX_TEXT(w));
-}
-
-static inline gint abi_gtk_dropdown_get_active(GtkWidget * w)
-{
-	return w ? gtk_combo_box_get_active(GTK_COMBO_BOX(w)) : -1;
-}
-
-static inline void abi_gtk_dropdown_set_active(GtkWidget * w, gint index)
-{
-	if (w)
-		gtk_combo_box_set_active(GTK_COMBO_BOX(w), index);
-}
-
-static inline gchar * abi_gtk_dropdown_get_active_text(GtkWidget * w)
-{
-	return w ? gtk_combo_box_text_get_active_text(GTK_COMBO_BOX_TEXT(w)) : nullptr;
-}
-
-static inline const char * abi_gtk_dropdown_get_active_id(GtkWidget * w)
-{
-	return w ? gtk_combo_box_get_active_id(GTK_COMBO_BOX(w)) : nullptr;
-}
-
-static inline gboolean abi_gtk_dropdown_set_active_id(GtkWidget * w, const char * id)
-{
-	return (w && id) ? gtk_combo_box_set_active_id(GTK_COMBO_BOX(w), id) : FALSE;
-}
-
-static inline gulong abi_gtk_dropdown_connect_changed(GtkWidget * w,
-                                                      GCallback callback,
-                                                      gpointer user_data)
-{
-	return (w && callback) ? g_signal_connect(G_OBJECT(w), "changed", callback, user_data) : 0;
-}
-
-#endif /* GTK_CHECK_VERSION(4, 0, 0) */
 
 #endif /* XAP_GTK4_COMPAT_H */

@@ -381,13 +381,7 @@ void AP_UnixFrame::toggleTopRuler(bool bRulerOn)
 		{
 			if(pFrameImpl->m_topRuler && GTK_IS_WIDGET(pFrameImpl->m_topRuler))
 			{
-#if GTK_CHECK_VERSION(4, 0, 0)
 				gtk_grid_remove(GTK_GRID(pFrameImpl->m_innergrid), GTK_WIDGET(pFrameImpl->m_topRuler));
-#else
-				gtk_container_remove(
-					GTK_CONTAINER(gtk_widget_get_parent(GTK_WIDGET(pFrameImpl->m_topRuler))),
-					GTK_WIDGET(pFrameImpl->m_topRuler));
-#endif
 				pFrameImpl->m_topRuler = nullptr;
 			}
 			DELETEP(pFrameData->m_pTopRuler);
@@ -417,13 +411,7 @@ void AP_UnixFrame::toggleTopRuler(bool bRulerOn)
 		// delete the actual widgets
 		if(pFrameImpl->m_topRuler && GTK_IS_WIDGET(pFrameImpl->m_topRuler))
 		{
-#if GTK_CHECK_VERSION(4, 0, 0)
 			gtk_grid_remove(GTK_GRID(pFrameImpl->m_innergrid), GTK_WIDGET(pFrameImpl->m_topRuler));
-#else
-			gtk_container_remove(
-				GTK_CONTAINER(gtk_widget_get_parent(GTK_WIDGET(pFrameImpl->m_topRuler))),
-				GTK_WIDGET(pFrameImpl->m_topRuler));
-#endif
 			pFrameImpl->m_topRuler = nullptr;
 		}
 		DELETEP(pFrameData->m_pTopRuler);
@@ -450,13 +438,7 @@ void AP_UnixFrame::toggleLeftRuler(bool bRulerOn)
 		{
 			if (pFrameImpl->m_leftRuler && GTK_IS_WIDGET(pFrameImpl->m_leftRuler))
 			{
-#if GTK_CHECK_VERSION(4, 0, 0)
 				gtk_grid_remove(GTK_GRID(pFrameImpl->m_innergrid), GTK_WIDGET(pFrameImpl->m_leftRuler));
-#else
-				gtk_container_remove(
-					GTK_CONTAINER(gtk_widget_get_parent(GTK_WIDGET(pFrameImpl->m_leftRuler))),
-					GTK_WIDGET(pFrameImpl->m_leftRuler));
-#endif
 				pFrameImpl->m_leftRuler = nullptr;
 			}
 			DELETEP(pFrameData->m_pLeftRuler);
@@ -477,13 +459,7 @@ void AP_UnixFrame::toggleLeftRuler(bool bRulerOn)
 	{
 	    if (pFrameImpl->m_leftRuler && GTK_IS_WIDGET(pFrameImpl->m_leftRuler))
 		{
-#if GTK_CHECK_VERSION(4, 0, 0)
 			gtk_grid_remove(GTK_GRID(pFrameImpl->m_innergrid), GTK_WIDGET(pFrameImpl->m_leftRuler));
-#else
-			gtk_container_remove(
-				GTK_CONTAINER(gtk_widget_get_parent(GTK_WIDGET(pFrameImpl->m_leftRuler))),
-				GTK_WIDGET(pFrameImpl->m_leftRuler));
-#endif
 			pFrameImpl->m_leftRuler = nullptr;
 		}
 	    DELETEP(pFrameData->m_pLeftRuler);
@@ -555,11 +531,7 @@ void AP_UnixFrame::_setViewFocus(AV_View *pView)
 	AP_UnixFrameImpl * pFrameImpl = static_cast<AP_UnixFrameImpl *>(getFrameImpl());
 	bool bFocus=GPOINTER_TO_INT(g_object_get_data(G_OBJECT(pFrameImpl->getTopLevelWindow()),
 						 "toplevelWindowFocus"));
-#if GTK_CHECK_VERSION(4, 0, 0)
 	pView->setFocus(bFocus ? AV_FOCUS_HERE : AV_FOCUS_NONE);
-#else
-	pView->setFocus(bFocus && (gtk_grab_get_current()==nullptr || gtk_grab_get_current()==pFrameImpl->getTopLevelWindow()) ? AV_FOCUS_HERE : !bFocus && gtk_grab_get_current()!=nullptr && isTransientWindow(GTK_WINDOW(gtk_grab_get_current()),GTK_WINDOW(pFrameImpl->getTopLevelWindow())) ?  AV_FOCUS_NEARBY : AV_FOCUS_NONE);
-#endif
 }
 
 void AP_UnixFrame::_bindToolbars(AV_View *pView)

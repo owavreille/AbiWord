@@ -123,11 +123,7 @@ bool label_button_with_abi_pixmap( GtkWidget * button, const char * szIconName, 
 		return false;
 	gtk_widget_set_visible(wpixmap, TRUE);
 	xxx_UT_DEBUGMSG(("SEVIOR: Adding pixmap to button now \n"));
-#if GTK_CHECK_VERSION(4, 0, 0)
 	gtk_button_set_child (GTK_BUTTON (button), wpixmap);
-#else
-	gtk_container_add (GTK_CONTAINER (button), wpixmap);
-#endif
 	return true;
 }
 
@@ -263,9 +259,6 @@ void AP_UnixDialog_Columns::runModal(XAP_Frame * pFrame)
 	if (GTK_IS_WINDOW(parentWindow) != TRUE)
 		parentWindow = gtk_widget_get_parent(parentWindow);
 	gtk_window_set_transient_for(GTK_WINDOW(mainWindow), GTK_WINDOW(parentWindow));
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	gtk_window_set_position(GTK_WINDOW(mainWindow), GTK_WIN_POS_CENTER_ON_PARENT);    
-#endif
 
 	// ***show*** before creating gc's
 	gtk_widget_set_visible(mainWindow, TRUE) ;
@@ -561,9 +554,6 @@ void AP_UnixDialog_Columns::_constructWindowContents(GtkWidget * windowColumns)
 	wToggleOne = gtk_toggle_button_new();
 	gtk_widget_set_visible(wToggleOne, TRUE);
 	label_button_with_abi_pixmap(wToggleOne, "tb_1column_xpm", 24);
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	gtk_widget_set_can_default(wToggleOne, true);
-#endif
 	gtk_widget_set_margin_start(wToggleOne, 18);
 	gtk_grid_attach(GTK_GRID(grid), wToggleOne, 0, 1, 1, 1);
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Column_One,s);
@@ -576,9 +566,6 @@ void AP_UnixDialog_Columns::_constructWindowContents(GtkWidget * windowColumns)
 	wToggleTwo = gtk_toggle_button_new ();
 	gtk_widget_set_visible(wToggleTwo, TRUE);
 	label_button_with_abi_pixmap(wToggleTwo, "tb_2column_xpm", 24);
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	gtk_widget_set_can_default(wToggleTwo, true);
-#endif
 	gtk_widget_set_margin_start(wToggleTwo, 18);
 	gtk_grid_attach(GTK_GRID(grid), wToggleTwo, 0, 2, 1, 1);
 
@@ -592,9 +579,6 @@ void AP_UnixDialog_Columns::_constructWindowContents(GtkWidget * windowColumns)
 	wToggleThree = gtk_toggle_button_new ();
 	gtk_widget_set_visible(wToggleThree, TRUE);
 	label_button_with_abi_pixmap(wToggleThree, "tb_3column_xpm", 24);
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	gtk_widget_set_can_default(wToggleThree, true);
-#endif
 	gtk_widget_set_margin_start(wToggleThree, 18);
 	gtk_grid_attach(GTK_GRID(grid), wToggleThree, 0, 3, 1, 1);
 

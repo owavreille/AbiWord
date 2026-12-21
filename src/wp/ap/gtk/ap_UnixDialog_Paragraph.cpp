@@ -86,24 +86,11 @@ AP_UnixDialog_Paragraph::~AP_UnixDialog_Paragraph(void)
 /* These are static callbacks for dialog widgets                 */
 /*****************************************************************/
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 static void s_spin_focus_leave(GtkEventControllerFocus * ctrl, AP_UnixDialog_Paragraph * dlg)
 {
 	GtkWidget * widget = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(ctrl));
 	dlg->event_SpinFocusOut(widget);
 }
-#else
-static gint s_spin_focus_out(GtkWidget * widget,
-							 GdkEventFocus * /* event */,
-							 AP_UnixDialog_Paragraph * dlg)
-{
-	dlg->event_SpinFocusOut(widget);
-
-	// do NOT let GTK do its own update (which would erase the text we just
-	// put in the entry area
-	return FALSE;
-}
-#endif
 
 static void s_spin_changed(GtkWidget * widget,
 						   AP_UnixDialog_Paragraph * dlg)
@@ -327,9 +314,6 @@ GtkWidget * AP_UnixDialog_Paragraph::_constructWindow(void)
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Para_ParaTitle,s);
 	std::string unixstr = UT_XML_cloneNoAmpersands(s);
 	windowParagraph = abiDialogNew("paragraph dialog", TRUE, unixstr.c_str());
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	gtk_window_set_position(GTK_WINDOW(windowParagraph), GTK_WIN_POS_CENTER_ON_PARENT);
-#endif
 	gtk_window_set_resizable(GTK_WINDOW(windowParagraph), false);
 
 	vboxMain = abi_gtk_dialog_get_content_area(windowParagraph);
@@ -763,9 +747,6 @@ GtkWidget * AP_UnixDialog_Paragraph::_constructWindowContents(GtkWidget *windowM
 	abi_gtk_box_append (GTK_BOX (hboxPreviewFrame), framePreview, TRUE, FALSE);
 	abi_gtk_box_append (GTK_BOX (vboxContents), hboxPreviewFrame, FALSE, TRUE);
 	gtk_widget_set_size_request (framePreview, 400, 150);
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	gtk_frame_set_shadow_type (GTK_FRAME (framePreview), GTK_SHADOW_NONE);
-#endif
 
 	drawingareaPreview = gtk_drawing_area_new();
 	gtk_widget_set_visible(drawingareaPreview, TRUE);
@@ -808,21 +789,12 @@ GtkWidget * AP_UnixDialog_Paragraph::_constructWindowContents(GtkWidget *windowM
                 (gpointer) this);							\
         } while (0)
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 #define CONNECT_SPIN_SIGNAL_FOCUS_OUT(w)			\
         do {												\
 	        GtkEventController * _fc = gtk_event_controller_focus_new(); \
 	        g_signal_connect(_fc, "leave", G_CALLBACK(s_spin_focus_leave), (gpointer) this); \
 	        gtk_widget_add_controller(w, _fc); \
         } while (0)
-#else
-#define CONNECT_SPIN_SIGNAL_FOCUS_OUT(w)			\
-        do {												\
-	        g_signal_connect(G_OBJECT(w), "focus_out_event",	\
-                G_CALLBACK(s_spin_focus_out),			\
-                (gpointer) this);							\
-        } while (0)
-#endif
 
 
 void AP_UnixDialog_Paragraph::_connectCallbackSignals(void)
@@ -864,17 +836,10 @@ void AP_UnixDialog_Paragraph::_connectCallbackSignals(void)
 					   G_CALLBACK(s_check_toggled), (gpointer) this);
 
 	// the expose event off the preview
-#if GTK_CHECK_VERSION(4, 0, 0)
 	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(m_drawingareaPreview),
 		+[](GtkDrawingArea * area, cairo_t * cr, int, int, gpointer data) {
 			s_preview_draw(GTK_WIDGET(area), cr, static_cast<AP_UnixDialog_Paragraph *>(data));
 		}, this, nullptr);
-#else
-	g_signal_connect(G_OBJECT(m_drawingareaPreview),
-			 "draw",
-			 G_CALLBACK(s_preview_draw),
-			 (gpointer) this);
-#endif
 }
 
 void AP_UnixDialog_Paragraph::_populateWindowData(void)

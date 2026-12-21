@@ -50,7 +50,6 @@ ev_UnixKeyboard::~ev_UnixKeyboard(void)
 {
 }
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 bool ev_UnixKeyboard::keyPressEvent(AV_View* pView, guint keyval, guint keycode, int group, GdkModifierType ev_state)
 {
 	EV_EditBits state = 0;
@@ -82,47 +81,6 @@ bool ev_UnixKeyboard::keyPressEvent(AV_View* pView, guint keyval, guint keycode,
 	}
 	if (ev_state & GDK_ALT_MASK)
 		state |= EV_EMS_ALT;
-#else
-bool ev_UnixKeyboard::keyPressEvent(AV_View* pView, GdkEventKey* e)
-{
-	EV_EditBits state = 0;
-	EV_EditEventMapperResult result;
-	EV_EditMethod * pEM;
-
-	GdkModifierType ev_state = (GdkModifierType)0;
-	gdk_event_get_state((GdkEvent*)e, &ev_state);
-
-	UT_uint32 charData = 0;
-	gdk_event_get_keyval((GdkEvent*)e, &charData);
-
-	pView->setVisualSelectionEnabled(false);
-
-	if (ev_state & GDK_SHIFT_MASK)
-		state |= EV_EMS_SHIFT;
-	if (ev_state & GDK_CONTROL_MASK)
-	{
-		state |= EV_EMS_CONTROL;
-
-		if (!s_isVirtualKeyCode(charData))
-		{
-			// Gdk does us the favour of working out a translated keyvalue for us,
-			// but with the Ctrl keys, we do not want that -- see bug 9545
-			// Ported to use Gdk instead of Xkb for bug 13766.
-			auto ev_window = gdk_event_get_window((GdkEvent*)e);
-			GdkKeymap* keymap = gdk_keymap_get_for_display(gdk_window_get_display(ev_window));
-			guint keyval;
-			guint16 ev_keycode = 0;
-			gdk_event_get_keycode((GdkEvent*)e, &ev_keycode);
-			if (gdk_keymap_translate_keyboard_state(keymap, ev_keycode,
-													(GdkModifierType)ev_state, e->group,
-													&keyval, nullptr, nullptr, nullptr)) {
-				charData = keyval;
-			}
-		}
-	}
-	if (ev_state & (GDK_MOD1_MASK))
-		state |= EV_EMS_ALT;
-#endif
 
 	if (s_isVirtualKeyCode(charData))
 	{

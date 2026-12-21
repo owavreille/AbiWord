@@ -116,7 +116,6 @@ void AP_UnixDialog_CollaborationAddBuddy::_populateWindowData()
 {
 	AbiCollabSessionManager* pManager = AbiCollabSessionManager::getManager();
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	m_accounts.clear();
 	abi_gtk_dropdown_remove_all(m_wAccount);
 	for (UT_uint32 i = 0; i < pManager->getAccounts().size(); i++)
@@ -133,42 +132,10 @@ void AP_UnixDialog_CollaborationAddBuddy::_populateWindowData()
 		abi_gtk_dropdown_set_active(m_wAccount, 0);
 	else
 		abi_gtk_dropdown_set_active(m_wAccount, -1);
-#else
-	// populate the account combobox
-	GtkListStore* store = gtk_list_store_new (2, G_TYPE_STRING, G_TYPE_POINTER);
-	GtkTreeIter iter;
-
-	for (UT_uint32 i = 0; i < pManager->getAccounts().size(); i++)
-	{
-		AccountHandler* pHandler = pManager->getAccounts()[i];
-		if (pHandler && pHandler->allowsManualBuddies())
-		{
-			gtk_list_store_append (store, &iter);
-			gtk_list_store_set (store, &iter,
-						DESC_COLUMN, pHandler->getDescription().utf8_str(),
-						HANDLER_COLUMN, pHandler,
-						-1);
-		}
-	}
-	m_model = GTK_TREE_MODEL (store);
-	gtk_combo_box_set_model(GTK_COMBO_BOX(m_wAccount), m_model);
-
-	// if we have at least one account, then make sure the first one is selected
-	if (pManager->getAccounts().size() > 0)
-	{
-		gtk_combo_box_set_active(GTK_COMBO_BOX(m_wAccount), 0);
-	}
-	else
-	{
-		// nope, we don't have any account :'-(
-		gtk_combo_box_set_active(GTK_COMBO_BOX(m_wAccount), -1);
-	}
-#endif
 }
 
 void AP_UnixDialog_CollaborationAddBuddy::event_Ok()
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	const gint idx = abi_gtk_dropdown_get_active(m_wAccount);
 	if (idx >= 0 && static_cast<size_t>(idx) < m_accounts.size() && m_accounts[static_cast<size_t>(idx)])
 	{
@@ -177,23 +144,5 @@ void AP_UnixDialog_CollaborationAddBuddy::event_Ok()
 	}
 	else
 		UT_ASSERT_HARMLESS(UT_SHOULD_NOT_HAPPEN);
-#else
-	GtkTreeIter iter;
-	if (gtk_combo_box_get_active_iter(GTK_COMBO_BOX(m_wAccount), &iter))
-	{
-		gpointer handler = nullptr;
-		gtk_tree_model_get(m_model, &iter, HANDLER_COLUMN, &handler, -1);
-		
-		if (handler)
-		{
-			m_pAccount = reinterpret_cast<AccountHandler*>(handler);
-			_setName(XAP_gtk_entry_get_text(GTK_ENTRY(m_wName)));
-		}
-		else
-			UT_ASSERT_HARMLESS(UT_SHOULD_NOT_HAPPEN);
-	}
-	else
-		UT_ASSERT_HARMLESS(UT_SHOULD_NOT_HAPPEN);
-#endif
 }
 

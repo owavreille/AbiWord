@@ -127,7 +127,6 @@ void AP_UnixStatusBar::hideProgressBar(void)
 
 static void s_style_statusbar_frame(GtkWidget * frame)
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	static bool css_installed = false;
 	if (!css_installed) {
 		GdkDisplay * display = gdk_display_get_default();
@@ -144,9 +143,6 @@ static void s_style_statusbar_frame(GtkWidget * frame)
 		}
 	}
 	gtk_widget_add_css_class(frame, "abi-statusbar");
-#else
-	gtk_frame_set_shadow_type(GTK_FRAME(frame), GTK_SHADOW_IN);
-#endif
 }
 
 // FIXME: we need more sanity checking here to make sure everything allocates correctly

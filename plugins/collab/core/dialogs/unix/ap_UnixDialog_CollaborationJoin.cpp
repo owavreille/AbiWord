@@ -38,7 +38,6 @@ enum: uint8_t
 	NUM_COLUMNS
 };
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 
 typedef struct _AbiBuddyRow AbiBuddyRow;
 typedef struct _AbiBuddyRowClass AbiBuddyRowClass;
@@ -205,7 +204,6 @@ static GtkWidget *abi_buddy_list_take(GtkWidget *tree_view, GtkSelectionModel *s
 	return list;
 }
 
-#endif
 
 static void s_add_buddy_clicked(GtkWidget * /*wid*/, AP_UnixDialog_CollaborationJoin * dlg)
 {
@@ -222,13 +220,6 @@ static void s_open_clicked(GtkWidget * /*wid*/, AP_UnixDialog_CollaborationJoin 
 	dlg->eventOpen();
 }
 
-#if !GTK_CHECK_VERSION(4, 0, 0)
-static void s_selection_changed(GtkTreeView *treeview, AP_UnixDialog_CollaborationJoin * dlg)
-{
-	UT_return_if_fail(treeview && dlg);
-	dlg->eventSelectionChanged(treeview);
-}
-#endif
 
 XAP_Dialog * AP_UnixDialog_CollaborationJoin::static_constructor(XAP_DialogFactory * pFactory, XAP_Dialog_Id id)
 {
@@ -320,12 +311,6 @@ GtkWidget * AP_UnixDialog_CollaborationJoin::_constructWindow(void)
 							"clicked",
 							G_CALLBACK(s_open_clicked),
 							static_cast<gpointer>(this));	
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	g_signal_connect_after(G_OBJECT(m_wBuddyTree),
-							"cursor-changed",
-							G_CALLBACK(s_selection_changed),
-							static_cast<gpointer>(this));
-#endif
 
 	g_object_unref(G_OBJECT(builder));
 	return window;
@@ -333,7 +318,6 @@ GtkWidget * AP_UnixDialog_CollaborationJoin::_constructWindow(void)
 
 void AP_UnixDialog_CollaborationJoin::_populateWindowData()
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	GtkListItemFactory *factory = gtk_signal_list_item_factory_new();
 	g_signal_connect(factory, "setup", G_CALLBACK(abi_buddy_setup), nullptr);
 	g_signal_connect(factory, "bind", G_CALLBACK(abi_buddy_bind), nullptr);
@@ -347,28 +331,8 @@ void AP_UnixDialog_CollaborationJoin::_populateWindowData()
 	_setModel(_constructModel());
 	abi_gtk_widget_show_all(m_wBuddyTree);
 	return;
-#else
-	GtkTreeSelection *sel;
-	_setModel(_constructModel());
-	
-	// get the current selection
-	sel = gtk_tree_view_get_selection (GTK_TREE_VIEW (m_wBuddyTree));
-	gtk_tree_selection_set_mode (sel, GTK_SELECTION_BROWSE);
-	//gtk_tree_selection_set_select_function (sel, tree_select_filter, NULL, NULL);
-	
-	
-	GtkCellRenderer *renderer = gtk_cell_renderer_text_new ();
-	/*gint col_offset =*/ gtk_tree_view_insert_column_with_attributes (GTK_TREE_VIEW (m_wBuddyTree), 
-									   -1,	"Buddy", 
-									   renderer, 
-									   "text", DESCRIPTION_COLUMN,
-									   (void*)NULL);
-	
-	abi_gtk_widget_show_all(m_wBuddyTree);
-#endif
 }
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 GListStore* AP_UnixDialog_CollaborationJoin::_constructModel()
 {
 	GListStore *root = g_list_store_new(abi_buddy_row_get_type());
@@ -418,84 +382,6 @@ void AP_UnixDialog_CollaborationJoin::_setModel(GListStore* model)
 	m_wModel = model;
 	abi_gtk_widget_show_all(m_wBuddyTree);
 }
-#else
-GtkTreeStore* AP_UnixDialog_CollaborationJoin::_constructModel()
-{
-	GtkTreeIter iter;
-	GtkTreeStore* model = gtk_tree_store_new (NUM_COLUMNS, G_TYPE_STRING, G_TYPE_POINTER, G_TYPE_UINT, G_TYPE_UINT, G_TYPE_BOOLEAN);
-
-	AbiCollabSessionManager* pManager = AbiCollabSessionManager::getManager();
-	const std::vector<AccountHandler*>& accounts = pManager->getAccounts();
-
-	for (UT_uint32 i = 0; i < accounts.size(); i++)
-	{
-		UT_continue_if_fail(accounts[i]);
-		if (!accounts[i]->isOnline())
-			continue;
-
-		UT_DEBUGMSG(("Getting buddies for account: %s of type %s\n", 
-				accounts[i]->getDescription().utf8_str(), 
-				accounts[i]->getDisplayType().utf8_str()
-			));
-			
-		// add all buddies belonging to this account
-		for (UT_uint32 j = 0; j < accounts[i]->getBuddies().size(); j++)
-		{
-			BuddyPtr pBuddy = accounts[i]->getBuddies()[j];
-			UT_continue_if_fail(pBuddy);
-
-			const DocTreeItem* docTreeItems = pBuddy->getDocTreeItems();
-			// let's skip buddies that have no document shared
-			if (!docTreeItems)
-				continue;
-
-			gtk_tree_store_append (model, &iter, NULL);
-			gtk_tree_store_set (model, &iter, 
-					DESCRIPTION_COLUMN, pBuddy->getDescription().utf8_str(), 
-					DOCHANDLE_COLUMN, 0, /* dochandle */
-					HANDLER_COLUMN, 0, /* account handler */
-					BUDDY_COLUMN, 0, /* buddy */
-					VISIBLE_COLUMN, false, /* visibility */
-					-1);
-					
-			// add all documents for this buddy
-			GtkTreeIter child_iter;
-			for (const DocTreeItem* item = docTreeItems; item; item = item->m_next)
-			{
-				UT_continue_if_fail(item->m_docHandle);
-				UT_DEBUGMSG(("DocHandle document name: %s\n", item->m_docHandle->getName().utf8_str()));
-				
-				// TODO: handle the DocTreeItem type
-				gtk_tree_store_append (model, &child_iter, &iter);
-				gtk_tree_store_set (model, &child_iter, 
-						DESCRIPTION_COLUMN, (item->m_docHandle ? item->m_docHandle->getName().utf8_str() : "null"),
-						DOCHANDLE_COLUMN, item->m_docHandle,
-						HANDLER_COLUMN, i,
-						BUDDY_COLUMN, j,
-						VISIBLE_COLUMN, true,
-						-1);
-			}
-		}
-	}
-	return model;
-}
-
-void AP_UnixDialog_CollaborationJoin::_setModel(GtkTreeStore* model)
-{
-	m_wModel = model;
-
-	gtk_tree_view_set_model(GTK_TREE_VIEW (m_wBuddyTree), GTK_TREE_MODEL(m_wModel));
-	if (m_wModel)
-	{
-		// sort on the buddy name
-		gtk_tree_sortable_set_sort_column_id(GTK_TREE_SORTABLE (m_wModel), DESCRIPTION_COLUMN, GTK_SORT_ASCENDING);
-		// GtkTreeView holds its own reference; release our initial ref to avoid leaking on refresh/destroy
-		g_object_unref(G_OBJECT(m_wModel));
-	}
-
-	abi_gtk_widget_show_all(m_wBuddyTree);
-}
-#endif
 
 void AP_UnixDialog_CollaborationJoin::_refreshWindow()
 {
@@ -527,7 +413,6 @@ void AP_UnixDialog_CollaborationJoin::eventRefresh()
 void AP_UnixDialog_CollaborationJoin::eventOpen()
 {
 	UT_DEBUGMSG(("AP_UnixDialog_CollaborationJoin::eventOpen()\n"));
-#if GTK_CHECK_VERSION(4, 0, 0)
 	AbiBuddyRow *row = abi_buddy_selected(m_wBuddyTree);
 	if (!row || !row->doc_handle)
 	{
@@ -554,53 +439,8 @@ void AP_UnixDialog_CollaborationJoin::eventOpen()
 	m_pDocHandle = doc_handle;
 	UT_DEBUGMSG(("Got a document we can connect to for buddy %s!\n", m_pBuddy->getDescriptor(false).utf8_str()));
 	return;
-#else
-	GtkTreeSelection * selection;
-	GtkTreeIter iter;
-	GtkTreeModel * model;	
-	
-	selection = gtk_tree_view_get_selection( GTK_TREE_VIEW(m_wBuddyTree) );
-	if (!selection || !gtk_tree_selection_get_selected (selection, &model, &iter))
-	{
-		m_answer = AP_Dialog_CollaborationJoin::a_CANCEL;
-		return;
-	}
-	
-	// see if we selected a row that has a document that we can still join
-	
-	// get the row data
-	gpointer doc_handle = nullptr;
-	guint handler_idx = 0;	
-	guint buddy_idx = 0;	
-
-	gtk_tree_model_get (model, &iter, DOCHANDLE_COLUMN, &doc_handle, -1);
-	gtk_tree_model_get (model, &iter, HANDLER_COLUMN, &handler_idx, -1);	
-	gtk_tree_model_get (model, &iter, BUDDY_COLUMN, &buddy_idx, -1);
-	
-	if (!doc_handle)
-	{
-		UT_DEBUGMSG(("Not a document we can join\n"));
-		m_answer = AP_Dialog_CollaborationJoin::a_CANCEL;
-		return;
-	}
-
-	AbiCollabSessionManager* pManager = AbiCollabSessionManager::getManager();
-	const std::vector<AccountHandler*>& accounts = pManager->getAccounts();
-	if (handler_idx >= accounts.size() || buddy_idx >= accounts[handler_idx]->getBuddies().size())
-	{
-		UT_ASSERT_HARMLESS(UT_SHOULD_NOT_HAPPEN);
-		m_answer = AP_Dialog_CollaborationJoin::a_CANCEL;
-		return;
-	}
-	
-	m_answer = AP_Dialog_CollaborationJoin::a_OPEN;
-	m_pBuddy = accounts[handler_idx]->getBuddies()[buddy_idx];
-	m_pDocHandle = reinterpret_cast<DocHandle*>(doc_handle);
-	UT_DEBUGMSG(("Got a document we can connect to for buddy %s!\n", m_pBuddy->getDescriptor(false).utf8_str()));
-#endif
 }
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 void AP_UnixDialog_CollaborationJoin::eventSelectionChanged()
 {
 	AbiBuddyRow *row = abi_buddy_selected(m_wBuddyTree);
@@ -609,39 +449,6 @@ void AP_UnixDialog_CollaborationJoin::eventSelectionChanged()
 		g_object_unref(row);
 	gtk_widget_set_sensitive(m_wOpen, can_open);
 }
-#else
-void AP_UnixDialog_CollaborationJoin::eventSelectionChanged(GtkTreeView *treeview)
-{
-	UT_DEBUGMSG(("AP_UnixDialog_CollaborationJoin::eventSelectionChanged()\n"));
-	
-	GtkTreeSelection * selection;
-	GtkTreeIter iter;
-	GtkTreeModel * model;
-	
-	selection = gtk_tree_view_get_selection( GTK_TREE_VIEW(treeview) );
-	if (!selection || !gtk_tree_selection_get_selected (selection, &model, &iter))
-	{
-		gtk_widget_set_sensitive(m_wOpen, false);
-		return;
-	}
-	
-	// see if we selected a row that has a document that we can still join
-	
-	// get the row data
-	gpointer doc_handle;
-
-	gtk_tree_model_get (model, &iter, DOCHANDLE_COLUMN, &doc_handle, -1);	
-
-	if (!doc_handle)
-	{
-		UT_DEBUGMSG(("Not a document\n"));
-		gtk_widget_set_sensitive(m_wOpen, false);
-		return;
-	}
-
-	gtk_widget_set_sensitive(m_wOpen, true);
-}
-#endif
 
 void AP_UnixDialog_CollaborationJoin::_addDocument(BuddyPtr /*pBuddy*/, DocHandle* /*pDocHandle*/)
 {

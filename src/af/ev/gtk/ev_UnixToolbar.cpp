@@ -104,7 +104,6 @@ typedef void GOColorGroup;
 
 class _wd;
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 static void
 toolbar_help_enter(GtkEventControllerMotion * ctrl, double /*x*/, double /*y*/, gpointer /*unused*/)
 {
@@ -125,7 +124,6 @@ toolbar_help_leave(GtkEventControllerMotion * ctrl, gpointer /*unused*/)
 	if (impl && impl->getFrame())
 		impl->getFrame()->setStatusMessage("");
 }
-#endif
 
 /*!
  * Append a widget to the toolbar,
@@ -139,7 +137,6 @@ toolbar_append_item (GtkBox *toolbar,
 	UT_ASSERT(GTK_IS_BOX (toolbar));
 	UT_ASSERT(widget != nullptr);
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	// A GTK popup tooltip stays mapped on Broadway and swallows the next click.
 	g_object_set_data_full(G_OBJECT(widget), "abi-help", g_strdup(text ? text : ""), g_free);
 	GtkEventController * help = gtk_event_controller_motion_new();
@@ -149,15 +146,6 @@ toolbar_append_item (GtkBox *toolbar,
 	if (text && *text)
 		gtk_accessible_update_property(GTK_ACCESSIBLE(widget),
 			GTK_ACCESSIBLE_PROPERTY_LABEL, text, -1);
-#else
-	gtk_widget_set_tooltip_text(widget, text);
-	if (text && *text)
-	{
-		AtkObject * accessible = gtk_widget_get_accessible(widget);
-		if (accessible)
-			atk_object_set_name(accessible, text);
-	}
-#endif
 
 	abi_gtk_box_append(GTK_BOX(toolbar), widget, FALSE, FALSE);
 	if (show) {
@@ -187,9 +175,7 @@ toolbar_append_button (GtkBox 	*toolbar,
 	stock_id = nullptr;
 	*handler_id = g_signal_connect(G_OBJECT(item), "clicked", handler, data);
 	gtk_widget_set_can_focus(item, FALSE);
-#if GTK_CHECK_VERSION(4, 0, 0)
 	gtk_widget_set_focusable(item, FALSE);
-#endif
 
 	return toolbar_append_item(toolbar, GTK_WIDGET(item), tooltip, TRUE);
 }
@@ -215,9 +201,7 @@ toolbar_append_toggle (GtkBox 	*toolbar,
 	stock_id = nullptr;
 	*handler_id = g_signal_connect (G_OBJECT (item), "toggled", handler, data);
 	gtk_widget_set_can_focus(item, FALSE);
-#if GTK_CHECK_VERSION(4, 0, 0)
 	gtk_widget_set_focusable(item, FALSE);
-#endif
 
 	return toolbar_append_item (toolbar, item, tooltip, show);
 }
@@ -308,14 +292,10 @@ combo_box_set_active_text (GtkWidget *combo,
 	}
 
 	gboolean found;
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (ABI_IS_FONT_COMBO (combo))
 		found = abi_font_combo_set_active_text (combo, text);
 	else
 		found = abi_gtk_combo_text_set_active_text (combo, text);
-#else
-	found = abi_gtk_combo_text_set_active_text (combo, text);
-#endif
 	if (!found && ABI_IS_FONT_COMBO (combo)) {
 		abi_font_combo_insert_font (combo, text, TRUE);
 		found = TRUE;
@@ -350,21 +330,15 @@ public:									// we create...
 	
 		_wd * wd = static_cast<_wd *>(user_data);
 		UT_return_if_fail(wd);
-#if !GTK_CHECK_VERSION(4, 0, 0)
-		GdkEvent * event = gtk_get_current_event();
-		wd->m_pUnixToolbar->setCurrentEvent(event);
-#endif
 		if (!wd->m_blockSignal)
 		{
 			wd->m_pUnixToolbar->toolbarEvent(wd, nullptr, 0);
-#if GTK_CHECK_VERSION(4, 0, 0)
 			// The button itself is not focusable. Put the caret back in
 			// the document so the next Enter inserts a paragraph.
 			XAP_Frame * pFrame = wd->m_pUnixToolbar->getFrame();
 			XAP_UnixFrameImpl * pImpl = pFrame ? static_cast<XAP_UnixFrameImpl *>(pFrame->getFrameImpl()) : nullptr;
 			if (pImpl && pImpl->getViewWidget())
 				gtk_widget_grab_focus(pImpl->getViewWidget());
-#endif
 		}
 	};
 
@@ -376,10 +350,6 @@ public:									// we create...
 
 		_wd * wd = reinterpret_cast<_wd *>(user_data);
 		UT_return_if_fail(wd);
-#if !GTK_CHECK_VERSION(4, 0, 0)
-		GdkEvent * event = gtk_get_current_event();
-		wd->m_pUnixToolbar->setCurrentEvent(event);
-#endif
 		if (!wd->m_blockSignal && (rows > 0) && (cols > 0))
 		{
 			FV_View * pView = static_cast<FV_View *>(wd->m_pUnixToolbar->getFrame()->getCurrentView());
@@ -410,7 +380,6 @@ public:									// we create...
 		}
 	}
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	static gboolean s_key_pressed_cb(GtkEventControllerKey * ctrl,
 	                                 guint keyval,
 	                                 guint /*keycode*/,
@@ -429,41 +398,6 @@ public:									// we create...
 		GtkWidget * widget = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(ctrl));
 		s_combo_apply_changes(gtk_widget_get_parent(widget), wd);
 	}
-#else
-	/*!
-	 * Apply font size upon <return>
-	 */
-	static gboolean	s_key_press_event_cb (GtkWidget   *widget,
-	                                      GdkEventKey *event,
-	                                      _wd         *wd)
-	{
-		GtkComboBox *combo;
-
-		guint ev_keyval = 0;
-		gdk_event_get_keyval((GdkEvent*)event, &ev_keyval);
-		if (ev_keyval == GDK_KEY_Return) {
-			combo = GTK_COMBO_BOX (gtk_widget_get_parent (widget));
-			s_combo_apply_changes (GTK_WIDGET (combo), wd);
-		}
-
-		return FALSE;
-	}
-
-	/*!
-	 * Apply changes after editing of the font size is done.
-	 */
-	static gboolean	s_focus_out_event_cb (GtkWidget     *widget,
-										  GdkEventFocus * /*event*/,
-										  _wd           *wd)
-	{
-
-		GtkComboBox *combo;
-		combo = GTK_COMBO_BOX (gtk_widget_get_parent (widget));
-		s_combo_apply_changes (GTK_WIDGET (combo), wd);
-
-		return FALSE;
-	}
-#endif
 
 	static void s_font_prelight(GtkComboBox * combo, const gchar *text, _wd * wd)
 	{
@@ -479,23 +413,10 @@ public:									// we create...
 			!wd->m_pUnixToolbar->m_pFontPreview) {
 
 			widget = GTK_WIDGET(combo);
-#if GTK_CHECK_VERSION(4, 0, 0)
 			x = (wd->m_pUnixToolbar->m_pFontPreviewPositionX > -1)
 				? wd->m_pUnixToolbar->m_pFontPreviewPositionX
 				: gtk_widget_get_width(widget);
 			y = gtk_widget_get_height(widget);
-#else
-			GtkAllocation alloc;
-			abi_gtk_widget_get_allocation(widget, &alloc);
-			gdk_window_get_origin(gtk_widget_get_window(widget), &x,&y);
-			if (wd->m_pUnixToolbar->m_pFontPreviewPositionX > -1) {
-				x = wd->m_pUnixToolbar->m_pFontPreviewPositionX;
-			}
-			else {
-				x += alloc.x + alloc.width;
-			}
-			y += alloc.y + alloc.height;
-#endif
 			XAP_Frame * pFrame = static_cast<XAP_Frame *>(wd->m_pUnixToolbar->getFrame());
 			wd->m_pUnixToolbar->m_pFontPreview = new XAP_UnixFontPreview(pFrame, x, y);
 			UT_DEBUGMSG(("ev_UnixToolbar - building new FontPreview %p \n",wd->m_pUnixToolbar));
@@ -516,14 +437,7 @@ public:									// we create...
 			return;
 
 		gchar * current = nullptr;
-#if GTK_CHECK_VERSION(4, 0, 0)
 		current = abi_font_combo_get_active_text (GTK_WIDGET (object));
-#else
-		GtkComboBox * combo = GTK_COMBO_BOX (object);
-		GtkTreeIter iter;
-		if (gtk_combo_box_get_active_iter (combo, &iter))
-			gtk_tree_model_get (gtk_combo_box_get_model (combo), &iter, 0, &current, -1);
-#endif
 
 		bool wasBlocked = wd->m_blockSignal;
 		wd->m_blockSignal = true;
@@ -590,14 +504,10 @@ public:									// we create...
 	{
 		const char *text;
 		gchar *buffer;
-#if GTK_CHECK_VERSION(4, 0, 0)
 		if (ABI_IS_FONT_COMBO (combo))
 			buffer = abi_font_combo_get_active_text (combo);
 		else
 			buffer = abi_gtk_combo_text_get_active_text (combo);
-#else
-		buffer = abi_gtk_combo_text_get_active_text (combo);
-#endif
 		if (!buffer)
 			return;
 		if (ABI_IS_FONT_COMBO (combo) && AP_fontMenuIsSeparator (buffer)) {
@@ -686,7 +596,6 @@ s_back_color_changed (GOComboColor 	* /*cc*/,
 }
 #endif
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 /* Palette des 40 couleurs standard de GOffice (8 colonnes), sans le canal alpha. */
 static const guint s_abi_palette[] = {
 	0x000000, 0x993300, 0x333300, 0x003300, 0x003366, 0x000080, 0x333399, 0x333333,
@@ -925,7 +834,6 @@ static GtkWidget *abi_color_combo_new(const char *stock_id, const char *clear_la
 	gtk_menu_button_set_popover(GTK_MENU_BUTTON(cc->button), popover);
 	return cc->button;
 }
-#endif
 
 EV_UnixToolbar::EV_UnixToolbar(XAP_UnixApp 	*pUnixApp, 
 							   XAP_Frame 	*pFrame, 
@@ -1033,7 +941,6 @@ UT_sint32 EV_UnixToolbar::destroy(void)
 	GtkBox * wBox = _getContainer();
 	UT_sint32  pos = 0;
 	bool bFound = false;
-#if GTK_CHECK_VERSION(4, 0, 0)
 	for (GtkWidget * child = gtk_widget_get_first_child(GTK_WIDGET(wBox));
 	     !bFound && child;
 	     child = gtk_widget_get_next_sibling(child))
@@ -1044,18 +951,6 @@ UT_sint32 EV_UnixToolbar::destroy(void)
 		}
 		pos++;
 	}
-#else
-	GList *list = nullptr;
-	for( list = gtk_container_get_children(GTK_CONTAINER(wBox)); !bFound && list; list = list->next)
-	{
-		if(GTK_WIDGET (list->data) == _hostWidget())
-		{
-			bFound = true;
-			break;
-		}
-		pos++;
-	}
-#endif
 	UT_ASSERT(bFound);
 	if(!bFound)
 	{
@@ -1072,13 +967,7 @@ UT_sint32 EV_UnixToolbar::destroy(void)
 //
 	if (_hostWidget())
 	{
-#if GTK_CHECK_VERSION(4, 0, 0)
 		gtk_box_remove(wBox, _hostWidget());
-#else
-		GtkWidget * parent = gtk_widget_get_parent(_hostWidget());
-		if (parent)
-			gtk_container_remove(GTK_CONTAINER(parent), _hostWidget());
-#endif
 	}
 	m_wClip = nullptr;
 	m_wToolbar = nullptr;
@@ -1097,7 +986,6 @@ void EV_UnixToolbar::rebuildToolbar(UT_sint32 oldpos)
   //
     synthesize();
 	GtkBox * wBox = _getContainer();
-#if GTK_CHECK_VERSION(4, 0, 0)
 	GtkWidget * sibling = nullptr;
 	if (oldpos > 0) {
 		GtkWidget * child = gtk_widget_get_first_child(GTK_WIDGET(wBox));
@@ -1106,9 +994,6 @@ void EV_UnixToolbar::rebuildToolbar(UT_sint32 oldpos)
 		sibling = child;
 	}
 	gtk_box_reorder_child_after(wBox, _hostWidget(), sibling);
-#else
-	abi_gtk_box_reorder_child(wBox, _hostWidget(), oldpos);
-#endif
 //
 // bind  view listener
 //
@@ -1239,23 +1124,14 @@ bool EV_UnixToolbar::synthesize(void)
 					combo = abi_gtk_combo_text_new(TRUE);
 					GtkWidget * entryWidget = abi_gtk_combo_box_get_child(combo);
 					g_object_set (G_OBJECT(entryWidget), "can-focus", TRUE, nullptr);
-#if GTK_CHECK_VERSION(4, 0, 0)
 					gtk_editable_set_width_chars(GTK_EDITABLE(entryWidget), 4);
-#else
-					gtk_entry_set_width_chars(GTK_ENTRY(entryWidget), 4);
-#endif
 					g_signal_connect (G_OBJECT (entryWidget), "insert-text", G_CALLBACK (_wd::s_insert_text_cb), nullptr);
-#if GTK_CHECK_VERSION(4, 0, 0)
 					GtkEventController * focusCtrl = gtk_event_controller_focus_new();
 					g_signal_connect(focusCtrl, "leave", G_CALLBACK(_wd::s_focus_leave_cb), (gpointer) wd);
 					gtk_widget_add_controller(entryWidget, focusCtrl);
 					GtkEventController * keyCtrl = gtk_event_controller_key_new();
 					g_signal_connect(keyCtrl, "key-pressed", G_CALLBACK(_wd::s_key_pressed_cb), (gpointer) wd);
 					gtk_widget_add_controller(entryWidget, keyCtrl);
-#else
-					g_signal_connect (G_OBJECT (entryWidget), "focus-out-event", G_CALLBACK (_wd::s_focus_out_event_cb), (gpointer) wd);
-					g_signal_connect (G_OBJECT (entryWidget), "key-press-event", G_CALLBACK (_wd::s_key_press_event_cb), (gpointer) wd);
-#endif
 				}
 				else if (wd->m_id == (XAP_Toolbar_Id)AP_TOOLBAR_ID_FMT_FONT) {
 					combo = abi_font_combo_new ();
@@ -1336,35 +1212,7 @@ bool EV_UnixToolbar::synthesize(void)
 				pSS->getValueUTF8(label_id, sClear);
 
 				GtkWidget *combo = nullptr;
-#if GTK_CHECK_VERSION(4, 0, 0)
 				combo = abi_color_combo_new(abi_stock_id, sClear.c_str(), is_back, wd);
-#elif defined(HAVE_GOFFICE)
-				GError *err = nullptr;
-				GdkPixbuf *pixbuf = gtk_icon_theme_load_icon(
-					gtk_icon_theme_get_default(),
-					abi_stock_get_gtk_stock_id(abi_stock_id),
-					GTK_ICON_SIZE_LARGE_TOOLBAR,
-					GTK_ICON_LOOKUP_USE_BUILTIN,
-					&err);
-				if (err) {
-					UT_DEBUGMSG(("err: %s\n", err->message));
-					g_error_free(err);
-				}
-				UT_ASSERT(pixbuf);
-				const gchar *color_group = is_back ? "back_color_group" : "fore_color_group";
-				GOColorGroup *cg = go_color_group_fetch(color_group, m_wToolbar);
-				combo = go_combo_color_new(pixbuf, sClear.c_str(), 0, cg);
-				g_signal_connect(G_OBJECT(combo), "color-changed",
-					is_back ? G_CALLBACK(s_back_color_changed) : G_CALLBACK(s_fore_color_changed),
-					wd);
-				go_combo_box_set_relief(GO_COMBO_BOX(combo), GTK_RELIEF_NONE);
-				go_combo_color_set_instant_apply(GO_COMBO_COLOR(combo), TRUE);
-				if (pixbuf)
-					g_object_unref(G_OBJECT(pixbuf));
-#else
-				(void)abi_stock_id;
-				combo = gtk_button_new_with_label(sClear.c_str());
-#endif
 				wd->m_widget = combo;
 				toolbar_append_item(GTK_BOX(m_wToolbar), combo, szToolTip, TRUE);
 			}
@@ -1440,9 +1288,6 @@ bool EV_UnixToolbar::synthesize(void)
 	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(m_wClip),
 		GTK_POLICY_AUTOMATIC, GTK_POLICY_NEVER);
 	gtk_scrolled_window_set_propagate_natural_height(GTK_SCROLLED_WINDOW(m_wClip), TRUE);
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(m_wClip), GTK_SHADOW_NONE);
-#endif
 	gtk_widget_set_hexpand(m_wClip, TRUE);
 	gtk_widget_set_vexpand(m_wClip, FALSE);
 	abi_gtk_scrolled_window_set_child(m_wClip, m_wToolbar);
@@ -1575,14 +1420,10 @@ bool EV_UnixToolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 					bool wasBlocked = wd->m_blockSignal;
 					wd->m_blockSignal = true;
 					if (!szState) {
-#if GTK_CHECK_VERSION(4, 0, 0)
 						if (ABI_IS_FONT_COMBO (combo))
 							abi_font_combo_set_active_text (combo, nullptr);
 						else
 							abi_gtk_combo_text_set_active (combo, -1);
-#else
-						abi_gtk_combo_text_set_active (combo, -1);
-#endif
 					}
 					else if (wd->m_id == (XAP_Toolbar_Id)AP_TOOLBAR_ID_FMT_SIZE) {
 						const char * fsz = XAP_EncodingManager::fontsizes_mapping.lookupBySource(szState);
@@ -1646,7 +1487,6 @@ bool EV_UnixToolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 					gtk_widget_set_sensitive(GTK_WIDGET(wd->m_widget), !bGrayed);   // Disable/enable toolbar item
 					if (szState && EV_TIS_ShouldUseString(tis))
 					{
-#if GTK_CHECK_VERSION(4, 0, 0)
 						AbiColorCombo * cc = static_cast<AbiColorCombo *>(g_object_get_data(G_OBJECT(wd->m_widget), "abi-color-combo"));
 						if (cc && cc->indicator)
 						{
@@ -1668,42 +1508,6 @@ bool EV_UnixToolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 						}
 						gtk_accessible_update_property(GTK_ACCESSIBLE(wd->m_widget),
 							GTK_ACCESSIBLE_PROPERTY_DESCRIPTION, szState, -1);
-#else
-#ifdef HAVE_GOFFICE
-						if (wd->m_widget && GO_IS_COMBO_COLOR(wd->m_widget))
-						{
-							GOComboColor * combo = GO_COMBO_COLOR(wd->m_widget);
-							const bool is_back = (pAction->getItemType() == EV_TBIT_ColorBack);
-							bool wasBlocked = wd->m_blockSignal;
-							wd->m_blockSignal = true;
-							if (is_back && strcmp(szState, "transparent") == 0)
-							{
-								gboolean is_default = FALSE;
-								go_combo_color_get_color(combo, &is_default);
-								if (!is_default)
-									go_combo_color_set_color_to_default(combo);
-							}
-							else
-							{
-								UT_RGBColor rgb;
-								if (rgb.setColor(szState))
-								{
-									GOColor color = (static_cast<GOColor>(rgb.m_red) << 24)
-										| (static_cast<GOColor>(rgb.m_grn) << 16)
-										| (static_cast<GOColor>(rgb.m_blu) << 8)
-										| 0xff;
-									gboolean is_default = FALSE;
-									GOColor current = go_combo_color_get_color(combo, &is_default);
-									if (is_default || current != color)
-										go_combo_color_set_color(combo, color);
-								}
-							}
-							wd->m_blockSignal = wasBlocked;
-						}
-#endif
-						if (AtkObject * accessible = gtk_widget_get_accessible(wd->m_widget))
-							atk_object_set_description(accessible, szState);
-#endif
 					}
                 }
 				break;

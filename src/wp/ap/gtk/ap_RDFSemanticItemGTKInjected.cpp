@@ -290,7 +290,6 @@ enum: uint8_t {
     NUM_REFDLG_COLUMNS
 };
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 
 typedef struct _AbiRefRow AbiRefRow;
 typedef struct _AbiRefRowClass AbiRefRowClass;
@@ -426,25 +425,16 @@ static GtkWidget *abi_ref_list_take(GtkWidget *tree_view, GtkSelectionModel *sel
 
 static void abi_ref_activated(GtkListView *view, guint position, gpointer user_data);
 
-#endif
 
 static void
 OnInsertReferenceBase( GtkWidget* dialog,
-#if GTK_CHECK_VERSION(4, 0, 0)
                    GtkWidget* tree,
-#else
-                   GtkTreeView* tree,
-#endif
                    FV_View* pView )
 {
     PD_Document* pDoc = pView->getDocument();
     PD_DocumentRDFHandle rdf = pDoc->getDocumentRDF();
 
-#if GTK_CHECK_VERSION(4, 0, 0)
     std::string n = abi_ref_selected_name(tree);
-#else
-    std::string n = getSelectedText( GTK_TREE_VIEW (tree), COLUMN_REFDLG_NAME );
-#endif
     UT_DEBUGMSG(("clicked on: %s\n", n.c_str() ));
 
     bool found = false;
@@ -469,15 +459,10 @@ static void OnInsertReference( GtkDialog* d, gint /*response_id*/, gpointer user
     UT_DEBUGMSG(("OnInsertReference()\n"));
     FV_View* pView = (FV_View*)user_data;
 
-#if GTK_CHECK_VERSION(4, 0, 0)
     GtkWidget* tv = GTK_WIDGET( g_object_get_data( G_OBJECT(d), G_OBJECT_TREEVIEW ));
-#else
-    GtkTreeView* tv = GTK_TREE_VIEW( g_object_get_data( G_OBJECT(d), G_OBJECT_TREEVIEW ));
-#endif
     OnInsertReferenceBase( GTK_WIDGET(d), tv, pView );
 }
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 static void abi_ref_activated(GtkListView *view, guint position, gpointer user_data)
 {
     GtkSelectionModel *selection = gtk_list_view_get_model(view);
@@ -487,19 +472,6 @@ static void abi_ref_activated(GtkListView *view, guint position, gpointer user_d
     GtkWidget *d = GTK_WIDGET(g_object_get_data(G_OBJECT(view), G_OBJECT_WINDOW));
     OnInsertReferenceBase(d, GTK_WIDGET(view), pView);
 }
-#else
-static void
-OnInsertReferenceDblClicked( GtkTreeView       * tree,
-                             GtkTreePath       * /*path*/,
-                             GtkTreeViewColumn * /*col*/,
-                             gpointer		    user_data )
-{
-    FV_View* pView = (FV_View*)user_data;
-
-    GtkWidget* d = GTK_WIDGET(g_object_get_data( G_OBJECT(tree), G_OBJECT_WINDOW ));
-    OnInsertReferenceBase( d, tree, pView );
-}
-#endif
 
 
 /******************************/
@@ -513,19 +485,8 @@ private:
     {
         XAP_Frame *lff = XAP_App::getApp()->getLastFocussedFrame();
         XAP_UnixFrameImpl *pUnixFrameImpl = static_cast<XAP_UnixFrameImpl *>(lff->getFrameImpl());
-#if !GTK_CHECK_VERSION(4, 0, 0)
-        GtkWidget *top = gtk_widget_get_toplevel(pUnixFrameImpl->getTopLevelWindow());
-
-        if (gtk_widget_is_toplevel(top))
-        {
-            GdkPixbuf *icon = gtk_window_get_icon(GTK_WINDOW(top));
-
-            if (icon) gtk_window_set_icon(GTK_WINDOW(window), icon);
-        }
-#else
         (void)window;
         (void)pUnixFrameImpl;
-#endif
     }
 public:
     PD_RDFDialogsGTK()
@@ -630,7 +591,6 @@ public:
         PD_DocumentRDFHandle rdf = pDoc->getDocumentRDF();
 
         PD_RDFContacts l = rdf->getContacts();
-#if GTK_CHECK_VERSION(4, 0, 0)
         GListStore *root = g_list_store_new(abi_ref_row_get_type());
         if (l.begin() != l.end())
         {
@@ -667,53 +627,6 @@ public:
         g_object_set_data( G_OBJECT(tv),     G_OBJECT_WINDOW,   window );
         g_object_set_data( G_OBJECT(window), G_OBJECT_TREEVIEW, tv );
         g_signal_connect(tv, "activate", G_CALLBACK(abi_ref_activated), static_cast<gpointer>(pView));
-#else
-        {
-            GtkTreeStore *store = gtk_tree_store_new ( NUM_REFDLG_COLUMNS, G_TYPE_STRING );
-            gtk_tree_view_set_model (GTK_TREE_VIEW (tv), GTK_TREE_MODEL (store));
-            g_object_unref (G_OBJECT (store));
-        }
-
-        GtkTreeModel *model = gtk_tree_view_get_model (GTK_TREE_VIEW (tv));
-
-        GtkTreeViewColumn *column = nullptr;
-        GtkCellRenderer *renderer = nullptr;
-        renderer = gtk_cell_renderer_text_new ();
-        gtk_tree_view_insert_column_with_attributes (GTK_TREE_VIEW (tv),
-                                                     -1, "Name", renderer,
-                                                     "text", COLUMN_REFDLG_NAME,
-                                                     nullptr);
-        column = gtk_tree_view_get_column (GTK_TREE_VIEW (tv), COLUMN_REFDLG_NAME );
-        gtk_tree_view_column_set_sort_column_id (column, COLUMN_REFDLG_NAME );
-
-        GtkTreeIter giter;
-        GtkTreeIter parentiter;
-
-        if (l.begin() != l.end())
-        {
-            pSS->getValueUTF8(AP_STRING_ID_DLG_RDF_SemanticItemInsert_Column_Refdlg, text);
-            gtk_tree_store_append(GTK_TREE_STORE(model), &parentiter, nullptr);
-            gtk_tree_store_set (GTK_TREE_STORE (model), &parentiter, 
-                                COLUMN_REFDLG_NAME, text.c_str(),
-                                -1);
-        }
-    
-        for( PD_RDFContacts::iterator iter = l.begin(); iter != l.end(); ++iter )
-        {
-            PD_RDFContactHandle c = *iter;
-            gtk_tree_store_append (GTK_TREE_STORE (model), &giter, &parentiter );
-            gtk_tree_store_set (GTK_TREE_STORE (model), &giter, 
-                                COLUMN_REFDLG_NAME, c->name().c_str(),
-                                -1);
-
-        }
-        gtk_tree_view_expand_all(GTK_TREE_VIEW(tv));
-        g_object_set_data( G_OBJECT(tv),     G_OBJECT_WINDOW,   window );
-        g_object_set_data( G_OBJECT(window), G_OBJECT_TREEVIEW, tv );
-    
-        g_signal_connect (GTK_TREE_VIEW (tv), "row-activated", 
-                          G_CALLBACK (OnInsertReferenceDblClicked), static_cast <gpointer>(pView));
-#endif
         abi_gtk_dialog_connect_response(window,  G_CALLBACK(OnInsertReference), pView );
         abi_gtk_widget_show_all (window);
 

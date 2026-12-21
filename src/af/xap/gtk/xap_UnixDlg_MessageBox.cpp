@@ -64,7 +64,6 @@ XAP_UnixDialog_MessageBox::~XAP_UnixDialog_MessageBox(void)
 
 /*****************************************************************/
 
-#if GTK_CHECK_VERSION(4, 10, 0)
 struct AbiAlertState
 {
 	GMainLoop * loop;
@@ -78,7 +77,6 @@ static void s_abi_alert_done(GObject * source, GAsyncResult * res, gpointer user
 	if (state->loop && g_main_loop_is_running(state->loop))
 		g_main_loop_quit(state->loop);
 }
-#endif
 
 void XAP_UnixDialog_MessageBox::runModal(XAP_Frame * pFrame)
 {
@@ -90,7 +88,6 @@ void XAP_UnixDialog_MessageBox::runModal(XAP_Frame * pFrame)
 
     GtkWindow * toplevel = GTK_WINDOW(pUnixFrameImpl->getTopLevelWindow());
 
-#if GTK_CHECK_VERSION(4, 10, 0)
     const XAP_StringSet * pSS = pApp->getStringSet();
     GtkAlertDialog * alert = gtk_alert_dialog_new("%s", m_message.c_str());
     gtk_alert_dialog_set_modal(alert, TRUE);
@@ -164,95 +161,4 @@ void XAP_UnixDialog_MessageBox::runModal(XAP_Frame * pFrame)
     else
         m_answer = (m_buttons == b_O) ? a_OK : (m_buttons == b_YN ? a_NO : a_CANCEL);
     return;
-#else
-    GtkWidget * message = nullptr;
-    GtkDialogFlags dflFlags = GtkDialogFlags(GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT);
-    int dflResponse = GTK_RESPONSE_OK;
-
-    switch (m_buttons)
-    {
-    case b_O:
-	// just put up an information box
-        message = abiMessageDialogNew(toplevel, dflFlags,
-                                      GTK_MESSAGE_INFO, GTK_BUTTONS_OK,
-                                      m_message.c_str());
-	break;
-
-    case b_YN:
-	// YES - NO - most certainly a question
-        message = abiMessageDialogNew(toplevel, dflFlags,
-                                      GTK_MESSAGE_QUESTION,
-                                      GTK_BUTTONS_YES_NO,
-                                      m_message.c_str());
-	if (m_defaultAnswer == XAP_Dialog_MessageBox::a_YES) {
-	    gtk_dialog_set_default_response(GTK_DIALOG(message), GTK_RESPONSE_YES);
-	} else {
-            gtk_dialog_set_default_response(GTK_DIALOG(message), GTK_RESPONSE_NO);
-	}
-	break;
-
-    case b_YNC:
-    {
-	// YES - NO - CANCEL
-	// this is only used for saving files.
-        message = abiMessageDialogNew(toplevel, dflFlags,
-                                      GTK_MESSAGE_QUESTION, GTK_BUTTONS_NONE,
-                                      m_message.c_str());
-
-        std::string no, cancel, save;
-        const XAP_StringSet * pSS = pApp->getStringSet();
-        pSS->getValueUTF8(XAP_STRING_ID_DLG_Exit_CloseWithoutSaving, no);
-        pSS->getValueUTF8(XAP_STRING_ID_DLG_Cancel, cancel);
-        pSS->getValueUTF8(XAP_STRING_ID_DLG_Save, save);
-        GtkWidget* close_button = gtk_dialog_add_button(GTK_DIALOG(message),
-                                                        convertMnemonics(no).c_str(),
-                                                        GTK_RESPONSE_NO);
-#if GTK_CHECK_VERSION(4, 0, 0)
-        gtk_widget_add_css_class(close_button, "destructive-action");
-#else
-        gtk_style_context_add_class(gtk_widget_get_style_context(close_button),
-                                     "destructive-action");
-#endif
-
-        gtk_dialog_add_button(GTK_DIALOG(message), convertMnemonics(cancel).c_str(),
-                              GTK_RESPONSE_CANCEL);
-        gtk_dialog_add_button(GTK_DIALOG(message), convertMnemonics(save).c_str(),
-                              GTK_RESPONSE_YES);
-
-        gtk_dialog_set_default_response (GTK_DIALOG(message),
-					 GTK_RESPONSE_YES);
-
-	break;
-    }
-    default:
-	UT_ASSERT_NOT_REACHED();
-    }
-
-    if (!m_secondaryMessage.empty()) {
-        gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(message),
-                                                 "%s",
-                                                 m_secondaryMessage.c_str());
-    }
-    // set the title to '', as per GNOME HIG, Section 3, Alerts
-    gtk_window_set_title (GTK_WINDOW(message), "");
-
-    UT_ASSERT(message);
-
-    switch ( abiRunModalDialog ( GTK_DIALOG(message), pFrame,
-				 this, dflResponse, true, ATK_ROLE_ALERT ) )
-    {
-    case GTK_RESPONSE_OK:
-	m_answer = XAP_Dialog_MessageBox::a_OK;
-	break;
-    case GTK_RESPONSE_YES:
-	m_answer = XAP_Dialog_MessageBox::a_YES;
-	break;
-    case GTK_RESPONSE_NO:
-	m_answer = XAP_Dialog_MessageBox::a_NO;
-	break;
-    case GTK_RESPONSE_CANCEL:
-    default:
-	m_answer = XAP_Dialog_MessageBox::a_CANCEL; break;
-    }
-#endif
 }

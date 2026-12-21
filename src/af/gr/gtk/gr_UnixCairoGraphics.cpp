@@ -76,7 +76,6 @@ GR_UnixCairoGraphicsBase::GR_UnixCairoGraphicsBase(cairo_t *cr, UT_uint32 iDevic
 
 GR_UnixCairoGraphics::GR_UnixCairoGraphics(GtkWidget * win)
 	: GR_UnixCairoGraphicsBase(),
-#if GTK_CHECK_VERSION(4, 0, 0)
 	  m_TempSurface(nullptr),
 	  m_BackingStore(nullptr),
 	  m_BackingWidth(0),
@@ -85,16 +84,9 @@ GR_UnixCairoGraphics::GR_UnixCairoGraphics(GtkWidget * win)
 	  m_DirtyAll(true),
 	  m_HasDirtyRect(false),
 	  m_DirtyRect(0, 0, 0, 0),
-#else
-	  m_pWin(win ? gtk_widget_get_window(win) : nullptr),
-	  m_context(nullptr),
-#endif
 	  m_CairoCreated(false),
 	  m_Painting(false),
 	  m_Signal(0),
-#if !GTK_CHECK_VERSION(4, 0, 0)
- 	  m_DestroySignal(0),
-#endif
 	  m_Widget(win),
 	  m_styleBg(nullptr),
 	  m_styleHighlight(nullptr)
@@ -103,36 +95,19 @@ GR_UnixCairoGraphics::GR_UnixCairoGraphics(GtkWidget * win)
 	if (m_Widget) {
 		_initWidget();
 	}
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (m_Widget)
 	{
 		setCursor(GR_CURSOR_DEFAULT);
 	}
-#else
-	if (_getWindow())
-	{
-		// Set GraphicsExposes so that XCopyArea() causes an expose on
-		// obscured regions rather than just tiling in the default background.
-		// TODO: is this still needed with cairo, and if yes can it be emulated
-		// without having m_pGC any more?
-		// gdk_gc_set_exposures(m_pGC, 1);
-		setCursor(GR_CURSOR_DEFAULT);	
-	}
-#endif
 }
 
 GR_UnixCairoGraphics::~GR_UnixCairoGraphics()
 {
 	if (m_Widget) {
-#if GTK_CHECK_VERSION(4, 0, 0)
 		if (m_Signal) {
 			g_signal_handler_disconnect (m_Widget, m_Signal);
 		}
 		g_object_remove_weak_pointer(G_OBJECT(m_Widget), reinterpret_cast<gpointer*>(&m_Widget));
-#else
-		g_signal_handler_disconnect (m_Widget, m_Signal);
-		g_signal_handler_disconnect (m_Widget, m_DestroySignal);
-#endif
 	}
 	if (m_styleBg) {
 		g_object_unref(m_styleBg);
@@ -140,12 +115,10 @@ GR_UnixCairoGraphics::~GR_UnixCairoGraphics()
 	if (m_styleHighlight) {
 		g_object_unref(m_styleHighlight);
 	}
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (m_BackingStore) {
 		cairo_surface_destroy(m_BackingStore);
 		m_BackingStore = nullptr;
 	}
-#endif
 }
 
 
@@ -169,7 +142,6 @@ inline UT_RGBColor _convertGdkRGBA(const GdkRGBA &c)
 	return color;
 }
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 void GR_UnixCairoGraphics::widget_resize(GtkDrawingArea* /*area*/, int /*width*/, int /*height*/, GR_UnixCairoGraphics* me)
 {
 	UT_return_if_fail(me);
@@ -184,28 +156,6 @@ void GR_UnixCairoGraphics::_initWidget()
 	}
 	g_object_add_weak_pointer(G_OBJECT(m_Widget), reinterpret_cast<gpointer*>(&m_Widget));
 }
-#else
-void GR_UnixCairoGraphics::widget_size_allocate(GtkWidget* /*widget*/, GtkAllocation* /*allocation*/, GR_UnixCairoGraphics* me)
-{
-	UT_return_if_fail(me);
-	me->m_clipRectDirty = TRUE;
-}
-
-void GR_UnixCairoGraphics::widget_destroy(GtkWidget* widget, GR_UnixCairoGraphics* me)
-{
-	UT_return_if_fail(me && me->m_Widget == widget);
-	me->m_Widget = nullptr;
-	me->m_Signal = 0;
-	me->m_DestroySignal = 0;
-}
-
-void GR_UnixCairoGraphics::_initWidget()
-{
-	UT_return_if_fail(m_Widget);
-	m_Signal = g_signal_connect_after(G_OBJECT(m_Widget), "size_allocate", G_CALLBACK(widget_size_allocate), this);
-	m_DestroySignal = g_signal_connect(G_OBJECT(m_Widget), "destroy", G_CALLBACK(widget_destroy), this);
-}
-#endif
 
 #define COLOR_MIX 0.67   //COLOR_MIX should be between 0 and 1
 #define SQUARE(A) (A)*(A)
@@ -219,20 +169,10 @@ void GR_UnixCairoGraphics::init3dColors(GtkWidget* w)
 		g_object_unref(m_styleHighlight);
 		m_styleHighlight = nullptr;
 	}
-#if GTK_CHECK_VERSION(4, 0, 0)
 	GdkRGBA fg = { 0.0f, 0.0f, 0.0f, 1.0f };
 	GtkWidget * refWidget = w ? w : m_Widget;
 	if (refWidget) {
-#if GTK_CHECK_VERSION(4, 10, 0)
 		gtk_widget_get_color(refWidget, &fg);
-#else
-		GtkStyleContext * ctx = gtk_widget_get_style_context(refWidget);
-		if (ctx) {
-			m_styleBg = GTK_STYLE_CONTEXT(g_object_ref(ctx));
-			m_styleHighlight = GTK_STYLE_CONTEXT(g_object_ref(ctx));
-			gtk_style_context_get_color(ctx, &fg);
-		}
-#endif
 	}
 	const float lum = 0.2126f * fg.red + 0.7152f * fg.green + 0.0722f * fg.blue;
 	const bool darkTheme = (lum >= 0.5f);
@@ -249,56 +189,6 @@ void GR_UnixCairoGraphics::init3dColors(GtkWidget* w)
 	m_3dColors[CLR3D_BevelDown]  = _convertGdkRGBA(bevelDown);
 
 	m_bHave3DColors = true;
-#else
-	(void)w;
-	g_type_ensure(GTK_TYPE_BUTTON);
-	m_styleBg = XAP_GtkStyle_get_style(nullptr, "GtkButton"); // "button"
-	// guess colours
-	// WHITE
-	GdkRGBA rgba2;
-	rgba2.red = 1.;
-	rgba2.green = 1.;
-	rgba2.blue = 1.;
-	rgba2.alpha = 1;
-	// this is the colour used notably for the the ruler.
-	// Gray-ish in adwaita, black in Dark theme
-	m_3dColors[CLR3D_Background] = _convertGdkRGBA(rgba2);
-
-	// this is white in Adwaita, and black in a dark theme.
-	GdkRGBA rgba1;
-	g_type_ensure(GTK_TYPE_TREE_VIEW);
-	m_styleHighlight = XAP_GtkStyle_get_style(nullptr, "GtkTreeView.view"); // "textview.view"
-	gtk_style_context_get_color (m_styleHighlight, GTK_STATE_FLAG_NORMAL, &rgba1);
-	m_3dColors[CLR3D_Highlight] = _convertGdkRGBA(rgba1);
-
-	// guess colours.
-	// BLACK
-	rgba1.red = 0.;
-	rgba1.green = 0.;
-	rgba1.blue = 0.;
-	rgba1.alpha = 1;
-
-	GdkRGBA rgba_;
-	rgba_.alpha = 1.;   // we don't really care, abiword does not use transparency
-	rgba_.red = rgba1.red*COLOR_MIX + rgba2.red*(1.-COLOR_MIX);
-	rgba_.green = rgba1.green*COLOR_MIX + rgba2.green*(1.-COLOR_MIX);
-	rgba_.blue = rgba1.blue*COLOR_MIX + rgba2.blue*(1.-COLOR_MIX);
-	m_3dColors[CLR3D_BevelUp]    = _convertGdkRGBA(rgba_);
-
-	rgba_.red = rgba1.red*(1.-COLOR_MIX) + rgba2.red*COLOR_MIX;
-	rgba_.green = rgba1.green*(1.-COLOR_MIX) + rgba2.green*COLOR_MIX;
-	rgba_.blue = rgba1.blue*(1.-COLOR_MIX) + rgba2.blue*COLOR_MIX;
-	m_3dColors[CLR3D_BevelDown]  = _convertGdkRGBA(rgba_);
-
-
-	g_type_ensure(GTK_TYPE_LABEL);
-	GtkStyleContext *text_style = XAP_GtkStyle_get_style(nullptr, "GtkLabel.view"); // "label.view"
-	gtk_style_context_get_color (text_style, GTK_STATE_FLAG_NORMAL, &rgba2);
-	m_3dColors[CLR3D_Foreground]	= _convertGdkRGBA(rgba2);
-	g_object_unref(text_style);
-
-	m_bHave3DColors = true;
-#endif
 }
 #undef COLOR_MIX
 #undef SQUARE
@@ -456,16 +346,9 @@ void GR_UnixCairoGraphics::setCursor(GR_Graphics::Cursor c)
 	const char* cursor_name = _getCursor(c);
 	m_cursor = c;
 	xxx_UT_DEBUGMSG(("cursor set to %d	gdk %s \n", c, cursor_name));
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (m_Widget) {
 		gtk_widget_set_cursor_from_name(m_Widget, cursor_name);
 	}
-#else
-	GdkCursor * cursor = gdk_cursor_new_from_name(
-		gdk_window_get_display(m_pWin), cursor_name);
-	gdk_window_set_cursor(m_pWin, cursor);
-	g_object_unref(cursor);
-#endif
 }
 
 
@@ -487,39 +370,10 @@ void GR_UnixCairoGraphics::scroll(UT_sint32 dx, UT_sint32 dy)
 
 	disableAllCarets();
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	markDirtyAll();
 	if (m_Widget) {
 		gtk_widget_queue_draw(m_Widget);
 	}
-#else
-	UT_sint32 iddy = labs(ddy);
-	bool bEnableSmooth = XAP_App::getApp()->isSmoothScrollingEnabled();
-	bEnableSmooth = bEnableSmooth && (iddy < 30) && (ddx == 0);
-	if(bEnableSmooth)
-	{
-		if(ddy < 0)
-		{
-			UT_sint32 i = 0;
-			for(i = 0; i< iddy; i++)
-			{
-				gdk_window_scroll(m_pWin,0,-1);
-			}
-		}
-		else
-		{
-			UT_sint32 i = 0;
-			for(i = 0; i< iddy; i++)
-			{
-				gdk_window_scroll(m_pWin,0,1);
-			}
-		}
-	}
-	else
-	{
-		gdk_window_scroll(m_pWin,ddx,ddy);
-	}
-#endif
 	enableAllCarets();
 }
 
@@ -550,7 +404,6 @@ GR_Image * GR_UnixCairoGraphics::genImageFromRectangle(const UT_Rect &rec)
 	UT_return_val_if_fail (m_cr != nullptr, nullptr);
 	cairo_surface_t * target = cairo_get_target(m_cr);
 	cairo_surface_flush (target);
-#if GTK_CHECK_VERSION(4, 0, 0)
 	cairo_surface_t * imgSurf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, idw, idh);
 	cairo_t * crCopy = cairo_create(imgSurf);
 	cairo_set_source_surface(crCopy, target, -idx, -idy);
@@ -586,11 +439,6 @@ GR_Image * GR_UnixCairoGraphics::genImageFromRectangle(const UT_Rect &rec)
 		}
 	}
 	cairo_surface_destroy(imgSurf);
-#else
-	GdkPixbuf * pix = gdk_pixbuf_get_from_window(getWindow(),
-	                                             idx, idy,
-	                                             idw, idh);
-#endif
 	UT_return_val_if_fail(pix, nullptr);
 
 	GR_UnixImage * pImg = new GR_UnixImage("ScreenShot");
@@ -606,18 +454,9 @@ void GR_UnixCairoGraphics::_beginPaint()
 
 	if (m_cr == nullptr)
 	{
-#if GTK_CHECK_VERSION(4, 0, 0)
 		m_TempSurface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 1, 1);
 		m_cr = cairo_create(m_TempSurface);
 		m_CairoCreated = true;
-#else
-		UT_ASSERT(m_pWin);
-		auto region = cairo_region_create();
-		m_context = gdk_window_begin_draw_frame(m_pWin, region);
-		cairo_region_destroy(region);
-		m_cr = gdk_drawing_context_get_cairo_context(m_context);
-		m_CairoCreated = true;
-#endif
 	}
 
 	UT_ASSERT(m_cr);
@@ -627,7 +466,6 @@ void GR_UnixCairoGraphics::_beginPaint()
 
 void GR_UnixCairoGraphics::_endPaint()
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	const bool createdOutsideDraw = m_CairoCreated;
 	if (m_CairoCreated)
 	{
@@ -648,26 +486,12 @@ void GR_UnixCairoGraphics::_endPaint()
 		markDirtyAll();
 		gtk_widget_queue_draw(m_Widget);
 	}
-#else
-	if (m_CairoCreated)
-	{
-		gdk_window_end_draw_frame(m_pWin, m_context);
-	}
-	m_context = nullptr;
-	m_cr = nullptr;
-
-	m_Painting = false;
-	m_CairoCreated = false;
-
-	GR_CairoGraphics::_endPaint();
-#endif
 }
 
 void GR_UnixCairoGraphics::queueDraw(const UT_Rect* clip)
 {
 	UT_ASSERT(m_Widget);
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (!clip) {
 		markDirtyAll();
 	} else if (!m_DirtyAll) {
@@ -679,24 +503,10 @@ void GR_UnixCairoGraphics::queueDraw(const UT_Rect* clip)
 		}
 	}
 	gtk_widget_queue_draw(m_Widget);
-#else
-	if (!clip) {
-		gtk_widget_queue_draw(m_Widget);
-	} else {
-		gtk_widget_queue_draw_area(
-				m_Widget,
-				clip->left,
-				clip->top,
-				clip->width,
-				clip->height
-			);
-	}
-#endif
 }
 
 void GR_UnixCairoGraphics::flush(void)
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	/* Queue a snapshot when idle. During a paint the caret is stroked
 	 * into the current cairo context; queueing again would repaint forever.
 	 * A throwaway context created outside the snapshot is presented by
@@ -706,11 +516,6 @@ void GR_UnixCairoGraphics::flush(void)
 		markDirtyAll();
 		gtk_widget_queue_draw(m_Widget);
 	}
-#else
-	if (m_Widget) {
-		gtk_widget_queue_draw(m_Widget);
-	}
-#endif
 	
 /*
 	if(m_cr)
@@ -720,7 +525,6 @@ void GR_UnixCairoGraphics::flush(void)
 */
 }
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 void GR_UnixCairoGraphics::markDirtyAll(void)
 {
 	m_DirtyAll = true;
@@ -778,7 +582,6 @@ bool GR_UnixCairoGraphics::consumeDirtyRect(int width, int height, UT_Rect & out
 	outPixelRect.set(x0, y0, x1 - x0, y1 - y0);
 	return true;
 }
-#endif
 
 bool GR_UnixCairoGraphics::queryProperties(GR_Graphics::Properties gp) const
 {
@@ -786,11 +589,7 @@ bool GR_UnixCairoGraphics::queryProperties(GR_Graphics::Properties gp) const
 	{
 		case DGP_SCREEN:
 		case DGP_OPAQUEOVERLAY:
-#if GTK_CHECK_VERSION(4, 0, 0)
 			return m_Widget != nullptr;
-#else
-			return m_pWin != nullptr;
-#endif
 		case DGP_PAPER:
 			return false;
 		default:

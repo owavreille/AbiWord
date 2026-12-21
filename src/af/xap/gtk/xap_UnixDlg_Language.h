@@ -49,10 +49,8 @@ private:
 								  GtkTreePath *arg1,
 								  GtkTreeViewColumn *arg2,
 								  XAP_UnixDialog_Language * me);
-#if GTK_CHECK_VERSION(4, 0, 0)
 	static void s_lang_activated(GtkListView * view, guint position,
 								 XAP_UnixDialog_Language * me);
-#endif
 
 	GtkWidget *             constructWindow();
 	GtkWidget * 			m_pLanguageList;

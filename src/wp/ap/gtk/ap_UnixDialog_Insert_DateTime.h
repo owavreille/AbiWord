@@ -50,10 +50,8 @@ protected:
 								  GtkTreePath *arg1,
 								  GtkTreeViewColumn *arg2,
 								  AP_UnixDialog_Insert_DateTime * me);
-#if GTK_CHECK_VERSION(4, 0, 0)
 	static void s_date_activated(GtkListView * view, guint position,
 								 AP_UnixDialog_Insert_DateTime * me);
-#endif
 
 	// private construction functions
 	virtual GtkWidget * _constructWindow(void);
@@ -64,10 +62,8 @@ protected:
 
 	// group of radio buttons for easy traversal
 	GtkWidget * m_tvFormats;
-#if GTK_CHECK_VERSION(4, 0, 0)
 	/* InsertDateTimeFmts index for each visible row. */
 	std::vector<int> m_formatRows;
-#endif
 };
 
 #endif /* AP_UNIXDIALOG_INSERT_DATETIME_H */

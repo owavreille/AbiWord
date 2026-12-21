@@ -34,7 +34,6 @@ enum: uint8_t
 	HANDLER_COLUMN
 };
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 
 typedef struct _AbiAccountRow AbiAccountRow;
 typedef struct _AbiAccountRowClass AbiAccountRowClass;
@@ -176,7 +175,6 @@ static void abi_account_selection_changed(GtkSelectionModel *, guint, guint, gpo
 	dlg->eventSelectAccount();
 }
 
-#endif
 
 static void s_add_clicked(GtkWidget * /*wid*/, AP_UnixDialog_CollaborationAccounts * dlg)
 {
@@ -193,48 +191,7 @@ static void s_delete_clicked(GtkWidget * /*wid*/, AP_UnixDialog_CollaborationAcc
 	dlg->eventDelete();
 }
 
-#if !GTK_CHECK_VERSION(4, 0, 0)
-static void s_account_selected(GtkWidget * /*wid*/, AP_UnixDialog_CollaborationAccounts * dlg)
-{
-	dlg->eventSelectAccount();
-}
-#endif
 
-#if !GTK_CHECK_VERSION(4, 0, 0)
-static void s_online_toggled (GtkCellRendererToggle * /*cell*/,
-	      gchar                 *path_str,
-	      gpointer               data)
-{
-	AP_UnixDialog_CollaborationAccounts* pDlg = static_cast<AP_UnixDialog_CollaborationAccounts*>(data);
-	
-	GtkTreeModel *model = GTK_TREE_MODEL(pDlg->getModel());
-	GtkTreePath *path = gtk_tree_path_new_from_string (path_str);
-	GtkTreeIter iter;
-	
-	gboolean online = false;
-	gpointer handler = nullptr;
-
-	// get the toggled state
-	if (gtk_tree_model_get_iter(model, &iter, path))
-	{
-		gtk_tree_model_get(model, &iter, ONLINE_COLUMN, &online, -1);
-		gtk_tree_model_get(model, &iter, HANDLER_COLUMN, &handler, -1);
-
-		// toggle the value
-		// NOTE: don't actually toggle the value here: an async event will come in when we are actually connected!
-		//online = !online; 
-		//gtk_list_store_set (GTK_LIST_STORE (model), &iter, ONLINE_COLUMN, online, -1);
-
-		// handle the joining/closing of the selected document
-		pDlg->eventOnline(reinterpret_cast<AccountHandler*>(handler), !online);
-	}
-	else
-		UT_ASSERT_HARMLESS(UT_SHOULD_NOT_HAPPEN);
-
-	// clean up
-	gtk_tree_path_free (path);
-}
-#endif
 
 XAP_Dialog * AP_UnixDialog_CollaborationAccounts::static_constructor(XAP_DialogFactory * pFactory, XAP_Dialog_Id id)
 {
@@ -248,10 +205,6 @@ AP_UnixDialog_CollaborationAccounts::AP_UnixDialog_CollaborationAccounts(XAP_Dia
 	m_wAdd(NULL),
 	m_wProperties(NULL),
 	m_wDelete(NULL),
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	m_wRenderer(NULL),
-	m_wToggleRenderer(NULL),
-#endif
 	m_wModel(NULL),
 	m_wAccountsTree(NULL)
 {
@@ -321,12 +274,6 @@ GtkWidget * AP_UnixDialog_CollaborationAccounts::_constructWindow(void)
 							static_cast<gpointer>(this));	
 
 							
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	g_signal_connect(G_OBJECT(m_wAccountsTree),
-							"cursor-changed",
-							G_CALLBACK(s_account_selected),
-							static_cast<gpointer>(this));
-#endif
 
 	g_object_unref (G_OBJECT(builder));
 	
@@ -335,7 +282,6 @@ GtkWidget * AP_UnixDialog_CollaborationAccounts::_constructWindow(void)
 
 void AP_UnixDialog_CollaborationAccounts::_populateWindowData()
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	GtkSingleSelection *selection = gtk_single_selection_new(nullptr);
 	gtk_single_selection_set_autoselect(selection, TRUE);
 	gtk_single_selection_set_can_unselect(selection, FALSE);
@@ -371,36 +317,8 @@ void AP_UnixDialog_CollaborationAccounts::_populateWindowData()
 		"selection-changed", G_CALLBACK(abi_account_selection_changed), static_cast<gpointer>(this));
 	_setModel(_constructModel());
 	return;
-#else
-	GtkTreeSelection *sel;
-	_setModel(_constructModel());
-	
-	// get the current selection
-	sel = gtk_tree_view_get_selection (GTK_TREE_VIEW (m_wAccountsTree));
-	gtk_tree_selection_set_mode (sel, GTK_SELECTION_BROWSE);
-	
-	m_wRenderer = gtk_cell_renderer_text_new ();
-	m_wToggleRenderer = gtk_cell_renderer_toggle_new ();
-	g_object_set (m_wToggleRenderer, "xalign", 0.0, NULL);
-	g_signal_connect (m_wToggleRenderer, "toggled", G_CALLBACK (s_online_toggled), this);
-	gtk_tree_view_insert_column_with_attributes (GTK_TREE_VIEW (m_wAccountsTree), 
-												-1,	"Online", 
-												m_wToggleRenderer, "active", 0, (void*)NULL);
-	gtk_tree_view_insert_column_with_attributes (GTK_TREE_VIEW (m_wAccountsTree), 
-												-1,
-												"Account", 
-												m_wRenderer, "text", 1, (void*)NULL);
-	gtk_tree_view_insert_column_with_attributes (GTK_TREE_VIEW (m_wAccountsTree), 
-												-1,
-												"Type", 
-												m_wRenderer, "text", 2, (void*)NULL);
-	
-	gtk_tree_view_expand_all (GTK_TREE_VIEW (m_wAccountsTree));
-	abi_gtk_widget_show_all(m_wAccountsTree);
-#endif
 }
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 GListStore* AP_UnixDialog_CollaborationAccounts::_constructModel()
 {
 	GListStore *model = g_list_store_new(abi_account_row_get_type());
@@ -429,52 +347,9 @@ void AP_UnixDialog_CollaborationAccounts::_setModel(GListStore* model)
 	abi_gtk_widget_show_all(m_wAccountsTree);
 	eventSelectAccount();
 }
-#else
-GtkListStore* AP_UnixDialog_CollaborationAccounts::_constructModel()
-{
-	GtkTreeIter iter;
-	GtkListStore* model = gtk_list_store_new (4, G_TYPE_BOOLEAN, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_POINTER);
-
-	AbiCollabSessionManager* pManager = AbiCollabSessionManager::getManager();
-	for (UT_uint32 i = 0; i < pManager->getAccounts().size(); i++)
-	{
-		AccountHandler* pHandler = pManager->getAccounts()[i];
-		if (pHandler)
-		{
-			UT_DEBUGMSG(("Got account: %s of type %s\n", 
-					pHandler->getDescription().utf8_str(), 
-					pHandler->getDisplayType().utf8_str()
-				));
-			
-			gtk_list_store_append (model, &iter);	
-			gtk_list_store_set (model, &iter, 
-					ONLINE_COLUMN, pHandler->isOnline(),
-					DESC_COLUMN, pHandler->getDescription().utf8_str(), 
-					TYPE_COLUMN, pHandler->getDisplayType().utf8_str(), 
-					HANDLER_COLUMN, pHandler,
-					-1);
-		}
-	}
-	
-	return model;
-}
-
-void AP_UnixDialog_CollaborationAccounts::_setModel(GtkListStore* model)
-{
-	if (m_wModel)
-	{
-		g_object_unref(m_wModel);
-	}
-	m_wModel = model;
-	gtk_tree_view_set_model(GTK_TREE_VIEW (m_wAccountsTree), GTK_TREE_MODEL(m_wModel));
-	abi_gtk_widget_show_all(m_wAccountsTree);
-	eventSelectAccount();
-}
-#endif
 
 AccountHandler* AP_UnixDialog_CollaborationAccounts::_getSelectedAccountHandler()
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (!m_wAccountsTree)
 		return nullptr;
 	GtkSingleSelection *selection = GTK_SINGLE_SELECTION(gtk_column_view_get_model(GTK_COLUMN_VIEW(m_wAccountsTree)));
@@ -488,21 +363,6 @@ AccountHandler* AP_UnixDialog_CollaborationAccounts::_getSelectedAccountHandler(
 	if (row)
 		g_object_unref(row);
 	return handler;
-#else
-	GtkTreeIter iter;
-	GtkTreeSelection* selection = gtk_tree_view_get_selection(GTK_TREE_VIEW(m_wAccountsTree));
-
-	bool hasSelection = gtk_tree_selection_get_selected (selection, nullptr, &iter);
-	if (!hasSelection)
-		return NULL;
-
-	gpointer* ptr_data;
-	gtk_tree_model_get(GTK_TREE_MODEL(m_wModel), &iter,
-						HANDLER_COLUMN, &ptr_data,
-						-1);
-
-	return reinterpret_cast<AccountHandler*>(ptr_data);
-#endif
 }
 
 void AP_UnixDialog_CollaborationAccounts::eventAdd()

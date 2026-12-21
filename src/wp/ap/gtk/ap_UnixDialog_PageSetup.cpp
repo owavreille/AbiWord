@@ -196,12 +196,7 @@ void AP_UnixDialog_PageSetup::event_LandscapeChanged(void)
 	g_signal_handler_unblock(G_OBJECT(m_entryPageHeight), m_iEntryPageHeightID);
 
   	/* switch layout XPM image */
-#if GTK_CHECK_VERSION(4, 0, 0)
 	gtk_box_remove(GTK_BOX(m_PageHbox), customPreview);
-#else
-	gtk_container_remove(GTK_CONTAINER(gtk_widget_get_parent(customPreview)),
-			     customPreview);
-#endif
 	if (abi_gtk_toggle_get_active(m_radioPageLandscape)) {
 		customPreview = gtk_image_new_from_resource("/com/abisource/AbiWord/orient_horizontal_xpm");
 	} else {
@@ -519,10 +514,6 @@ GtkWidget * AP_UnixDialog_PageSetup::_constructWindow (void)
 	m_pBuilder = newDialogBuilderFromResource("ap_UnixDialog_PageSetup.ui");
 
 	const XAP_StringSet * pSS = m_pApp->getStringSet ();
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	GList *glist;
-	GtkLabel *orientation;
-#endif
 
 	m_window = _getWidget("ap_UnixDialog_PageSetup");
 	m_wHelp = _getWidget("wHelp");
@@ -558,20 +549,8 @@ GtkWidget * AP_UnixDialog_PageSetup::_constructWindow (void)
 	Markup (_getWidget("lbOrientation"), pSS, _(AP, DLG_PageSetup_Orient));
 
 	/* radio button labels */
-#if GTK_CHECK_VERSION(4, 0, 0)
 	gtk_check_button_set_label(GTK_CHECK_BUTTON(m_radioPagePortrait), _(AP, DLG_PageSetup_Portrait));
 	gtk_check_button_set_label(GTK_CHECK_BUTTON(m_radioPageLandscape), _(AP, DLG_PageSetup_Landscape));
-#else
-	glist = gtk_container_get_children (GTK_CONTAINER (m_radioPagePortrait));
-	orientation = GTK_LABEL (g_list_nth_data (glist, 0));
-	gtk_label_set_text (GTK_LABEL (orientation), _(AP, DLG_PageSetup_Portrait));
-	g_list_free(glist);
-
-	glist = gtk_container_get_children (GTK_CONTAINER (m_radioPageLandscape));
-	orientation = GTK_LABEL (g_list_nth_data (glist, 0));
-	gtk_label_set_text (GTK_LABEL (orientation), _(AP, DLG_PageSetup_Landscape));
-	g_list_free(glist);
-#endif
 
 	Markup (_getWidget("lbScale"), pSS, _(AP, DLG_PageSetup_Scale));
 	gtk_label_set_text (GTK_LABEL (_getWidget("lbAdjust")), _(AP, DLG_PageSetup_Adjust));

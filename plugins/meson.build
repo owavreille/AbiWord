@@ -333,31 +333,10 @@ if 'collab' in enabled_plugins
       'collab/core/dialogs/unix/ap_UnixDialog_CollaborationJoin.ui',
       'collab/core/dialogs/unix/ap_UnixDialog_CollaborationShare.ui',
     ]
-    if with_gtk4
-      python3_collab = find_program('python3')
-      foreach ui_file : collab_ui_files
-        ui_name = ui_file.split('/')[-1]
-        custom_target('gtk4_' + ui_name,
-          input: ui_file,
-          output: ui_name,
-          command: [
-            python3_collab,
-            meson.project_source_root() / 'tools/gtk4/convert_ui_3to4.py',
-            '@INPUT@',
-            '@OUTPUT@',
-          ],
-          depend_files: [meson.project_source_root() / 'tools/gtk4/convert_ui_3to4.py'],
-          build_by_default: true,
-          install: true,
-          install_dir: abiword_uidir,
-        )
-      endforeach
-    else
-      install_data(
-        collab_ui_files,
-        install_dir: abiword_uidir,
-      )
-    endif
+    install_data(
+      collab_ui_files,
+      install_dir: abiword_uidir,
+    )
   elif toolkit == 'win'
     collab_srcs += files(
       'collab/core/dialogs/win/ap_Win32Dialog_CollaborationAccounts.cpp',

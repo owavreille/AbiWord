@@ -21,7 +21,6 @@
 #include "xap_Gtk4Compat.h"
 
 
-#if GTK_CHECK_VERSION(4, 10, 0)
 struct AbiColorDialogState
 {
 	GMainLoop * loop;
@@ -65,32 +64,3 @@ std::unique_ptr<UT_RGBColor> XAP_UnixDlg_RunColorChooser(GtkWindow* parent,
 	}
 	return std::unique_ptr<UT_RGBColor>(rgb);
 }
-#else
-std::unique_ptr<UT_RGBColor> XAP_UnixDlg_RunColorChooser(GtkWindow* parent,
-                                                         GtkColorButton* colorbtn)
-{
-	GtkWidget *colordlg = gtk_color_chooser_dialog_new("", parent);
-	GtkColorChooser *colorsel = GTK_COLOR_CHOOSER(colordlg);
-
-	GdkRGBA initialColor;
-	gtk_color_chooser_get_rgba(GTK_COLOR_CHOOSER(colorbtn), &initialColor);
-	gtk_color_chooser_set_rgba(colorsel, &initialColor);
-
-	UT_RGBColor* rgb = nullptr;
-
-	gint result = abi_gtk_dialog_run (GTK_DIALOG (colordlg));
-	if (result == GTK_RESPONSE_OK) {
-		// update button
-		GdkRGBA color;
-		gtk_color_chooser_get_rgba (colorsel, &color);
-		gtk_color_chooser_set_rgba (GTK_COLOR_CHOOSER(colorbtn), &color);
-
-		// update dialog
-		rgb = UT_UnixGdkRGBAToRGBColor (color);
-	}
-
-	// do not propagate further
-	abi_gtk_widget_destroy(colordlg); // TOPLEVEL
-	return std::unique_ptr<UT_RGBColor>(rgb);
-}
-#endif

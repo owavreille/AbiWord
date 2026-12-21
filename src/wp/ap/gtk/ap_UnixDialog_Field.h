@@ -54,19 +54,15 @@ protected:
 								   GtkTreePath *arg1,
 								   GtkTreeViewColumn *arg2,
 								   AP_UnixDialog_Field * me);
-#if GTK_CHECK_VERSION(4, 0, 0)
 	static void s_field_activated(GtkListView * view, guint position,
 								  AP_UnixDialog_Field * me);
-#endif
 
 	GtkWidget * m_windowMain;
 
 	GtkWidget * m_listTypes;
 	GtkWidget * m_listFields;
-#if GTK_CHECK_VERSION(4, 0, 0)
 	/* fp_FieldFmts index for each visible m_listFields row. */
 	std::vector<int> m_fieldIndices;
-#endif
 	GtkWidget * m_entryParam;
         
         gulong m_cursorChangedHandlerId;

@@ -40,7 +40,6 @@
 
 static gint clipartCount = 0;
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 
 typedef struct _AbiClipartRow AbiClipartRow;
 typedef struct _AbiClipartRowClass AbiClipartRowClass;
@@ -165,49 +164,6 @@ item_activated (GtkGridView *grid_view,
 	self->onItemActivated ();
 }
 
-#else
-
-enum: uint8_t {
-  COL_PATH,
-  COL_DISPLAY_NAME,
-  COL_PIXBUF,
-  NUM_COLS
-};
-
-/**
- * Create list store for the icon view.
- */
-static GtkListStore *
-create_store ()
-{
-	GtkListStore *store;
-
-	store = gtk_list_store_new (NUM_COLS,
-								G_TYPE_STRING, 
-								G_TYPE_STRING, 
-								GDK_TYPE_PIXBUF);
-
-	return store;
-}
-
-/**
- * Clipart clicked handler.
- */
-static void
-item_activated (GtkIconView 			* /*icon_view*/,
-				GtkTreePath 			* /*tree_path*/,
-				XAP_UnixDialog_ClipArt 	*self)
-{
-	self->onItemActivated();
-}
-
-static
-void _free_path(GtkTreePath *path, gpointer)
-{
-    gtk_tree_path_free(path);
-}
-
-#endif /* GTK_CHECK_VERSION(4, 0, 0) */
 
 /**
  * Fill list store.
@@ -222,15 +178,7 @@ fill_store (XAP_UnixDialog_ClipArt *self)
 		std::string s;
 		pSS->getValueUTF8(XAP_STRING_ID_DLG_CLIPART_Error, s);
 
-#if GTK_CHECK_VERSION(4, 10, 0)
 		abi_gtk_alert_ok(GTK_WINDOW(dlg), s.c_str(), "Close");
-#else
-		GtkWidget *err = abiMessageDialogNew(GTK_WINDOW(dlg), GTK_DIALOG_DESTROY_WITH_PARENT,
-			GTK_MESSAGE_ERROR, GTK_BUTTONS_CLOSE, s.c_str());
-		abi_gtk_dialog_run (GTK_DIALOG (err));
-		abi_gtk_widget_destroy(err); // TOPLEVEL
-		err = nullptr;
-#endif
 
 		abi_gtk_dialog_response(dlg, GTK_RESPONSE_CANCEL);
 	}
@@ -269,9 +217,6 @@ XAP_UnixDialog_ClipArt::~XAP_UnixDialog_ClipArt()
 void XAP_UnixDialog_ClipArt::runModal(XAP_Frame * pFrame)
 {
 	GtkWidget	*scroll;
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	GList 		*list;
-#endif
 	GError		*error;
 
 	std::string s;
@@ -296,19 +241,13 @@ void XAP_UnixDialog_ClipArt::runModal(XAP_Frame * pFrame)
 	gtk_progress_bar_set_text (GTK_PROGRESS_BAR (this->progress), s.c_str());
 	abi_gtk_box_append (GTK_BOX (vbox), this->progress, FALSE, FALSE);
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	scroll = gtk_scrolled_window_new ();
 	gtk_scrolled_window_set_has_frame (GTK_SCROLLED_WINDOW (scroll), TRUE);
-#else
-	scroll = gtk_scrolled_window_new (nullptr, nullptr);
-	gtk_scrolled_window_set_shadow_type (GTK_SCROLLED_WINDOW (scroll), GTK_SHADOW_ETCHED_IN);
-#endif
 	gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scroll),
 									GTK_POLICY_AUTOMATIC,
 									GTK_POLICY_AUTOMATIC);
 	abi_gtk_box_append (GTK_BOX (vbox), scroll, TRUE, TRUE);
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	this->store = g_list_store_new (abi_clipart_row_get_type ());
 
 	GtkSingleSelection *selection = gtk_single_selection_new (G_LIST_MODEL (this->store));
@@ -330,21 +269,6 @@ void XAP_UnixDialog_ClipArt::runModal(XAP_Frame * pFrame)
 	gtk_widget_set_vexpand (this->icon_view, TRUE);
 	abi_gtk_scrolled_window_set_child (scroll, this->icon_view);
 	g_signal_connect (this->icon_view, "activate", G_CALLBACK (item_activated), (gpointer) this);
-#else
-	this->store = create_store ();
-
-	this->icon_view = gtk_icon_view_new ();
-	gtk_icon_view_set_text_column (GTK_ICON_VIEW (this->icon_view), COL_DISPLAY_NAME);
-	gtk_icon_view_set_pixbuf_column (GTK_ICON_VIEW (this->icon_view), COL_PIXBUF);
-	gtk_icon_view_set_column_spacing (GTK_ICON_VIEW (this->icon_view), 0);
-	gtk_icon_view_set_row_spacing (GTK_ICON_VIEW (this->icon_view), 0);
-	gtk_icon_view_set_columns (GTK_ICON_VIEW (this->icon_view), -1);
-	abi_gtk_scrolled_window_set_child (scroll, this->icon_view);
-	g_signal_connect (this->icon_view, "item_activated", G_CALLBACK (item_activated), (gpointer) this);
-	gtk_icon_view_set_model (GTK_ICON_VIEW (this->icon_view),
-							 GTK_TREE_MODEL (this->store));
-	g_object_unref (G_OBJECT (this->store));
-#endif
 
 	abi_gtk_widget_show_all (this->dlg);
 
@@ -354,7 +278,6 @@ void XAP_UnixDialog_ClipArt::runModal(XAP_Frame * pFrame)
 
 	switch (abiRunModalDialog(this->dlg, pFrame, this, GTK_RESPONSE_CANCEL, false)) {
 	case GTK_RESPONSE_OK:
-#if GTK_CHECK_VERSION(4, 0, 0)
 		{
 			GtkSelectionModel *model = gtk_grid_view_get_model (GTK_GRID_VIEW (this->icon_view));
 			AbiClipartRow *row = nullptr;
@@ -375,31 +298,6 @@ void XAP_UnixDialog_ClipArt::runModal(XAP_Frame * pFrame)
 				setAnswer (XAP_Dialog_ClipArt::a_CANCEL);
 			}
 		}
-#else
-		list = gtk_icon_view_get_selected_items (GTK_ICON_VIEW (this->icon_view));
-		if (list && list->data) {
-			gchar *graphic = nullptr;
-			gchar *graphicUri = nullptr;
-			GtkTreePath *treePath;
-			GtkTreeIter  iter;
-			treePath = (GtkTreePath *) list->data;
-			gtk_tree_model_get_iter (GTK_TREE_MODEL (this->store), &iter, treePath);
-			gtk_tree_model_get (GTK_TREE_MODEL (this->store), &iter, COL_PATH, &graphic, -1);
-			if (graphic) {
-				error = nullptr;
-				graphicUri = g_filename_to_uri (graphic, nullptr, &error);
-				setGraphicName (graphicUri);
-				g_free (graphic);
-				g_free (graphicUri);
-				setAnswer (XAP_Dialog_ClipArt::a_OK);
-			}
-			else {
-				setAnswer (XAP_Dialog_ClipArt::a_CANCEL);
-			}
-			g_list_foreach (list, (GFunc)_free_path, nullptr);
-			g_list_free (list);
-		}
-#endif
 		break;
 	default:
 		break;
@@ -417,9 +315,6 @@ gboolean XAP_UnixDialog_ClipArt::fillStore()
 	const gchar *name;
 	GdkPixbuf	*pixbuf;
 	GError		*error;
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	GtkTreeIter  iter;
-#endif
 	gint		 _count;
 
 	if (!g_file_test (this->dir_path, G_FILE_TEST_IS_DIR)) {
@@ -460,20 +355,11 @@ gboolean XAP_UnixDialog_ClipArt::fillStore()
 			goto next;
 		}
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 		{
 			AbiClipartRow *row = abi_clipart_row_new (file_path, display_name, pixbuf);
 			g_list_store_append (this->store, row);
 			g_object_unref (row);
 		}
-#else
-		gtk_list_store_append (this->store, &iter);
-		gtk_list_store_set (this->store, &iter,
-							COL_PATH, file_path,
-							COL_DISPLAY_NAME, display_name,
-							COL_PIXBUF, pixbuf,
-							-1);
-#endif
 		g_free(file_path);
 		file_path = nullptr;
 		g_free(display_name);

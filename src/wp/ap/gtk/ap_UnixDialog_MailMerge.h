@@ -56,7 +56,6 @@ private:
 	// private construction functions
 	GtkWidget *  _constructWindow(void);
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	static void s_fields_selected(GtkSelectionModel * selection,
 								  guint position,
 								  guint n_items,
@@ -64,7 +63,6 @@ private:
 	static void s_fields_activated(GtkListView * view,
 								   guint position,
 								   AP_UnixDialog_MailMerge * dlg);
-#endif
 
 	GtkWidget * m_entry;
 	GtkWidget * m_treeview;

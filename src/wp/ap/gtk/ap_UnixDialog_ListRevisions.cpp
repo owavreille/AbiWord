@@ -38,7 +38,6 @@
 #include "ap_Dialog_ListRevisions.h"
 #include "ap_UnixDialog_ListRevisions.h"
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 
 enum {
 	ABI_REV_PROP_0 = 0,
@@ -232,32 +231,6 @@ void AP_UnixDialog_ListRevisions::row_activated_cb(GtkColumnView *view, guint po
 	abi_gtk_dialog_response(me->m_mainWindow, BUTTON_OK);
 }
 
-#else
-
-void 
-AP_UnixDialog_ListRevisions::select_row_cb(GtkTreeSelection * select, 
-										   AP_UnixDialog_ListRevisions * me )
-{
-	GtkTreeIter iter;
-	GtkTreeModel *model;
-	if(gtk_tree_selection_get_selected(select, &model, &iter))
-    {
-        me->select_Row (iter);
-    }
-}
-
-
-void 
-AP_UnixDialog_ListRevisions::row_activated_cb(GtkTreeView *, 
-											  GtkTreePath *, 
-											  GtkTreeViewColumn*, 
-											  AP_UnixDialog_ListRevisions * me) 
-{
-	UT_DEBUGMSG(("row_activated\n"));
-	abi_gtk_dialog_response(me->m_mainWindow, BUTTON_OK);
-}
-
-#endif
 
 
 /*****************************************************************/
@@ -273,9 +246,6 @@ AP_UnixDialog_ListRevisions::AP_UnixDialog_ListRevisions(XAP_DialogFactory * pDl
 							 XAP_Dialog_Id id)
   : AP_Dialog_ListRevisions(pDlgFactory,id)
   , m_mainWindow(nullptr)
-#if !GTK_CHECK_VERSION(4, 0, 0)
-  , m_treeModel(nullptr)
-#endif
 {
 }
 
@@ -311,15 +281,6 @@ void AP_UnixDialog_ListRevisions::event_OK ()
   m_answer = AP_Dialog_ListRevisions::a_OK ;
 }
 
-#if !GTK_CHECK_VERSION(4, 0, 0)
-void AP_UnixDialog_ListRevisions::select_Row (GtkTreeIter iter)
-{
-    guint t = 0;
-    gtk_tree_model_get (GTK_TREE_MODEL(m_treeModel), &iter, COL_REVID, &t, -1);
-    m_iId = t;
-    UT_DEBUGMSG(("DOM: select row: %d\n", m_iId));  
-}
-#endif
 
 void AP_UnixDialog_ListRevisions::unselect_Row()
 {
@@ -380,7 +341,6 @@ void AP_UnixDialog_ListRevisions::constructWindowContents ( GtkWidget * vbDialog
   abi_gtk_box_append (GTK_BOX (vbContent), swExistingRevisions, TRUE, TRUE);
   gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (swExistingRevisions), GTK_POLICY_AUTOMATIC, GTK_POLICY_AUTOMATIC);
 
-#if GTK_CHECK_VERSION(4, 0, 0)
   GListStore *store = g_list_store_new(abi_revision_row_get_type());
   GtkSortListModel *sort = gtk_sort_list_model_new(G_LIST_MODEL(g_object_ref(store)), nullptr);
   g_object_unref(store);
@@ -425,92 +385,4 @@ void AP_UnixDialog_ListRevisions::constructWindowContents ( GtkWidget * vbDialog
 
   g_signal_connect(selection, "selection-changed", G_CALLBACK(selection_changed_cb), this);
   g_signal_connect(clExistingRevisions, "activate", G_CALLBACK(row_activated_cb), static_cast<gpointer>(this));
-#else
-  m_treeModel = gtk_list_store_new(4, G_TYPE_UINT, G_TYPE_STRING,
-                                   G_TYPE_STRING, G_TYPE_LONG );
-
-  clExistingRevisions = gtk_tree_view_new_with_model (GTK_TREE_MODEL(m_treeModel));
-  gtk_widget_set_visible(clExistingRevisions, TRUE);
-  abi_gtk_scrolled_window_set_child (swExistingRevisions, clExistingRevisions);
-
-  // Note that columns are displayed in a different order to the model,
-  // data from col2 is shown in the first column in the view.
-  GtkCellRenderer *renderer = gtk_cell_renderer_text_new ();
-  GtkTreeViewColumn *col;
-
-  // comment column
-  col = gtk_tree_view_column_new_with_attributes(getColumn3Label(),
-												 renderer, "text", COL_COMMENT, nullptr);
-  gtk_tree_view_column_set_sort_column_id(col, COL_COMMENT);
-  gtk_tree_view_append_column(GTK_TREE_VIEW(clExistingRevisions), col);
-
-  // revision date column
-  col = gtk_tree_view_column_new_with_attributes(getColumn2Label(),
-												 renderer, "text", COL_DATE_STRING, nullptr);
-  // we sort on the numerical tt column instead of the human readable text
-  gtk_tree_view_column_set_sort_column_id(col, COL_DATE_AS_TIMET);
-  // later we sort on date desc.
-  gtk_tree_view_column_set_sort_order( col, GTK_SORT_DESCENDING);
-  gtk_tree_view_column_set_fixed_width(col, 80);
-  gtk_tree_view_append_column(GTK_TREE_VIEW(clExistingRevisions), col);
-
-  
-  // revision # column
-  col = gtk_tree_view_column_new_with_attributes(getColumn1Label(),
-												 renderer, "text", COL_REVID, nullptr);
-  gtk_tree_view_column_set_fixed_width(col, 80);
-  gtk_tree_view_column_set_sort_column_id(col, COL_REVID);
-  gtk_tree_view_append_column(GTK_TREE_VIEW(clExistingRevisions), col);
-
-
-  
-  gtk_tree_view_set_headers_visible(GTK_TREE_VIEW(clExistingRevisions), TRUE);
-
-
-  
-//  g_object_freeze_notify(G_OBJECT(m_treeModel));
-
-  UT_uint32 itemCnt = getItemCount () ;
-
-  UT_DEBUGMSG(("DOM: %d items\n", itemCnt));
-
-  GtkTreeIter iter;
-  for ( UT_uint32 i = 0; i < itemCnt; i++ )
-  {
-    char buf [ 35 ] ;
-
-    g_snprintf(buf, 35, "%d", getNthItemId(i));
-    gtk_list_store_append(m_treeModel, &iter);
-
-    gchar * txt = getNthItemText(i, true);
-    gchar * itemtime = g_locale_to_utf8(getNthItemTime(i), -1, nullptr, nullptr, nullptr);
-    gtk_list_store_set(m_treeModel, &iter,
-                       COL_REVID,         getNthItemId(i),
-                       COL_DATE_STRING,   itemtime?itemtime:"",
-                       COL_COMMENT,       txt,
-                       COL_DATE_AS_TIMET, getNthItemTimeT(i),
-                       -1);
-    UT_DEBUGMSG(("appending revision %s : %s, %s\n", itemtime, buf, txt));
-
-    g_free(itemtime);
-
-    FREEP(txt);
-  }
-//  g_object_thaw_notify(G_OBJECT(list_store));
-
-//  gtk_clist_select_row (GTK_CLIST (clExistingRevisions), 0, 0);
-
-  GtkTreeSelection *select = gtk_tree_view_get_selection(GTK_TREE_VIEW(clExistingRevisions));
-  gtk_tree_selection_set_mode (select, GTK_SELECTION_SINGLE);
-  g_signal_connect (G_OBJECT(select), "changed",
-					G_CALLBACK(select_row_cb), this);
-
-  g_signal_connect(G_OBJECT(clExistingRevisions),
-		   "row-activated",
-		   G_CALLBACK(row_activated_cb),
-		   static_cast<gpointer>(this));
-
-  gtk_tree_sortable_set_sort_column_id( GTK_TREE_SORTABLE(m_treeModel),
-                                        3, GTK_SORT_DESCENDING );
-#endif
 }

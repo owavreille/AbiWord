@@ -1032,11 +1032,7 @@ bool ask_settings(XAP_Frame * frame, ABI_LLM_Settings & settings)
 	gtk_grid_attach(GTK_GRID(grid), gtk_label_new(labels[4]), 0, 4, 2, 1);
 	GtkWidget * promptScroll = abi_gtk_scrolled_window_new();
 	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(promptScroll), GTK_POLICY_AUTOMATIC, GTK_POLICY_AUTOMATIC);
-#if GTK_CHECK_VERSION(4, 0, 0)
 	gtk_scrolled_window_set_has_frame(GTK_SCROLLED_WINDOW(promptScroll), TRUE);
-#else
-	gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(promptScroll), GTK_SHADOW_IN);
-#endif
 	gtk_widget_set_size_request(promptScroll, 420, 90);
 	GtkWidget * promptView = gtk_text_view_new();
 	gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(promptView), GTK_WRAP_WORD_CHAR);
@@ -1083,11 +1079,7 @@ bool ask_request(XAP_Frame * frame, std::string & question)
 	abi_gtk_box_append(GTK_BOX(box), gtk_label_new(tr_utf8("Request", "Demande")), FALSE, FALSE);
 	GtkWidget * promptScroll = abi_gtk_scrolled_window_new();
 	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(promptScroll), GTK_POLICY_AUTOMATIC, GTK_POLICY_AUTOMATIC);
-#if GTK_CHECK_VERSION(4, 0, 0)
 	gtk_scrolled_window_set_has_frame(GTK_SCROLLED_WINDOW(promptScroll), TRUE);
-#else
-	gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(promptScroll), GTK_SHADOW_IN);
-#endif
 	gtk_widget_set_size_request(promptScroll, 420, 120);
 	GtkWidget * promptView = gtk_text_view_new();
 	gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(promptView), GTK_WRAP_WORD_CHAR);

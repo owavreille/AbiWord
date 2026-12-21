@@ -29,9 +29,6 @@
 //#include "at_DocView.h"
 #include "ut_debugmsg.h"
 
-#if !GTK_CHECK_VERSION(4, 0, 0)
-#include <atk/atk.h>
-#endif
 #include <gsf/gsf.h>
 
 // our parent class
@@ -53,14 +50,7 @@ ap_DocView_class_init(GtkWidgetClass *widget_class, gpointer)
 	// set our parent class
 //	parent_class = (GtkLayoutClass *) g_type_class_peek_parent (widget_class);
 	
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	// Disable focus handlers because they emit superfluous expose
-	// events, causing flicker.
-	widget_class->focus_in_event = nullptr;
-	widget_class->focus_out_event = nullptr;
-#else
 	(void)widget_class;
-#endif
 #if 0
 	GType factory_type = AT_DocView_factory_get_type();
 	if (factory_type)	// will return nullptr if unable to find gail
@@ -86,20 +76,10 @@ ap_DocView_new (void)
 	abi = static_cast<ApDocView *>(g_object_new (ap_DocView_get_type (), nullptr));
 
 	GtkWidget * widget = GTK_WIDGET (abi);
-#if GTK_CHECK_VERSION(4, 0, 0)
 	gtk_widget_set_focusable(widget, TRUE);
 	gtk_accessible_update_property(GTK_ACCESSIBLE(widget),
 		GTK_ACCESSIBLE_PROPERTY_LABEL, "Document",
 		-1);
-#else
-	AtkObject * accessible = gtk_widget_get_accessible(widget);
-	if (accessible)
-	{
-		atk_object_set_role(accessible, ATK_ROLE_TEXT);
-		atk_object_set_name(accessible, "Document");
-		atk_object_set_description(accessible, "Document");
-	}
-#endif
 	return widget;
 }
 

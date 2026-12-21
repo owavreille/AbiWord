@@ -141,7 +141,6 @@ static gboolean s_remove_image(GtkWidget *widget, gpointer data)
 * Intercept clicks on the color button and show an own GtkColorSelectionDialog
 * with palette enabled.
 */
-#if GTK_CHECK_VERSION(4, 0, 0)
 static void
 AP_UnixDialog_FormatFrame__onBorderColorSet(GtkWidget * button, GParamSpec *, gpointer data)
 {
@@ -169,65 +168,6 @@ AP_UnixDialog_FormatFrame__onBackgroundColorSet(GtkWidget * button, GParamSpec *
 		dlg->event_previewInvalidate();
 	}
 }
-#else
-static gboolean 
-AP_UnixDialog_FormatFrame__onBorderColorClicked (GtkWidget 		*button,
-												 GdkEventButton *event,
-												 gpointer 		data)
-{
-	// only handle left clicks
-	guint ev_button = 0;
-	gdk_event_get_button((GdkEvent*)event, &ev_button);
-	if (ev_button != 1) {
-		return FALSE;
-	}
-
-	AP_UnixDialog_FormatFrame *dlg = static_cast<AP_UnixDialog_FormatFrame *>(data);
-	UT_return_val_if_fail (button && dlg, FALSE);
-
-	std::unique_ptr<UT_RGBColor> color =
-		XAP_UnixDlg_RunColorChooser(GTK_WINDOW (dlg->getWindow ()),
-					    GTK_COLOR_BUTTON(button));
-
-	if (color.get()) {
-		dlg->setBorderColor (*color);
-		dlg->event_previewInvalidate ();
-	}
-
-	return TRUE;
-}
-
-/*!
-* Intercept clicks on the color button and show an own GtkColorSelectionDialog
-* with palette enabled.
-*/
-static gboolean 
-AP_UnixDialog_FormatFrame__onBackgroundColorClicked (GtkWidget 		*button,
-													 GdkEventButton *event,
-													 gpointer 		data)
-{
-	// only handle left clicks
-	guint ev_button = 0;
-	gdk_event_get_button((GdkEvent*)event, &ev_button);
-	if (ev_button != 1) {
-		return FALSE;
-	}
-
-	AP_UnixDialog_FormatFrame *dlg = static_cast<AP_UnixDialog_FormatFrame *>(data);
-	UT_return_val_if_fail (button && dlg, FALSE);
-
-	std::unique_ptr<UT_RGBColor> color =
-		XAP_UnixDlg_RunColorChooser(GTK_WINDOW (dlg->getWindow ()),
-					    GTK_COLOR_BUTTON(button));
-
-	if (color.get()) {
-		dlg->setBGColor (*color);
-		dlg->event_previewInvalidate ();
-	}
-
-	return TRUE;
-}
-#endif
 
 /*****************************************************************/
 
@@ -629,7 +569,6 @@ void AP_UnixDialog_FormatFrame::_connectSignals(void)
 							G_CALLBACK(s_line_bottom),
 							reinterpret_cast<gpointer>(this));		   
 						   
-#if GTK_CHECK_VERSION(4, 0, 0)
 	g_signal_connect(G_OBJECT(m_wBorderColorButton),
 							"notify::rgba",
 							G_CALLBACK(AP_UnixDialog_FormatFrame__onBorderColorSet),
@@ -639,17 +578,6 @@ void AP_UnixDialog_FormatFrame::_connectSignals(void)
 							"notify::rgba",
 							G_CALLBACK(AP_UnixDialog_FormatFrame__onBackgroundColorSet),
 							reinterpret_cast<gpointer>(this));
-#else
-	g_signal_connect(G_OBJECT(m_wBorderColorButton),
-							"button-release-event",
-							G_CALLBACK(AP_UnixDialog_FormatFrame__onBorderColorClicked),
-							reinterpret_cast<gpointer>(this));
-
-	g_signal_connect(G_OBJECT(m_wBackgroundColorButton),
-							"button-release-event",
-							G_CALLBACK(AP_UnixDialog_FormatFrame__onBackgroundColorClicked),
-							reinterpret_cast<gpointer>(this));	   
-#endif
 
 	m_iBorderThicknessConnect = abi_gtk_dropdown_connect_changed(m_wBorderThickness,
 							G_CALLBACK(s_border_thickness),

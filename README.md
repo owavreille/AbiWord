@@ -226,7 +226,7 @@ and its `.sha256` to the `v3.1-linux` release.
 ### Native Suite
 
 The same workflow builds AbiWord natively in Fedora 45 and runs `meson test`
-under Xvfb. GTK 4 (`gtk4 >= 4.10`, or GTK 3 with `-Dgtk4=false`),
+under Xvfb. GTK 4 (`gtk4 >= 4.12`),
 `librsvg-2.0 >= 2.52`, and `pango >= 1.44` are required, together with GLib,
 libgsf, libxml2, Cairo, Enchant, and the standard image libraries (wv 1.2.9 is
 built directly from `third_party/wv`).

@@ -1402,96 +1402,6 @@ UT_go_file_get_date_changed (char const *uri)
 
 /* ------------------------------------------------------------------------- */
 #ifdef TOOLKIT_GTK_ALL
-#if !GTK_CHECK_VERSION(4, 0, 0)
-// We need this for systems where gtk_show_uri() is broken
-// Don't get me started.
-// Note that if gtk_show_uri() fails but returns true, then
-// there is nothing that can be done.
-static char *
-check_program (char const *prog)
-{
-	if (nullptr == prog)
-		return nullptr;
-	if (g_path_is_absolute (prog)) {
-		if (!g_file_test (prog, G_FILE_TEST_IS_EXECUTABLE))
-			return nullptr;
-	} else {
-		gchar *found = g_find_program_in_path (prog);
-		if (!found)
-			return nullptr;
-		g_free (found);
-	}
-	return g_strdup (prog);
-}
-
-static void 
-fallback_open_uri(const gchar* url, GError** err)
-{
-	gchar *browser = nullptr;
-	gchar *clean_url = nullptr;
-
-	/* 1) Check BROWSER env var */
-	browser = check_program (getenv ("BROWSER"));
-
-	if (browser == nullptr) {
-		static char const * const browsers[] = {
-			"xdg-open",             /* XDG. you shouldn't need anything else */
-			"sensible-browser",	/* debian */
-			"epiphany",		/* primary gnome */
-			"galeon",		/* secondary gnome */
-			"encompass",
-			"firefox",
-			"mozilla-firebird",
-			"mozilla",
-			"netscape",
-			"konqueror",
-			"xterm -e w3m",
-			"xterm -e lynx",
-			"xterm -e links"
-		};
-		unsigned i;
-		for (i = 0 ; i < G_N_ELEMENTS (browsers) ; i++)
-			if (nullptr != (browser = check_program (browsers[i])))
-				break;
-  	}
-
-	if (browser != nullptr) {
-		gint    argc;
-		gchar **argv = nullptr;
-		char   *cmd_line = g_strconcat (browser, " %1", nullptr);
-
-		if (g_shell_parse_argv (cmd_line, &argc, &argv, err)) {
-			/* check for '%1' in an argument and substitute the url
-			 * otherwise append it */
-			gint i;
-			char *tmp;
-
-			for (i = 1 ; i < argc ; i++)
-				if (nullptr != (tmp = strstr (argv[i], "%1"))) {
-					*tmp = '\0';
-					tmp = g_strconcat (argv[i],
-						(clean_url != nullptr) ? (char const *)clean_url : url,
-						tmp+2, nullptr);
-					g_free (argv[i]);
-					argv[i] = tmp;
-					break;
-				}
-
-			/* there was actually a %1, drop the one we added */
-			if (i != argc-1) {
-				g_free (argv[argc-1]);
-				argv[argc-1] = nullptr;
-			}
-			g_spawn_async (nullptr, argv, nullptr, G_SPAWN_SEARCH_PATH,
-				nullptr, nullptr, nullptr, err);
-			g_strfreev (argv);
-		}
-		g_free (cmd_line);
-	}
-	g_free (browser);
-	g_free (clean_url);
-}
-#endif
 #endif
 
 #ifdef G_OS_WIN32
@@ -1649,19 +1559,10 @@ UT_go_url_show (gchar const *url)
 	}
 	return nullptr;
 #else
-#if GTK_CHECK_VERSION(4, 0, 0)
 	GtkUriLauncher *launcher = gtk_uri_launcher_new(url);
 	gtk_uri_launcher_launch(launcher, nullptr, nullptr, nullptr, nullptr);
 	g_object_unref(launcher);
 	return nullptr;
-#else
-	GError *err = nullptr;
-	if (!gtk_show_uri_on_window(nullptr, url, GDK_CURRENT_TIME, &err)) {
-		g_clear_error (&err);
-		fallback_open_uri(url, &err);
-	}
-	return err;
-#endif
 #endif
 }
 

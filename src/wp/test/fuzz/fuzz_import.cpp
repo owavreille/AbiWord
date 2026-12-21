@@ -61,13 +61,7 @@ static void load_fuzz_plugins()
 
 extern "C" int LLVMFuzzerInitialize(int * /*argc*/, char *** /*argv*/)
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	const bool hasDisplay = (gtk_init_check() == TRUE);
-#else
-	int gtkArgc = 0;
-	char ** gtkArgv = nullptr;
-	const bool hasDisplay = (gtk_init_check(&gtkArgc, &gtkArgv) == TRUE);
-#endif
 
 	g_fuzzApp = new AP_UnixApp(PACKAGE);
 	g_fuzzApp->initialize(hasDisplay);

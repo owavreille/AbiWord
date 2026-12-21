@@ -120,7 +120,6 @@ static gboolean s_on_shading_enable_clicked(GtkWidget 		*button,
 * Intercept clicks on the color button and show an own GtkColorSelectionDialog
 * with palette enabled.
 */
-#if GTK_CHECK_VERSION(4, 0, 0)
 static void s_on_border_color_set(GtkWidget * button, GParamSpec *, gpointer data)
 {
 	AP_UnixDialog_Border_Shading * dlg = static_cast<AP_UnixDialog_Border_Shading *>(data);
@@ -133,33 +132,6 @@ static void s_on_border_color_set(GtkWidget * button, GParamSpec *, gpointer dat
 		dlg->event_previewInvalidate();
 	}
 }
-#else
-static gboolean s_on_border_color_clicked (GtkWidget 		*button,
-								GdkEventButton 	*event,
-								gpointer 		data)
-{
-	// only handle left clicks
-	guint ev_button = 0;
-	gdk_event_get_button((GdkEvent*)event, &ev_button);
-	if (ev_button != 1) {
-		return FALSE;
-	}
-
-	AP_UnixDialog_Border_Shading *dlg = static_cast<AP_UnixDialog_Border_Shading *>(data);
-	UT_return_val_if_fail (button && dlg, FALSE);
-
-	std::unique_ptr<UT_RGBColor> color =
-		XAP_UnixDlg_RunColorChooser(GTK_WINDOW (dlg->getWindow ()),
-					    GTK_COLOR_BUTTON(button));
-
-	if (color.get()) {
-		dlg->setBorderColor (*color);
-		dlg->event_previewInvalidate();
-	}
-
-	return TRUE;
-}
-#endif
 
 static void s_on_border_thickness_clicked(GtkWidget *widget, gpointer data )
 {
@@ -179,7 +151,6 @@ static void s_on_border_style_clicked(GtkWidget *widget, gpointer data )
 * Intercept clicks on the color button and show an own GtkColorSelectionDialog
 * with palette enabled.
 */
-#if GTK_CHECK_VERSION(4, 0, 0)
 static void s_on_shading_color_set(GtkWidget * button, GParamSpec *, gpointer data)
 {
 	AP_UnixDialog_Border_Shading * dlg = static_cast<AP_UnixDialog_Border_Shading *>(data);
@@ -192,33 +163,6 @@ static void s_on_shading_color_set(GtkWidget * button, GParamSpec *, gpointer da
 		dlg->event_previewInvalidate();
 	}
 }
-#else
-static gboolean s_on_shading_color_clicked (GtkWidget 		*button,
-										GdkEventButton *event,
-										gpointer 		data)
-{
-	// only handle left clicks
-	guint ev_button = 0;
-	gdk_event_get_button((GdkEvent*)event, &ev_button);
-	if (ev_button != 1) {
-		return FALSE;
-	}
-
-	AP_UnixDialog_Border_Shading *dlg = static_cast<AP_UnixDialog_Border_Shading *>(data);
-	UT_return_val_if_fail (button && dlg, FALSE);
-
-	std::unique_ptr<UT_RGBColor> color =
-		XAP_UnixDlg_RunColorChooser(GTK_WINDOW (dlg->getWindow ()),
-					    GTK_COLOR_BUTTON(button));
-
-	if (color.get()) {
-		dlg->setShadingColor (*color);
-		dlg->event_previewInvalidate();
-	}
-
-	return TRUE;
-}
-#endif
 
 
 static void s_on_shading_offset_clicked(GtkWidget *widget, gpointer data )
@@ -667,7 +611,6 @@ void AP_UnixDialog_Border_Shading::_connectSignals(void)
 										"clicked",
 										G_CALLBACK(s_line_bottom),
 										reinterpret_cast<gpointer>(this));
-#if GTK_CHECK_VERSION(4, 0, 0)
 	g_signal_connect(G_OBJECT(m_wBorderColorButton),
 							"notify::rgba",
 							G_CALLBACK(s_on_border_color_set),
@@ -680,20 +623,6 @@ void AP_UnixDialog_Border_Shading::_connectSignals(void)
 		+[](GtkDrawingArea * area, cairo_t * cr, int, int, gpointer data) {
 			s_preview_draw(GTK_WIDGET(area), cr, static_cast<AP_UnixDialog_Border_Shading *>(data));
 		}, this, nullptr);
-#else
-	g_signal_connect(G_OBJECT(m_wBorderColorButton),
-							"button-release-event",
-							G_CALLBACK(s_on_border_color_clicked),
-							reinterpret_cast<gpointer>(this));
-	g_signal_connect(G_OBJECT(m_wShadingColorButton),
-							"button-release-event",
-							G_CALLBACK(s_on_shading_color_clicked),
-							reinterpret_cast<gpointer>(this));
-	g_signal_connect(G_OBJECT(m_wPreviewArea),
-							"draw",
-							G_CALLBACK(s_preview_draw),
-							reinterpret_cast<gpointer>(this));
-#endif
 
 	m_iShadingOffsetConnect = abi_gtk_dropdown_connect_changed(m_wShadingOffset,
 											G_CALLBACK(s_on_shading_offset_clicked),

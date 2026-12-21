@@ -145,11 +145,7 @@ enum: uint8_t {
 };
 
 // our parent class
-#if GTK_CHECK_VERSION(4, 0, 0)
 static GtkWidgetClass * parent_class = nullptr;
-#else
-static GtkBinClass * parent_class = nullptr;
-#endif
 
 static gboolean s_abi_widget_map_cb(GObject * w, gpointer p);
 
@@ -1498,7 +1494,6 @@ abi_widget_render_page_to_image(AbiWidget *abi, int iPage)
 	cairo_destroy(cr);
 	DELETEP(pPaint);
 	DELETEP(pG);
-#if GTK_CHECK_VERSION(4, 0, 0)
 	cairo_surface_flush(surface);
 	GdkPixbuf *pixbuf = gdk_pixbuf_new(GDK_COLORSPACE_RGB, TRUE, 8, iWidth, iHeight);
 	if (pixbuf)
@@ -1531,9 +1526,6 @@ abi_widget_render_page_to_image(AbiWidget *abi, int iPage)
 			}
 		}
 	}
-#else
-	GdkPixbuf *pixbuf = gdk_pixbuf_get_from_surface(surface, 0, 0, iWidth, iHeight);
-#endif
 	cairo_surface_destroy(surface);
 	return pixbuf;
 }
@@ -1924,12 +1916,7 @@ static void abi_widget_get_prop (GObject  *object,
 		}
 	    case SHADOW_TYPE:
 		{
-#if !GTK_CHECK_VERSION(4, 0, 0)
-			AP_UnixFrameImpl * pFrameImpl = static_cast<AP_UnixFrameImpl *>(abi->priv->m_pFrame->getFrameImpl());
-			g_value_set_int (arg, pFrameImpl->getShadowType());
-#else
 			g_value_set_int(arg, 0);
-#endif
 			break;
 		}
 	    default:
@@ -2001,13 +1988,7 @@ static void abi_widget_set_prop (GObject  *object,
 		}
 		case SHADOW_TYPE:
 		{
-#if !GTK_CHECK_VERSION(4, 0, 0)
-			AP_UnixFrameImpl * pFrameImpl = static_cast<AP_UnixFrameImpl *>(abi->priv->m_pFrame->getFrameImpl());
-			int shadow = g_value_get_int (arg);
-			pFrameImpl->setShadowType((GtkShadowType) shadow);
-#else
 			(void)arg;
-#endif
 			break;
 		}  
 	    default:
@@ -2024,7 +2005,6 @@ abi_widget_set_property(GObject  *object,
 	abi_widget_set_prop(object, arg_id, arg, pspec);
 }
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 static void
 abi_widget_measure(GtkWidget      *widget,
                    GtkOrientation  orientation,
@@ -2043,71 +2023,6 @@ abi_widget_measure(GtkWidget      *widget,
 		gtk_widget_measure(ABI_WIDGET(widget)->child, orientation, for_size,
 		                   minimum, natural, minimum_baseline, natural_baseline);
 }
-#else
-static void 
-abi_widget_get_preferred_height(GtkWidget *widget,
-                                int *minimum_height, int *natural_height)
-{
-	*minimum_height = *natural_height = ABI_DEFAULT_HEIGHT;
-	if (ABI_WIDGET(widget)->child)
-		gtk_widget_get_preferred_height(ABI_WIDGET(widget)->child,
-		                                minimum_height, natural_height);
-}
-
-static void 
-abi_widget_get_preferred_width(GtkWidget *widget,
-                                int *minimum_width, int *natural_width)
-{
-	*minimum_width = *natural_width = ABI_DEFAULT_WIDTH;
-	if (ABI_WIDGET(widget)->child)
-		gtk_widget_get_preferred_height(ABI_WIDGET(widget)->child,
-		                                minimum_width, natural_width);
-}
-
-//
-// Needed for the gtkbin class
-//
-static void
-abiwidget_add(GtkContainer *container,
-	      GtkWidget    *widget)
-{
-	UT_return_if_fail (container != nullptr);
-	UT_return_if_fail (widget != nullptr);
-
-	if (GTK_CONTAINER_CLASS (parent_class)->add)
-		GTK_CONTAINER_CLASS (parent_class)->add (container, widget);
-
-	ABI_WIDGET(container)->child = gtk_bin_get_child(GTK_BIN (container));
-}
-
-//
-// Needed for the gtkbin class
-//
-static void
-abiwidget_remove (GtkContainer *container,
-		  GtkWidget    *widget)
-{
-	UT_return_if_fail (container != nullptr);
-	UT_return_if_fail (widget != nullptr);
-
-	if (GTK_CONTAINER_CLASS (parent_class)->remove)
-		GTK_CONTAINER_CLASS (parent_class)->remove (container, widget);
-
-	ABI_WIDGET(container)->child = gtk_bin_get_child(GTK_BIN (container));
-}
-
-//
-// Needed for the gtkbin class
-//
-static GType
-abiwidget_child_type (GtkContainer *container)
-{
-	if (!gtk_bin_get_child(GTK_BIN(container)))
-		return GTK_TYPE_WIDGET;
-
-	return G_TYPE_NONE;
-}
-#endif
 
 static void
 abi_widget_init (AbiWidget * abi, gpointer)
@@ -2120,18 +2035,12 @@ abi_widget_init (AbiWidget * abi, gpointer)
 	// but i'm keeping it around anyway just in case that changes
 	gtk_widget_set_can_focus(GTK_WIDGET(abi), true);
 	gtk_widget_set_receives_default(GTK_WIDGET(abi), true);
-#if GTK_CHECK_VERSION(4, 0, 0)
 	gtk_widget_set_focusable(GTK_WIDGET(abi), TRUE);
 	g_signal_connect_after(G_OBJECT(abi), "map",
 	                       G_CALLBACK (s_abi_widget_map_cb),
 	                       (gpointer) abi);
-#else
-	gtk_widget_set_can_default(GTK_WIDGET(abi), true);
-	gtk_widget_set_has_window(GTK_WIDGET(abi), true);
-#endif
 }
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 static void
 abi_widget_size_allocate (GtkWidget *widget,
                           int        width,
@@ -2160,111 +2069,6 @@ abi_widget_grab_focus (GtkWidget * widget)
 	GtkWidget *dArea = static_cast<AP_UnixFrameImpl *>(pFrame->getFrameImpl())->getDrawingArea();
 	return gtk_widget_grab_focus(dArea);
 }
-#else
-static void
-abi_widget_size_allocate (GtkWidget     *widget,
-						  GtkAllocation *allocation)
-{
-	AbiWidget *abi;
-	
-	UT_return_if_fail (widget != nullptr);
-	UT_return_if_fail (IS_ABI_WIDGET (widget));
-	UT_return_if_fail (allocation != nullptr);
-
-	GtkAllocation child_allocation;
-	gtk_widget_set_allocation(widget, allocation);
-
-	gint border_width = gtk_container_get_border_width(GTK_CONTAINER (widget));
-	GtkStyleContext *ctxt = gtk_widget_get_style_context(widget);
-	GtkBorder border;
-	gtk_style_context_get_padding(ctxt, gtk_widget_get_state_flags(widget), &border);
- 	if (gtk_widget_get_realized(widget))
-    {
-		// only allocate on realized widgets
-
-		abi = ABI_WIDGET(widget);
-		gdk_window_move_resize (gtk_widget_get_window(widget),
-					allocation->x+border_width, 
-					allocation->y+border_width,
-					allocation->width - border_width*2, 
-					allocation->height - border_width*2);
-		
-		if (abi->child)
-		{
-		     child_allocation.x = border.left;
-			 child_allocation.y = border.top;
-
-			 child_allocation.width = MAX (1, 
-										   (gint)allocation->width - border.left - border.right - border_width * 2);
-			 child_allocation.height = MAX (1, 
-											(gint)allocation->height - border.top - border.bottom - border_width * 2);
-			 gtk_widget_size_allocate (ABI_WIDGET (widget)->child, &child_allocation);
-		}
-    }
-}
-
-static void
-abi_widget_grab_focus (GtkWidget * widget)
-{
-       UT_return_if_fail(widget != nullptr);
-       UT_return_if_fail(IS_ABI_WIDGET(widget));
-
-       XAP_Frame *pFrame = ABI_WIDGET(widget)->priv->m_pFrame;
-       UT_return_if_fail(pFrame);
-
-       GtkWidget *dArea = static_cast<AP_UnixFrameImpl *>(pFrame->getFrameImpl())->getDrawingArea();
-       gtk_widget_grab_focus(dArea);
-}
-
-static void
-abi_widget_realize (GtkWidget * widget)
-{
-	AbiWidget * abi;
-	GdkWindowAttr attributes;
-	gint attributes_mask;
-	GtkAllocation alloc;
-
-	// we *must* ensure that we get a GdkWindow to draw into
-	// this here is just boilerplate GTK+ code
-
-	UT_return_if_fail (widget != nullptr);
-	UT_return_if_fail (IS_ABI_WIDGET(widget));
-
-	gtk_widget_set_realized(widget, true);
-	abi = ABI_WIDGET(widget);
-
-	abi_gtk_widget_get_allocation(widget, &alloc);
-	attributes.x = alloc.x;
-	attributes.y = alloc.y;
-	attributes.width = ABI_DEFAULT_WIDTH;
-	attributes.height = ABI_DEFAULT_HEIGHT;
-	attributes.wclass = GDK_INPUT_OUTPUT;
-	attributes.window_type = GDK_WINDOW_CHILD;
-	attributes.event_mask = gtk_widget_get_events (widget) | 
-						GDK_EXPOSURE_MASK | GDK_BUTTON_PRESS_MASK | GDK_KEY_PRESS_MASK |
-						GDK_BUTTON_RELEASE_MASK | GDK_POINTER_MOTION_MASK |
-						GDK_POINTER_MOTION_HINT_MASK | GDK_ENTER_NOTIFY_MASK |
-						GDK_LEAVE_NOTIFY_MASK |
-						GDK_FOCUS_CHANGE_MASK |
-						GDK_STRUCTURE_MASK;
-	attributes.visual = gtk_widget_get_visual (widget);
-	
-	attributes_mask = GDK_WA_X | GDK_WA_Y | GDK_WA_VISUAL;
-
-	gtk_widget_set_window(widget,
-	                      gdk_window_new (gtk_widget_get_parent_window (widget),
-	                                      &attributes, attributes_mask));
-	gdk_window_set_user_data (gtk_widget_get_window(widget), abi);
-
-	//
-	// connect a signal handler to load files after abiword is in a stable
-	// state.
-	//
-	g_signal_connect_after(G_OBJECT(widget),"map", 
-			       G_CALLBACK (s_abi_widget_map_cb),
-			       (gpointer) abi);
-}
-#endif
 
 static void
 abi_widget_destroy_gtk (GtkWidget *object)
@@ -2315,7 +2119,6 @@ abi_widget_destroy_gtk (GtkWidget *object)
 }
 
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 static void
 abi_widget_dispose (GObject *object)
 {
@@ -2327,7 +2130,6 @@ abi_widget_dispose (GObject *object)
 	}
 	G_OBJECT_CLASS (parent_class)->dispose (object);
 }
-#endif
 
 static void
 abi_widget_class_init (AbiWidgetClass *abi_class, gpointer)
@@ -2342,7 +2144,6 @@ abi_widget_class_init (AbiWidgetClass *abi_class, gpointer)
 	gobject_class = (GObjectClass *)abi_class;
 	widget_class = (GtkWidgetClass *)abi_class;
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	// set our parent class
 	parent_class = (GtkWidgetClass *)
 		g_type_class_ref (GTK_TYPE_WIDGET);
@@ -2354,31 +2155,6 @@ abi_widget_class_init (AbiWidgetClass *abi_class, gpointer)
 	widget_class->measure       = abi_widget_measure;
 	widget_class->size_allocate = abi_widget_size_allocate;
 	widget_class->grab_focus    = abi_widget_grab_focus;
-#else
-	GtkContainerClass *container_class;
-	container_class = (GtkContainerClass*) abi_class;
-
-	// set our parent class
-	parent_class = (GtkBinClass *)
-		g_type_class_ref (gtk_bin_get_type());
-	
-	// set our custom destroy method
-	widget_class->destroy = abi_widget_destroy_gtk;
-	gobject_class->set_property = abi_widget_set_prop;
-	gobject_class->get_property = abi_widget_get_prop;
-
-	// set our custom class methods
-	widget_class->realize       = abi_widget_realize;
-	widget_class->get_preferred_height  = abi_widget_get_preferred_height;
-	widget_class->get_preferred_width  = abi_widget_get_preferred_width;
-   	widget_class->size_allocate = abi_widget_size_allocate; 
-	widget_class->grab_focus    = abi_widget_grab_focus;
-
-	// For the container methods
-	container_class->add = abiwidget_add;
-	container_class->remove = abiwidget_remove;
-	container_class->child_type = abiwidget_child_type;
-#endif
 
 	// AbiWidget's master "invoke" method
 	abi_class->invoke    = abi_widget_invoke;
@@ -2571,13 +2347,7 @@ abi_widget_class_init (AbiWidgetClass *abi_class, gpointer)
 	g_object_class_install_property(gobject_class,
 								  SHADOW_TYPE,
 								  g_param_spec_int("shadow_type", nullptr, nullptr,
-#if GTK_CHECK_VERSION(4, 0, 0)
 													   0, 4, 0,
-#else
-													   (int) GTK_SHADOW_NONE,
-													   (int) GTK_SHADOW_ETCHED_OUT,
-													   (int) GTK_SHADOW_IN,
-#endif
 													   static_cast<GParamFlags>(G_PARAM_READWRITE)));
 
 	_abi_widget_class_install_signals (abi_class);
@@ -2632,13 +2402,8 @@ abi_widget_get_type (void)
                         nullptr
 		};
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 		abi_type = g_type_register_static (GTK_TYPE_WIDGET, "AbiWidget",
 								   &info, (GTypeFlags)0);
-#else
-		abi_type = g_type_register_static (gtk_bin_get_type (), "AbiWidget",
-								   &info, (GTypeFlags)0);
-#endif
 	}
 	
 	return abi_type;

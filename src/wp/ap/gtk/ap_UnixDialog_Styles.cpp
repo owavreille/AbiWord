@@ -46,7 +46,6 @@
 // define to 0 to popup dialogs on top of each other, 1 to hide them
 #define HIDE_MAIN_DIALOG 0
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 
 enum {
 	ABI_STYLE_PROP_0 = 0,
@@ -195,7 +194,6 @@ static GtkWidget *abi_style_list_new(GListStore **store_out)
 	return list;
 }
 
-#endif
 
 XAP_Dialog * AP_UnixDialog_Styles::static_constructor(XAP_DialogFactory * pFactory,
 						      XAP_Dialog_Id id)
@@ -207,9 +205,6 @@ XAP_Dialog * AP_UnixDialog_Styles::static_constructor(XAP_DialogFactory * pFacto
 AP_UnixDialog_Styles::AP_UnixDialog_Styles(XAP_DialogFactory * pDlgFactory,
 										 XAP_Dialog_Id id)
   : AP_Dialog_Styles(pDlgFactory,id),
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	m_selectedStyle(nullptr),
-#endif
 	m_whichType(AP_UnixDialog_Styles::USED_STYLES)
 {
 	m_windowMain = nullptr;
@@ -252,11 +247,6 @@ AP_UnixDialog_Styles::AP_UnixDialog_Styles(XAP_DialogFactory * pDlgFactory,
 
 AP_UnixDialog_Styles::~AP_UnixDialog_Styles(void)
 {
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	if (m_selectedStyle) {
-		gtk_tree_path_free(m_selectedStyle);
-	}
-#endif
 	DELETEP (m_pParaPreviewWidget);
 	DELETEP (m_pCharPreviewWidget);
 	DELETEP (m_pAbiPreviewWidget);
@@ -264,21 +254,11 @@ AP_UnixDialog_Styles::~AP_UnixDialog_Styles(void)
 
 /*****************************************************************/
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 void AP_UnixDialog_Styles::s_selection_changed(GtkSelectionModel *, guint, guint, AP_UnixDialog_Styles *me)
 {
 	if (me)
 		me->_populatePreviews(false);
 }
-#else
-static void
-s_tvStyles_selection_changed (GtkTreeSelection *selection,
-		gpointer d)
-{
-	AP_UnixDialog_Styles * dlg = static_cast <AP_UnixDialog_Styles *>(d);
-	dlg->event_SelectionChanged(selection);
-}
-#endif
 
 static void
 s_typeslist_changed (GtkWidget *w, gpointer d)
@@ -498,15 +478,10 @@ void AP_UnixDialog_Styles::runModal(XAP_Frame * pFrame)
 			 reinterpret_cast<gpointer>(this));
 
 	// connect the select_row signal to the clist
-#if GTK_CHECK_VERSION(4, 0, 0)
 	g_signal_connect(gtk_list_view_get_model(GTK_LIST_VIEW(m_tvStyles)),
 			 "selection-changed",
 			 G_CALLBACK(s_selection_changed),
 			 reinterpret_cast<gpointer>(this));
-#else
-	g_signal_connect (G_OBJECT (gtk_tree_view_get_selection(GTK_TREE_VIEW(m_tvStyles))), "changed",
-			  G_CALLBACK (s_tvStyles_selection_changed), reinterpret_cast<gpointer>(this));
-#endif
 
 	// main loop for the dialog
 	gint response;
@@ -576,32 +551,11 @@ void AP_UnixDialog_Styles::event_charPreviewDraw(void)
 void AP_UnixDialog_Styles::event_DeleteClicked(void)
 {
 	std::string styleName;
-#if GTK_CHECK_VERSION(4, 0, 0)
 	const char *selected = abi_style_selected_value(m_tvStyles);
 	if (!selected)
 		return;
 	styleName = selected;
 	m_sNewStyleName = "";
-#else
-	if (m_selectedStyle)
-    {
-		m_sNewStyleName = "";
-		gchar * style = nullptr;
-
-		GtkTreeModel *model = gtk_tree_view_get_model(GTK_TREE_VIEW(m_tvStyles));
-		GtkTreeIter iter;
-		gtk_tree_model_get_iter(model, &iter, m_selectedStyle);
-		gtk_tree_model_get(model, &iter, 1, &style, -1);
-
-		if (!style)
-			return; // ok, nothing's selected. that's fine
-
-		styleName = style;
-		g_free(style);
-    }
-	else
-		return;
-#endif
 
 	UT_DEBUGMSG(("DOM: attempting to delete style %s\n", styleName.c_str()));
 
@@ -634,25 +588,6 @@ void AP_UnixDialog_Styles::event_NewClicked(void)
 	}
 }
 
-#if !GTK_CHECK_VERSION(4, 0, 0)
-void AP_UnixDialog_Styles::event_SelectionChanged(GtkTreeSelection * selection)
-{
-	GtkTreeView *tree = gtk_tree_selection_get_tree_view(selection);
-	GtkTreeModel *model = gtk_tree_view_get_model(tree);
-	GList *list = gtk_tree_selection_get_selected_rows(selection, &model);
-
-	GtkTreePath *item = reinterpret_cast<GtkTreePath *>(g_list_nth_data(list, 0));
-	if (m_selectedStyle) {
-		gtk_tree_path_free(m_selectedStyle);
-	}
-	m_selectedStyle = item ? gtk_tree_path_copy(item) : nullptr;
-
-	g_list_free_full (list, (GDestroyNotify) gtk_tree_path_free);
-
-	// refresh the previews
-	_populatePreviews(false);
-}
-#endif
 
 void AP_UnixDialog_Styles::event_ListClicked(const char * which)
 {
@@ -696,7 +631,6 @@ GtkWidget * AP_UnixDialog_Styles::_constructWindow(void)
 	
 	// treeview
 	m_tvStyles = GTK_WIDGET(gtk_builder_get_object(builder, "tvStyles"));
-#if GTK_CHECK_VERSION(4, 0, 0)
 	{
 		GtkWidget *previous = m_tvStyles;
 		GtkWidget *parent = previous ? gtk_widget_get_parent(previous) : nullptr;
@@ -706,9 +640,6 @@ GtkWidget * AP_UnixDialog_Styles::_constructWindow(void)
 		if (GTK_IS_SCROLLED_WINDOW(parent))
 			gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(parent), m_tvStyles);
 	}
-#else
-	gtk_tree_selection_set_mode (gtk_tree_view_get_selection (GTK_TREE_VIEW (m_tvStyles)), GTK_SELECTION_SINGLE);
-#endif
 
 	localizeLabelMarkup(GTK_WIDGET(gtk_builder_get_object(builder, "lbList")), pSS, AP_STRING_ID_DLG_Styles_List);
 
@@ -806,7 +737,6 @@ void AP_UnixDialog_Styles::_connectSignals(void) const
 			  (void*)reinterpret_cast<gconstpointer>(this));
 }
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 void AP_UnixDialog_Styles::_populateCList(void)
 {
 	const PD_Style * pStyle;
@@ -872,88 +802,6 @@ void AP_UnixDialog_Styles::_populateCList(void)
 	g_signal_handlers_unblock_by_func(selection, reinterpret_cast<void *>(s_selection_changed), reinterpret_cast<gpointer>(this));
 	_populatePreviews(false);
 }
-#else
-void AP_UnixDialog_Styles::_populateCList(void)
-{
-	const PD_Style * pStyle;
-	const gchar *org_name;
-
-	size_t nStyles = getDoc()->getStyleCount();
-	xxx_UT_DEBUGMSG(("DOM: we have %d styles\n", nStyles));
-	
-	if (m_listStyles == nullptr) {
-		m_listStyles = gtk_list_store_new(2, G_TYPE_STRING, G_TYPE_STRING);
-		GtkTreeModel *sort = gtk_tree_model_sort_new_with_model (GTK_TREE_MODEL (m_listStyles));
-		gtk_tree_sortable_set_sort_column_id (GTK_TREE_SORTABLE (sort), 0, GTK_SORT_ASCENDING);
-		gtk_tree_view_set_model (GTK_TREE_VIEW(m_tvStyles), sort);
-		g_object_unref (G_OBJECT (sort));
-		g_object_unref (G_OBJECT (m_listStyles));
-	} else {
-		gtk_list_store_clear (m_listStyles);
-	}
-	
-	GtkTreeViewColumn *column = gtk_tree_view_get_column (GTK_TREE_VIEW(m_tvStyles), 0);
-	if (!column) 
-	{
-		column = gtk_tree_view_column_new_with_attributes ("Style", gtk_cell_renderer_text_new (), "text", 0, nullptr);
-		gtk_tree_view_append_column(GTK_TREE_VIEW(m_tvStyles), column);
-	}
-
-	GtkTreeIter iter, pHighlightIter;
-	bool highlight = false;
-	UT_GenericVector<PD_Style*> *pStyles = nullptr;
-	getDoc()->enumStyles(pStyles);
-	for (UT_uint32 i = 0; i < nStyles; i++)
-	{
-		pStyle = pStyles->getNthItem(i);
-
-		// style has been deleted probably
-		if (!pStyle)
-			continue;
-
-		org_name = pStyle->getName();
-
-		std::string sLoc;
-		pt_PieceTable::s_getLocalisedStyleName(org_name, sLoc);
-
-		if ((m_whichType == ALL_STYLES) ||
-			(m_whichType == USED_STYLES && pStyle->isUsed()) ||
-			(m_whichType == USER_STYLES && pStyle->isUserDefined()) ||
-			(m_sNewStyleName == sLoc)) /* show newly created style anyways */
-		{
-			gtk_list_store_append(m_listStyles, &iter);
-			gtk_list_store_set(m_listStyles, &iter, 0, sLoc.c_str(),
-					   1, org_name, -1);
-
-			if (m_sNewStyleName == sLoc) {
-				pHighlightIter = iter;
-				highlight = true;
-			}
-		}
-	}
-	DELETEP(pStyles);
-
-	GtkTreeSelection *selection = gtk_tree_view_get_selection(GTK_TREE_VIEW(m_tvStyles));
-	if (highlight) {
-		// select new/modified
-		GtkTreeModel *sort = gtk_tree_view_get_model(GTK_TREE_VIEW(m_tvStyles));
-		gtk_tree_model_sort_convert_child_iter_to_iter(GTK_TREE_MODEL_SORT(sort), &iter, &pHighlightIter);
-		gtk_tree_selection_select_iter(selection, &iter);
-		GtkTreePath *path = gtk_tree_model_get_path(sort, &iter); 
-		gtk_tree_view_scroll_to_cell(GTK_TREE_VIEW(m_tvStyles), path, nullptr, FALSE, 0, 0);
-		gtk_tree_path_free(path);
-	}
-	else {
-		// select first
-		GtkTreePath *path = gtk_tree_path_new_from_string("0");
-		gtk_tree_selection_select_path(selection, path);
-		gtk_tree_path_free(path);
-	}
-	
-	// selection "changed" doesn't fire here, so hack manually
-	s_tvStyles_selection_changed (selection, (gpointer)(this));
-}
-#endif
 
 void AP_UnixDialog_Styles::_populateWindowData(void)
 {
@@ -973,30 +821,11 @@ const char * AP_UnixDialog_Styles::getCurrentStyle (void) const
 
 	UT_ASSERT(m_tvStyles);
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	const char *style = abi_style_selected_value(m_tvStyles);
 	if (!style)
 		return nullptr;
 	sStyleBuf = style;
 	return sStyleBuf.c_str();
-#else
-	if (!m_selectedStyle)
-		return nullptr;
-
-	gchar * style = nullptr;
-
-	GtkTreeModel *model = gtk_tree_view_get_model(GTK_TREE_VIEW(m_tvStyles));
-	GtkTreeIter iter;
-	gtk_tree_model_get_iter(model, &iter, m_selectedStyle);
-	gtk_tree_model_get(model, &iter, 1, &style, -1);
-
-	if (!style)
-		return nullptr;
-
-	sStyleBuf = style;
-	g_free(style);
-	return sStyleBuf.c_str();
-#endif
 }
 
 GtkWidget *  AP_UnixDialog_Styles::_constructModifyDialog(void)
@@ -1162,17 +991,11 @@ void  AP_UnixDialog_Styles::_constructModifyDialogContents(GtkWidget * container
 	gtk_widget_set_visible(lbPrevFrame, TRUE);
 	previewFrame = gtk_frame_new(nullptr);
 	gtk_frame_set_label_widget(GTK_FRAME(previewFrame), lbPrevFrame);
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	gtk_frame_set_shadow_type(GTK_FRAME(previewFrame), GTK_SHADOW_NONE);
-#endif
 	gtk_widget_set_visible(previewFrame, TRUE);
 	abi_gtk_box_append (GTK_BOX (OverallVbox), previewFrame, TRUE, TRUE);
 	XAP_gtk_widget_set_margin(previewFrame, 3);
 
 	GtkWidget *wDrawFrame = gtk_frame_new(nullptr);
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	gtk_frame_set_shadow_type(GTK_FRAME(wDrawFrame), GTK_SHADOW_NONE);
-#endif
 	gtk_widget_set_visible(wDrawFrame, TRUE);
 	abi_gtk_frame_set_child(previewFrame, wDrawFrame);
 	XAP_gtk_widget_set_margin(wDrawFrame, 6);
@@ -1188,18 +1011,11 @@ void  AP_UnixDialog_Styles::_constructModifyDialogContents(GtkWidget * container
 	gtk_label_set_markup(GTK_LABEL(lbDescrFrame), s.c_str());
 	gtk_widget_set_visible(lbDescrFrame, TRUE);
 	GtkWidget *descriptionFrame = gtk_frame_new(nullptr);
-#if GTK_CHECK_VERSION(4, 0, 0)
 	g_object_set(G_OBJECT(descriptionFrame), "label-widget", lbDescrFrame, nullptr);
 	gtk_widget_set_margin_start(descriptionFrame, 5);
 	gtk_widget_set_margin_end(descriptionFrame, 5);
 	gtk_widget_set_margin_top(descriptionFrame, 5);
 	gtk_widget_set_margin_bottom(descriptionFrame, 5);
-#else
-	g_object_set(G_OBJECT(descriptionFrame),
-			   "label-widget", lbDescrFrame,
-			   "shadow-type", GTK_SHADOW_NONE,
-			   "border-width", 5, nullptr);
-#endif
 	gtk_widget_set_visible(descriptionFrame, TRUE);
 	abi_gtk_box_append (GTK_BOX (OverallVbox), descriptionFrame, FALSE, FALSE);
 

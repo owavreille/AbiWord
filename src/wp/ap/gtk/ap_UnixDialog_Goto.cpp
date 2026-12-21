@@ -43,7 +43,6 @@
 
 #include "GTKCommon.h"
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 
 enum {
 	ABI_GOTO_ANNO_PROP_0 = 0,
@@ -434,7 +433,6 @@ static void AP_UnixDialog_Goto__onAnnoActivated(GtkColumnView *view, guint posit
 	static_cast<AP_UnixDialog_Goto *>(data)->onAnnoDblClicked();
 }
 
-#endif
 
 
 static void AP_UnixDialog_Goto__onSwitchPage (GtkNotebook *notebook,
@@ -456,7 +454,6 @@ static void AP_UnixDialog_Goto__onSwitchPage (GtkNotebook *notebook,
 /*!
 * Event dispatcher for spinbutton "page".
 */
-#if GTK_CHECK_VERSION(4, 0, 0)
 static void AP_UnixDialog_Goto__onFocusPageEnter(GtkEventControllerFocus *, gpointer data)
 {
 	static_cast<AP_UnixDialog_Goto *>(data)->updateCache(AP_JUMPTARGET_PAGE);
@@ -483,93 +480,6 @@ static void s_goto_connect_focus_enter(GtkWidget * widget, GCallback cb, gpointe
 	g_signal_connect(ctrl, "enter", cb, data);
 	gtk_widget_add_controller(widget, ctrl);
 }
-#else
-gboolean 
-AP_UnixDialog_Goto__onFocusPage (GtkWidget 		  * /*widget*/,
-								 GdkEventFocus    *event,
-								 gpointer 		  data) 
-{
-	gboolean ev_in = event->in;
-	GdkEventType ev_type = gdk_event_get_event_type((GdkEvent*)event);
-	UT_DEBUGMSG (("ROB: _onFocusPage () '%d', '%d'\n", ev_type, ev_in));
-	if (ev_type == GDK_FOCUS_CHANGE && ev_in) {
-		AP_UnixDialog_Goto *dlg = static_cast <AP_UnixDialog_Goto *>(data);
-		dlg->updateCache (AP_JUMPTARGET_PAGE);
-	}
-	/* propagate further */
-	return FALSE;
-}
-
-/*!
-* Event dispatcher for spinbutton "line".
-*/
-gboolean 
-AP_UnixDialog_Goto__onFocusLine (GtkWidget 		  * /*widget*/,
-								 GdkEventFocus    *event,
-								 gpointer 		  data) 
-{
-	gboolean ev_in = event->in;
-	GdkEventType ev_type = gdk_event_get_event_type((GdkEvent*)event);
-	UT_DEBUGMSG (("ROB: _onFocusLine () '%d', '%d'\n", ev_type, ev_in));
-	if (ev_type == GDK_FOCUS_CHANGE && ev_in) {
-		AP_UnixDialog_Goto *dlg = static_cast <AP_UnixDialog_Goto *>(data);
-		dlg->updateCache (AP_JUMPTARGET_LINE);
-	}
-	/* propagate further */
-	return FALSE;
-}
-
-/*!
-* Event dispatcher for treeview "bookmarks".
-*/
-gboolean 
-AP_UnixDialog_Goto__onFocusBookmarks (GtkWidget 	   * /*widget*/,
-									  GdkEventFocus    *event,
-									  gpointer 		   data) 
-{
-	gboolean ev_in = event->in;
-	GdkEventType ev_type = gdk_event_get_event_type((GdkEvent*)event);
-	UT_DEBUGMSG (("ROB: _onFocusBookmarks () '%d', '%d'\n", ev_type, ev_in));
-	if (ev_type == GDK_FOCUS_CHANGE && ev_in) {
-		AP_UnixDialog_Goto *dlg = static_cast <AP_UnixDialog_Goto *>(data);
-		dlg->updateCache (AP_JUMPTARGET_BOOKMARK);
-	}
-	/* propagate further */
-	return FALSE;
-}
-gboolean 
-AP_UnixDialog_Goto__onFocusXMLIDs (GtkWidget 	   * /*widget*/,
-									  GdkEventFocus    *event,
-									  gpointer 		   data) 
-{
-	gboolean ev_in = event->in;
-	GdkEventType ev_type = gdk_event_get_event_type((GdkEvent*)event);
-	UT_DEBUGMSG (("MIQ: _onFocusXMLIDs () '%d', '%d'\n", ev_type, ev_in));
-	if (ev_type == GDK_FOCUS_CHANGE && ev_in)
-    {
-		AP_UnixDialog_Goto *dlg = static_cast <AP_UnixDialog_Goto *>(data);
-		dlg->updateCache (AP_JUMPTARGET_XMLID);
-	}
-	/* propagate further */
-	return FALSE;
-}
-gboolean 
-AP_UnixDialog_Goto__onFocusAnno (GtkWidget 	   * /*widget*/,
-                                 GdkEventFocus    *event,
-                                 gpointer 		   data) 
-{
-	gboolean ev_in = event->in;
-	GdkEventType ev_type = gdk_event_get_event_type((GdkEvent*)event);
-	UT_DEBUGMSG (("MIQ: _onFocusAnno () '%d', '%d'\n", ev_type, ev_in));
-	if (ev_type == GDK_FOCUS_CHANGE && ev_in)
-    {
-		AP_UnixDialog_Goto *dlg = static_cast <AP_UnixDialog_Goto *>(data);
-		dlg->updateCache (AP_JUMPTARGET_ANNOTATION);
-	}
-	/* propagate further */
-	return FALSE;
-}
-#endif
 
 /*!
 * Event dispatcher for spinbutton "page".
@@ -596,35 +506,6 @@ AP_UnixDialog_Goto__onLineChanged (GtkSpinButton * /*spinbutton*/,
 /*!
 * Event dispatcher for treeview "bookmarks".
 */
-#if !GTK_CHECK_VERSION(4, 0, 0)
-void
-AP_UnixDialog_Goto__onBookmarkDblClicked (GtkTreeView       * /*tree*/,
-										  GtkTreePath       * /*path*/,
-										  GtkTreeViewColumn * /*col*/,
-										  gpointer		    data)
-{
-	AP_UnixDialog_Goto *dlg = static_cast <AP_UnixDialog_Goto *>(data);
-	dlg->onBookmarkDblClicked ();
-}
-void
-AP_UnixDialog_Goto__onXMLIDDblClicked (GtkTreeView       * /*tree*/,
-                                       GtkTreePath       * /*path*/,
-                                       GtkTreeViewColumn * /*col*/,
-                                       gpointer		    data)
-{
-	AP_UnixDialog_Goto *dlg = static_cast <AP_UnixDialog_Goto *>(data);
-	dlg->onXMLIDDblClicked ();
-}
-void
-AP_UnixDialog_Goto__onAnnoDblClicked (GtkTreeView       * /*tree*/,
-                                      GtkTreePath       * /*path*/,
-                                      GtkTreeViewColumn * /*col*/,
-                                      gpointer		    data)
-{
-	AP_UnixDialog_Goto *dlg = static_cast <AP_UnixDialog_Goto *>(data);
-	dlg->onAnnoDblClicked ();
-}
-#endif
 
 /*!
 * Event dispatcher for button "jump".
@@ -676,7 +557,6 @@ AP_UnixDialog_Goto__onDialogResponse (GtkDialog * /*dialog*/,
 /*!
 * Event dispatcher for window.
 */
-#if GTK_CHECK_VERSION(4, 0, 0)
 static gboolean
 AP_UnixDialog_Goto__onCloseRequest (GtkWindow * /*window*/, gpointer data)
 {
@@ -686,19 +566,6 @@ AP_UnixDialog_Goto__onCloseRequest (GtkWindow * /*window*/, gpointer data)
 	}
 	return TRUE;
 }
-#else
-gboolean
-AP_UnixDialog_Goto__onDeleteWindow (GtkWidget * /*widget*/,
-									GdkEvent  * /*event*/,
-									gpointer  data)
-{
-	AP_UnixDialog_Goto *dlg = static_cast <AP_UnixDialog_Goto *>(data);
-	if (dlg->getWindow ()) {
-		dlg->destroy ();
-	}
-	return TRUE;
-}
-#endif
 
 
 
@@ -875,18 +742,10 @@ AP_UnixDialog_Goto::onPrevClicked ()
 			_selectPrevBookmark ();
 			break;
 		case AP_JUMPTARGET_XMLID:
-#if GTK_CHECK_VERSION(4, 0, 0)
 			goto_column_select_prev(m_lvXMLIDs);
-#else
-            selectPrev(GTK_TREE_VIEW (m_lvXMLIDs));
-#endif
 			break;
 		case AP_JUMPTARGET_ANNOTATION:
-#if GTK_CHECK_VERSION(4, 0, 0)
 			goto_column_select_prev(m_lvAnno);
-#else
-            selectPrev(GTK_TREE_VIEW (m_lvAnno));
-#endif
 			break;
 		default:
 			UT_DEBUGMSG (("ROB: AP_UnixDialog_Goto::onPrevClicked () no jump target\n"));
@@ -921,18 +780,10 @@ AP_UnixDialog_Goto::onNextClicked ()
 			_selectNextBookmark ();
 			break;
 		case AP_JUMPTARGET_XMLID:
-#if GTK_CHECK_VERSION(4, 0, 0)
 			goto_column_select_next(m_lvXMLIDs);
-#else
-            selectNext(GTK_TREE_VIEW (m_lvXMLIDs));
-#endif
 			break;
 		case AP_JUMPTARGET_ANNOTATION:
-#if GTK_CHECK_VERSION(4, 0, 0)
 			goto_column_select_next(m_lvAnno);
-#else
-            selectNext(GTK_TREE_VIEW (m_lvAnno));
-#endif
 			break;
 		default:
 			UT_DEBUGMSG (("ROB: AP_UnixDialog_Goto::onNextClicked () no jump target\n"));
@@ -980,45 +831,18 @@ void AP_UnixDialog_Goto::updatePosition (void)
 void
 AP_UnixDialog_Goto::setupXMLIDList( GtkWidget* w )
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	m_lvXMLIDs = goto_place_widget(w, goto_make_string_column_view("Name"));
 	if (!m_lvXMLIDs)
 		return;
 	s_goto_connect_focus_enter(m_lvXMLIDs, G_CALLBACK(AP_UnixDialog_Goto__onFocusXMLIDsEnter), static_cast<gpointer>(this));
 	g_signal_connect(m_lvXMLIDs, "activate",
 			 G_CALLBACK(AP_UnixDialog_Goto__onXMLIDActivated), static_cast<gpointer>(this));
-#else
-	// Liststore and -view
-	GtkListStore *store = gtk_list_store_new ( NUM_COLUMNS, G_TYPE_STRING );
-	gtk_tree_view_set_model (GTK_TREE_VIEW (w), GTK_TREE_MODEL (store));
-	g_object_unref (G_OBJECT (store));
-
-	// Column Bookmark
-	GtkCellRenderer *renderer = nullptr;
-	renderer = gtk_cell_renderer_text_new ();
-	gtk_tree_view_insert_column_with_attributes (GTK_TREE_VIEW (w),
-												-1, "Name", renderer,
-												"text", COLUMN_NAME,
-												nullptr);
-	GtkTreeViewColumn *column = gtk_tree_view_get_column (GTK_TREE_VIEW (w), 0);
-	gtk_tree_view_column_set_sort_column_id (column, COLUMN_NAME);
-
-#if GTK_CHECK_VERSION(4, 0, 0)
-	s_goto_connect_focus_enter(GTK_WIDGET(w), G_CALLBACK(AP_UnixDialog_Goto__onFocusXMLIDsEnter), static_cast<gpointer>(this));
-#else
-	g_signal_connect (GTK_TREE_VIEW (w), "focus-in-event", 
-					  G_CALLBACK (AP_UnixDialog_Goto__onFocusXMLIDs), static_cast <gpointer>(this)); 
-#endif
-	g_signal_connect (GTK_TREE_VIEW (w), "row-activated", 
-					  G_CALLBACK (AP_UnixDialog_Goto__onXMLIDDblClicked), static_cast <gpointer>(this));
-#endif
 }
 
 
 void
 AP_UnixDialog_Goto::setupAnnotationList( GtkWidget* w )
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	const XAP_StringSet * pSS = m_pApp->getStringSet ();
 	std::string id, title, author;
 	pSS->getValueUTF8(AP_STRING_ID_DLG_Goto_Column_ID, id);
@@ -1030,59 +854,6 @@ AP_UnixDialog_Goto::setupAnnotationList( GtkWidget* w )
 	s_goto_connect_focus_enter(m_lvAnno, G_CALLBACK(AP_UnixDialog_Goto__onFocusAnnoEnter), static_cast<gpointer>(this));
 	g_signal_connect(m_lvAnno, "activate",
 			 G_CALLBACK(AP_UnixDialog_Goto__onAnnoActivated), static_cast<gpointer>(this));
-#else
-	GtkTreeViewColumn *column = nullptr;
-	GtkCellRenderer *renderer = nullptr;
-	// Liststore and -view
-	GtkListStore *store = gtk_list_store_new ( NUM_ANNO_COLUMNS,
-                                               G_TYPE_INT,
-                                               G_TYPE_STRING, G_TYPE_STRING );
-	gtk_tree_view_set_model (GTK_TREE_VIEW (w), GTK_TREE_MODEL (store));
-	g_object_unref (G_OBJECT (store));
-
-	// localization
-	const XAP_StringSet * pSS = m_pApp->getStringSet ();
-	std::string id, title, author;
-	pSS->getValueUTF8(AP_STRING_ID_DLG_Goto_Column_ID, id);
-	pSS->getValueUTF8(AP_STRING_ID_DLG_Goto_Column_Title, title);
-	pSS->getValueUTF8(AP_STRING_ID_DLG_Goto_Column_Author, author);
-
-	renderer = gtk_cell_renderer_text_new ();
-	gtk_tree_view_insert_column_with_attributes (GTK_TREE_VIEW (w),
-												-1, id.c_str(), renderer,
-												"text", COLUMN_ANNO_ID,
-												nullptr);
-	column = gtk_tree_view_get_column (GTK_TREE_VIEW (w), COLUMN_ANNO_ID );
-	gtk_tree_view_column_set_sort_column_id (column, COLUMN_ANNO_ID );
-
-	renderer = gtk_cell_renderer_text_new ();
-	gtk_tree_view_insert_column_with_attributes (GTK_TREE_VIEW (w),
-												-1, title.c_str(), renderer,
-												"text", COLUMN_ANNO_TITLE,
-												nullptr);
-	column = gtk_tree_view_get_column (GTK_TREE_VIEW (w), COLUMN_ANNO_TITLE );
-	gtk_tree_view_column_set_sort_column_id (column, COLUMN_ANNO_TITLE );
-
-
-	renderer = gtk_cell_renderer_text_new ();
-	gtk_tree_view_insert_column_with_attributes (GTK_TREE_VIEW (w),
-												-1, author.c_str(), renderer,
-												"text", COLUMN_ANNO_AUTHOR,
-												nullptr);
-	column = gtk_tree_view_get_column (GTK_TREE_VIEW (w), COLUMN_ANNO_AUTHOR );
-	gtk_tree_view_column_set_sort_column_id (column, COLUMN_ANNO_AUTHOR );
-    
-
-    
-#if GTK_CHECK_VERSION(4, 0, 0)
-	s_goto_connect_focus_enter(GTK_WIDGET(w), G_CALLBACK(AP_UnixDialog_Goto__onFocusAnnoEnter), static_cast<gpointer>(this));
-#else
-	g_signal_connect (GTK_TREE_VIEW (w), "focus-in-event", 
-					  G_CALLBACK (AP_UnixDialog_Goto__onFocusAnno), static_cast <gpointer>(this)); 
-#endif
-	g_signal_connect (GTK_TREE_VIEW (w), "row-activated", 
-					  G_CALLBACK (AP_UnixDialog_Goto__onAnnoDblClicked), static_cast <gpointer>(this));
-#endif
 }
 
 
@@ -1133,16 +904,13 @@ AP_UnixDialog_Goto::_constructWindow (XAP_Frame * /*pFrame*/)
 		gtk_label_set_text (GTK_LABEL (m_lbAnnotations), text);
 
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (!m_lvXMLIDs)
 		m_lvXMLIDs = goto_notebook_placeholder(m_nbNotebook, m_lbXMLids);
 	if (!m_lvAnno)
 		m_lvAnno = goto_notebook_placeholder(m_nbNotebook, m_lbAnnotations);
-#endif
     setupXMLIDList( m_lvXMLIDs );
     setupAnnotationList( m_lvAnno );
     
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (!m_lvBookmarks) {
 		GtkWidget *sw = GTK_WIDGET(gtk_builder_get_object(builder, "scrolledwindow4"));
 		if (sw) {
@@ -1151,54 +919,21 @@ AP_UnixDialog_Goto::_constructWindow (XAP_Frame * /*pFrame*/)
 		}
 	}
 	m_lvBookmarks = goto_place_widget(m_lvBookmarks, goto_make_string_column_view("Name"));
-#else
-	// Liststore and -view
-	GtkListStore *store = gtk_list_store_new (NUM_COLUMNS, G_TYPE_STRING);
-	gtk_tree_view_set_model (GTK_TREE_VIEW (m_lvBookmarks), GTK_TREE_MODEL (store));
-	g_object_unref (G_OBJECT (store));
-
-	// Column Bookmark
-	GtkCellRenderer *renderer = nullptr;
-	renderer = gtk_cell_renderer_text_new ();
-	gtk_tree_view_insert_column_with_attributes (GTK_TREE_VIEW (m_lvBookmarks),
-												-1, "Name", renderer,
-												"text", COLUMN_NAME,
-												nullptr);
-	GtkTreeViewColumn *column = gtk_tree_view_get_column (GTK_TREE_VIEW (m_lvBookmarks), 0);
-	gtk_tree_view_column_set_sort_column_id (column, COLUMN_NAME);
-#endif
 
 	// Signals
 	g_signal_connect (GTK_NOTEBOOK (m_nbNotebook), "switch-page", 
 					  G_CALLBACK (AP_UnixDialog_Goto__onSwitchPage), static_cast <gpointer>(this)); 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	s_goto_connect_focus_enter(m_sbPage, G_CALLBACK(AP_UnixDialog_Goto__onFocusPageEnter), static_cast<gpointer>(this));
-#else
-	g_signal_connect (GTK_SPIN_BUTTON (m_sbPage), "focus-in-event", 
-					  G_CALLBACK (AP_UnixDialog_Goto__onFocusPage), static_cast <gpointer>(this)); 
-#endif
 	m_iPageConnect = g_signal_connect (GTK_SPIN_BUTTON (m_sbPage), "value-changed",
 					  G_CALLBACK (AP_UnixDialog_Goto__onPageChanged), static_cast <gpointer>(this)); 
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	s_goto_connect_focus_enter(m_sbLine, G_CALLBACK(AP_UnixDialog_Goto__onFocusLineEnter), static_cast<gpointer>(this));
-#else
-	g_signal_connect (GTK_SPIN_BUTTON (m_sbLine), "focus-in-event", 
-					  G_CALLBACK (AP_UnixDialog_Goto__onFocusLine), static_cast <gpointer>(this)); 
-#endif
 	m_iLineConnect = g_signal_connect (GTK_SPIN_BUTTON (m_sbLine), "value-changed",
 					  G_CALLBACK (AP_UnixDialog_Goto__onLineChanged), static_cast <gpointer>(this)); 
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	s_goto_connect_focus_enter(m_lvBookmarks, G_CALLBACK(AP_UnixDialog_Goto__onFocusBookmarksEnter), static_cast<gpointer>(this));
 	g_signal_connect (m_lvBookmarks, "activate",
 					  G_CALLBACK (AP_UnixDialog_Goto__onBookmarkActivated), static_cast <gpointer>(this));
-#else
-	g_signal_connect (GTK_TREE_VIEW (m_lvBookmarks), "focus-in-event", 
-					  G_CALLBACK (AP_UnixDialog_Goto__onFocusBookmarks), static_cast <gpointer>(this)); 
-	g_signal_connect (GTK_TREE_VIEW (m_lvBookmarks), "row-activated", 
-					  G_CALLBACK (AP_UnixDialog_Goto__onBookmarkDblClicked), static_cast <gpointer>(this));
-#endif
 
 	g_signal_connect (GTK_BUTTON (m_btJump), "clicked", 
 					  G_CALLBACK (AP_UnixDialog_Goto__onJumpClicked), static_cast <gpointer>(this));
@@ -1209,13 +944,8 @@ AP_UnixDialog_Goto::_constructWindow (XAP_Frame * /*pFrame*/)
 
 	abi_gtk_dialog_connect_response(m_wDialog,
 					  G_CALLBACK (AP_UnixDialog_Goto__onDialogResponse), static_cast <gpointer>(this));
-#if GTK_CHECK_VERSION(4, 0, 0)
 	g_signal_connect (m_wDialog, "close-request",
 					  G_CALLBACK (AP_UnixDialog_Goto__onCloseRequest), static_cast <gpointer>(this));
-#else
-	g_signal_connect (m_wDialog, "delete-event",
-					  G_CALLBACK (AP_UnixDialog_Goto__onDeleteWindow), static_cast <gpointer>(this));
-#endif
 
 	g_object_unref(G_OBJECT(builder));
 }
@@ -1235,7 +965,6 @@ AP_UnixDialog_Goto::_updateWindow ()
 	updatePosition();
 
 	// bookmarks, detaching model for faster updates
-#if GTK_CHECK_VERSION(4, 0, 0)
 	goto_string_column_clear(m_lvBookmarks);
 	UT_uint32 numBookmarks = getExistingBookmarksCount();
 	for (UT_uint32 i = 0; i < numBookmarks; i++) {
@@ -1243,28 +972,6 @@ AP_UnixDialog_Goto::_updateWindow ()
 		UT_DEBUGMSG (("    ROB: '%s'\n", name.c_str()));
 		goto_string_column_append(m_lvBookmarks, name.c_str());
 	}
-#else
-	GtkTreeModel *model = gtk_tree_view_get_model (GTK_TREE_VIEW (m_lvBookmarks));
-	g_object_ref (G_OBJECT (model));
-	gtk_tree_view_set_model (GTK_TREE_VIEW (m_lvBookmarks), nullptr);
-	gtk_list_store_clear (GTK_LIST_STORE (model));
-
-	GtkTreeIter iter;
-	UT_uint32 numBookmarks = getExistingBookmarksCount();
-	for (UT_uint32 i = 0; i < numBookmarks; i++) {
-
-		gtk_list_store_append (GTK_LIST_STORE (model), &iter);
-		const std::string & name = getNthExistingBookmark(i);
-		UT_DEBUGMSG (("    ROB: '%s'\n", name.c_str()));
-		gtk_list_store_set (GTK_LIST_STORE (model), &iter, 
-							COLUMN_NAME, name.c_str(), /* 
-							COLUMN_PAGE, "0", 
-							COLUMN_NUMBER, 0, */
-							-1);
-	}
-	gtk_tree_view_set_model (GTK_TREE_VIEW (m_lvBookmarks), model);
-	g_object_unref (G_OBJECT (model));
-#endif
 
     updateXMLIDList( m_lvXMLIDs );
     updateAnnotationList( m_lvAnno );
@@ -1275,7 +982,6 @@ AP_UnixDialog_Goto::_updateWindow ()
 void
 AP_UnixDialog_Goto::updateXMLIDList( GtkWidget* w )
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	goto_string_column_clear(w);
 	if (PD_DocumentRDFHandle rdf = getRDF())
 	{
@@ -1288,41 +994,12 @@ AP_UnixDialog_Goto::updateXMLIDList( GtkWidget* w )
 			goto_string_column_append(w, xiter->c_str());
 		}
 	}
-#else
-	// detaching model for faster updates
-	GtkTreeModel *model = gtk_tree_view_get_model (GTK_TREE_VIEW (w));
-	g_object_ref (G_OBJECT (model));
-	gtk_tree_view_set_model (GTK_TREE_VIEW (w), nullptr);
-	gtk_list_store_clear (GTK_LIST_STORE (model));
-
-    if( PD_DocumentRDFHandle rdf = getRDF() )
-    {
-        GtkTreeIter iter;
-        std::set< std::string > xmlids;
-        rdf->getAllIDs( xmlids );
-        UT_DEBUGMSG (("MIQ: xmlids.sz:%lu\n", (long unsigned)xmlids.size() ));
-
-        for( std::set< std::string >::iterator xiter = xmlids.begin();
-             xiter != xmlids.end(); ++xiter )
-        {
-            gtk_list_store_append (GTK_LIST_STORE (model), &iter);
-            std::string name = *xiter;
-            UT_DEBUGMSG (("    MIQ: '%s'\n", name.c_str()));
-            gtk_list_store_set (GTK_LIST_STORE (model), &iter, 
-                                COLUMN_NAME, name.c_str(), -1);
-        }
-    }
-    
-	gtk_tree_view_set_model (GTK_TREE_VIEW (w), model);
-	g_object_unref (G_OBJECT (model));
-#endif
 }
 
 
 void
 AP_UnixDialog_Goto::updateAnnotationList( GtkWidget* w )
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	GListStore *store = goto_anno_store(w);
 	if (!store)
 		return;
@@ -1338,34 +1015,6 @@ AP_UnixDialog_Goto::updateAnnotationList( GtkWidget* w )
 		g_list_store_append(store, row);
 		g_object_unref(row);
 	}
-#else
-	// detaching model for faster updates
-	GtkTreeModel *model = gtk_tree_view_get_model (GTK_TREE_VIEW (w));
-	g_object_ref (G_OBJECT (model));
-	gtk_tree_view_set_model (GTK_TREE_VIEW (w), nullptr);
-	gtk_list_store_clear (GTK_LIST_STORE (model));
-
-    GtkTreeIter iter;
-    FV_View* pView = getView();
-	UT_uint32 max = pView->countAnnotations();
-    for( UT_uint32 i=0; i<max; ++i )
-    {
-        gtk_list_store_append (GTK_LIST_STORE (model), &iter);
-        std::string name   = tostr(i);
-        std::string title  = pView->getAnnotationTitle(i);
-        std::string author = pView->getAnnotationAuthor(i);
-        
-        UT_DEBUGMSG (("    MIQ: '%s'\n", name.c_str()));
-        gtk_list_store_set (GTK_LIST_STORE (model), &iter, 
-                            COLUMN_ANNO_ID,     i,
-                            COLUMN_ANNO_TITLE,  title.c_str(),
-                            COLUMN_ANNO_AUTHOR, author.c_str(),
-                            -1);
-    }
-    
-	gtk_tree_view_set_model (GTK_TREE_VIEW (w), model);
-	g_object_unref (G_OBJECT (model));
-#endif
 }
 
 
@@ -1422,11 +1071,7 @@ void
 AP_UnixDialog_Goto::_selectPrevBookmark () 
 {
 	UT_DEBUGMSG (("ROB: AP_UnixDialog_Goto::_selectPrevBookmark ()\n"));
-#if GTK_CHECK_VERSION(4, 0, 0)
 	goto_column_select_prev(m_lvBookmarks);
-#else
-    selectPrev(GTK_TREE_VIEW (m_lvBookmarks));
-#endif
 }
 
 /**
@@ -1438,11 +1083,7 @@ void
 AP_UnixDialog_Goto::_selectNextBookmark () 
 {
 	UT_DEBUGMSG (("ROB: AP_UnixDialog_Goto::_selectNextBookmark ()\n"));
-#if GTK_CHECK_VERSION(4, 0, 0)
 	goto_column_select_next(m_lvBookmarks);
-#else
-    selectNext(GTK_TREE_VIEW (m_lvBookmarks));
-#endif
 }
 
 
@@ -1453,35 +1094,20 @@ std::string
 AP_UnixDialog_Goto::_getSelectedBookmarkLabel () 
 {
 	UT_DEBUGMSG (("ROB: AP_UnixDialog_Goto::_getSelectedBookmarkLabel ()\n"));
-#if GTK_CHECK_VERSION(4, 0, 0)
 	return goto_string_column_selected(m_lvBookmarks);
-#else
-    std::string ret = getSelectedText( GTK_TREE_VIEW (m_lvBookmarks), COLUMN_NAME );
-	return ret;
-#endif
 }
 
 std::string
 AP_UnixDialog_Goto::_getSelectedXMLIDLabel()
 {
 	UT_DEBUGMSG (("MIQ: AP_UnixDialog_Goto::_getSelectedXMLIDLabel ()\n"));
-#if GTK_CHECK_VERSION(4, 0, 0)
 	return goto_string_column_selected(m_lvXMLIDs);
-#else
-    std::string ret = getSelectedText( GTK_TREE_VIEW (m_lvXMLIDs), COLUMN_NAME );
-	return ret;
-#endif
 }
 
 std::string
 AP_UnixDialog_Goto::_getSelectedAnnotationLabel()
 {
 	UT_DEBUGMSG (("MIQ: AP_UnixDialog_Goto::_getSelectedAnnotationLabel ()\n"));
-#if GTK_CHECK_VERSION(4, 0, 0)
 	return goto_anno_selected_label(m_lvAnno);
-#else
-    std::string ret = tostr(getSelectedUInt( GTK_TREE_VIEW (m_lvAnno), COLUMN_ANNO_ID ));
-	return ret;
-#endif
 }
 

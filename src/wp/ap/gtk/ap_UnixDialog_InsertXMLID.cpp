@@ -48,21 +48,12 @@
 
 #define BUTTON_INSERT 1
 #include <gdk/gdkkeysyms.h>
-#if GTK_CHECK_VERSION(4, 0, 0)
 static gboolean __onKeyPressed(G_GNUC_UNUSED GtkEventControllerKey * ctrl,
                                guint ev_keyval,
                                G_GNUC_UNUSED guint keycode,
                                G_GNUC_UNUSED GdkModifierType state,
                                G_GNUC_UNUSED gpointer user_data)
 {
-#else
-static gboolean __onKeyPressed(G_GNUC_UNUSED GtkWidget* widget,
-                               GdkEventKey* event,
-                               G_GNUC_UNUSED gpointer user_data )
-{
-    guint ev_keyval = 0;
-    gdk_event_get_keyval((GdkEvent*)event, &ev_keyval);
-#endif
 
     guint32 uc = gdk_keyval_to_unicode(ev_keyval);
     xxx_UT_DEBUGMSG(("__onKeyPressed() uc: %u\n", uc));
@@ -221,14 +212,9 @@ AP_UnixDialog_InsertXMLID::_constructWindowContents(GtkWidget * container )
     // GtkEntry *entry = GTK_ENTRY(gtk_bin_get_child(GTK_BIN(m_combo)));
 
 	// g_signal_connect (GTK_ENTRY (entry), "key-press-event", 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	GtkEventController * keyCtrl = gtk_event_controller_key_new();
 	g_signal_connect(keyCtrl, "key-pressed", G_CALLBACK(__onKeyPressed), static_cast<gpointer>(this));
 	gtk_widget_add_controller(m_combo, keyCtrl);
-#else
-	g_signal_connect (GTK_ENTRY (m_combo), "key-press-event", 
-					  G_CALLBACK (__onKeyPressed), static_cast <gpointer>(this));
-#endif
 
 
 }

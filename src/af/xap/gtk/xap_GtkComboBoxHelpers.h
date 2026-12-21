@@ -68,27 +68,3 @@ gboolean abi_gtk_combo_text_set_active_text(GtkWidget * combo, const char * text
 GtkWidget * abi_gtk_combo_text_get_entry(GtkWidget * combo);
 void abi_gtk_combo_text_register(void);
 
-#if !GTK_CHECK_VERSION(4, 0, 0)
-inline void XAP_makeGtkComboBoxText(GtkComboBox * combo, GType secondaryType)
-{ XAP_makeGtkComboBoxText(GTK_WIDGET(combo), secondaryType); }
-inline void XAP_makeGtkComboBoxText2(GtkComboBox * combo, GType secondaryType, GType tertiaryType)
-{ XAP_makeGtkComboBoxText2(GTK_WIDGET(combo), secondaryType, tertiaryType); }
-inline void XAP_populateComboBoxWithIndex(GtkComboBox * combo, const UT_GenericVector<const char*> & vec)
-{ XAP_populateComboBoxWithIndex(GTK_WIDGET(combo), vec); }
-inline void XAP_appendComboBoxText(GtkComboBox * combo, const char * text)
-{ XAP_appendComboBoxText(GTK_WIDGET(combo), text); }
-inline void XAP_appendComboBoxTextAndInt(GtkComboBox * combo, const char * text, int value)
-{ XAP_appendComboBoxTextAndInt(GTK_WIDGET(combo), text, value); }
-inline void XAP_appendComboBoxTextAndString(GtkComboBox * combo, const char * text, const char * value)
-{ XAP_appendComboBoxTextAndString(GTK_WIDGET(combo), text, value); }
-inline void XAP_appendComboBoxTextAndStringString(GtkComboBox * combo, const char * text, const char * v1, const char * v2)
-{ XAP_appendComboBoxTextAndStringString(GTK_WIDGET(combo), text, v1, v2); }
-inline void XAP_appendComboBoxTextAndIntString(GtkComboBox * combo, const char * text, int v1, const char * v2)
-{ XAP_appendComboBoxTextAndIntString(GTK_WIDGET(combo), text, v1, v2); }
-inline int XAP_comboBoxGetActiveInt(GtkComboBox * combo)
-{ return XAP_comboBoxGetActiveInt(GTK_WIDGET(combo)); }
-inline std::string XAP_comboBoxGetActiveText(GtkComboBox * combo)
-{ return XAP_comboBoxGetActiveText(GTK_WIDGET(combo)); }
-inline bool XAP_comboBoxSetActiveFromIntCol(GtkComboBox * combo, int col, int value)
-{ return XAP_comboBoxSetActiveFromIntCol(GTK_WIDGET(combo), col, value); }
-#endif

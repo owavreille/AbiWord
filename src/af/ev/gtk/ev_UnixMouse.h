@@ -32,17 +32,10 @@ class EV_UnixMouse : public EV_Mouse
 public:
 	EV_UnixMouse(EV_EditEventMapper * pEEM);
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	void mouseClick(AV_View* pView, guint button, gint n_press, gdouble x, gdouble y, GdkModifierType ev_state, bool isTouch = false);
 	void mouseUp(AV_View* pView, guint button, gdouble x, gdouble y, GdkModifierType ev_state);
 	void mouseMotion(AV_View* pView, gdouble x, gdouble y, GdkModifierType ev_state);
 	void mouseScroll(AV_View* pView, gdouble dx, gdouble dy, gdouble x, gdouble y, GdkModifierType ev_state);
-#else
-	void mouseClick(AV_View* pView, GdkEventButton* e);
-	void mouseUp(AV_View* pView, GdkEventButton* e);
-	void mouseMotion(AV_View* pView, GdkEventMotion *event);
-	void mouseScroll(AV_View* pView, GdkEventScroll *e);
-#endif
 
 protected:
 };

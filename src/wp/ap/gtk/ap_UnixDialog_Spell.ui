@@ -1,210 +1,170 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!-- Generated with glade 3.22.1 -->
+<?xml version='1.0' encoding='utf-8'?>
 <interface>
-  <requires lib="gtk+" version="3.20"/>
-  <object class="GtkDialog" id="ap_UnixDialog_Spell">
-    <property name="visible">1</property>
-    <property name="border-width">5</property>
+  <requires lib="gtk" version="4.0" />
+  <object class="GtkWindow" id="ap_UnixDialog_Spell">
     <property name="title" translatable="yes">dialog2</property>
-    <property name="window-position">center-on-parent</property>
-    <property name="type-hint">dialog</property>
-    <child internal-child="vbox">
+    <child>
       <object class="GtkBox" id="dialog-vbox3">
-        <property name="visible">1</property>
         <property name="orientation">vertical</property>
         <property name="spacing">12</property>
-        <child internal-child="action_area">
-          <object class="GtkButtonBox" id="hbuttonbox1">
-            <property name="visible">1</property>
-            <property name="layout-style">end</property>
-            <child>
-              <object class="GtkButton" id="btClose">
-                <property name="label">gtk-close</property>
-                <property name="use-action-appearance">0</property>
-                <property name="visible">1</property>
-                <property name="can-focus">1</property>
-                <property name="can-default">1</property>
-                <property name="use-stock">1</property>
-              </object>
-            </child>
-          </object>
-          <packing>
-            <property name="pack-type">end</property>
-          </packing>
-        </child>
+        <property name="name">abi-content-area</property>
+        <property name="margin-top">12</property>
+        <property name="margin-bottom">12</property>
+        <property name="margin-start">12</property>
+        <property name="margin-end">12</property>
         <child>
           <object class="GtkGrid" id="grid1">
-            <property name="visible">1</property>
             <property name="vexpand">1</property>
             <property name="row-spacing">6</property>
             <property name="column-spacing">12</property>
             <child>
               <object class="GtkLabel" id="lbNotInDict">
-                <property name="visible">1</property>
                 <property name="label" translatable="yes">[Not in Dictionary:]</property>
                 <property name="xalign">0</property>
+                <layout>
+                  <property name="column">0</property>
+                  <property name="row">0</property>
+                  <property name="column-span">3</property>
+                </layout>
               </object>
-              <packing>
-                <property name="left-attach">0</property>
-                <property name="top-attach">0</property>
-                <property name="width">3</property>
-              </packing>
             </child>
             <child>
-              <object class="GtkButtonBox" id="buttonbox1">
-                <property name="visible">1</property>
+              <object class="GtkBox" id="buttonbox1">
                 <property name="orientation">vertical</property>
                 <property name="spacing">6</property>
-                <property name="layout-style">start</property>
                 <child>
                   <object class="GtkButton" id="btAdd">
-                    <property name="label">gtk-add</property>
-                    <property name="use-action-appearance">0</property>
-                    <property name="visible">1</property>
+                    <property name="label">_Add</property>
                     <property name="can-focus">1</property>
                     <property name="valign">start</property>
-                    <property name="use-stock">1</property>
+                    <property name="vexpand">1</property>
+                    <property name="use-underline">1</property>
                   </object>
-                  <packing>
-                    <property name="expand">1</property>
-                  </packing>
                 </child>
                 <child>
                   <object class="GtkButton" id="btIgnore">
                     <property name="label" translatable="yes">_Ignore</property>
-                    <property name="use-action-appearance">0</property>
-                    <property name="visible">1</property>
                     <property name="can-focus">1</property>
                     <property name="valign">start</property>
                     <property name="use-underline">1</property>
+                    <property name="vexpand">1</property>
                   </object>
-                  <packing>
-                    <property name="expand">1</property>
-                    <property name="position">1</property>
-                  </packing>
                 </child>
                 <child>
                   <object class="GtkButton" id="btIgnoreAll">
                     <property name="label" translatable="yes">Ignore All</property>
-                    <property name="use-action-appearance">0</property>
-                    <property name="visible">1</property>
                     <property name="can-focus">1</property>
                     <property name="valign">start</property>
                     <property name="use-underline">1</property>
+                    <property name="vexpand">1</property>
                   </object>
-                  <packing>
-                    <property name="expand">1</property>
-                    <property name="position">2</property>
-                  </packing>
                 </child>
+                <layout>
+                  <property name="column">2</property>
+                  <property name="row">1</property>
+                </layout>
               </object>
-              <packing>
-                <property name="left-attach">2</property>
-                <property name="top-attach">1</property>
-              </packing>
             </child>
             <child>
               <object class="GtkLabel" id="lbChangeTo">
-                <property name="visible">1</property>
                 <property name="label" translatable="yes">[Change to:]</property>
+                <layout>
+                  <property name="column">0</property>
+                  <property name="row">2</property>
+                </layout>
               </object>
-              <packing>
-                <property name="left-attach">0</property>
-                <property name="top-attach">2</property>
-              </packing>
             </child>
             <child>
               <object class="GtkEntry" id="eChange">
-                <property name="visible">1</property>
                 <property name="can-focus">1</property>
                 <property name="hexpand">1</property>
+                <layout>
+                  <property name="column">1</property>
+                  <property name="row">2</property>
+                </layout>
               </object>
-              <packing>
-                <property name="left-attach">1</property>
-                <property name="top-attach">2</property>
-              </packing>
             </child>
             <child>
               <object class="GtkButton" id="btChange">
                 <property name="label" translatable="yes">_Change</property>
-                <property name="visible">1</property>
                 <property name="can-focus">1</property>
                 <property name="use-underline">1</property>
+                <layout>
+                  <property name="column">2</property>
+                  <property name="row">2</property>
+                </layout>
               </object>
-              <packing>
-                <property name="left-attach">2</property>
-                <property name="top-attach">2</property>
-              </packing>
             </child>
             <child>
               <object class="GtkScrolledWindow" id="scrolledwindow5">
-                <property name="visible">1</property>
                 <property name="can-focus">1</property>
                 <property name="hexpand">1</property>
                 <property name="vexpand">1</property>
                 <property name="hscrollbar-policy">never</property>
                 <property name="vscrollbar-policy">never</property>
-                <property name="shadow-type">in</property>
+                <property name="has-frame">1</property>
                 <child>
                   <object class="GtkTextView" id="txWrong">
-                    <property name="visible">1</property>
                     <property name="can-focus">1</property>
                     <property name="editable">0</property>
                     <property name="wrap-mode">word</property>
                     <property name="cursor-visible">0</property>
                   </object>
                 </child>
+                <layout>
+                  <property name="column">0</property>
+                  <property name="row">1</property>
+                  <property name="column-span">2</property>
+                </layout>
               </object>
-              <packing>
-                <property name="left-attach">0</property>
-                <property name="top-attach">1</property>
-                <property name="width">2</property>
-              </packing>
             </child>
             <child>
               <object class="GtkScrolledWindow" id="scrolledwindow6">
-                <property name="visible">1</property>
                 <property name="can-focus">1</property>
-                <property name="shadow-type">in</property>
+                <property name="has-frame">1</property>
                 <child>
-                  <object class="GtkTreeView" id="tvSuggestions">
-                    <property name="visible">1</property>
+                  <object class="GtkListView" id="tvSuggestions">
                     <property name="can-focus">1</property>
-                    <property name="headers-visible">0</property>
-                    <child internal-child="selection">
-                      <object class="GtkTreeSelection" id="treeview-selection1"/>
-                    </child>
                   </object>
                 </child>
+                <layout>
+                  <property name="column">0</property>
+                  <property name="row">3</property>
+                  <property name="column-span">2</property>
+                </layout>
               </object>
-              <packing>
-                <property name="left-attach">0</property>
-                <property name="top-attach">3</property>
-                <property name="width">2</property>
-              </packing>
             </child>
             <child>
               <object class="GtkButton" id="btChangeAll">
                 <property name="label" translatable="yes">Change All</property>
-                <property name="visible">1</property>
                 <property name="can-focus">1</property>
                 <property name="valign">start</property>
                 <property name="use-underline">1</property>
+                <layout>
+                  <property name="column">2</property>
+                  <property name="row">3</property>
+                </layout>
               </object>
-              <packing>
-                <property name="left-attach">2</property>
-                <property name="top-attach">3</property>
-              </packing>
             </child>
           </object>
-          <packing>
-            <property name="position">1</property>
-          </packing>
+        </child>
+        <child>
+          <object class="GtkBox" id="hbuttonbox1">
+            <property name="name">abi-action-area</property>
+            <property name="halign">end</property>
+            <property name="spacing">6</property>
+            <property name="margin-top">6</property>
+            <child>
+              <object class="GtkButton" id="btClose">
+                <property name="label">_Close</property>
+                <property name="can-focus">1</property>
+                <property name="name">abi-resp:-7</property>
+                <property name="use-underline">1</property>
+              </object>
+            </child>
+          </object>
         </child>
       </object>
     </child>
-    <action-widgets>
-      <action-widget response="-7">btClose</action-widget>
-    </action-widgets>
   </object>
 </interface>

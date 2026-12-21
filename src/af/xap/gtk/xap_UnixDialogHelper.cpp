@@ -60,7 +60,6 @@
 /*****************************************************************/
 /*****************************************************************/
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 static void focus_in_cb(GtkEventControllerFocus * ctrl, gpointer /*user_data*/)
 {
 	GtkWidget * widget = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(ctrl));
@@ -151,109 +150,9 @@ static void focus_in_modeless_other_cb(GtkEventControllerFocus * ctrl, gpointer 
 			(*other_function)(0);
 	}
 }
-#else
-static gboolean focus_in_event(GtkWidget *widget,GdkEvent */*event*/,gpointer /*user_data*/)
-{
-      XAP_Frame *pFrame=static_cast<XAP_Frame *>(g_object_get_data(G_OBJECT(widget), "frame"));
-	  if (pFrame && pFrame->getCurrentView())
-		  pFrame->getCurrentView()->focusChange(AV_FOCUS_NEARBY);
-      return FALSE;
-}
-
-static gboolean destroy_event(GtkWidget * /*widget*/ ,GdkEvent */*event*/,gpointer /*user_data*/)
-{
-      return FALSE;
-}
-
-static gboolean focus_out_event(GtkWidget *widget,GdkEvent */*event*/,gpointer /*user_data*/)
-{
-      XAP_Frame *pFrame=static_cast<XAP_Frame *>(g_object_get_data(G_OBJECT(widget), "frame"));
-      if(pFrame == nullptr) return FALSE;
-      AV_View * pView = pFrame->getCurrentView();
-      if(pView!= nullptr)
-      {
-	     pView->focusChange(AV_FOCUS_NONE);
-      }
-      return FALSE;
-}
-
-static gboolean focus_out_event_Modeless(GtkWidget *widget,GdkEvent */*event*/,gpointer /*user_data*/)
-{
-      XAP_App *pApp = static_cast<XAP_App *>(g_object_get_data(G_OBJECT(widget), "pApp"));
-      XAP_Frame *pFrame = pApp->getLastFocussedFrame();
-      if(pFrame ==static_cast<XAP_Frame *>(nullptr)) {
-          UT_uint32 nframes =  pApp->getFrameCount();
-          if(nframes > 0 && nframes < 10) {
-              pFrame = pApp->getFrame(0);
-          } else {
-              return FALSE;
-          }
-      }
-      if(pFrame == static_cast<XAP_Frame *>(nullptr)) return FALSE;
-      AV_View * pView = pFrame->getCurrentView();
-      UT_ASSERT_HARMLESS(pView);
-      if(pView!= nullptr)
-      {
-	     pView->focusChange(AV_FOCUS_NONE);
-      }
-      return FALSE;
-}
-
-
-static gboolean focus_in_event_Modeless(GtkWidget *widget,GdkEvent */*event*/,gpointer /*user_data*/)
-{
-      XAP_App *pApp=static_cast<XAP_App *>(g_object_get_data(G_OBJECT(widget), "pApp"));
-      XAP_Frame *pFrame= pApp->getLastFocussedFrame();
-      if(pFrame ==static_cast<XAP_Frame *>(nullptr))
-      {
-             UT_uint32 nframes =  pApp->getFrameCount();
-             if(nframes > 0 && nframes < 10)
-	     {     
-	            pFrame = pApp->getFrame(0);
-	     }
-             else
-	     {
-	            return FALSE;
-	      }
-      }
-      if(pFrame == static_cast<XAP_Frame *>(nullptr)) return FALSE;
-      AV_View * pView = pFrame->getCurrentView();
-      if(pView!= nullptr)
-      {
-            pView->focusChange(AV_FOCUS_MODELESS);
-      }
-      return FALSE;
-}
-
-
-static gboolean focus_in_event_ModelessOther(GtkWidget *widget,GdkEvent */*event*/,
-                                             std::function<gboolean(int)> *other_function)
-{
-      XAP_App *pApp = static_cast<XAP_App *>(g_object_get_data(G_OBJECT(widget), "pApp"));
-      XAP_Frame *pFrame = pApp->getLastFocussedFrame();
-      if (pFrame == nullptr) {
-          UT_uint32 nframes =  pApp->getFrameCount();
-          if (nframes > 0 && nframes < 10) {
-              pFrame = pApp->getFrame(0);
-          } else {
-              return FALSE;
-	      }
-      }
-      if (pFrame == nullptr) {
-          return FALSE;
-      }
-      AV_View * pView = pFrame->getCurrentView();
-      if(pView!= nullptr) {
-            pView->focusChange(AV_FOCUS_MODELESS);
-            (*other_function)(0);
-      }
-      return FALSE;
-}
-#endif
 
 /*****************************************************************/
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 static void abi_gtk_localize_stock_button(GtkWidget * button)
 {
 	if (!button || !GTK_IS_BUTTON(button))
@@ -353,7 +252,6 @@ static void abi_gtk_builder_wire_window_dialogs(GtkBuilder * builder)
 	}
 	g_slist_free(objects);
 }
-#endif
 
 GtkBuilder * newDialogBuilder(const char * name)
 {
@@ -363,9 +261,7 @@ GtkBuilder * newDialogBuilder(const char * name)
 
 	// load the dialog from the UI file
 	GtkBuilder* builder = gtk_builder_new_from_file(ui_path.c_str());
-#if GTK_CHECK_VERSION(4, 0, 0)
 	abi_gtk_builder_wire_window_dialogs(builder);
-#endif
 	return builder;
 }
 
@@ -377,13 +273,10 @@ GtkBuilder* newDialogBuilderFromResource(const char* name)
 
 	// load the dialog from the UI file
 	GtkBuilder* builder = gtk_builder_new_from_resource(ui_path.c_str());
-#if GTK_CHECK_VERSION(4, 0, 0)
 	abi_gtk_builder_wire_window_dialogs(builder);
-#endif
 	return builder;
 }
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 
 static GtkStringList * abi_string_list_of(GtkWidget * list_view)
 {
@@ -876,7 +769,6 @@ void abi_color_palette_set_rgba(GtkWidget * palette, const GdkRGBA * rgba)
 	abi_color_palette_apply(abi_color_palette_cast(palette), rgba, FALSE);
 }
 
-#endif
 
 
 /*****************************************************************/
@@ -885,19 +777,10 @@ void connectFocus(GtkWidget *widget,const XAP_Frame *frame)
 {
       g_object_set_data(G_OBJECT(widget), "frame",
 					  const_cast<void *>(static_cast<const void *>(frame)));
-#if GTK_CHECK_VERSION(4, 0, 0)
       GtkEventController * ctrl = gtk_event_controller_focus_new();
       g_signal_connect(ctrl, "enter", G_CALLBACK(focus_in_cb), nullptr);
       g_signal_connect(ctrl, "leave", G_CALLBACK(focus_out_cb), nullptr);
       gtk_widget_add_controller(widget, ctrl);
-#else
-      g_signal_connect(G_OBJECT(widget), "focus_in_event",
-					 G_CALLBACK(focus_in_event), nullptr);
-      g_signal_connect(G_OBJECT(widget), "focus_out_event",
-					 G_CALLBACK(focus_out_event), nullptr);
-      g_signal_connect(G_OBJECT(widget), "destroy",
-					 G_CALLBACK(destroy_event), nullptr);
-#endif
 }
 
 void connectFocusModelessOther(GtkWidget *widget,const XAP_App * pApp,
@@ -905,7 +788,6 @@ void connectFocusModelessOther(GtkWidget *widget,const XAP_App * pApp,
 {
       g_object_set_data(G_OBJECT(widget), "pApp",
 					  const_cast<void *>(static_cast<const void *>(pApp)));
-#if GTK_CHECK_VERSION(4, 0, 0)
       GtkEventController * ctrl = gtk_event_controller_focus_new();
       g_signal_connect(ctrl, "enter", G_CALLBACK(focus_in_modeless_other_cb),
                        (gpointer) other_function);
@@ -913,15 +795,6 @@ void connectFocusModelessOther(GtkWidget *widget,const XAP_App * pApp,
       gtk_widget_add_controller(widget, ctrl);
       g_signal_connect(G_OBJECT(widget), "destroy",
                        G_CALLBACK(focus_out_modeless_widget), nullptr);
-#else
-      g_signal_connect(G_OBJECT(widget), "focus_in_event",
-					 G_CALLBACK(focus_in_event_ModelessOther),
-					 (gpointer) other_function); // leave as C-style cast
-      g_signal_connect(G_OBJECT(widget), "focus_out_event",
-					 G_CALLBACK(focus_out_event_Modeless), nullptr);
-      g_signal_connect(G_OBJECT(widget), "destroy",
-					 G_CALLBACK(focus_out_event_Modeless), nullptr);
-#endif
 }
 
 
@@ -929,19 +802,10 @@ void connectFocusModeless(GtkWidget *widget,const XAP_App * pApp)
 {
       g_object_set_data(G_OBJECT(widget), "pApp",
 					  const_cast<void *>(static_cast<const void *>(pApp)));
-#if GTK_CHECK_VERSION(4, 0, 0)
       GtkEventController * ctrl = gtk_event_controller_focus_new();
       g_signal_connect(ctrl, "enter", G_CALLBACK(focus_in_modeless_cb), nullptr);
       g_signal_connect(ctrl, "leave", G_CALLBACK(focus_out_modeless_cb), nullptr);
       gtk_widget_add_controller(widget, ctrl);
-#else
-      g_signal_connect(G_OBJECT(widget), "focus_in_event",
-					 G_CALLBACK(focus_in_event_Modeless), nullptr);
-      g_signal_connect(G_OBJECT(widget), "focus_out_event",
-					 G_CALLBACK(focus_out_event_Modeless), nullptr);
-      g_signal_connect(G_OBJECT(widget), "destroy",
-		       G_CALLBACK(destroy_event), nullptr);
-#endif
 }
 
 
@@ -984,7 +848,6 @@ static void sDoHelp ( XAP_Dialog * pDlg )
     }
 }
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 static gboolean dialog_keypress_cb(GtkEventControllerKey * ctrl,
                                    guint keyval,
                                    guint /*keycode*/,
@@ -1007,45 +870,6 @@ static gboolean dialog_keypress_cb(GtkEventControllerKey * ctrl,
 	}
 	return FALSE;
 }
-#else
-/*!
- * Catch F1 keypress over a dialog and open up the help file, if any
- */
-static gint modal_keypress_cb ( GtkWidget * /*wid*/, GdkEventKey * event, 
-								XAP_Dialog * pDlg )
-{
-	guint ev_keyval = 0;
-	gdk_event_get_keyval((GdkEvent*)event, &ev_keyval);
-	// propagate keypress up if not F1
-	if (ev_keyval == GDK_KEY_F1 || ev_keyval == GDK_KEY_Help)
-	{
-		sDoHelp( pDlg ) ;
-
-		// stop F1 propegation
-		return TRUE ;
-	}
-	
-	return FALSE ;		
-}
-
-/*!
- * Catch F1 keypress over a dialog and open up the help file, if any
- */
-static gint nonmodal_keypress_cb ( GtkWidget * /*wid*/, GdkEventKey * event,
-								   XAP_Dialog * pDlg )
-{
-	guint ev_keyval = 0;
-	gdk_event_get_keyval((GdkEvent*)event, &ev_keyval);
-	// propagate keypress up if not F1
-	if (ev_keyval == GDK_KEY_F1 || ev_keyval == GDK_KEY_Help)
-	{
-		sDoHelp( pDlg ) ;
-		return TRUE ;
-	}
-
-	return FALSE ;
-}
-#endif
 
 static void help_button_cb (GObject * /*button*/, XAP_Dialog * pDlg)
 {
@@ -1098,16 +922,6 @@ void centerDialog(GtkWidget * parent, GtkWidget * child, bool set_transient_for)
 	  gtk_window_set_transient_for(GTK_WINDOW(child),
 				       GTK_WINDOW(parent));
 
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	if (parent && GTK_IS_WINDOW(parent) && GTK_IS_WINDOW(child))
-	{
-		GdkPixbuf * icon = gtk_window_get_icon(GTK_WINDOW(parent));
-		if (nullptr != icon)
-		{
-			gtk_window_set_icon(GTK_WINDOW(child), icon);
-		}
-	}
-#endif
 }
 
 void abiSetupModalDialog(GtkWidget * dialog, XAP_Frame *pFrame, XAP_Dialog * pDlg, gint defaultResponse)
@@ -1128,14 +942,9 @@ void abiSetupModalDialog(GtkWidget * dialog, XAP_Frame *pFrame, XAP_Dialog * pDl
 	connectFocus (GTK_WIDGET(popup), pFrame);
 
 	// connect F1 to the help subsystem
-#if GTK_CHECK_VERSION(4, 0, 0)
 	GtkEventController * keyCtrl = gtk_event_controller_key_new();
 	g_signal_connect(keyCtrl, "key-pressed", G_CALLBACK(dialog_keypress_cb), pDlg);
 	gtk_widget_add_controller(popup, keyCtrl);
-#else
-	g_signal_connect (G_OBJECT(popup), "key-press-event",
-					  G_CALLBACK(modal_keypress_cb), pDlg);
-#endif
 
 	// set the default response
 	sAddHelpButton (popup, pDlg);
@@ -1146,11 +955,7 @@ void abiSetupModalDialog(GtkWidget * dialog, XAP_Frame *pFrame, XAP_Dialog * pDl
 
 gint abiRunModalDialog(GtkWidget * me, bool destroyDialog, AtkRole role)
 {
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	atk_object_set_role (gtk_widget_get_accessible (GTK_WIDGET (me)), role);
-#else
 	(void)role;
-#endif
 
     // now run the dialog
     gint result = GTK_RESPONSE_NONE;
@@ -1219,14 +1024,9 @@ void abiSetupModelessDialog(GtkWidget * me, XAP_Frame * pFrame, XAP_Dialog * pDl
 	}
 	
 	// connect F1 to the help subsystem
-#if GTK_CHECK_VERSION(4, 0, 0)
 	GtkEventController * keyCtrl = gtk_event_controller_key_new();
 	g_signal_connect(keyCtrl, "key-pressed", G_CALLBACK(dialog_keypress_cb), pDlg);
 	gtk_widget_add_controller(GTK_WIDGET(me), keyCtrl);
-#else
-	g_signal_connect (G_OBJECT(me), "key-press-event",
-					  G_CALLBACK(nonmodal_keypress_cb), pDlg);
-#endif
 	
 	// set the default response
 	abi_gtk_dialog_set_default_response ( me, defaultResponse ) ;
@@ -1234,10 +1034,6 @@ void abiSetupModelessDialog(GtkWidget * me, XAP_Frame * pFrame, XAP_Dialog * pDl
 
 	// and mark it as modeless
 	gtk_window_set_modal ( GTK_WINDOW(me), FALSE ) ;
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	// FIXME: shouldn't we pass role here?
-	atk_object_set_role (gtk_widget_get_accessible (GTK_WIDGET (me)), ATK_ROLE_ALERT);
-#endif
 
     pDlg->maybeClosePopupPreviewBubbles();
         
@@ -1250,20 +1046,8 @@ void abiSetupModelessDialog(GtkWidget * me, XAP_Frame * pFrame, XAP_Dialog * pDl
  */
 GtkWidget * abiDialogNew(const char * role, gboolean resizable)
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
   GtkWidget * dlg = abi_gtk_window_dialog_new(nullptr, nullptr, false);
   (void)role;
-#elif GTK_CHECK_VERSION(3, 12, 0)
-  GtkWidget * dlg = GTK_WIDGET(g_object_new(GTK_TYPE_DIALOG,
-                                            "use-header-bar", TRUE,
-                                            nullptr));
-  if ( role )
-    gtk_window_set_role ( GTK_WINDOW(dlg), role ) ;
-#else
-  GtkWidget * dlg = gtk_dialog_new();
-  if ( role )
-    gtk_window_set_role ( GTK_WINDOW(dlg), role ) ;
-#endif
   gtk_window_set_resizable ( GTK_WINDOW(dlg), resizable ) ;
   GtkWidget * content = abi_gtk_dialog_get_content_area(dlg);
   XAP_gtk_widget_set_margin(content, 12);
@@ -1271,25 +1055,6 @@ GtkWidget * abiDialogNew(const char * role, gboolean resizable)
   return dlg ;
 }
 
-#if !GTK_CHECK_VERSION(4, 10, 0)
-GtkWidget * abiMessageDialogNew(GtkWindow * parent, GtkDialogFlags flags,
-	GtkMessageType type, GtkButtonsType buttons, const char * text)
-{
-#if GTK_CHECK_VERSION(3, 12, 0)
-  return GTK_WIDGET(g_object_new(GTK_TYPE_MESSAGE_DIALOG,
-                                 "use-header-bar", TRUE,
-                                 "message-type", type,
-                                 "buttons", buttons,
-                                 "text", text ? text : "",
-                                 "modal", (flags & GTK_DIALOG_MODAL) != 0,
-                                 "destroy-with-parent", (flags & GTK_DIALOG_DESTROY_WITH_PARENT) != 0,
-                                 "transient-for", parent,
-                                 nullptr));
-#else
-  return gtk_message_dialog_new(parent, flags, type, buttons, "%s", text ? text : "");
-#endif
-}
-#endif
 
 /*!
  * Create a new GtkDialog with this title
@@ -1357,15 +1122,7 @@ GtkWidget* abiAddButton(GtkWidget * me, std::string label,
 void abiDestroyWidget(GtkWidget * me)
 {
     if (me) {
-#if GTK_CHECK_VERSION(4, 0, 0)
         abi_gtk_widget_destroy(me);
-#else
-        if (GTK_IS_WINDOW(me)) {
-            abi_gtk_widget_destroy(me); // TOPLEVEL
-        } else if (GTK_IS_WIDGET(me)) {
-            gtk_container_remove(GTK_CONTAINER(gtk_widget_get_parent(me)), me);
-        }
-#endif
     }
 }
 
@@ -1504,7 +1261,6 @@ void localizeButtonMarkup(GtkWidget * widget, const XAP_StringSet * pSS, XAP_Str
 	abi_gtk_set_buttonish_label(widget, markupStr.c_str());
 
 	// by default, they don't like markup, so we teach them
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (GTK_IS_CHECK_BUTTON(widget))
 	{
 		for (GtkWidget * child = gtk_widget_get_first_child(widget); child; child = gtk_widget_get_next_sibling(child))
@@ -1514,7 +1270,6 @@ void localizeButtonMarkup(GtkWidget * widget, const XAP_StringSet * pSS, XAP_Str
 		}
 	}
 	else
-#endif
 	{
 		GtkWidget * button_child = abi_gtk_button_get_child (widget);
 		if (GTK_IS_LABEL (button_child))
@@ -1529,18 +1284,9 @@ void localizeButtonMarkup(GtkWidget * widget, const XAP_StringSet * pSS, XAP_Str
  */
 void localizeMenuItem(GtkWidget * widget, const XAP_StringSet * pSS, XAP_String_Id id)
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	(void)widget;
 	(void)pSS;
 	(void)id;
-#else
-	gchar *unixstr = nullptr;
-	std::string s;
-	pSS->getValueUTF8(id, s);
-	UT_XML_cloneConvAmpersands(unixstr, s.c_str());
-	gtk_menu_item_set_label(GTK_MENU_ITEM(widget), unixstr);
-	FREEP(unixstr);
-#endif
 }
 
 /*!
@@ -1562,21 +1308,7 @@ void setLabelMarkup(GtkWidget * widget, const gchar * str)
  */
 void messageBoxOK(const char * message)
 {
-#if GTK_CHECK_VERSION(4, 10, 0)
 	abi_gtk_alert_ok(nullptr, message, "OK");
-#else
-	GtkWidget * msg = abiMessageDialogNew(nullptr, GTK_DIALOG_MODAL,
-					      GTK_MESSAGE_INFO, GTK_BUTTONS_OK, message);
-
-	gtk_window_set_title(GTK_WINDOW(msg), "AbiWord");
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	gtk_window_set_role(GTK_WINDOW(msg), "message dialog");
-#endif
-
-	gtk_widget_set_visible(msg, TRUE) ;
-	abi_gtk_dialog_run ( GTK_DIALOG(msg) ) ;
-	abi_gtk_widget_destroy ( msg ) ; // TOPLEVEL
-#endif
 }
 
 /****************************************************************/

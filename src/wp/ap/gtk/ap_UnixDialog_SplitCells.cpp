@@ -215,9 +215,6 @@ GtkWidget * AP_UnixDialog_SplitCells::_constructWindow(void)
 	const XAP_StringSet *pSS = XAP_App::getApp()->getStringSet();
 
 	windowSplitCells = abiDialogNew ( "split cell dialog", TRUE, static_cast<char *>(m_WindowName));
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	gtk_window_set_position(GTK_WINDOW(windowSplitCells), GTK_WIN_POS_MOUSE);
-#endif
 	gtk_window_set_resizable (GTK_WINDOW(windowSplitCells), false);
 	vboxMain = abi_gtk_dialog_get_content_area(windowSplitCells);
 	XAP_gtk_widget_set_margin(vboxMain, 10);
@@ -261,9 +258,6 @@ GtkWidget * AP_UnixDialog_SplitCells::_constructWindowContents(void)
 	gtk_widget_set_visible(frame1, TRUE);
 	abi_gtk_box_append (GTK_BOX (wContents), frame1, TRUE, TRUE);
 	XAP_gtk_widget_set_margin(frame1, 3);
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	gtk_frame_set_shadow_type(GTK_FRAME(frame1), GTK_SHADOW_NONE);
-#endif
 
 	grid1 = gtk_grid_new ();
 	gtk_widget_set_visible(grid1, TRUE);

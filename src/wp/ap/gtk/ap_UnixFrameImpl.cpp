@@ -126,18 +126,6 @@ void AP_UnixFrameImpl::_showOrHideStatusbar()
 }
 
 
-#if !GTK_CHECK_VERSION(4, 0, 0)
-gboolean AP_UnixFrameImpl::ap_focus_in_event (GtkWidget * drawing_area, GdkEventCrossing * /*event*/, AP_UnixFrameImpl * /*me*/)
-{
-  gtk_widget_grab_focus (drawing_area);
-  return TRUE;
-}
-
-gboolean AP_UnixFrameImpl::ap_focus_out_event (GtkWidget * /*drawing_area*/, GdkEventCrossing * /*event*/, AP_UnixFrameImpl * /*me*/)
-{
-  return TRUE;
-}
-#endif
 
 GtkWidget * AP_UnixFrameImpl::_createDocumentWindow()
 {
@@ -198,12 +186,10 @@ GtkWidget * AP_UnixFrameImpl::_createDocumentWindow()
 	// we don't want either scrollbar grabbing events from us
 	gtk_widget_set_can_focus(m_hScroll, false);
 	gtk_widget_set_can_focus(m_vScroll, false);
-#if GTK_CHECK_VERSION(4, 0, 0)
 	// GTK 4 keeps can-focus and focusable apart. A scrollbar stays in the
 	// key focus chain until focusable is cleared.
 	gtk_widget_set_focusable(m_hScroll, FALSE);
 	gtk_widget_set_focusable(m_vScroll, FALSE);
-#endif
 
 	// create a drawing area in the for our document window.
 	m_dArea = ap_DocView_new();
@@ -212,14 +198,11 @@ GtkWidget * AP_UnixFrameImpl::_createDocumentWindow()
 	g_object_set_data(G_OBJECT(m_dArea), "user_data", this);
 	UT_DEBUGMSG(("!!! drawing area m_dArea created! %p for %p \n",m_dArea,this));
 	gtk_widget_set_can_focus(m_dArea, true);	// allow it to be focussed
-#if GTK_CHECK_VERSION(4, 0, 0)
 	// set_can_focus() does not set the focusable property. Without it,
 	// grab_focus() fails and Enter stays on the toolbar button.
 	gtk_widget_set_focusable(m_dArea, TRUE);
 	gtk_widget_set_focus_on_click(m_dArea, TRUE);
-#endif
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(m_dArea),
 	                               XAP_UnixFrameImpl::_fe::draw_func,
 	                               this, nullptr);
@@ -249,52 +232,6 @@ GtkWidget * AP_UnixFrameImpl::_createDocumentWindow()
 	g_signal_connect(focusCtrl, "enter", G_CALLBACK(XAP_UnixFrameImpl::_fe::focus_enter), this);
 	g_signal_connect(focusCtrl, "leave", G_CALLBACK(XAP_UnixFrameImpl::_fe::focus_leave), this);
 	gtk_widget_add_controller(m_dArea, focusCtrl);
-#else
-	gtk_widget_set_events(GTK_WIDGET(m_dArea), (GDK_EXPOSURE_MASK |
-						    GDK_BUTTON_PRESS_MASK |
-						    GDK_POINTER_MOTION_MASK |
-						    GDK_BUTTON_RELEASE_MASK |
-						    GDK_KEY_PRESS_MASK |
-						    GDK_KEY_RELEASE_MASK |
-						    GDK_ENTER_NOTIFY_MASK |
-						    GDK_FOCUS_CHANGE_MASK |
-						    GDK_LEAVE_NOTIFY_MASK |
-						    GDK_SCROLL_MASK |
-						    GDK_SMOOTH_SCROLL_MASK));
-	g_signal_connect(G_OBJECT(m_dArea), "draw",
-					   G_CALLBACK(XAP_UnixFrameImpl::_fe::draw), nullptr);
-
-	g_signal_connect(G_OBJECT(m_dArea), "key_press_event",
-					   G_CALLBACK(XAP_UnixFrameImpl::_fe::key_press_event), nullptr);
-
-	g_signal_connect(G_OBJECT(m_dArea), "key_release_event",
-					   G_CALLBACK(XAP_UnixFrameImpl::_fe::key_release_event), nullptr);
-
-	g_signal_connect(G_OBJECT(m_dArea), "button_press_event",
-					   G_CALLBACK(XAP_UnixFrameImpl::_fe::button_press_event), nullptr);
-
-	g_signal_connect(G_OBJECT(m_dArea), "button_release_event",
-					   G_CALLBACK(XAP_UnixFrameImpl::_fe::button_release_event), nullptr);
-
-	g_signal_connect(G_OBJECT(m_dArea), "motion_notify_event",
-					   G_CALLBACK(XAP_UnixFrameImpl::_fe::motion_notify_event), nullptr);
-
-	g_signal_connect(G_OBJECT(m_dArea), "scroll_event",
-					   G_CALLBACK(XAP_UnixFrameImpl::_fe::scroll_notify_event), nullptr);
-
-	g_signal_connect(G_OBJECT(m_dArea), "configure_event",
-					   G_CALLBACK(XAP_UnixFrameImpl::_fe::configure_event), nullptr);
-
-	// focus and XIM related
-	g_signal_connect(G_OBJECT(m_dArea), "enter_notify_event", G_CALLBACK(ap_focus_in_event), this);
-	g_signal_connect(G_OBJECT(m_dArea), "leave_notify_event", G_CALLBACK(ap_focus_out_event), this);
-
-	//
-	// Need this to fix screen flicker for abiwidget on focus in/out
-	//
-	g_signal_connect(G_OBJECT(m_dArea), "focus_in_event", G_CALLBACK(XAP_UnixFrameImpl::_fe::focus_in_event), this);
-	g_signal_connect(G_OBJECT(m_dArea), "focus_out_event", G_CALLBACK(XAP_UnixFrameImpl::_fe::focus_out_event), this);
-#endif
 
 
 	// create a table for scroll bars, rulers, and drawing area
@@ -343,9 +280,6 @@ GtkWidget * AP_UnixFrameImpl::_createDocumentWindow()
 	// create a 3d box and put the table in it, so that we
 	// get a sunken in look.
 	m_wSunkenBox = gtk_frame_new(nullptr);
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	gtk_frame_set_shadow_type(GTK_FRAME(m_wSunkenBox), GTK_SHADOW_IN);
-#endif
 	abi_gtk_frame_set_child(m_wSunkenBox, m_grid);
 
 	// (scrollbars are shown, only if needed, by _setScrollRange)
@@ -375,66 +309,8 @@ void AP_UnixFrameImpl::_setWindowIcon()
 {
 	// attach program icon to window
 	GtkWidget * window = getTopLevelWindow();
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (GTK_IS_WINDOW(window))
 		gtk_window_set_icon_name(GTK_WINDOW(window), "com.abisource.AbiWord");
-#else
-	GdkPixbuf* icon = nullptr;
-
-#if 0 // we don't need to use the theme.
-	GtkIconTheme * theme = gtk_icon_theme_get_default();
-	icon = gtk_icon_theme_load_icon(theme, "abiword", 48, GTK_ICON_LOOKUP_USE_BUILTIN, nullptr);
-	if (icon)
-	{
-		gtk_window_set_icon (GTK_WINDOW (window), icon);
-		g_object_unref (G_OBJECT(icon));
-		return;
-	}
-#endif
-	// Hmm, we can't load the icon from the theme. This happens when we are
-	// are installed in a custom prefix, so let's try to load the icon manually.
-	GError* error = nullptr;
-	static const char* s_icon_sizes[] = {
-		"16x16",
-		"22x22",
-		"32x32",
-		"48x48",
-		"256x256",
-		"512x512",
-		nullptr
-	};
-
-	const char** currentSize = s_icon_sizes;
-	GList* iconList = nullptr;
-	while(*currentSize)
-	{
-		std::string icon_path =
-			UT_std_string_sprintf("/com/abisource/AbiWord/%s/apps/abiword.png",
-								  *currentSize);
-		icon = gdk_pixbuf_new_from_resource(icon_path.c_str(), &error);
-		if (icon)
-		{
-			iconList = g_list_append(iconList, icon);
-		}
-		if (error)
-		{
-			g_warning("Unable to load AbiWord icon %s: %s\n",
-				  icon_path.c_str(),
-				  error ? error->message : "(null)");
-			if (error)
-			{
-				g_error_free(error);
-				error = nullptr;
-			}
-		}
-		currentSize++;
-	}
-	if (iconList)
-	{
-		gtk_window_set_icon_list(GTK_WINDOW(window), iconList);
-		g_list_free_full(iconList, &g_object_unref);
-	}
-#endif
 }
 
 void AP_UnixFrameImpl::_createWindow()

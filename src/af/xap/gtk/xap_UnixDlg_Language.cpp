@@ -53,12 +53,10 @@ void XAP_UnixDialog_Language::s_lang_dblclicked(GtkTreeView * /*treeview*/,
 	abi_gtk_dialog_response(me->m_windowMain, GTK_RESPONSE_CLOSE);
 }
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 void XAP_UnixDialog_Language::s_lang_activated(GtkListView *, guint, XAP_UnixDialog_Language * me)
 {
 	abi_gtk_dialog_response(me->m_windowMain, GTK_RESPONSE_CLOSE);
 }
-#endif
 
 XAP_UnixDialog_Language::~XAP_UnixDialog_Language(void)
 {
@@ -68,33 +66,12 @@ void XAP_UnixDialog_Language::event_setLang()
 {
 	gint row = 0;
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	row = abi_gtk_string_list_view_get_selected(m_pLanguageList);
 	if (row < 0)
 	{
 		m_answer = XAP_Dialog_Language::a_CANCEL;
 		return;
 	}
-#else
-	GtkTreeSelection * selection;
-	GtkTreeIter iter;
-	GtkTreeModel * model;
-
-	selection = gtk_tree_view_get_selection( GTK_TREE_VIEW(m_pLanguageList) );
-
-	// if there is no selection, or the selection's data (GtkListItem widget)
-	// is empty, return cancel.  GTK can make this happen.
-	if ( !selection || 
-		 !gtk_tree_selection_get_selected (selection, &model, &iter)
-	   )
-	{
-		m_answer = XAP_Dialog_Language::a_CANCEL;
-		return;
-	}
-
-	// get the ID of the selected Type
-	gtk_tree_model_get (model, &iter, 1, &row, -1);
-#endif
   
 	if (row >= 0) {
 	  if (!m_pLanguage || g_ascii_strcasecmp(m_pLanguage, m_ppLanguages[row]))
@@ -140,21 +117,9 @@ GtkWidget * XAP_UnixDialog_Language::constructWindow(void)
 	abi_gtk_set_buttonish_label(m_cbDefaultLanguage, s.c_str());
 	abi_gtk_toggle_set_active(m_cbDefaultLanguage, isMakeDocumentDefault());
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	m_pLanguageList = abi_gtk_string_list_view_take(m_pLanguageList);
 	(void)renderer;
 	(void)column;
-#else
-	// add a column to our TreeViews
-
-	renderer = gtk_cell_renderer_text_new ();
-	column = gtk_tree_view_column_new_with_attributes ("Format",
-													   renderer,
-													   "text", 
-													   0,
-													   nullptr);
-	gtk_tree_view_append_column( GTK_TREE_VIEW(m_pLanguageList), column);
-#endif
 	  
 	g_object_unref(G_OBJECT(builder));
 
@@ -163,7 +128,6 @@ GtkWidget * XAP_UnixDialog_Language::constructWindow(void)
 
 void XAP_UnixDialog_Language::_populateWindowData()
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	abi_gtk_string_list_view_clear(m_pLanguageList);
 	for (UT_uint32 i = 0; i < m_iLangCount; i++)
 		abi_gtk_string_list_view_append(m_pLanguageList, m_ppLanguages[i]);
@@ -179,58 +143,6 @@ void XAP_UnixDialog_Language::_populateWindowData()
 		}
 	}
 	return;
-#else
-	GtkListStore *model;
-	GtkTreeIter iter;
-	
-	model = gtk_list_store_new (2, 
-							    G_TYPE_STRING,
-								G_TYPE_INT);
-	
-	for (UT_uint32 i = 0; i < m_iLangCount; i++)
-	{		
-		// Add a new row to the model
-		gtk_list_store_append (model, &iter);
-		
-		gtk_list_store_set (model, &iter,
-							0, m_ppLanguages[i],
-							1, i,
-							-1);
-	}
-	
-	gtk_tree_view_set_model(GTK_TREE_VIEW(m_pLanguageList), reinterpret_cast<GtkTreeModel *>(model));
-	
-	g_object_unref (model);	
-	
-	// now select first item in box
- 	gtk_widget_grab_focus (m_pLanguageList);
-	
-	if (m_pLanguage) {
-		gint foundAt = -1;
-		for (UT_uint32 i = 0; i < m_iLangCount; i++)
-		{
-			if (!g_ascii_strcasecmp(m_pLanguage, m_ppLanguages[i])) {
-				foundAt = i;
-				break;
-			}
-		}  
-		
-		if (foundAt != -1) {
-			GtkTreePath* path = gtk_tree_path_new ();
-			gtk_tree_path_append_index (path, foundAt);
-			
-			gtk_tree_view_set_cursor(GTK_TREE_VIEW(m_pLanguageList),
-									 path, 
-									 gtk_tree_view_get_column (GTK_TREE_VIEW(m_pLanguageList), 0), 
-									 FALSE);
-			gtk_tree_view_scroll_to_cell(GTK_TREE_VIEW(m_pLanguageList),
-						     path, nullptr, TRUE, 0.5, 0.0);
-			gtk_widget_grab_focus (m_pLanguageList);
-			
-			gtk_tree_path_free (path);
-		}
-	}
-#endif
 }
 
 void XAP_UnixDialog_Language::runModal(XAP_Frame * pFrame)
@@ -241,18 +153,10 @@ void XAP_UnixDialog_Language::runModal(XAP_Frame * pFrame)
 	
   _populateWindowData();
   
-#if GTK_CHECK_VERSION(4, 0, 0)
   g_signal_connect(G_OBJECT(m_pLanguageList),
 				   "activate",
 				   G_CALLBACK(s_lang_activated),
 				   static_cast<gpointer>(this));
-#else
-  // connect a dbl-clicked signal to the column
-  g_signal_connect_after(G_OBJECT(m_pLanguageList),
-						   "row-activated",
-						   G_CALLBACK(s_lang_dblclicked),
-						   static_cast<gpointer>(this));
-#endif
 
   abiRunModalDialog(cf, pFrame, this, GTK_RESPONSE_CLOSE, false );
   event_setLang();

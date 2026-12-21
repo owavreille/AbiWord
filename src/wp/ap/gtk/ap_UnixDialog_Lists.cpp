@@ -593,12 +593,8 @@ GtkWidget * AP_UnixDialog_Lists::_constructWindow(void)
 		m_wClose = abiAddButton(m_windowMain, s, BUTTON_CANCEL ) ;
 	}
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (m_wClose)
 		gtk_window_set_default_widget(GTK_WINDOW(m_windowMain), m_wClose);
-#else
-	gtk_widget_grab_default (m_wClose);
-#endif
 	_connectSignals ();
 
 	return (m_windowMain);

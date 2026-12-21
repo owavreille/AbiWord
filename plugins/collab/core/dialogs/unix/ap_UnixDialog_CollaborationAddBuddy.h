@@ -46,11 +46,7 @@ private:
 	GtkWidget*					m_wOk;
 	GtkWidget*					m_wName;
 	GtkWidget*					m_wAccount;
-#if GTK_CHECK_VERSION(4, 0, 0)
 	std::vector<AccountHandler*>	m_accounts;
-#else
-	GtkTreeModel*				m_model;
-#endif
 	AccountHandler*				m_pAccount;
 };
 

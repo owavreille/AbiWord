@@ -146,12 +146,7 @@ void AP_UnixDialog_Background::_constructWindowContents (GtkWidget * parent)
 	XAP_gtk_widget_set_margin(vbox, 5);
 	abi_gtk_box_append (GTK_BOX(parent), vbox, TRUE, TRUE);
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	colorsel = abi_color_palette_new();
-#else
-	colorsel = gtk_color_chooser_widget_new();
-	gtk_color_chooser_set_use_alpha(GTK_COLOR_CHOOSER(colorsel), false);
-#endif
 	gtk_widget_set_visible(colorsel, TRUE);
 	abi_gtk_box_append (GTK_BOX(vbox), colorsel, TRUE, TRUE);
 
@@ -163,11 +158,7 @@ void AP_UnixDialog_Background::_constructWindowContents (GtkWidget * parent)
 	}
 	GdkRGBA *gcolor = UT_UnixRGBColorToGdkRGBA(c);
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	abi_color_palette_set_rgba(colorsel, gcolor);
-#else
-	gtk_color_chooser_set_rgba( GTK_COLOR_CHOOSER ( colorsel ), gcolor);
-#endif
 	gdk_rgba_free(gcolor);
 
 	m_wColorsel = colorsel;
@@ -208,11 +199,7 @@ void AP_UnixDialog_Background::_constructWindowContents (GtkWidget * parent)
 void AP_UnixDialog_Background::eventOk (void)
 {
 	GdkRGBA color;
-#if GTK_CHECK_VERSION(4, 0, 0)
 	abi_color_palette_get_rgba(m_wColorsel, &color);
-#else
-	gtk_color_chooser_get_rgba(GTK_COLOR_CHOOSER(m_wColorsel), &color);
-#endif
 	s_color_changed(m_wColorsel, &color, this);
 	setAnswer (a_OK);
 }
@@ -230,11 +217,6 @@ void AP_UnixDialog_Background::colorCleared(void)
 	gcolor.blue = 1.0;
 	gcolor.green = 1.0;
 	gcolor.alpha = 1.0;
-#if GTK_CHECK_VERSION(4, 0, 0)
 	abi_color_palette_set_rgba(m_wColorsel, &gcolor);
-#else
-	gtk_color_chooser_set_rgba (GTK_COLOR_CHOOSER(m_wColorsel),
-                                    &gcolor);
-#endif
 }
 

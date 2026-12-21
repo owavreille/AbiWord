@@ -1,8 +1,6 @@
-# Plan de retrait de GTK 3 (AbiWord 3.1+)
+# Plan de retrait de GTK 3 (AbiWord 3.1+) — Exécuté
 
-Depuis le basculement par défaut sur **GTK 4.12+** (`-Dgtk4=true`, `-DGTK_DISABLE_DEPRECATED`, `-DGDK_DISABLE_DEPRECATED`) et la publication du paquet `.deb` Linux GTK 4, l'option `-Dgtk4=false` (GTK 3.24 + `libgoffice`) est officiellement **dépréciée**.
-
-Ce document planifie le retrait complet du support GTK 3 dès que la branche GTK 4 aura été validée en production.
+> **Statut : Exécuté** — Tous les lots A à E ci-dessous ont été appliqués (CI 100 % GTK 4, 49 fichiers `.ui` convertis nativement en GTK 4, `tools/gtk4/convert_ui_3to4.py` retiré, 604 `GTK_CHECK_VERSION` supprimés, option `gtk4` et dépendance `libgoffice` retirées).
 
 ## 1. Critères de déclenchement (validation production GTK 4)
 

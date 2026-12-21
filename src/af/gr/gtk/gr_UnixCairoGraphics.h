@@ -70,9 +70,6 @@ public:
 
 	static const char *    graphicsDescriptor(){return "Unix Cairo Pango";}
 	static GR_Graphics *   graphicsAllocator(GR_AllocInfo&);
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	GdkWindow *  getWindow () {return m_pWin;}
-#endif
 
 	virtual GR_Font * getGUIFont(void) override;
 
@@ -94,38 +91,25 @@ public:
 								 UT_sint32 w, UT_sint32 h) override;
 	virtual void queueDraw(const UT_Rect* pRect) override;
 	virtual void      flush(void) override;
-#if GTK_CHECK_VERSION(4, 0, 0)
 	cairo_surface_t * ensureBackingStore(int width, int height, int scale);
 	bool              consumeDirtyRect(int width, int height, UT_Rect & outPixelRect);
 	void              markDirtyAll(void);
-#endif
 
 	// Return the cursor name.
 	static const char* _getCursor(GR_Graphics::Cursor c);
 protected:
 	void _initWidget();
 	virtual void		_resetClip(void) override;
-#if GTK_CHECK_VERSION(4, 0, 0)
 	static void		widget_resize (GtkDrawingArea *area,
 								   int width,
 								   int height,
 								   GR_UnixCairoGraphics *me);
-#else
-	static void		widget_size_allocate (GtkWidget        *widget,
-									  GtkAllocation    *allocation,
-									  GR_UnixCairoGraphics *me);
-	static void		widget_destroy (GtkWidget        *widget,
-									  GR_UnixCairoGraphics *me);
-	virtual GdkWindow * _getWindow(void)
-	{  return m_pWin;}
-#endif
 	GR_UnixCairoGraphics(GtkWidget* win = nullptr);
 
 	virtual void _beginPaint() override;
 	virtual void _endPaint() override;
 
 private:
-#if GTK_CHECK_VERSION(4, 0, 0)
 	cairo_surface_t * m_TempSurface;
 	cairo_surface_t * m_BackingStore;
 	int m_BackingWidth;
@@ -134,16 +118,9 @@ private:
 	bool m_DirtyAll;
 	bool m_HasDirtyRect;
 	UT_Rect m_DirtyRect;
-#else
-	GdkWindow *m_pWin;
-	GdkDrawingContext* m_context;
-#endif
 	bool m_CairoCreated;
 	bool m_Painting;
 	gulong m_Signal;
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	gulong m_DestroySignal;
-#endif
 	GtkWidget *m_Widget;
 	GtkStyleContext* m_styleBg;
 	GtkStyleContext* m_styleHighlight;

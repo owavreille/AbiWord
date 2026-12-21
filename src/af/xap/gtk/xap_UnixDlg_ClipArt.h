@@ -48,11 +48,7 @@ protected:
 	GtkWidget		*dlg;
 	GtkWidget 		*progress;
 	GtkWidget		*icon_view;
-#if GTK_CHECK_VERSION(4, 0, 0)
 	GListStore		*store;
-#else
-	GtkListStore 	*store;
-#endif
 	int				 count;
 };
 

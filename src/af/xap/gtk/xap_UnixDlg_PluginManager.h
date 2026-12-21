@@ -60,12 +60,10 @@ private:
 
 	static void s_list_clicked(GtkTreeSelection *selection,
 							   XAP_UnixDialog_PluginManager * dlg);
-#if GTK_CHECK_VERSION(4, 0, 0)
 	static void s_list_selection_changed(GtkSelectionModel * selection,
 										 guint position,
 										 guint n_items,
 										 XAP_UnixDialog_PluginManager * dlg);
-#endif
 
 	void _refresh ();
 

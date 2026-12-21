@@ -50,10 +50,8 @@ public:
 									  GtkTreePath *arg1,
 									  GtkTreeViewColumn *arg2,
 									  XAP_UnixDialog_Encoding * me);
-#if GTK_CHECK_VERSION(4, 0, 0)
 	static void s_encoding_activated(GtkListView * view, guint position,
 									 XAP_UnixDialog_Encoding * me);
-#endif
 
 	GtkWidget     * _constructWindow(void);
 	void		_populateWindowData(void);

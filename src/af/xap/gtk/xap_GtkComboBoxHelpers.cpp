@@ -20,7 +20,6 @@
 #include "xap_GtkComboBoxHelpers.h"
 #include "xap_Gtk4Compat.h"
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 static GArray * s_ensure_int_col(GtkWidget * combo, const char * key)
 {
 	GArray * arr = static_cast<GArray *>(g_object_get_data(G_OBJECT(combo), key));
@@ -50,118 +49,57 @@ static void s_reset_dropdown_cols(GtkWidget * combo)
 	g_object_set_data(G_OBJECT(combo), "abi-col1-str", nullptr);
 	g_object_set_data(G_OBJECT(combo), "abi-col2-str", nullptr);
 }
-#endif
 
 void XAP_makeGtkComboBoxText(GtkWidget * combo, GType secondary)
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	(void)secondary;
 	if (GTK_IS_DROP_DOWN(combo))
 		s_reset_dropdown_cols(combo);
-#else
-	GtkListStore * store;
-	if (secondary != G_TYPE_NONE) {
-		store = gtk_list_store_new(2, G_TYPE_STRING, secondary);
-	}
-	else {
-		store = gtk_list_store_new(1, G_TYPE_STRING);
-	}
-	gtk_combo_box_set_model(GTK_COMBO_BOX(combo), GTK_TREE_MODEL(store));
-	
-	gtk_cell_layout_clear(GTK_CELL_LAYOUT(combo));
-	GtkCellRenderer *cell = GTK_CELL_RENDERER(gtk_cell_renderer_text_new());
-	gtk_cell_layout_pack_start(GTK_CELL_LAYOUT(combo), cell, TRUE);
-	gtk_cell_layout_set_attributes(GTK_CELL_LAYOUT(combo), cell,
-								   "text", 0, nullptr);
-#endif
 }
 
 void XAP_makeGtkComboBoxText2(GtkWidget * combo, GType secondary,
 							  GType tertiary)
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	(void)secondary;
 	(void)tertiary;
 	if (GTK_IS_DROP_DOWN(combo))
 		s_reset_dropdown_cols(combo);
-#else
-	GtkListStore * store;
-	store = gtk_list_store_new(3, G_TYPE_STRING, secondary, tertiary);
-	gtk_combo_box_set_model(GTK_COMBO_BOX(combo), GTK_TREE_MODEL(store));
-	
-	gtk_cell_layout_clear(GTK_CELL_LAYOUT(combo));
-	GtkCellRenderer *cell = GTK_CELL_RENDERER(gtk_cell_renderer_text_new());
-	gtk_cell_layout_pack_start(GTK_CELL_LAYOUT(combo), cell, TRUE);
-	gtk_cell_layout_set_attributes(GTK_CELL_LAYOUT(combo), cell,
-								   "text", 0, nullptr);
-#endif
 }
 
 void XAP_populateComboBoxWithIndex(GtkWidget * combo, 
 								   const UT_GenericVector<const char*> & vec)
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (GTK_IS_DROP_DOWN(combo)) {
 		for (UT_sint32 i = 0; i < vec.getItemCount(); i++) {
 			XAP_appendComboBoxTextAndInt(combo, vec[i], i);
 		}
 	}
-#else
-	GtkListStore *store = GTK_LIST_STORE(gtk_combo_box_get_model(GTK_COMBO_BOX(combo)));
-	GtkTreeIter iter;
-	
-	for(UT_sint32 i = 0; i < vec.getItemCount(); i++) {
-		gtk_list_store_append(store, &iter);
-		gtk_list_store_set(store, &iter, 0, vec[i], 1, i, -1);
-	}
-#endif
 }
 
 void XAP_appendComboBoxText(GtkWidget* combo, const char* text)
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (GTK_IS_DROP_DOWN(combo))
 		abi_gtk_dropdown_append(combo, text);
-#else
-	GtkTreeIter iter;
-	GtkListStore *store = GTK_LIST_STORE(gtk_combo_box_get_model(GTK_COMBO_BOX(combo)));
-	gtk_list_store_append(store, &iter);
-	gtk_list_store_set(store, &iter, 0, text, -1);
-#endif
 }
 
 void XAP_appendComboBoxTextAndInt(GtkWidget * combo, const char * text,
 								  int value)
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (GTK_IS_DROP_DOWN(combo)) {
 		abi_gtk_dropdown_append(combo, text);
 		GArray * arr = s_ensure_int_col(combo, "abi-col1-int");
 		g_array_append_val(arr, value);
 	}
-#else
-	GtkTreeIter iter;
-	GtkListStore *store = GTK_LIST_STORE(gtk_combo_box_get_model(GTK_COMBO_BOX(combo)));
-	gtk_list_store_append(store, &iter);
-	gtk_list_store_set(store, &iter, 0, text, 1, value, -1);
-#endif
 }
 
 void XAP_appendComboBoxTextAndString(GtkWidget * combo, const char * text,
 									 const char * value)
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (GTK_IS_DROP_DOWN(combo)) {
 		abi_gtk_dropdown_append(combo, text);
 		GPtrArray * arr = s_ensure_str_col(combo, "abi-col1-str");
 		g_ptr_array_add(arr, g_strdup(value ? value : ""));
 	}
-#else
-	GtkTreeIter iter;
-	GtkListStore *store = GTK_LIST_STORE(gtk_combo_box_get_model(GTK_COMBO_BOX(combo)));
-	gtk_list_store_append(store, &iter);
-	gtk_list_store_set(store, &iter, 0, text, 1, value, -1);
-#endif
 }
 
 void XAP_appendComboBoxTextAndStringString(GtkWidget * combo, 
@@ -169,7 +107,6 @@ void XAP_appendComboBoxTextAndStringString(GtkWidget * combo,
 										   const char * value,
 										   const char *value2)
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (GTK_IS_DROP_DOWN(combo)) {
 		abi_gtk_dropdown_append(combo, text);
 		GPtrArray * a1 = s_ensure_str_col(combo, "abi-col1-str");
@@ -177,12 +114,6 @@ void XAP_appendComboBoxTextAndStringString(GtkWidget * combo,
 		g_ptr_array_add(a1, g_strdup(value ? value : ""));
 		g_ptr_array_add(a2, g_strdup(value2 ? value2 : ""));
 	}
-#else
-	GtkTreeIter iter;
-	GtkListStore *store = GTK_LIST_STORE(gtk_combo_box_get_model(GTK_COMBO_BOX(combo)));
-	gtk_list_store_append(store, &iter);
-	gtk_list_store_set(store, &iter, 0, text, 1, value, 2, value2, -1);
-#endif
 }
 
 void XAP_appendComboBoxTextAndIntString(GtkWidget * combo, 
@@ -190,7 +121,6 @@ void XAP_appendComboBoxTextAndIntString(GtkWidget * combo,
 										const int value,
 										const char *value2)
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (GTK_IS_DROP_DOWN(combo)) {
 		abi_gtk_dropdown_append(combo, text);
 		GArray * a1 = s_ensure_int_col(combo, "abi-col1-int");
@@ -199,17 +129,10 @@ void XAP_appendComboBoxTextAndIntString(GtkWidget * combo,
 		g_array_append_val(a1, v);
 		g_ptr_array_add(a2, g_strdup(value2 ? value2 : ""));
 	}
-#else
-	GtkTreeIter iter;
-	GtkListStore *store = GTK_LIST_STORE(gtk_combo_box_get_model(GTK_COMBO_BOX(combo)));
-	gtk_list_store_append(store, &iter);
-	gtk_list_store_set(store, &iter, 0, text, 1, value, 2, value2, -1);
-#endif
 }
 
 int  XAP_comboBoxGetActiveInt(GtkWidget * combo)
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (GTK_IS_DROP_DOWN(combo)) {
 		const gint idx = abi_gtk_dropdown_get_active(combo);
 		GArray * arr = static_cast<GArray *>(g_object_get_data(G_OBJECT(combo), "abi-col1-int"));
@@ -217,20 +140,10 @@ int  XAP_comboBoxGetActiveInt(GtkWidget * combo)
 			return g_array_index(arr, int, static_cast<guint>(idx));
 	}
 	return 0;
-#else
-	int value = 0;
-	GtkTreeIter iter;
-	if (gtk_combo_box_get_active_iter(GTK_COMBO_BOX(combo), &iter)) {
-		GtkTreeModel *store = gtk_combo_box_get_model(GTK_COMBO_BOX(combo));
-		gtk_tree_model_get(store, &iter, 1, &value, -1);
-	}
-	return value;
-#endif
 }
 
 std::string XAP_comboBoxGetActiveText(GtkWidget * combo)
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (GTK_IS_DROP_DOWN(combo)) {
 		gchar * txt = abi_gtk_dropdown_get_active_text(combo);
 		std::string res = txt ? txt : "";
@@ -238,22 +151,10 @@ std::string XAP_comboBoxGetActiveText(GtkWidget * combo)
 		return res;
 	}
 	return "";
-#else
-	char* value = nullptr;
-	GtkTreeIter iter;
-	if (gtk_combo_box_get_active_iter(GTK_COMBO_BOX(combo), &iter)) {
-		GtkTreeModel *store = gtk_combo_box_get_model(GTK_COMBO_BOX(combo));
-		gtk_tree_model_get(store, &iter, 0, &value, -1);
-	}
-	std::string res = value ? value : "";
-	g_free(value);
-	return res;
-#endif
 }
 
 std::string XAP_comboBoxGetActiveStringCol(GtkWidget * combo, int col)
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (GTK_IS_DROP_DOWN(combo)) {
 		if (col == 0)
 			return XAP_comboBoxGetActiveText(combo);
@@ -266,23 +167,11 @@ std::string XAP_comboBoxGetActiveStringCol(GtkWidget * combo, int col)
 		}
 	}
 	return "";
-#else
-	char* value = nullptr;
-	GtkTreeIter iter;
-	if (gtk_combo_box_get_active_iter(GTK_COMBO_BOX(combo), &iter)) {
-		GtkTreeModel *store = gtk_combo_box_get_model(GTK_COMBO_BOX(combo));
-		gtk_tree_model_get(store, &iter, col, &value, -1);
-	}
-	std::string res = value ? value : "";
-	g_free(value);
-	return res;
-#endif
 }
 
 bool XAP_comboBoxSetActiveFromIntCol(GtkWidget * combo, 
 									 int col, int value)
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	(void)col;
 	if (GTK_IS_DROP_DOWN(combo)) {
 		GArray * arr = static_cast<GArray *>(g_object_get_data(G_OBJECT(combo), "abi-col1-int"));
@@ -296,24 +185,8 @@ bool XAP_comboBoxSetActiveFromIntCol(GtkWidget * combo,
 		}
 	}
 	return false;
-#else
-	GtkTreeIter iter;
-	GtkTreeModel *store = gtk_combo_box_get_model(GTK_COMBO_BOX(combo));
-	if(gtk_tree_model_get_iter_first(store, &iter)) {
-		do {
-			int v;
-			gtk_tree_model_get(store, &iter, col, &v, -1);
-			if(v == value) {
-				gtk_combo_box_set_active_iter(GTK_COMBO_BOX(combo), &iter);
-				return true;
-			}
-		} while(gtk_tree_model_iter_next(store, &iter));
-	}
-	return false;
-#endif
 }
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 
 struct AbiEntryCombo
 {
@@ -446,56 +319,42 @@ static void abi_entry_combo_clear(AbiEntryCombo * self)
 	}
 }
 
-#endif
 
 GtkWidget * abi_gtk_combo_text_new(gboolean with_entry)
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (with_entry)
 		return GTK_WIDGET(g_object_new(abi_entry_combo_get_type(), nullptr));
 	return abi_gtk_dropdown_new();
-#else
-	return with_entry ? gtk_combo_box_text_new_with_entry() : gtk_combo_box_text_new();
-#endif
 }
 
 void abi_gtk_combo_text_append(GtkWidget * combo, const char * text)
 {
 	if (!combo)
 		return;
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (abi_is_entry_combo(combo))
 	{
 		abi_entry_combo_append(reinterpret_cast<AbiEntryCombo *>(combo), text);
 		return;
 	}
 	abi_gtk_dropdown_append(combo, text);
-#else
-	gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(combo), text ? text : "");
-#endif
 }
 
 void abi_gtk_combo_text_remove_all(GtkWidget * combo)
 {
 	if (!combo)
 		return;
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (abi_is_entry_combo(combo))
 	{
 		abi_entry_combo_clear(reinterpret_cast<AbiEntryCombo *>(combo));
 		return;
 	}
 	abi_gtk_dropdown_remove_all(combo);
-#else
-	gtk_combo_box_text_remove_all(GTK_COMBO_BOX_TEXT(combo));
-#endif
 }
 
 void abi_gtk_combo_text_remove(GtkWidget * combo, int index)
 {
 	if (!combo || index < 0)
 		return;
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (abi_is_entry_combo(combo))
 	{
 		AbiEntryCombo * self = reinterpret_cast<AbiEntryCombo *>(combo);
@@ -511,16 +370,12 @@ void abi_gtk_combo_text_remove(GtkWidget * combo, int index)
 			gtk_string_list_remove(list, static_cast<guint>(index));
 		return;
 	}
-#else
-	gtk_combo_box_text_remove(GTK_COMBO_BOX_TEXT(combo), index);
-#endif
 }
 
 gint abi_gtk_combo_text_get_active(GtkWidget * combo)
 {
 	if (!combo)
 		return -1;
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (abi_is_entry_combo(combo))
 	{
 		AbiEntryCombo * self = reinterpret_cast<AbiEntryCombo *>(combo);
@@ -536,16 +391,12 @@ gint abi_gtk_combo_text_get_active(GtkWidget * combo)
 		return -1;
 	}
 	return abi_gtk_dropdown_get_active(combo);
-#else
-	return gtk_combo_box_get_active(GTK_COMBO_BOX(combo));
-#endif
 }
 
 void abi_gtk_combo_text_set_active(GtkWidget * combo, gint index)
 {
 	if (!combo)
 		return;
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (abi_is_entry_combo(combo))
 	{
 		AbiEntryCombo * self = reinterpret_cast<AbiEntryCombo *>(combo);
@@ -569,16 +420,12 @@ void abi_gtk_combo_text_set_active(GtkWidget * combo, gint index)
 		return;
 	}
 	abi_gtk_dropdown_set_active(combo, index);
-#else
-	gtk_combo_box_set_active(GTK_COMBO_BOX(combo), index);
-#endif
 }
 
 gchar * abi_gtk_combo_text_get_active_text(GtkWidget * combo)
 {
 	if (!combo)
 		return nullptr;
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (abi_is_entry_combo(combo))
 	{
 		AbiEntryCombo * self = reinterpret_cast<AbiEntryCombo *>(combo);
@@ -586,16 +433,12 @@ gchar * abi_gtk_combo_text_get_active_text(GtkWidget * combo)
 		return g_strdup(text ? text : "");
 	}
 	return abi_gtk_dropdown_get_active_text(combo);
-#else
-	return gtk_combo_box_text_get_active_text(GTK_COMBO_BOX_TEXT(combo));
-#endif
 }
 
 gboolean abi_gtk_combo_text_set_active_text(GtkWidget * combo, const char * text)
 {
 	if (!combo || !text)
 		return FALSE;
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (abi_is_entry_combo(combo))
 	{
 		AbiEntryCombo * self = reinterpret_cast<AbiEntryCombo *>(combo);
@@ -630,40 +473,16 @@ gboolean abi_gtk_combo_text_set_active_text(GtkWidget * combo, const char * text
 		return FALSE;
 	}
 	return FALSE;
-#else
-	GtkTreeModel * model = gtk_combo_box_get_model(GTK_COMBO_BOX(combo));
-	GtkTreeIter iter;
-	if (!model || !gtk_tree_model_get_iter_first(model, &iter))
-		return FALSE;
-	do {
-		gchar * value = nullptr;
-		gtk_tree_model_get(model, &iter, 0, &value, -1);
-		const gboolean match = value && strcmp(value, text) == 0;
-		g_free(value);
-		if (match)
-		{
-			gtk_combo_box_set_active_iter(GTK_COMBO_BOX(combo), &iter);
-			return TRUE;
-		}
-	} while (gtk_tree_model_iter_next(model, &iter));
-	return FALSE;
-#endif
 }
 
 GtkWidget * abi_gtk_combo_text_get_entry(GtkWidget * combo)
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (combo && G_TYPE_CHECK_INSTANCE_TYPE(combo, abi_entry_combo_get_type()))
 		return reinterpret_cast<AbiEntryCombo *>(combo)->entry;
-#else
-	(void)combo;
-#endif
 	return nullptr;
 }
 
 void abi_gtk_combo_text_register(void)
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	g_type_ensure(abi_entry_combo_get_type());
-#endif
 }

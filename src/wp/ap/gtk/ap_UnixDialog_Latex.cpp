@@ -195,20 +195,10 @@ static void s_latex_buffer_changed(GtkTextBuffer * /*buffer*/, AP_UnixDialog_Lat
 		dlg->queueSourcePreview();
 }
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 static void s_latex_preview_draw(GtkDrawingArea * area, cairo_t * cr, int width, int height, gpointer data)
 {
 	static_cast<AP_UnixDialog_Latex *>(data)->drawSourcePreview(GTK_WIDGET(area), cr, width, height);
 }
-#else
-static gboolean s_latex_preview_draw(GtkWidget * widget, cairo_t * cr, gpointer data)
-{
-	GtkAllocation alloc;
-	gtk_widget_get_allocation(widget, &alloc);
-	static_cast<AP_UnixDialog_Latex *>(data)->drawSourcePreview(widget, cr, alloc.width, alloc.height);
-	return FALSE;
-}
-#endif
 
 void AP_UnixDialog_Latex::queueSourcePreview(void)
 {
@@ -222,13 +212,7 @@ void AP_UnixDialog_Latex::drawSourcePreview(GtkWidget * area, cairo_t * cr, int 
 		return;
 
 	GdkRGBA fg = { 0.f, 0.f, 0.f, 1.f };
-#if GTK_CHECK_VERSION(4, 0, 0)
 	gtk_widget_get_color(area, &fg);
-#else
-	GtkStyleContext * ctx = gtk_widget_get_style_context(area);
-	if (ctx)
-		gtk_style_context_get_color(ctx, GTK_STATE_FLAG_NORMAL, &fg);
-#endif
 
 	cairo_set_source_rgba(cr, fg.red, fg.green, fg.blue, 0.06);
 	cairo_rectangle(cr, 0, 0, width, height);
@@ -348,14 +332,8 @@ void AP_UnixDialog_Latex::constructDialog(void)
 	m_wPreview = GTK_WIDGET(gtk_builder_get_object(builder, "wLatexPreview"));
 	if (m_wPreview && m_wText)
 	{
-#if GTK_CHECK_VERSION(4, 0, 0)
 		gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(m_wPreview),
 					       s_latex_preview_draw, this, nullptr);
-#else
-		g_signal_connect(G_OBJECT(m_wPreview), "draw",
-				 G_CALLBACK(s_latex_preview_draw),
-				 reinterpret_cast<gpointer>(this));
-#endif
 		GtkTextBuffer * buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(m_wText));
 		g_signal_connect(G_OBJECT(buffer), "changed",
 				 G_CALLBACK(s_latex_buffer_changed),

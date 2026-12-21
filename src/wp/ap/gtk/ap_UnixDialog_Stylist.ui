@@ -1,50 +1,41 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!-- Generated with glade 3.22.1 -->
+<?xml version='1.0' encoding='utf-8'?>
 <interface>
-  <requires lib="gtk+" version="3.20"/>
-  <object class="GtkDialog" id="ap_UnixDialog_Stylist">
-    <property name="visible">1</property>
-    <property name="border-width">5</property>
+  <requires lib="gtk" version="4.0" />
+  <object class="GtkWindow" id="ap_UnixDialog_Stylist">
     <property name="title" translatable="yes">Style List</property>
-    <property name="window-position">mouse</property>
     <property name="default-width">235</property>
-    <child internal-child="vbox">
+    <child>
       <object class="GtkBox" id="dialog-vbox1">
-        <property name="visible">1</property>
         <property name="orientation">vertical</property>
-        <child internal-child="action_area">
-          <object class="GtkButtonBox" id="dialog-action_area1">
-            <property name="visible">1</property>
-            <property name="layout-style">end</property>
-            <child>
-              <object class="GtkButton" id="btClose">
-                <property name="label">gtk-close</property>
-                <property name="visible">1</property>
-                <property name="can-focus">1</property>
-                <property name="can-default">1</property>
-                <property name="use-stock">1</property>
-              </object>
-            </child>
-          </object>
-          <packing>
-            <property name="pack-type">end</property>
-          </packing>
-        </child>
+        <property name="name">abi-content-area</property>
+        <property name="margin-top">12</property>
+        <property name="margin-bottom">12</property>
+        <property name="margin-start">12</property>
+        <property name="margin-end">12</property>
         <child>
           <object class="GtkScrolledWindow" id="TreeViewContainer">
             <property name="height-request">236</property>
-            <property name="visible">1</property>
             <property name="can-focus">1</property>
+            <property name="vexpand">1</property>
           </object>
-          <packing>
-            <property name="expand">1</property>
-            <property name="position">1</property>
-          </packing>
+        </child>
+        <child>
+          <object class="GtkBox" id="dialog-action_area1">
+            <property name="name">abi-action-area</property>
+            <property name="halign">end</property>
+            <property name="spacing">6</property>
+            <property name="margin-top">6</property>
+            <child>
+              <object class="GtkButton" id="btClose">
+                <property name="label">_Close</property>
+                <property name="can-focus">1</property>
+                <property name="name">abi-resp:-7</property>
+                <property name="use-underline">1</property>
+              </object>
+            </child>
+          </object>
         </child>
       </object>
     </child>
-    <action-widgets>
-      <action-widget response="-7">btClose</action-widget>
-    </action-widgets>
   </object>
 </interface>

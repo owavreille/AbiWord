@@ -69,7 +69,6 @@ AP_UnixDialog_InsertHyperlink::~AP_UnixDialog_InsertHyperlink(void)
 
 /*****************************************************************/
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 void AP_UnixDialog_InsertHyperlink::s_blist_selected(GtkSelectionModel *,
 													 guint,
 													 guint,
@@ -82,23 +81,6 @@ void AP_UnixDialog_InsertHyperlink::s_blist_selected(GtkSelectionModel *,
 							   me->m_pBookmarks[static_cast<size_t>(row)].c_str());
 	}
 }
-#else
-static void s_blist_clicked(GtkTreeSelection * select,
-							AP_UnixDialog_InsertHyperlink *me)
-{
-	GtkTreeIter iter;
-	GtkTreeModel *model;
-	if(gtk_tree_selection_get_selected(select, &model, &iter)) {
-		GtkTreePath * path = gtk_tree_model_get_path(model, &iter);
-		gint* rows = gtk_tree_path_get_indices(path);
-		if(rows) {
-			me->setRow(*rows);
-			XAP_gtk_entry_set_text(GTK_ENTRY(me->m_entry), 
-					   me->m_pBookmarks[*rows].c_str());
-		}
-	}
-}
-#endif
 
 
 /***********************************************************************/
@@ -192,36 +174,11 @@ void AP_UnixDialog_InsertHyperlink::_constructWindowContents ( GtkWidget * vbox2
 
   std::sort(m_pBookmarks.begin(), m_pBookmarks.end());
 
-#if GTK_CHECK_VERSION(4, 0, 0)
   m_clist = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
   abi_gtk_scrolled_window_set_child(m_swindow, m_clist);
   m_clist = abi_gtk_string_list_view_take(m_clist);
   for (int i = 0; i < static_cast<int>(m_pBookmarks.size()); i++)
     abi_gtk_string_list_view_append(m_clist, m_pBookmarks[i].c_str());
-#else
-  GtkListStore * store = gtk_list_store_new(1, G_TYPE_STRING);
-
-  GtkTreeView * treeview;
-  m_clist = gtk_tree_view_new_with_model(GTK_TREE_MODEL(store));
-  treeview = GTK_TREE_VIEW(m_clist);
-  gtk_tree_view_set_headers_visible(treeview, FALSE);
-  gtk_tree_selection_set_mode(gtk_tree_view_get_selection(treeview), 
-							  GTK_SELECTION_BROWSE);
-
-  GtkCellRenderer *renderer = GTK_CELL_RENDERER(gtk_cell_renderer_text_new());
-  GtkTreeViewColumn *col;
-  col = gtk_tree_view_column_new_with_attributes("",
-												 renderer, "text", 0, nullptr);
-  gtk_tree_view_append_column(GTK_TREE_VIEW(treeview), col);
-
-  for (int i = 0; i < static_cast<int>(getExistingBookmarksCount()); i++) {
-		  GtkTreeIter iter;
-		  gtk_list_store_append(store, &iter);
-		  gtk_list_store_set(store, &iter, 0, m_pBookmarks[i].c_str(), -1);
-  }
-
-  abi_gtk_scrolled_window_set_child(m_swindow, m_clist);
-#endif
 
   pSS->getValueUTF8(AP_STRING_ID_DLG_InsertHyperlink_TitleLabel, s);
   label2 = gtk_label_new(s.c_str());
@@ -256,9 +213,6 @@ GtkWidget*  AP_UnixDialog_InsertHyperlink::_constructWindow(void)
   abi_gtk_box_append(GTK_BOX (abi_gtk_dialog_get_content_area(m_windowMain)), frame1, TRUE, TRUE);
   XAP_gtk_widget_set_margin(frame1, 4);
 
-#if !GTK_CHECK_VERSION(4, 0, 0)
-  gtk_frame_set_shadow_type(GTK_FRAME(frame1), GTK_SHADOW_NONE);
-#endif
 
   vbox2 = gtk_box_new (GTK_ORIENTATION_VERTICAL, 6);
   gtk_widget_set_visible(vbox2, TRUE);
@@ -283,14 +237,8 @@ GtkWidget*  AP_UnixDialog_InsertHyperlink::_constructWindow(void)
 
 void AP_UnixDialog_InsertHyperlink::_connectSignals (void)
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	g_signal_connect(G_OBJECT(abi_gtk_string_list_view_selection(m_clist)),
 					 "selection-changed",
 					 G_CALLBACK(s_blist_selected),
 					 this);
-#else
-	GtkTreeSelection *select = gtk_tree_view_get_selection(GTK_TREE_VIEW(m_clist));
-	g_signal_connect (G_OBJECT(select), "changed",
-					  G_CALLBACK (s_blist_clicked), this);
-#endif
 }

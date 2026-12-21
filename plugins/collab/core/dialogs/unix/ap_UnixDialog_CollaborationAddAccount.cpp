@@ -106,16 +106,9 @@ GtkWidget * AP_UnixDialog_CollaborationAddAccount::_constructWindow(void)
 							G_CALLBACK(s_ok_clicked),
 							static_cast<gpointer>(this));
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	abi_gtk_dropdown_connect_changed(m_wAccountType,
 							G_CALLBACK(s_account_type_changed),
 							static_cast<gpointer>(this));
-#else
-	g_signal_connect(G_OBJECT(m_wAccountType),
-							"changed",
-							G_CALLBACK(s_account_type_changed),
-							static_cast<gpointer>(this));
-#endif
 	g_object_unref(G_OBJECT(builder));
 	return window;
 }
@@ -124,7 +117,6 @@ void AP_UnixDialog_CollaborationAddAccount::_populateWindowData()
 {
 	AbiCollabSessionManager* pManager = AbiCollabSessionManager::getManager();
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	m_accounts.clear();
 	abi_gtk_dropdown_remove_all(m_wAccountType);
 
@@ -146,68 +138,14 @@ void AP_UnixDialog_CollaborationAddAccount::_populateWindowData()
 		abi_gtk_dropdown_set_active(m_wAccountType, 0);
 	else
 		abi_gtk_dropdown_set_active(m_wAccountType, -1);
-#else
-	// populate the account type combobox
-	GtkListStore* store = gtk_list_store_new (2, G_TYPE_STRING, G_TYPE_POINTER);
-	GtkTreeIter iter;
-
-	for (std::map<UT_UTF8String, AccountHandlerConstructor>::const_iterator cit = pManager->getRegisteredAccountHandlers().begin(); cit != pManager->getRegisteredAccountHandlers().end(); cit++)
-	{
-		AccountHandlerConstructor pConstructor = cit->second;
-		UT_continue_if_fail(pConstructor);
-
-		// TODO: we need to free these somewhere
-		AccountHandler* pHandler = pConstructor();
-		if (pHandler)
-		{
-			gtk_list_store_append (store, &iter);
-			gtk_list_store_set (store, &iter,
-						0, pHandler->getDisplayType().utf8_str(),
-						1, pHandler,
-						-1);
-		}
-	}
-	m_model = GTK_TREE_MODEL (store);
-	gtk_combo_box_set_model(GTK_COMBO_BOX(m_wAccountType), m_model);
-
-	// if we have at least one account handler, then make sure the first one is selected
-	if (pManager->getRegisteredAccountHandlers().size() > 0)
-	{
-		gtk_combo_box_set_active(GTK_COMBO_BOX(m_wAccountType), 0);
-	}
-	else
-	{
-		// nope, we don't have any account handler :'-(
-		gtk_combo_box_set_active(GTK_COMBO_BOX(m_wAccountType), -1);
-	}
-#endif
 }
 
 AccountHandler* AP_UnixDialog_CollaborationAddAccount::_getActiveAccountHandler()
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	const gint idx = abi_gtk_dropdown_get_active(m_wAccountType);
 	if (idx < 0 || static_cast<size_t>(idx) >= m_accounts.size())
 		return nullptr;
 	return m_accounts[static_cast<size_t>(idx)];
-#else
-	GtkTreeIter iter;
-	if (gtk_combo_box_get_active_iter(GTK_COMBO_BOX(m_wAccountType), &iter))
-	{
-		gchar * str_data;
-		gpointer* ptr_data;
-		AccountHandler* pHandler = nullptr;
-
-		gtk_tree_model_get (m_model, &iter, 
-                          0, &str_data,
-                          1, &ptr_data,
-                          -1);		
-		
-		pHandler = reinterpret_cast<AccountHandler*>(ptr_data);
-		return pHandler;
-	}
-	return nullptr;
-#endif
 }
 
 // TODO: this method should probably be moved to AP_Dialog_CollaborationAddAccount

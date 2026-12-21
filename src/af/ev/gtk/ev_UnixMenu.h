@@ -61,42 +61,9 @@ protected: // FIXME! These variables should be private.
 	XAP_UnixApp *		m_pUnixApp;
 	XAP_Frame *  	m_pFrame;
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	GMenu *				m_gMenu;
 	GSimpleActionGroup * m_actionGroup;
 	GMenu * _buildGMenu(bool isPopup);
-#else
-	// Menu accelerator group, dynamically filled on synth()
-	GtkAccelGroup * 	m_accelGroup;
-
-	// actual GTK menu widgets
-	std::vector<GtkWidget*> m_vecMenuWidgets;
-	class _wd
-	{
-	public:
-		_wd(EV_UnixMenu * pUnixMenu, XAP_Menu_Id id);
-		~_wd();
-		static void s_onActivate(GtkWidget * widget, gpointer callback_data);
-		static void s_onMenuItemSelect(GtkWidget * /*widget*/, gpointer data);
-		static void s_onMenuItemDeselect(GtkWidget * /*widget*/, gpointer data);
-		static void s_onInitMenu(GtkMenuItem * /*menuItem*/, gpointer callback_data);
-		static void s_onDestroyMenu(GtkMenuItem * /*menuItem*/, gpointer callback_data);
-		static void s_onDestroyPopupMenu(GtkMenuItem * menuItem, gpointer callback_data);
-
-		EV_UnixMenu* m_pUnixMenu;
-		XAP_Menu_Id	m_id;
-	};
-
-	std::vector<_wd*> m_vecCallbacks;
-private:
-	void _convertStringToAccel(const char *s, guint &accel_key, GdkModifierType &ac_mods);
-	GtkWidget * s_createNormalMenuEntry(const XAP_Menu_Id id,
-										bool isCheckable,
-										bool isRadio,
-										bool isPopup,
-										const char *szLabelName,
-										const char *szMnemonicName);
-#endif
 };
 
 #endif /* EV_UNIXMENU_H */

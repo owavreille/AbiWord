@@ -102,11 +102,7 @@ protected:
 
 	void _createTopLevelWindow(void) override;
 	bool _updateTitle() override;
-#if GTK_CHECK_VERSION(4, 0, 0)
 	void _createIMContext(GtkWidget* w);
-#else
-	void _createIMContext(GdkWindow* w);
-#endif
 	UT_sint32 _setInputMode(const char * szName);
 	virtual void _setCursor(GR_Graphics::Cursor cursor) override;
 
@@ -143,7 +139,6 @@ protected:
         {
 			friend class XAP_Frame;
 		  public:
-#if GTK_CHECK_VERSION(4, 0, 0)
 			static void gesture_pressed(GtkGestureClick * gesture, gint n_press, gdouble x, gdouble y, gpointer user_data);
 			static void gesture_released(GtkGestureClick * gesture, gint n_press, gdouble x, gdouble y, gpointer user_data);
 			static void motion_cb(GtkEventControllerMotion * ctrl, gdouble x, gdouble y, gpointer user_data);
@@ -155,25 +150,6 @@ protected:
 			static void resize_cb(GtkDrawingArea * area, int width, int height, gpointer user_data);
 			static void focus_enter(GtkEventControllerFocus * ctrl, gpointer user_data);
 			static void focus_leave(GtkEventControllerFocus * ctrl, gpointer user_data);
-#else
-			static gint button_press_event(GtkWidget * w, GdkEventButton * e);
-			static gint button_release_event(GtkWidget * w, GdkEventButton * e);
-			static gint configure_event(GtkWidget* w, GdkEventConfigure *e);
-			static gint motion_notify_event(GtkWidget* w, GdkEventMotion* e);
-			static gint scroll_notify_event(GtkWidget* w, GdkEventScroll* e);
-			static gint key_press_event(GtkWidget* w, GdkEventKey* e);
-			static gint key_release_event(GtkWidget* w, GdkEventKey* e);
-			static gint delete_event(GtkWidget * w, GdkEvent * /*event*/, gpointer /*data*/);
-			static gboolean draw(GtkWidget *w, cairo_t *cr, gpointer);
-			static gboolean focus_in_event(GtkWidget *w,GdkEvent *event,gpointer user_data);
-			static gboolean focus_out_event(GtkWidget *w,GdkEvent *event,gpointer user_data);
-
-			static void realize(GtkWidget * widget, GdkEvent */* e*/,gpointer /*data*/);
-			static void unrealize(GtkWidget * widget, GdkEvent */* e */,gpointer /* data */);
-			static void sizeAllocate(GtkWidget * widget, GdkEvent */* e */,gpointer /* data */);
-			static gint focusIn(GtkWidget * widget, GdkEvent */* e */,gpointer /* data */);
-			static gint focusOut(GtkWidget * /*widget*/, GdkEvent */* e */,gpointer /* data */);
-#endif
 			static gint do_ZoomUpdate( gpointer /* xap_UnixFrame * */ p);
 			static void vScrollChanged(GtkAdjustment * w, gpointer /*data*/);
 			static void hScrollChanged(GtkAdjustment * w, gpointer /*data*/);

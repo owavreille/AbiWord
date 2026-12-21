@@ -77,10 +77,6 @@ void            _fv_text_handle_set_visible  (FvTextHandle          *handle,
                                               FvTextHandlePosition   pos,
                                               gboolean               visible);
 
-#if !GTK_CHECK_VERSION(4, 0, 0)
-void            _fv_text_handle_set_relative_to (FvTextHandle  *handle,
-                                                 GdkWindow     *window);
-#endif
 
 gboolean        _fv_text_handle_get_is_dragged (FvTextHandle         *handle,
                                                 FvTextHandlePosition  pos);

@@ -34,7 +34,6 @@ enum: uint8_t
 	BUDDY_COLUMN
 };
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 
 typedef struct _AbiShareBuddyRow AbiShareBuddyRow;
 typedef struct _AbiShareBuddyRowClass AbiShareBuddyRowClass;
@@ -180,7 +179,6 @@ static GtkWidget *abi_share_column_take(GtkWidget *list_view, GtkSelectionModel 
 	return view;
 }
 
-#endif
 
 static void s_ok_clicked(GtkWidget * /*wid*/, AP_UnixDialog_CollaborationShare * dlg)
 {
@@ -192,12 +190,6 @@ static void s_account_changed(GtkWidget * /*wid*/, AP_UnixDialog_CollaborationSh
 	dlg->eventAccountChanged();
 }
 
-#if !GTK_CHECK_VERSION(4, 0, 0)
-static void s_share_toggled (GtkCellRendererToggle * /*cell*/, gchar * path_str, AP_UnixDialog_CollaborationShare * dlg)
-{
-	dlg->eventToggle(path_str);
-}
-#endif
 
 XAP_Dialog * AP_UnixDialog_CollaborationShare::static_constructor(XAP_DialogFactory * pFactory, XAP_Dialog_Id id)
 {
@@ -213,13 +205,7 @@ AP_UnixDialog_CollaborationShare::AP_UnixDialog_CollaborationShare(XAP_DialogFac
 	m_wAccountHintSpacer(NULL),
 	m_wAccountHintHbox(NULL),
 	m_wBuddyTree(NULL),
-#if GTK_CHECK_VERSION(4, 0, 0)
 	m_pBuddyModel(NULL),
-#else
-	m_pAccountModel(NULL),
-	m_pBuddyModel(NULL),
-	m_crToggle(NULL),
-#endif
 	m_wOk(NULL)
 {
 }
@@ -251,9 +237,7 @@ void AP_UnixDialog_CollaborationShare::runModal(XAP_Frame * pFrame)
 	_freeBuddyList();
 	
 	abiDestroyWidget(m_wWindowMain);
-#if GTK_CHECK_VERSION(4, 0, 0)
 	g_clear_object(&m_pBuddyModel);
-#endif
 }
 
 /*****************************************************************/
@@ -275,13 +259,6 @@ GtkWidget * AP_UnixDialog_CollaborationShare::_constructWindow(void)
 	m_wBuddyTree = GTK_WIDGET(gtk_builder_get_object(builder, "tvBuddies"));
 	m_wOk = GTK_WIDGET(gtk_builder_get_object(builder, "btOK"));
 
-#if !GTK_CHECK_VERSION(4, 0, 0)
-	m_crToggle = G_OBJECT(gtk_builder_get_object(builder, "crToggle"));
-	m_pBuddyModel = GTK_LIST_STORE(gtk_builder_get_object(builder, "lsBuddies"));
-
-	// make sure the buddy list is sorted
-	gtk_tree_sortable_set_sort_column_id(GTK_TREE_SORTABLE (m_pBuddyModel), DESC_COLUMN, GTK_SORT_ASCENDING);
-#endif
 
 	// set the dialog title
 	// TODO
@@ -295,27 +272,14 @@ GtkWidget * AP_UnixDialog_CollaborationShare::_constructWindow(void)
 							G_CALLBACK(s_ok_clicked),
 							static_cast<gpointer>(this));
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	abi_gtk_dropdown_connect_changed(m_wAccount,
 							G_CALLBACK(s_account_changed),
 							static_cast<gpointer>(this));
-#else
-	g_signal_connect(G_OBJECT(m_wAccount),
-							"changed",
-							G_CALLBACK(s_account_changed),
-							static_cast<gpointer>(this));
-
-	g_signal_connect (m_crToggle, 
-	                  		"toggled", 
-	                  		G_CALLBACK (s_share_toggled), 
-	                  		static_cast<gpointer>(this));
-#endif
 	
 	g_object_unref(G_OBJECT(builder));
 	return window;
 }
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 void AP_UnixDialog_CollaborationShare::_ensureBuddyView(void)
 {
 	if (m_pBuddyModel)
@@ -344,14 +308,12 @@ void AP_UnixDialog_CollaborationShare::_ensureBuddyView(void)
 	gtk_column_view_append_column(GTK_COLUMN_VIEW(m_wBuddyTree), buddy);
 	g_object_unref(buddy);
 }
-#endif
 
 void AP_UnixDialog_CollaborationShare::_populateWindowData()
 {
 	AbiCollabSessionManager* pManager = AbiCollabSessionManager::getManager();
 	UT_return_if_fail(pManager);
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	_ensureBuddyView();
 	m_accounts.clear();
 	abi_gtk_dropdown_remove_all(m_wAccount);
@@ -383,53 +345,6 @@ void AP_UnixDialog_CollaborationShare::_populateWindowData()
 		abi_gtk_dropdown_set_active(m_wAccount, 0);
 	else
 		abi_gtk_dropdown_set_active(m_wAccount, -1);
-#else
-	// populate the account combobox
-	GtkListStore* store = gtk_list_store_new (2, G_TYPE_STRING, G_TYPE_POINTER);
-	GtkTreeIter iter;
-
-	AccountHandler* pShareeableAcount = _getShareableAccountHandler();
-	if (pShareeableAcount)
-	{
-			gtk_list_store_append (store, &iter);
-			gtk_list_store_set (store, &iter,
-						0, pShareeableAcount->getDescription().utf8_str(),
-						1, pShareeableAcount,
-						-1);
-			gtk_widget_set_sensitive(m_wAccount, false);
-	}
-	else
-	{
-		for (std::vector<AccountHandler*>::const_iterator cit = pManager->getAccounts().begin(); cit != pManager->getAccounts().end(); cit++)
-		{
-			AccountHandler* pAccount = *cit;
-			UT_continue_if_fail(pAccount);
-
-			if (!pAccount->isOnline() || !pAccount->canManuallyStartSession())
-				continue;
-
-			gtk_list_store_append (store, &iter);
-			gtk_list_store_set (store, &iter,
-						0, pAccount->getDescription().utf8_str(),
-						1, pAccount,
-						-1);
-		}
-		gtk_widget_set_sensitive(m_wAccount, true);
-	}
-	m_pAccountModel = GTK_TREE_MODEL (store);
-	gtk_combo_box_set_model(GTK_COMBO_BOX(m_wAccount), m_pAccountModel);
-
-	// if we have at least one account handler, then make sure the first one is selected
-	if (pManager->getRegisteredAccountHandlers().size() > 0)
-	{
-		gtk_combo_box_set_active(GTK_COMBO_BOX(m_wAccount), 0);
-	}
-	else
-	{
-		// nope, we don't have any account handler :'-(
-		gtk_combo_box_set_active(GTK_COMBO_BOX(m_wAccount), -1);
-	}
-#endif
 }
 
 void AP_UnixDialog_CollaborationShare::_populateBuddyModel(bool refresh)
@@ -456,7 +371,6 @@ void AP_UnixDialog_CollaborationShare::_populateBuddyModel(bool refresh)
 	// clear out the old contents, if any
 	_freeBuddyList();
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	for (UT_uint32 i = 0; i < pHandler->getBuddies().size(); i++)
 	{
 		BuddyPtr pBuddy = pHandler->getBuddies()[i];
@@ -474,60 +388,16 @@ void AP_UnixDialog_CollaborationShare::_populateBuddyModel(bool refresh)
 		abi_share_buddy_insert_sorted(m_pBuddyModel, row);
 		g_object_unref(row);
 	}
-#else
-	GtkTreeIter iter;
-	for (UT_uint32 i = 0; i < pHandler->getBuddies().size(); i++)
-	{
-		BuddyPtr pBuddy = pHandler->getBuddies()[i];
-		UT_continue_if_fail(pBuddy);
-		
-		if (!pBuddy->getHandler()->canShare(pBuddy))
-		{
-			UT_DEBUGMSG(("Not allowed to share with buddy: %s\n", pBuddy->getDescription().utf8_str()));
-			continue;
-		}
-
-		// crap, we can't store shared pointers in the list store; use a 
-		// hack to do it (which kinda defies the whole shared pointer thingy, 
-		// but alas...)
-		BuddyPtrWrapper* pWrapper = new BuddyPtrWrapper(pBuddy);
-		gtk_list_store_append (m_pBuddyModel, &iter);
-		gtk_list_store_set (m_pBuddyModel, &iter, 
-				SHARE_COLUMN, _populateShareState(pBuddy),
-				DESC_COLUMN, pBuddy->getDescription().utf8_str(), 
-				BUDDY_COLUMN, pWrapper, 
-				-1);
-	}
-#endif
 	
 	abi_gtk_widget_show_all(m_wBuddyTree);
 }
 
 AccountHandler* AP_UnixDialog_CollaborationShare::_getActiveAccountHandler()
 {
-#if GTK_CHECK_VERSION(4, 0, 0)
 	const gint idx = abi_gtk_dropdown_get_active(m_wAccount);
 	if (idx < 0 || static_cast<size_t>(idx) >= m_accounts.size())
 		return nullptr;
 	return m_accounts[static_cast<size_t>(idx)];
-#else
-	GtkTreeIter iter;
-	if (gtk_combo_box_get_active_iter(GTK_COMBO_BOX(m_wAccount), &iter))
-	{
-		gchar * str_data;
-		gpointer* ptr_data;
-		AccountHandler* pHandler = nullptr;
-
-		gtk_tree_model_get (m_pAccountModel, &iter, 
-                          0, &str_data,
-                          1, &ptr_data,
-                          -1);		
-		
-		pHandler = reinterpret_cast<AccountHandler*>(ptr_data);
-		return pHandler;
-	}
-	return nullptr;
-#endif
 }
 
 void AP_UnixDialog_CollaborationShare::eventOk()
@@ -537,24 +407,6 @@ void AP_UnixDialog_CollaborationShare::eventOk()
 	_getSelectedBuddies(m_vAcl);
 }
 
-#if !GTK_CHECK_VERSION(4, 0, 0)
-void AP_UnixDialog_CollaborationShare::eventToggle(gchar* path_str)
-{
-	UT_DEBUGMSG(("AP_UnixDialog_CollaborationShare::eventToggle()\n"));
-	
-	GtkTreePath *path = gtk_tree_path_new_from_string (path_str);
-	GtkTreeIter iter;
-	gboolean bshare;
-
-	// toggle the share state
-	gtk_tree_model_get_iter (GTK_TREE_MODEL (m_pBuddyModel), &iter, path);
-	gtk_tree_model_get (GTK_TREE_MODEL (m_pBuddyModel), &iter, SHARE_COLUMN, &bshare, -1);
-	gtk_list_store_set (m_pBuddyModel, &iter, SHARE_COLUMN, !bshare, -1);
-
-	// clean up
-	gtk_tree_path_free (path);
-}
-#endif
 
 void AP_UnixDialog_CollaborationShare::_setAccountHint(const UT_UTF8String& sHint)
 {
@@ -583,7 +435,6 @@ void AP_UnixDialog_CollaborationShare::_getSelectedBuddies(std::vector<std::stri
 	UT_DEBUGMSG(("AP_UnixDialog_CollaborationShare::_getSelectedBuddies()\n"));
 	vACL.clear();
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (!m_pBuddyModel)
 		return;
 	const guint n = g_list_model_get_n_items(G_LIST_MODEL(m_pBuddyModel));
@@ -598,49 +449,12 @@ void AP_UnixDialog_CollaborationShare::_getSelectedBuddies(std::vector<std::stri
 		if (row)
 			g_object_unref(row);
 	}
-#else
-	GtkTreeIter iter;
-	if (!gtk_tree_model_get_iter_first(GTK_TREE_MODEL (m_pBuddyModel), &iter))
-		return;
-
-	do
-	{
-		gboolean bshare;
-		gpointer buddy_wrapper = NULL;
-		gtk_tree_model_get (GTK_TREE_MODEL (m_pBuddyModel), &iter, SHARE_COLUMN, &bshare, -1);
-		gtk_tree_model_get (GTK_TREE_MODEL (m_pBuddyModel), &iter, BUDDY_COLUMN, &buddy_wrapper, -1);
-		if (bshare && buddy_wrapper)
-		{
-			BuddyPtr pBuddy = reinterpret_cast<BuddyPtrWrapper*>(buddy_wrapper)->getBuddy();
-			vACL.push_back(pBuddy->getDescriptor(false).utf8_str());
-		}
-	} while (gtk_tree_model_iter_next(GTK_TREE_MODEL (m_pBuddyModel), &iter));
-#endif
 }
 
 void AP_UnixDialog_CollaborationShare::_freeBuddyList()
 {
 	UT_DEBUGMSG(("AP_UnixDialog_CollaborationShare::_freeBuddyList()\n"));
 
-#if GTK_CHECK_VERSION(4, 0, 0)
 	if (m_pBuddyModel)
 		g_list_store_remove_all(m_pBuddyModel);
-#else
-	GtkTreeIter iter;
-	if (!gtk_tree_model_get_iter_first(GTK_TREE_MODEL (m_pBuddyModel), &iter))
-		return;
-
-	do
-	{
-		gpointer buddy_wrapper = NULL;
-		gtk_tree_model_get (GTK_TREE_MODEL (m_pBuddyModel), &iter, BUDDY_COLUMN, &buddy_wrapper, -1);
-		if (buddy_wrapper)
-		{
-			BuddyPtrWrapper* pWrap = reinterpret_cast<BuddyPtrWrapper*>(buddy_wrapper);
-			DELETEP(pWrap);
-		}
-	} while (gtk_tree_model_iter_next(GTK_TREE_MODEL (m_pBuddyModel), &iter));
-
-	gtk_list_store_clear(m_pBuddyModel);
-#endif
 }
