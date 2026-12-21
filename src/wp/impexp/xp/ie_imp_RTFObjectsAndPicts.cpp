@@ -94,6 +94,11 @@ static unsigned read_le32(const UT_Byte * p)
 		(static_cast<unsigned>(p[2]) << 16) | (static_cast<unsigned>(p[3]) << 24);
 }
 
+static int read_le32s(const UT_Byte * p)
+{
+	return static_cast<int>(read_le32(p));
+}
+
 static bool wrap_dib_as_bmp(UT_ByteBufPtr & pictData)
 {
 	if (!pictData || pictData->getLength() < 12)
@@ -104,23 +109,60 @@ static bool wrap_dib_as_bmp(UT_ByteBufPtr & pictData)
 	const unsigned dibSize = read_le32(src);
 	if (dibSize != 12 && dibSize != 40 && dibSize != 108 && dibSize != 124)
 		return false;
+	if (pictData->getLength() < dibSize)
+		return false;
 	unsigned palette = 0;
+	int width = 0;
+	int height = 0;
+	unsigned bits = 0;
+	unsigned compression = 0;
 	if (dibSize == 12)
 	{
-		const unsigned bits = read_le16(src + 10);
+		width = static_cast<int>(read_le16(src + 4));
+		height = static_cast<int>(read_le16(src + 6));
+		bits = read_le16(src + 10);
 		if (bits <= 8)
 			palette = (1u << bits) * 3;
 	}
 	else
 	{
-		const unsigned bits = read_le16(src + 14);
+		width = read_le32s(src + 4);
+		height = read_le32s(src + 8);
+		bits = read_le16(src + 14);
+		compression = read_le32(src + 16);
 		unsigned colors = read_le32(src + 32);
 		if (bits <= 8 && colors == 0)
 			colors = 1u << bits;
 		palette = colors * 4;
 	}
+	std::vector<UT_Byte> dib(src, src + pictData->getLength());
+	// BMP/DIB rows are 4-byte aligned. Some RTF writers omit the last pad bytes.
+	if (compression == 0 && width > 0 && height != 0 && bits > 0)
+	{
+		const unsigned absHeight = static_cast<unsigned>(height < 0 ? -height : height);
+		const unsigned rawStride = (static_cast<unsigned>(width) * bits + 7u) / 8u;
+		const unsigned stride = ((static_cast<unsigned>(width) * bits + 31u) / 32u) * 4u;
+		const unsigned pixelOffset = dibSize + palette;
+		if (stride > rawStride && dib.size() >= pixelOffset)
+		{
+			const unsigned pixelBytes = static_cast<unsigned>(dib.size() - pixelOffset);
+			if (pixelBytes == rawStride * absHeight)
+			{
+				std::vector<UT_Byte> padded;
+				padded.reserve(pixelOffset + stride * absHeight);
+				padded.insert(padded.end(), dib.begin(), dib.begin() + pixelOffset);
+				for (unsigned row = 0; row < absHeight; ++row)
+				{
+					const unsigned start = pixelOffset + row * rawStride;
+					padded.insert(padded.end(), dib.begin() + start, dib.begin() + start + rawStride);
+					padded.insert(padded.end(), stride - rawStride, 0);
+				}
+				dib.swap(padded);
+			}
+		}
+	}
 	const unsigned offBits = 14 + dibSize + palette;
-	const unsigned fileSize = 14 + pictData->getLength();
+	const unsigned fileSize = 14 + static_cast<unsigned>(dib.size());
 	std::vector<UT_Byte> bmp;
 	bmp.reserve(fileSize);
 	bmp.push_back('B');
@@ -129,7 +171,7 @@ static bool wrap_dib_as_bmp(UT_ByteBufPtr & pictData)
 	append_le16(bmp, 0);
 	append_le16(bmp, 0);
 	append_le32(bmp, offBits);
-	bmp.insert(bmp.end(), src, src + pictData->getLength());
+	bmp.insert(bmp.end(), dib.begin(), dib.end());
 	UT_ByteBufPtr wrapped(new UT_ByteBuf);
 	wrapped->append(&bmp[0], static_cast<UT_uint32>(bmp.size()));
 	pictData = wrapped;

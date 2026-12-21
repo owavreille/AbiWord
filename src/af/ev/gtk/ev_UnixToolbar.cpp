@@ -649,6 +649,8 @@ s_fore_color_changed (GOComboColor 	* /*cc*/,
 	UT_UTF8String str;
 
 	UT_return_if_fail (wd);
+	if (wd->m_blockSignal)
+		return;
 
 	str = UT_UTF8String_sprintf ("%02x%02x%02x", 
 								 UINT_RGBA_R (color),
@@ -668,6 +670,8 @@ s_back_color_changed (GOComboColor 	* /*cc*/,
 	UT_UTF8String str;
 
 	UT_return_if_fail (wd);
+	if (wd->m_blockSignal)
+		return;
 
 	if (is_default) {
 		str = "transparent";
@@ -1642,6 +1646,7 @@ bool EV_UnixToolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 					gtk_widget_set_sensitive(GTK_WIDGET(wd->m_widget), !bGrayed);   // Disable/enable toolbar item
 					if (szState && EV_TIS_ShouldUseString(tis))
 					{
+#if GTK_CHECK_VERSION(4, 0, 0)
 						AbiColorCombo * cc = static_cast<AbiColorCombo *>(g_object_get_data(G_OBJECT(wd->m_widget), "abi-color-combo"));
 						if (cc && cc->indicator)
 						{
@@ -1661,10 +1666,41 @@ bool EV_UnixToolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 							}
 							gtk_widget_queue_draw(cc->indicator);
 						}
-#if GTK_CHECK_VERSION(4, 0, 0)
 						gtk_accessible_update_property(GTK_ACCESSIBLE(wd->m_widget),
 							GTK_ACCESSIBLE_PROPERTY_DESCRIPTION, szState, -1);
 #else
+#ifdef HAVE_GOFFICE
+						if (wd->m_widget && GO_IS_COMBO_COLOR(wd->m_widget))
+						{
+							GOComboColor * combo = GO_COMBO_COLOR(wd->m_widget);
+							const bool is_back = (pAction->getItemType() == EV_TBIT_ColorBack);
+							bool wasBlocked = wd->m_blockSignal;
+							wd->m_blockSignal = true;
+							if (is_back && strcmp(szState, "transparent") == 0)
+							{
+								gboolean is_default = FALSE;
+								go_combo_color_get_color(combo, &is_default);
+								if (!is_default)
+									go_combo_color_set_color_to_default(combo);
+							}
+							else
+							{
+								UT_RGBColor rgb;
+								if (rgb.setColor(szState))
+								{
+									GOColor color = (static_cast<GOColor>(rgb.m_red) << 24)
+										| (static_cast<GOColor>(rgb.m_grn) << 16)
+										| (static_cast<GOColor>(rgb.m_blu) << 8)
+										| 0xff;
+									gboolean is_default = FALSE;
+									GOColor current = go_combo_color_get_color(combo, &is_default);
+									if (is_default || current != color)
+										go_combo_color_set_color(combo, color);
+								}
+							}
+							wd->m_blockSignal = wasBlocked;
+						}
+#endif
 						if (AtkObject * accessible = gtk_widget_get_accessible(wd->m_widget))
 							atk_object_set_description(accessible, szState);
 #endif

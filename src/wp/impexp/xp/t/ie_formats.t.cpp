@@ -4405,7 +4405,7 @@ TFTEST_MAIN("RTF import keeps caps, keep, landscape, unicode upr and facing head
 
 	PD_Document * dib = import_bytes(
 		"{\\rtf1\\ansi\\pard{\\pict\\dibitmap0\\picw1\\pich1 "
-		"28000000010000000100000001001800000000000400000000000000000000000000000000000000ff0000}"
+		"28000000010000000100000001001800000000000400000000000000000000000000000000000000ff000000}"
 		"AfterDib\\par}",
 		".rtf");
 	if (TFPASS(dib != nullptr))
