@@ -68,6 +68,7 @@
 #include "gr_CairoGraphics.h"
 #include "gr_UnixCairoGraphics.h"
 #include "xap_UnixDialogHelper.h"
+#include "ap_DocView.h"
 #include "xap_UnixClipboard.h"
 #include "xap_Strings.h"
 #include "xap_Prefs.h"
@@ -888,6 +889,7 @@ void XAP_UnixFrameImpl::_fe::draw_func(GtkDrawingArea * area, cairo_t * cr, int 
 			cairo_set_source_surface(cr, backing, 0, 0);
 			cairo_paint(cr);
 		}
+		ap_DocView_sync_accessibility(w);
 	}
 }
 

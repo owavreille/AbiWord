@@ -380,7 +380,7 @@ if 'collab' in enabled_plugins
   if get_option('tests')
     test_collab_exe = executable('test_collab',
       files('collab/core/packet/xp/Serialization.cpp', 'collab/core/t/test_Collab.cpp'),
-      include_directories: include_directories('collab/core/packet/xp', 'collab/core/account/xp', '../src/af/util/xp'),
+      include_directories: include_directories('collab/core/packet/xp', 'collab/core/account/xp', 'collab/backends/tcp/xp', '../src/af/util/xp'),
       cpp_args: ['-DSERIALIZATION_TEST=1'],
     )
     test('test_collab', test_collab_exe)

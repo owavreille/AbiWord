@@ -20,6 +20,7 @@
 #include <boost/lexical_cast.hpp>
 
 #include "TCPAccountHandler.h"
+#include "TcpLoopback.h"
 #include "ap_Strings.h"
 #include "xap_App.h"
 
@@ -99,10 +100,10 @@ ConnectResult TCPAccountHandler::connect()
 
 		try
 		{
-			const bool listenAll = getProperty("listen-all") == "true";
+			addProperty("listen-all", "false");
 			IOServerHandler* pDelegator = new IOServerHandler(port, 
 						std::bind(&TCPAccountHandler::_handleAccept, this, std::placeholders::_1, std::placeholders::_2),
-						std::bind(&TCPAccountHandler::handleEvent, this, std::placeholders::_1), m_io_service, listenAll);
+						std::bind(&TCPAccountHandler::handleEvent, this, std::placeholders::_1), m_io_service, false);
 			m_pDelegator = pDelegator;
 			m_bConnected = true; // todo: ask it to the acceptor
 			pDelegator->run();
@@ -123,6 +124,13 @@ ConnectResult TCPAccountHandler::connect()
 	else
 	{
 		UT_DEBUGMSG(("Connecting to server %s on port %d...\n", getProperty("server").c_str(), _getPort(getProperties())));
+
+		if (!abi_collab_host_is_loopback(getProperty("server")))
+		{
+			UT_DEBUGMSG(("Refusing non-loopback collaboration host %s\n", getProperty("server").c_str()));
+			_teardownAndDestroyHandler();
+			return CONNECT_FAILED;
+		}
 
 		try
 		{
@@ -146,12 +154,18 @@ ConnectResult TCPAccountHandler::connect()
 			{
 				try
 				{
-					UT_DEBUGMSG(("Attempting to connect...\n"));
 #if BOOST_VERSION >= 108700
-					session_ptr->connect(entry.endpoint());
+					const boost::asio::ip::tcp::endpoint endpoint = entry.endpoint();
 #else
-					session_ptr->connect(iterator);
+					const boost::asio::ip::tcp::endpoint endpoint = *iterator;
 #endif
+					if (!endpoint.address().is_loopback())
+					{
+						UT_DEBUGMSG(("Refusing resolved non-loopback collaboration address\n"));
+						continue;
+					}
+					UT_DEBUGMSG(("Attempting to connect...\n"));
+					session_ptr->connect(endpoint);
 					UT_DEBUGMSG(("Connected!\n"));
 					connected = true;
 					break;
@@ -291,6 +305,23 @@ void TCPAccountHandler::_handleAccept(IOServerHandler* pHandler, std::shared_ptr
 	UT_DEBUGMSG(("TCPAccountHandler::handleAccept\n"));
 	UT_return_if_fail(pHandler);
 	UT_return_if_fail(session);
+
+	bool peerIsLoopback = false;
+	try
+	{
+		peerIsLoopback = session->getSocket().remote_endpoint().address().is_loopback();
+	}
+	catch (...)
+	{
+		peerIsLoopback = false;
+	}
+	if (!peerIsLoopback)
+	{
+		UT_DEBUGMSG(("Dropping non-loopback collaboration peer %s\n", session->getRemoteAddress().c_str()));
+		session->disconnect();
+		pHandler->asyncAccept();
+		return;
+	}
 	
 	// store this buddy/session
 	UT_UTF8String name;

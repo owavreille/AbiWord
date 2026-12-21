@@ -212,6 +212,7 @@ void TCPWin32AccountHandler::embedDialogWidgets(void* pEmbeddingParent)
 	m_hListenAllCheck = CreateWindowExW(WS_EX_NOPARENTNOTIFY, L"BUTTON", listenAll.c_str(), BS_CHECKBOX | BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP,
 	14, 135, 290, 15, hBox,  (HMENU) ABI_RID_DIALOG_COLLABTCP_LISTENALLCHECK,  m_hInstance, nullptr);
 	UT_return_if_fail(m_hListenAllCheck);
+	ShowWindow(m_hListenAllCheck, SW_HIDE);
 
 	// Checkbox for Connect on Startup
 	m_hAutoconnectCheck = CreateWindowExW(WS_EX_NOPARENTNOTIFY, L"BUTTON", startup.c_str(), BS_CHECKBOX | BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP,
@@ -298,7 +299,7 @@ void TCPWin32AccountHandler::loadProperties()
 	if (m_hAllowAllCheck)
 		_checkButtonHwnd(m_hAllowAllCheck, hasProperty("allow-all") && getProperty("allow-all") == "true");
 	if (m_hListenAllCheck)
-		_checkButtonHwnd(m_hListenAllCheck, hasProperty("listen-all") && getProperty("listen-all") == "true");
+		_checkButtonHwnd(m_hListenAllCheck, false);
 	if (m_hAutoconnectCheck)
 		_checkButtonHwnd(m_hAutoconnectCheck, hasProperty("autoconnect") && getProperty("autoconnect") == "true");
 }
@@ -345,7 +346,7 @@ void TCPWin32AccountHandler::storeProperties()
 
 	if (m_hListenAllCheck)
 	{
-		addProperty("listen-all", _isCheckedHwnd(m_hListenAllCheck) ? "true" : "false" );
+		addProperty("listen-all", "false");
 	}
 
 	if (m_hAutoconnectCheck)

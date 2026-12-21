@@ -14,6 +14,7 @@
 #define SERIALIZATION_TEST 1
 #include "Serialization.h"
 #include "PendingJoin.h"
+#include "TcpLoopback.h"
 
 namespace {
 
@@ -106,6 +107,16 @@ int main()
 		expect(!pending.consume("sess-1", "buddy-b"), "a join response from another buddy is rejected");
 		expect(pending.consume("sess-1", "buddy-a"), "the matching pending join is accepted once");
 		expect(!pending.consume("sess-1", "buddy-a"), "a consumed join cannot be replayed");
+	}
+
+	// 6. Cleartext collaboration stays on loopback
+	{
+		expect(abi_collab_host_is_loopback("localhost"), "localhost is loopback");
+		expect(abi_collab_host_is_loopback("127.0.0.1"), "127.0.0.1 is loopback");
+		expect(abi_collab_host_is_loopback("127.0.0.2"), "127.0.0.0/8 is loopback");
+		expect(abi_collab_host_is_loopback("::1"), "::1 is loopback");
+		expect(!abi_collab_host_is_loopback("192.168.1.10"), "a LAN address is refused");
+		expect(!abi_collab_host_is_loopback("example.com"), "a remote hostname is refused");
 	}
 
 	if (g_failures != 0)

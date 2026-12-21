@@ -31,6 +31,19 @@
 
 #include <gsf/gsf.h>
 
+#include "fv_View.h"
+#include "pd_Document.h"
+#include "pf_Frag.h"
+#include "pf_Frag_Strux.h"
+#include "pf_Frag_Text.h"
+#include "pt_PieceTable.h"
+#include "xap_App.h"
+#include "xap_Frame.h"
+#include "xap_Strings.h"
+#include "xap_UnixFrameImpl.h"
+
+#include <string>
+
 // our parent class
 // static GtkDrawingAreaClass * parent_class = 0;
 
@@ -38,6 +51,295 @@
 /**************************************************************************/
 
 #define GET_CLASS(instance) G_TYPE_INSTANCE_GET_CLASS (instance, AP_DOCVIEW_TYPE, ApDocViewClass)
+
+static const gsize kMaxAccessibleBytes = 4u * 1024u * 1024u;
+
+struct AbiDocViewA11y
+{
+	gchar * text;
+	guint caret;
+	guint sel_start;
+	guint sel_length;
+	gboolean has_sel;
+};
+
+static GQuark
+abi_docview_a11y_quark(void)
+{
+	static GQuark quark = 0;
+	if (!quark)
+		quark = g_quark_from_static_string("abi-docview-a11y");
+	return quark;
+}
+
+static void
+abi_docview_a11y_free(gpointer data)
+{
+	AbiDocViewA11y * state = static_cast<AbiDocViewA11y *>(data);
+	if (!state)
+		return;
+	g_free(state->text);
+	g_free(state);
+}
+
+static FV_View *
+abi_docview_view(GtkWidget * widget)
+{
+	XAP_UnixFrameImpl * impl = static_cast<XAP_UnixFrameImpl *>(
+		g_object_get_data(G_OBJECT(widget), "user_data"));
+	if (!impl || !impl->getFrame())
+		return nullptr;
+	return static_cast<FV_View *>(impl->getFrame()->getCurrentView());
+}
+
+static pt_PieceTable *
+abi_docview_piece_table(GtkWidget * widget)
+{
+	FV_View * view = abi_docview_view(widget);
+	PD_Document * doc = view ? view->getDocument() : nullptr;
+	return doc ? doc->getPieceTable() : nullptr;
+}
+
+static std::string
+abi_docview_extract_text(pt_PieceTable * piece)
+{
+	std::string utf8;
+	if (!piece)
+		return utf8;
+
+	bool started = false;
+	for (pf_Frag * frag = piece->getFragments().getFirst();
+		 frag && utf8.size() < kMaxAccessibleBytes;
+		 frag = frag->getNext())
+	{
+		if (frag->getType() == pf_Frag::PFT_Strux)
+		{
+			const PTStruxType kind = static_cast<const pf_Frag_Strux *>(frag)->getStruxType();
+			if (started && kind == PTX_Block)
+				utf8.push_back('\n');
+		}
+		else if (frag->getType() == pf_Frag::PFT_Text)
+		{
+			utf8 += static_cast<const pf_Frag_Text *>(frag)->toString();
+			started = true;
+		}
+	}
+	if (utf8.size() > kMaxAccessibleBytes)
+		utf8.resize(kMaxAccessibleBytes);
+	return utf8;
+}
+
+static guint
+abi_docview_offset_for_pos(pt_PieceTable * piece, PT_DocPosition pos)
+{
+	guint offset = 0;
+	bool started = false;
+	if (!piece)
+		return 0;
+
+	for (pf_Frag * frag = piece->getFragments().getFirst(); frag; frag = frag->getNext())
+	{
+		const PT_DocPosition start = frag->getPos();
+		const PT_DocPosition end = start + frag->getLength();
+		if (frag->getType() == pf_Frag::PFT_Strux)
+		{
+			const PTStruxType kind = static_cast<const pf_Frag_Strux *>(frag)->getStruxType();
+			if (started && kind == PTX_Block)
+			{
+				if (pos <= start)
+					return offset;
+				++offset;
+			}
+			continue;
+		}
+		if (frag->getType() != pf_Frag::PFT_Text)
+		{
+			if (pos < end && pos >= start)
+				return offset;
+			continue;
+		}
+		if (pos <= start)
+			return offset;
+		if (pos < end)
+			return offset + static_cast<guint>(pos - start);
+		offset += frag->getLength();
+		started = true;
+	}
+	return offset;
+}
+
+static GBytes *
+abi_docview_slice_bytes(const char * utf8, guint start, guint end)
+{
+	if (!utf8)
+		utf8 = "";
+	const glong nchars = g_utf8_strlen(utf8, -1);
+	if (end == G_MAXUINT || end > static_cast<guint>(nchars))
+		end = static_cast<guint>(nchars);
+	if (start > end)
+		start = end;
+	const char * from = g_utf8_offset_to_pointer(utf8, static_cast<glong>(start));
+	const char * to = g_utf8_offset_to_pointer(utf8, static_cast<glong>(end));
+	return g_bytes_new(from, static_cast<gsize>(to - from));
+}
+
+static void
+abi_docview_range_for_granularity(const char * utf8, guint offset,
+								  GtkAccessibleTextGranularity granularity,
+								  guint * start, guint * end)
+{
+	const guint nchars = utf8 ? static_cast<guint>(g_utf8_strlen(utf8, -1)) : 0;
+	if (offset > nchars)
+		offset = nchars;
+
+	guint from = offset;
+	guint to = offset;
+	if (granularity == GTK_ACCESSIBLE_TEXT_GRANULARITY_CHARACTER)
+	{
+		to = (offset < nchars) ? offset + 1 : offset;
+	}
+	else if (granularity == GTK_ACCESSIBLE_TEXT_GRANULARITY_WORD)
+	{
+		while (from > 0)
+		{
+			const char * prev = g_utf8_offset_to_pointer(utf8, static_cast<glong>(from - 1));
+			if (g_unichar_isspace(g_utf8_get_char(prev)))
+				break;
+			--from;
+		}
+		to = offset;
+		while (to < nchars)
+		{
+			const char * cur = g_utf8_offset_to_pointer(utf8, static_cast<glong>(to));
+			if (g_unichar_isspace(g_utf8_get_char(cur)))
+				break;
+			++to;
+		}
+	}
+	else
+	{
+		while (from > 0)
+		{
+			const char * prev = g_utf8_offset_to_pointer(utf8, static_cast<glong>(from - 1));
+			if (g_utf8_get_char(prev) == '\n')
+				break;
+			--from;
+		}
+		to = offset;
+		while (to < nchars)
+		{
+			const char * cur = g_utf8_offset_to_pointer(utf8, static_cast<glong>(to));
+			++to;
+			if (g_utf8_get_char(cur) == '\n')
+				break;
+		}
+	}
+
+	if (start)
+		*start = from;
+	if (end)
+		*end = to;
+}
+
+static GBytes *
+ap_docview_accessible_get_contents(GtkAccessibleText * self, unsigned int start, unsigned int end)
+{
+	const std::string utf8 = abi_docview_extract_text(abi_docview_piece_table(GTK_WIDGET(self)));
+	return abi_docview_slice_bytes(utf8.c_str(), start, end);
+}
+
+static GBytes *
+ap_docview_accessible_get_contents_at(GtkAccessibleText * self, unsigned int offset,
+									  GtkAccessibleTextGranularity granularity,
+									  unsigned int * start, unsigned int * end)
+{
+	const std::string utf8 = abi_docview_extract_text(abi_docview_piece_table(GTK_WIDGET(self)));
+	guint from = 0;
+	guint to = 0;
+	abi_docview_range_for_granularity(utf8.c_str(), offset, granularity, &from, &to);
+	if (start)
+		*start = from;
+	if (end)
+		*end = to;
+	return abi_docview_slice_bytes(utf8.c_str(), from, to);
+}
+
+static unsigned int
+ap_docview_accessible_get_caret_position(GtkAccessibleText * self)
+{
+	FV_View * view = abi_docview_view(GTK_WIDGET(self));
+	pt_PieceTable * piece = abi_docview_piece_table(GTK_WIDGET(self));
+	if (!view || !piece)
+		return 0;
+	return abi_docview_offset_for_pos(piece, view->getPoint());
+}
+
+static gboolean
+ap_docview_accessible_get_selection(GtkAccessibleText * self, gsize * n_ranges,
+									GtkAccessibleTextRange ** ranges)
+{
+	FV_View * view = abi_docview_view(GTK_WIDGET(self));
+	pt_PieceTable * piece = abi_docview_piece_table(GTK_WIDGET(self));
+	if (!view || !piece || view->isSelectionEmpty())
+	{
+		if (n_ranges)
+			*n_ranges = 0;
+		if (ranges)
+			*ranges = nullptr;
+		return FALSE;
+	}
+
+	const guint start = abi_docview_offset_for_pos(piece, view->getSelectionLeftAnchor());
+	const guint end = abi_docview_offset_for_pos(piece, view->getSelectionRightAnchor());
+	GtkAccessibleTextRange * range = g_new0(GtkAccessibleTextRange, 1);
+	range->start = start;
+	range->length = (end > start) ? (end - start) : 0;
+	if (n_ranges)
+		*n_ranges = 1;
+	if (ranges)
+		*ranges = range;
+	else
+		g_free(range);
+	return TRUE;
+}
+
+static gboolean
+ap_docview_accessible_get_attributes(GtkAccessibleText * /*self*/, unsigned int /*offset*/,
+									 gsize * n_ranges, GtkAccessibleTextRange ** ranges,
+									 char *** attribute_names, char *** attribute_values)
+{
+	if (n_ranges)
+		*n_ranges = 0;
+	if (ranges)
+		*ranges = nullptr;
+	if (attribute_names)
+		*attribute_names = nullptr;
+	if (attribute_values)
+		*attribute_values = nullptr;
+	return FALSE;
+}
+
+static void
+ap_docview_accessible_get_default_attributes(GtkAccessibleText * /*self*/,
+											 char *** attribute_names,
+											 char *** attribute_values)
+{
+	if (attribute_names)
+		*attribute_names = nullptr;
+	if (attribute_values)
+		*attribute_values = nullptr;
+}
+
+static void
+ap_DocView_accessible_text_init(GtkAccessibleTextInterface * iface, gpointer)
+{
+	iface->get_contents = ap_docview_accessible_get_contents;
+	iface->get_contents_at = ap_docview_accessible_get_contents_at;
+	iface->get_caret_position = ap_docview_accessible_get_caret_position;
+	iface->get_selection = ap_docview_accessible_get_selection;
+	iface->get_attributes = ap_docview_accessible_get_attributes;
+	iface->get_default_attributes = ap_docview_accessible_get_default_attributes;
+}
 
 static void
 ap_DocView_class_init(GtkWidgetClass *widget_class, gpointer)
@@ -50,7 +352,7 @@ ap_DocView_class_init(GtkWidgetClass *widget_class, gpointer)
 	// set our parent class
 //	parent_class = (GtkLayoutClass *) g_type_class_peek_parent (widget_class);
 	
-	(void)widget_class;
+	gtk_widget_class_set_accessible_role(widget_class, GTK_ACCESSIBLE_ROLE_TEXT_BOX);
 #if 0
 	GType factory_type = AT_DocView_factory_get_type();
 	if (factory_type)	// will return nullptr if unable to find gail
@@ -59,9 +361,20 @@ ap_DocView_class_init(GtkWidgetClass *widget_class, gpointer)
 	}
 #endif
 }
-GSF_CLASS(ApDocView, ap_DocView,
-          ap_DocView_class_init, nullptr,
-          GTK_TYPE_DRAWING_AREA)
+
+static void
+ap_DocView_instance_init(GTypeInstance * instance, gpointer)
+{
+	g_object_set_qdata_full(G_OBJECT(instance), abi_docview_a11y_quark(),
+							g_new0(AbiDocViewA11y, 1), abi_docview_a11y_free);
+}
+
+GSF_CLASS_FULL(ApDocView, ap_DocView,
+			   nullptr, nullptr,
+			   ap_DocView_class_init, nullptr,
+			   ap_DocView_instance_init,
+			   GTK_TYPE_DRAWING_AREA, 0,
+			   GSF_INTERFACE(ap_DocView_accessible_text_init, GTK_TYPE_ACCESSIBLE_TEXT))
 
 /**
  * ap_DocView_new
@@ -77,9 +390,67 @@ ap_DocView_new (void)
 
 	GtkWidget * widget = GTK_WIDGET (abi);
 	gtk_widget_set_focusable(widget, TRUE);
+
+	const XAP_StringSet * strings = XAP_App::getApp() ? XAP_App::getApp()->getStringSet() : nullptr;
+	const char * label = strings ? strings->getValue(XAP_STRING_ID_ACCESSIBILITY_Document) : nullptr;
 	gtk_accessible_update_property(GTK_ACCESSIBLE(widget),
-		GTK_ACCESSIBLE_PROPERTY_LABEL, "Document",
+		GTK_ACCESSIBLE_PROPERTY_LABEL, (label && *label) ? label : "Document",
 		-1);
 	return widget;
 }
 
+extern "C" void
+ap_DocView_sync_accessibility(GtkWidget * widget)
+{
+	if (!widget || !GTK_IS_ACCESSIBLE_TEXT(widget))
+		return;
+
+	AbiDocViewA11y * state = static_cast<AbiDocViewA11y *>(
+		g_object_get_qdata(G_OBJECT(widget), abi_docview_a11y_quark()));
+	if (!state)
+		return;
+
+	FV_View * view = abi_docview_view(widget);
+	pt_PieceTable * piece = abi_docview_piece_table(widget);
+	const std::string utf8 = abi_docview_extract_text(piece);
+	const guint caret = (view && piece) ? abi_docview_offset_for_pos(piece, view->getPoint()) : 0;
+	gboolean has_sel = FALSE;
+	guint sel_start = 0;
+	guint sel_length = 0;
+	if (view && piece && !view->isSelectionEmpty())
+	{
+		const guint left = abi_docview_offset_for_pos(piece, view->getSelectionLeftAnchor());
+		const guint right = abi_docview_offset_for_pos(piece, view->getSelectionRightAnchor());
+		has_sel = TRUE;
+		sel_start = left;
+		sel_length = (right > left) ? (right - left) : 0;
+	}
+
+	const guint old_len = state->text ? static_cast<guint>(g_utf8_strlen(state->text, -1)) : 0;
+	const guint new_len = static_cast<guint>(g_utf8_strlen(utf8.c_str(), -1));
+	const bool text_changed = !state->text || strcmp(state->text, utf8.c_str()) != 0;
+	if (text_changed)
+	{
+		if (old_len > 0)
+			gtk_accessible_text_update_contents(GTK_ACCESSIBLE_TEXT(widget),
+				GTK_ACCESSIBLE_TEXT_CONTENT_CHANGE_REMOVE, 0, old_len);
+		g_free(state->text);
+		state->text = g_strdup(utf8.c_str());
+		if (new_len > 0)
+			gtk_accessible_text_update_contents(GTK_ACCESSIBLE_TEXT(widget),
+				GTK_ACCESSIBLE_TEXT_CONTENT_CHANGE_INSERT, 0, new_len);
+	}
+
+	if (state->caret != caret)
+	{
+		state->caret = caret;
+		gtk_accessible_text_update_caret_position(GTK_ACCESSIBLE_TEXT(widget));
+	}
+	if (state->has_sel != has_sel || state->sel_start != sel_start || state->sel_length != sel_length)
+	{
+		state->has_sel = has_sel;
+		state->sel_start = sel_start;
+		state->sel_length = sel_length;
+		gtk_accessible_text_update_selection_bound(GTK_ACCESSIBLE_TEXT(widget));
+	}
+}

@@ -101,7 +101,8 @@ their own project signatures when available. `abiword.exe` carries product
 name AbiWord and version 3.1.0.
 
 The LLM assistant and TCP collaboration only open network connections when
-explicitly invoked by the user.
+explicitly invoked by the user. Collaboration TCP is unencrypted and stays
+on the loopback interface (`127.0.0.1` / `::1`).
 
 ### Linux Package (`.deb`)
 
@@ -161,7 +162,7 @@ This port has four goals:
 
 1. **Deliver an installable AbiWord 3.1 for 64-bit Windows**, including Windows 11, without relying on the project's legacy 32-bit packages.
 2. **Open and save common document formats**: ABW, RTF, DOC, DOCX, and ODT, and export PDF. Reading and writing aim to stay close to Microsoft Word and LibreOffice. Native ABW files use dialect 1.1 (UTF-8, namespaces, `fileformat="1.1"`), and the importer still reads 1.0. `.doc` export writes Word 97 (`WordDocument` and `1Table`, plus `Data` when the document contains images). `.doc` import reads Word 97–2003. DOCX follows ECMA-376 Transitional and accepts Strict names. ODT follows OpenDocument 1.2/1.3 for the structures AbiWord can store: one page size, raster or replacement images instead of a Draw engine, and OLE previews instead of editable objects. Encrypted ODT files can be opened with a password; saving does not write an encrypted package because the application has no ODT password prompt on export.
-3. **Keep the application usable in both French and English**, with dictionaries, icons, and direct TCP-only collaboration between two AbiWord instances.
+3. **Keep the application usable in both French and English**, with dictionaries, icons, and direct TCP-only collaboration between two AbiWord instances on the same machine.
 4. **Prevent format regressions.** Every CI run compiles the native test suite and the installer. The `core.wp.impexp.formats` suite checks reference ABW, RTF, DOC, and ODT files, plus text round-trips across ABW, RTF, DOC, DOCX, and ODT.
 
 This is an unofficial port, not an official AbiSource or GNOME release.
@@ -229,7 +230,7 @@ and its `.sha256` to the `v3.1-linux` release.
 ### Native Suite
 
 The same workflow builds AbiWord natively in Fedora 45 and runs `meson test`
-under Xvfb. GTK 4 (`gtk4 >= 4.12`),
+under Xvfb. GTK 4 (`gtk4 >= 4.14`),
 `librsvg-2.0 >= 2.52`, and `pango >= 1.44` are required, together with GLib,
 libgsf, libxml2, Cairo, Enchant, and the standard image libraries (wv 1.2.9 is
 built directly from `third_party/wv`).

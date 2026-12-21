@@ -85,7 +85,7 @@ endif
 
 with_cairo = false
 if toolkit == 'gtk'
-  gtk_dep = dependency('gtk4', version: '>= 4.12.0')
+  gtk_dep = dependency('gtk4', version: '>= 4.14.0')
   gtk_print_dep = dependency('gtk4-unix-print', version: '>= 4.10.0', required: false)
   rsvg_dep = dependency('librsvg-2.0', version: '>= 2.52.0')
   pango_dep = dependency('pango', version: '>= 1.44')
@@ -210,8 +210,8 @@ if toolkit == 'gtk'
   common_c_args += [
     '-DICONDIR="' + abiword_icondir + '"',
     '-DDATADIR="' + (prefix / datadir) + '"',
-    '-DGDK_VERSION_MIN_REQUIRED=GDK_VERSION_4_12',
-    '-DGDK_VERSION_MAX_ALLOWED=GDK_VERSION_4_12',
+    '-DGDK_VERSION_MIN_REQUIRED=GDK_VERSION_4_14',
+    '-DGDK_VERSION_MAX_ALLOWED=GDK_VERSION_4_14',
     '-DGDK_DISABLE_DEPRECATED',
     '-DGTK_DISABLE_DEPRECATED',
   ]

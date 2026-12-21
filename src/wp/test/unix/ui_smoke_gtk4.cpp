@@ -210,6 +210,31 @@ void s_smoke_activate(GApplication * gapp, gpointer data)
 	pump_events(200);
 
 	bool ok = true;
+	GtkWidget * canvas = static_cast<XAP_UnixFrameImpl *>(frame->getFrameImpl())->getViewWidget();
+	if (!canvas || !GTK_IS_ACCESSIBLE_TEXT(canvas))
+	{
+		std::fprintf(stderr, "FAIL: document canvas does not implement GtkAccessibleText\n");
+		ok = false;
+	}
+	else
+	{
+		GtkAccessibleText * accessibleText = GTK_ACCESSIBLE_TEXT(canvas);
+		GtkAccessibleTextInterface * iface = GTK_ACCESSIBLE_TEXT_GET_IFACE(accessibleText);
+		GBytes * contents = (iface && iface->get_contents)
+			? iface->get_contents(accessibleText, 0, G_MAXUINT)
+			: nullptr;
+		gsize len = 0;
+		const char * text = contents ? static_cast<const char *>(g_bytes_get_data(contents, &len)) : nullptr;
+		const std::string documentText(text ? text : "", len);
+		if (documentText.find("GTK 4 UI Smoke Test") == std::string::npos
+			|| documentText.find("End of smoke document.") == std::string::npos)
+		{
+			std::fprintf(stderr, "FAIL: document canvas accessible text is missing document contents\n");
+			ok = false;
+		}
+		if (contents)
+			g_bytes_unref(contents);
+	}
 	ok &= smoke_dialog(ctx->app, view, mainWin, "dlgOptions", true);
 	ok &= smoke_dialog(ctx->app, view, mainWin, "pageSetup", true);
 	ok &= smoke_dialog(ctx->app, view, mainWin, "dlgParagraph", true);

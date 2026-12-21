@@ -104,8 +104,9 @@ void TCPUnixAccountHandler::embedDialogWidgets(void* pEmbeddingParent)
 	allow_all_button = gtk_check_button_new_with_label("Automatically grant buddies access to shared documents");
 	abi_gtk_box_append(GTK_BOX(vbox), allow_all_button, TRUE, TRUE);
 
-	// listen on all interfaces
+	// Cleartext TCP stays on loopback; keep the widget for property plumbing.
 	listen_all_button = gtk_check_button_new_with_label("Accept connections from other computers");
+	gtk_widget_set_visible(listen_all_button, FALSE);
 	abi_gtk_box_append(GTK_BOX(vbox), listen_all_button, TRUE, TRUE);
 
 	// autoconnect
@@ -114,6 +115,7 @@ void TCPUnixAccountHandler::embedDialogWidgets(void* pEmbeddingParent)
 
 	abi_gtk_box_append(GTK_BOX(parent), vbox, FALSE, FALSE);
 	abi_gtk_widget_show_all(GTK_WIDGET(parent));
+	gtk_widget_set_visible(listen_all_button, FALSE);
 
 	// attach some signals
 	g_signal_connect(G_OBJECT(server_button),
@@ -162,7 +164,7 @@ void TCPUnixAccountHandler::loadProperties()
 		abi_gtk_toggle_set_active(allow_all_button, hasProperty("allow-all") ? getProperty("allow-all") == "true" : false);
 
 	if (listen_all_button && abi_gtk_is_toggle(listen_all_button))
-		abi_gtk_toggle_set_active(listen_all_button, hasProperty("listen-all") ? getProperty("listen-all") == "true" : false);
+		abi_gtk_toggle_set_active(listen_all_button, false);
 
 	bool autoconnect = hasProperty("autoconnect") ? getProperty("autoconnect") == "true" : false;
 	if (autoconnect_button && abi_gtk_is_toggle(autoconnect_button))
@@ -186,8 +188,7 @@ void TCPUnixAccountHandler::storeProperties()
 	if (allow_all_button && abi_gtk_is_toggle(allow_all_button))
 		addProperty("allow-all", abi_gtk_toggle_get_active(allow_all_button) ? "true" : "false" );
 
-	if (listen_all_button && abi_gtk_is_toggle(listen_all_button))
-		addProperty("listen-all", abi_gtk_toggle_get_active(listen_all_button) ? "true" : "false" );
+	addProperty("listen-all", "false");
 
 	if (autoconnect_button && abi_gtk_is_toggle(autoconnect_button))
 		addProperty("autoconnect", abi_gtk_toggle_get_active(autoconnect_button) ? "true" : "false" );

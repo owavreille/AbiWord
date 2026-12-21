@@ -87,6 +87,7 @@ void TCPCocoaAccountHandler::embedDialogWidgets(void * pEmbeddingParent)
 		target:nil action:nullptr];
 	[allow setFrame:NSMakeRect(8, 66, 400, 22)];
 	[listen setFrame:NSMakeRect(8, 38, 400, 22)];
+	[listen setHidden:YES];
 	[startup setFrame:NSMakeRect(8, 8, 400, 22)];
 	for (NSView * view in @[server, client, addressLabel, address, portLabel, port, allow, listen, startup])
 		[form addSubview:view];
@@ -135,8 +136,7 @@ void TCPCocoaAccountHandler::loadProperties()
 	[port setStringValue:[NSString stringWithUTF8String:buffer]];
 	[allow setState:(hasProperty("allow-all") && getProperty("allow-all") == "true")
 		? NSControlStateValueOn : NSControlStateValueOff];
-	[listen setState:(hasProperty("listen-all") && getProperty("listen-all") == "true")
-		? NSControlStateValueOn : NSControlStateValueOff];
+	[listen setState:NSControlStateValueOff];
 	const bool autoconnect = hasProperty("autoconnect") ? getProperty("autoconnect") == "true" : false;
 	[startup setState:autoconnect ? NSControlStateValueOn : NSControlStateValueOff];
 	eventGroupChanged();
@@ -148,7 +148,6 @@ void TCPCocoaAccountHandler::storeProperties()
 	NSTextField * address = (__bridge NSTextField *)m_address;
 	NSTextField * port = (__bridge NSTextField *)m_port;
 	NSButton * allow = (__bridge NSButton *)m_allow;
-	NSButton * listen = (__bridge NSButton *)m_listen;
 	NSButton * startup = (__bridge NSButton *)m_startup;
 	const bool serve = [server state] == NSControlStateValueOn;
 	NSString * host = serve ? @"" : [address stringValue];
@@ -156,7 +155,7 @@ void TCPCocoaAccountHandler::storeProperties()
 	NSString * portText = [port stringValue];
 	addProperty("port", portText ? [portText UTF8String] : "");
 	addProperty("allow-all", [allow state] == NSControlStateValueOn ? "true" : "false");
-	addProperty("listen-all", [listen state] == NSControlStateValueOn ? "true" : "false");
+	addProperty("listen-all", "false");
 	addProperty("autoconnect", [startup state] == NSControlStateValueOn ? "true" : "false");
 }
 
