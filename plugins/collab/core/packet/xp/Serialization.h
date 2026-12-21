@@ -49,7 +49,7 @@ typedef uint64_t UT_uint64;
 #define DEFINE_POD_OPERATOR_VECTOR(T)				\
 	Archive& operator<<( std::vector<T>& Val )		\
 	{												\
-		unsigned int count;							\
+		unsigned int count = 0;						\
 		if (isLoading()) {							\
 			*this << COMPACT_INT(count);			\
 			if (failed() || count > (1u << 20) || (count && sizeof(T) > static_cast<size_t>(-1) / count) || !canSerialize(static_cast<unsigned int>(count * sizeof(T)))) { \
@@ -130,7 +130,7 @@ public:
 	// basic string
 	Archive& operator<<( std::string& Val )
 	{
-		unsigned int s;	// NOTE: not size_t's !!
+		unsigned int s = 0;	// NOTE: not size_t's !!
 		if (isLoading()) {
 			// get size, resize, and then get characters
 			*this << COMPACT_INT(s);
@@ -180,7 +180,7 @@ public:
 	template<typename _K>
 	Archive& operator<<( std::vector<_K>& Val )
 	{
-		unsigned int count;
+		unsigned int count = 0;
 		if (isLoading()) {
 			Val.clear();
 			*this << count;
@@ -213,7 +213,7 @@ public:
 	template<typename _K, typename _V>
 	Archive& operator<<( std::map<_K,_V>& Val )
 	{
-		unsigned int count;
+		unsigned int count = 0;
 		if (isLoading())
 		{
 			Val.clear();

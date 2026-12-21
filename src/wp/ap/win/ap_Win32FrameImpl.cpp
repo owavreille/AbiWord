@@ -1469,7 +1469,7 @@ public:
 			pt_PieceTable * pt = doc ? doc->getPieceTable() : nullptr;
 			if (pt)
 			{
-				const size_t kMaxBytes = 65536;
+				const size_t kMaxBytes = 4u * 1024u * 1024u;
 				bool started = false;
 				for (pf_Frag * frag = pt->getFragments().getFirst(); frag && utf8.size() < kMaxBytes; frag = frag->getNext())
 				{

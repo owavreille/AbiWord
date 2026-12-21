@@ -48,6 +48,8 @@ dcl(MSG_IE_UnsupportedType, 	"File %s is not of a currently supported file type"
 dcl(MSG_IE_BogusDocument,		"AbiWord cannot open %s. It appears to be an invalid document.")
 dcl(MSG_IE_CouldNotOpen,		"Could not open file %s for writing")
 dcl(MSG_IE_CouldNotWrite,		"Could not write to file %s")
+dcl(MSG_IE_Protected,			"File %s is password-protected and cannot be opened")
+dcl(MSG_RestoreRecovery,		"A newer automatic backup was found:\n%s\nRestore it?")
 dcl(MSG_SpellSelectionDone,		"AbiWord finished checking the selection.")
 dcl(MSG_SpellDone,				"The spelling check is complete.")
 dcl(MSG_PrintStatus,			"Printing page %d of %d")
@@ -58,7 +60,7 @@ dcl(MSG_NoBreakInsideFrame, "Can not insert a Break inside a text box")
 dcl(MSG_AutoRevisionOffWarning, "Are you sure you do not want to maintain full history record? If you proceed, you will not be able to restore earlier versions of this document.")
 
 // Abi has just crashed
-dcl(MSG_Exception, "A fatal error has just occurred. AbiWord is going to shutdown.\nThe current document has been saved to disc with a \".saved\" extension.")
+dcl(MSG_Exception, "A fatal error has just occurred. AbiWord is going to shutdown.\nRecent changes may be in the automatic backup (.bak or .bak~) and will be offered the next time the document is opened.")
 
 // Status Bar Messages
 dcl(PageInfoField,				"Page: %d/%d")
@@ -1260,6 +1262,7 @@ dcl(DLG_COLLAB_TCP_Accept,"Accept Incoming Connections")
 dcl(DLG_COLLAB_TCP_Connect,"Connect to Another Computer")
 dcl(DLG_COLLAB_TCP_Grant,"Automatically grant buddies access to shared documents")
 dcl(DLG_COLLAB_TCP_Startup,"Connect on Application Startup")
+dcl(DLG_COLLAB_TCP_ListenAll,"Accept connections from other computers")
 dcl(DLG_COLLAB_TCP_Listening,"Listening on port %s")
 dcl(DLG_COLLAB_TCP_Connection,"Connection to %s:%s")
 dcl(DLG_COLLAB_TCP_Type,"Direct Connection (TCP)")

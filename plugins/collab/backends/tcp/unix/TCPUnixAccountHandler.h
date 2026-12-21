@@ -43,6 +43,7 @@ private:
 	GtkWidget*								server_entry;
 	GtkWidget*								port_button;
 	GtkWidget*								allow_all_button;
+	GtkWidget*								listen_all_button;
 	GtkWidget*								autoconnect_button;
 };
 

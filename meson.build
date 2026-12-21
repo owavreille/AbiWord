@@ -367,6 +367,14 @@ if toolkit == 'gtk'
   )
 endif
 
+if toolkit == 'cocoa'
+  install_data(['COPYING', 'TRADEMARK.TXT'], install_dir: abiword_datadir)
+elif toolkit == 'win'
+  install_data(['COPYING', 'TRADEMARK.TXT'], install_dir: get_option('prefix'))
+else
+  install_data(['COPYING', 'TRADEMARK.TXT'], install_dir: datadir / 'doc' / 'abiword-3.1')
+endif
+
 summary({
   'Version': abi_version,
   'Platform': platform,

@@ -43,6 +43,9 @@ struct ABI_LLM_Result
 /* Remplit les champs absents avec Ollama sur la machine locale. */
 void abi_llm_apply_defaults(ABI_LLM_Settings & settings);
 
+/* HTTPS partout ; HTTP seulement vers localhost / 127.0.0.1 / ::1. */
+bool abi_llm_url_allowed(const std::string & url);
+
 /* Adresse et corps JSON, après application des valeurs par défaut. */
 std::string abi_llm_request_url(const ABI_LLM_Settings & settings);
 std::string abi_llm_request_json(const ABI_LLM_Settings & settings,

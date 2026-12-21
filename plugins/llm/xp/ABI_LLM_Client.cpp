@@ -3,6 +3,7 @@
 #endif
 
 #include <atomic>
+#include <cctype>
 #include <cstdio>
 #include <cstring>
 #include <mutex>
@@ -1121,6 +1122,38 @@ ABI_LLM_Result abi_llm_interpret(long status, const std::string & response)
 	return result;
 }
 
+bool abi_llm_url_allowed(const std::string & url)
+{
+	std::string lower = url;
+	for (char & c : lower)
+		c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+	if (lower.compare(0, 8, "https://") == 0)
+		return true;
+	if (lower.compare(0, 7, "http://") != 0)
+		return false;
+	std::string rest = lower.substr(7);
+	std::string host;
+	if (!rest.empty() && rest[0] == '[')
+	{
+		const std::string::size_type end = rest.find(']');
+		if (end == std::string::npos)
+			return false;
+		host = rest.substr(0, end + 1);
+	}
+	else
+	{
+		std::string::size_type end = rest.size();
+		const std::string::size_type slash = rest.find('/');
+		const std::string::size_type colon = rest.find(':');
+		if (slash != std::string::npos)
+			end = slash;
+		if (colon != std::string::npos && colon < end)
+			end = colon;
+		host = rest.substr(0, end);
+	}
+	return host == "localhost" || host == "127.0.0.1" || host == "::1" || host == "[::1]";
+}
+
 ABI_LLM_Result abi_llm_complete(const ABI_LLM_Settings & incoming, const std::string & documentText)
 {
 	ABI_LLM_Result result;
@@ -1130,6 +1163,12 @@ ABI_LLM_Result abi_llm_complete(const ABI_LLM_Settings & incoming, const std::st
 	settings.apiKey = sanitize_header_value(settings.apiKey);
 	const std::string provider = provider_key(settings.provider);
 	const std::string url = abi_llm_request_url(settings);
+	if (!abi_llm_url_allowed(url))
+	{
+		secure_wipe(settings.apiKey);
+		result.error = "Seules les adresses HTTPS, ou HTTP locales, sont autorisees.";
+		return result;
+	}
 	const std::string body = abi_llm_request_json(settings, documentText);
 	std::string response;
 	WriteBuffer wb{&response, false};
@@ -1254,6 +1293,12 @@ ABI_LLM_Result abi_llm_complete_stream_with_history(const ABI_LLM_Settings & inc
 	settings.apiKey = sanitize_header_value(settings.apiKey);
 	const std::string provider = provider_key(settings.provider);
 	const std::string url = abi_llm_stream_request_url(settings);
+	if (!abi_llm_url_allowed(url))
+	{
+		secure_wipe(settings.apiKey);
+		result.error = "Seules les adresses HTTPS, ou HTTP locales, sont autorisees.";
+		return result;
+	}
 	const std::string body = abi_llm_stream_request_json_with_history(settings, history, documentText);
 
 	StreamState st;

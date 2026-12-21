@@ -26,6 +26,14 @@ if [[ ! -f "$BUILDDIR/build.ninja" ]]; then
 	exit 1
 fi
 meson install -C "$BUILDDIR" --destdir "$STAGE"
+ROOT=$(realpath "$(dirname "$0")/../..")
+mkdir -p "$STAGE/usr/share/doc/abiword-3.1"
+if [[ ! -f "$STAGE/usr/share/doc/abiword-3.1/COPYING" ]]; then
+	cp "$ROOT/COPYING" "$STAGE/usr/share/doc/abiword-3.1/COPYING"
+fi
+if [[ -f "$ROOT/TRADEMARK.TXT" && ! -f "$STAGE/usr/share/doc/abiword-3.1/TRADEMARK.TXT" ]]; then
+	cp "$ROOT/TRADEMARK.TXT" "$STAGE/usr/share/doc/abiword-3.1/TRADEMARK.TXT"
+fi
 
 # Retirer les archives libtool .la et les bibliothèques de test internes
 find "$STAGE" -name '*.la' -delete

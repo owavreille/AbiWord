@@ -547,7 +547,9 @@ void fp_TextRun::appendTextToBuf(UT_GrowBuf & buf) const
 	UT_GrowBuf myBuf;
 	getBlock()->getBlockBuf(&myBuf);
 	UT_uint32 len = getLength();
-	buf.append(myBuf.getPointer(getBlockOffset()),len);
+	const UT_GrowBufElement * text = myBuf.getPointer(getBlockOffset());
+	if (text && len)
+		buf.append(text, len);
 }
 
 

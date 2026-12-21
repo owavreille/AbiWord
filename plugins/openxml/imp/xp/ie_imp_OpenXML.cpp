@@ -23,6 +23,7 @@
 
 // Class definition include
 #include "ie_imp_OpenXML.h"
+#include "ie_imp_OpenXML_Encrypted.h"
 
 // Internal includes
 #include "OXML_Types.h"
@@ -68,6 +69,8 @@ UT_Error IE_Imp_OpenXML::_loadFile (GsfInput * oo_src)
 	GsfInfile * pGsfInfile = GSF_INFILE (gsf_infile_zip_new (oo_src, nullptr));
     
 	if (pGsfInfile == nullptr) {
+		if (openxml_encrypted_ole(oo_src))
+			return UT_IE_PROTECTED;
 		return UT_ERROR;
 	}
 

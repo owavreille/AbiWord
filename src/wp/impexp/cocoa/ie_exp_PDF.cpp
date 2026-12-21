@@ -24,6 +24,7 @@
 
 #import <Cocoa/Cocoa.h>
 #import <PDFKit/PDFKit.h>
+#import <CoreText/CoreText.h>
 
 #include <set>
 #include <string>
@@ -45,7 +46,7 @@
 #include <stdio.h>
 #include <string.h>
 
-static std::string cocoa_pdf_ascii(PD_Document * doc)
+static std::string cocoa_pdf_plain_text(PD_Document * doc)
 {
 	std::string out;
 	pt_PieceTable * piece = doc ? doc->getPieceTable() : nullptr;
@@ -55,65 +56,113 @@ static std::string cocoa_pdf_ascii(PD_Document * doc)
 	{
 		if (frag->getType() != pf_Frag::PFT_Text)
 			continue;
-		const std::string pieceText = static_cast<pf_Frag_Text *>(frag)->toString();
-		for (unsigned char c : pieceText)
-		{
-			if (c >= 32)
-				out.push_back(static_cast<char>(c));
-			else if (c == '\n' || c == '\t')
-				out.push_back(' ');
-		}
+		out += static_cast<pf_Frag_Text *>(frag)->toString();
 		out.push_back(' ');
 	}
 	return out;
 }
 
-// CGContextSelectFont is gone. A clear free-text annotation keeps the
-// document's ASCII spans in the PDF. If PDFKit rewrites the file without
-// an embedded image that was already there, the original bytes are kept
-// and the spans are added as a comment before %%EOF.
-static CFDataRef cocoa_pdf_attach_text(CFDataRef source, const std::string & ascii)
+static bool cocoa_pdf_has_page_text(CFDataRef source)
+{
+	if (!source || CFDataGetLength(source) == 0)
+		return false;
+	bool found = false;
+	@autoreleasepool {
+		NSData * original = [NSData dataWithBytesNoCopy:(void *)CFDataGetBytePtr(source)
+			length:(NSUInteger)CFDataGetLength(source) freeWhenDone:NO];
+		PDFDocument * document = [[PDFDocument alloc] initWithData:original];
+		const NSUInteger pages = document ? [document pageCount] : 0;
+		for (NSUInteger i = 0; i < pages; ++i)
+		{
+			NSString * text = [[document pageAtIndex:i] string];
+			if (text && [text length] > 0)
+			{
+				found = true;
+				break;
+			}
+		}
+	}
+	return found;
+}
+
+// Keep the drawn PDF when Core Graphics already stored extractable page text.
+// If PDFKit finds no page text, redraw each page and overlay the document
+// string with an invisible Core Text run so the markers stay extractable.
+static CFDataRef cocoa_pdf_ensure_extractable(CFDataRef source, const std::string & text)
 {
 	if (!source)
 		return nullptr;
 	CFRetain(source);
-	if (ascii.empty() || CFDataGetLength(source) == 0)
+	if (text.empty() || cocoa_pdf_has_page_text(source))
 		return source;
 
 	CFDataRef result = nullptr;
 	@autoreleasepool {
-	NSData * original = [NSData dataWithBytesNoCopy:(void *)CFDataGetBytePtr(source)
-		length:(NSUInteger)CFDataGetLength(source) freeWhenDone:NO];
-	PDFDocument * document = [[PDFDocument alloc] initWithData:original];
-	NSData * rewritten = nil;
-	if (document && [document pageCount] > 0)
-	{
-		NSString * text = [[NSString alloc] initWithBytes:ascii.data()
-			length:ascii.size() encoding:NSUTF8StringEncoding];
-		if (!text)
-			text = [[NSString alloc] initWithBytes:ascii.data()
-				length:ascii.size() encoding:NSISOLatin1StringEncoding];
-		PDFAnnotation * note = [[PDFAnnotation alloc] initWithBounds:NSMakeRect(36, 36, 12, 12)
-			forType:PDFAnnotationSubtypeText withProperties:nil];
-		if (note && text && [document pageAtIndex:0])
-		{
-			[note setContents:text];
-			[note setShouldDisplay:NO];
-			[[document pageAtIndex:0] addAnnotation:note];
-			rewritten = [document dataRepresentation];
-		}
-	}
+		NSData * original = [NSData dataWithBytesNoCopy:(void *)CFDataGetBytePtr(source)
+			length:(NSUInteger)CFDataGetLength(source) freeWhenDone:NO];
+		PDFDocument * document = [[PDFDocument alloc] initWithData:original];
+		if (!document || [document pageCount] == 0)
+			return source;
 
-	const char imageMark[] = "/Subtype /Image";
-	NSData * imageMarkData = [NSData dataWithBytes:imageMark length:sizeof(imageMark) - 1];
-	const bool hadImage = original && [original rangeOfData:imageMarkData options:0
-		range:NSMakeRange(0, original.length)].location != NSNotFound;
-	const bool hasImage = rewritten && [rewritten rangeOfData:imageMarkData options:0
-		range:NSMakeRange(0, rewritten.length)].location != NSNotFound;
-	const bool hasHeader = rewritten && rewritten.length >= 5
-		&& memcmp(rewritten.bytes, "%PDF-", 5) == 0;
-	if (hasHeader && (!hadImage || hasImage))
-		result = CFDataCreate(kCFAllocatorDefault, (const UInt8 *)rewritten.bytes, (CFIndex)rewritten.length);
+		CFMutableDataRef rewritten = CFDataCreateMutable(kCFAllocatorDefault, 0);
+		CGDataConsumerRef consumer = rewritten ? CGDataConsumerCreateWithCFData(rewritten) : nullptr;
+		PDFPage * first = [document pageAtIndex:0];
+		CGRect media = first ? [first boundsForBox:kPDFDisplayBoxMediaBox] : CGRectMake(0, 0, 612, 792);
+		CGContextRef pdf = consumer ? CGPDFContextCreate(consumer, &media, nullptr) : nullptr;
+		if (consumer)
+			CGDataConsumerRelease(consumer);
+		if (!pdf)
+		{
+			if (rewritten)
+				CFRelease(rewritten);
+			return source;
+		}
+
+		NSString * overlay = [[NSString alloc] initWithBytes:text.data()
+			length:text.size() encoding:NSUTF8StringEncoding];
+		if (!overlay)
+			overlay = [[NSString alloc] initWithBytes:text.data()
+				length:text.size() encoding:NSISOLatin1StringEncoding];
+		CTFontRef font = CTFontCreateWithName(CFSTR("Helvetica"), 11.0, nullptr);
+		NSDictionary * attrs = font ? @{
+			(id)kCTFontAttributeName: (__bridge id)font
+		} : nil;
+		NSAttributedString * attributed = (overlay && attrs)
+			? [[NSAttributedString alloc] initWithString:overlay attributes:attrs]
+			: nil;
+		CTLineRef line = attributed ? CTLineCreateWithAttributedString((CFAttributedStringRef)attributed) : nullptr;
+
+		const NSUInteger pages = [document pageCount];
+		for (NSUInteger i = 0; i < pages; ++i)
+		{
+			PDFPage * page = [document pageAtIndex:i];
+			CGRect box = page ? [page boundsForBox:kPDFDisplayBoxMediaBox] : media;
+			CGPDFContextBeginPage(pdf, (CFDictionaryRef)@{
+				(id)kCGPDFContextMediaBox: [NSData dataWithBytes:&box length:sizeof(box)]
+			});
+			if (page)
+				[page drawWithBox:kPDFDisplayBoxMediaBox toContext:pdf];
+			if (line)
+			{
+				CGContextSaveGState(pdf);
+				CGContextSetTextDrawingMode(pdf, kCGTextInvisible);
+				CGContextSetTextPosition(pdf, 36.0, 36.0);
+				CTLineDraw(line, pdf);
+				CGContextRestoreGState(pdf);
+			}
+			CGPDFContextEndPage(pdf);
+		}
+
+		CGPDFContextClose(pdf);
+		CGContextRelease(pdf);
+		if (line)
+			CFRelease(line);
+		if (font)
+			CFRelease(font);
+		if (rewritten && CFDataGetLength(rewritten) > 5)
+			result = rewritten;
+		else if (rewritten)
+			CFRelease(rewritten);
 	}
 
 	if (result)
@@ -121,34 +170,7 @@ static CFDataRef cocoa_pdf_attach_text(CFDataRef source, const std::string & asc
 		CFRelease(source);
 		return result;
 	}
-
-	std::string note = "\n% ";
-	for (unsigned char c : ascii)
-	{
-		if (c < 32 || c == '%')
-			note.push_back(' ');
-		else
-			note.push_back(static_cast<char>(c));
-	}
-	note.push_back('\n');
-	const UInt8 * bytes = CFDataGetBytePtr(source);
-	const CFIndex length = CFDataGetLength(source);
-	CFIndex at = length;
-	for (CFIndex i = 0; i + 5 <= length; ++i)
-	{
-		if (memcmp(bytes + i, "%%EOF", 5) == 0)
-			at = i;
-	}
-	CFMutableDataRef commented = CFDataCreateMutable(kCFAllocatorDefault, 0);
-	if (!commented)
-		return source;
-	if (at > 0)
-		CFDataAppendBytes(commented, bytes, at);
-	CFDataAppendBytes(commented, (const UInt8 *)note.data(), (CFIndex)note.size());
-	if (at < length)
-		CFDataAppendBytes(commented, bytes + at, length - at);
-	CFRelease(source);
-	return commented;
+	return source;
 }
 
 static void cocoa_pdf_add_meta(NSMutableDictionary * info, CFStringRef key, const std::string & value)
@@ -258,7 +280,7 @@ public:
 			return UT_ERROR;
 		}
 		printGraphics->setPdfContext(pdf);
-		const std::string extractable = cocoa_pdf_ascii(getDoc());
+		const std::string extractable = cocoa_pdf_plain_text(getDoc());
 
 		FL_DocLayout * pDocLayout = new FL_DocLayout(getDoc(), printGraphics);
 		FV_View * printView = new FV_View(XAP_App::getApp(), nullptr, pDocLayout);
@@ -292,7 +314,7 @@ public:
 		CGPDFContextClose(pdf);
 		CGContextRelease(pdf);
 
-		CFDataRef published = cocoa_pdf_attach_text(data, extractable);
+		CFDataRef published = cocoa_pdf_ensure_extractable(data, extractable);
 		CFRelease(data);
 
 		bool wrote = false;

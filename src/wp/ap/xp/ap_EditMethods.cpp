@@ -68,6 +68,7 @@
 #include "xap_Menu_Layouts.h"
 #include "xap_Prefs.h"
 #include "ap_Strings.h"
+#include "ap_Recovery.h"
 #include "ap_LoadBindings.h"
 #include "ap_FrameData.h"
 #include "ap_LeftRuler.h"
@@ -1726,6 +1727,7 @@ Defun0(fileNew)
 	if (pNewFrame)
 	{
 		pNewFrame->show();
+		AP_offerRecovery(pNewFrame);
 	}
 	return E2B(error);
 }
@@ -2369,9 +2371,13 @@ XAP_Dialog_MessageBox::tAnswer s_CouldNotLoadFileMessage(XAP_Frame * pFrame, con
 		String_id = AP_STRING_ID_MSG_IE_UnsupportedType;
 		break;
 
-      case UT_IE_TRY_RECOVER:
+	  case UT_IE_TRY_RECOVER:
 		String_id = AP_STRING_ID_MSG_OpenRecovered;
-		break;        
+		break;
+
+	  case UT_IE_PROTECTED:
+		String_id = AP_STRING_ID_MSG_IE_Protected;
+		break;
 
 	  default:
 		String_id = AP_STRING_ID_MSG_ImportError;
@@ -2418,6 +2424,7 @@ UT_Error fileOpen(XAP_Frame * pFrame, const char * pNewFile, IEFileType ieft)
 			if (UT_IS_IE_SUCCESS(errorCode))
 			{
 				pNewFrame->show();
+				AP_offerRecovery(pNewFrame);
 			}
 			// even UT_IE_TRY_RECORVER
 			if (errorCode)
@@ -2456,6 +2463,7 @@ UT_Error fileOpen(XAP_Frame * pFrame, const char * pNewFile, IEFileType ieft)
 			 {
 				 pFrame->updateZoom();
 				 pFrame->show();
+				 AP_offerRecovery(pFrame);
 			 }
 			 if (errorCode)
 			 {
@@ -2491,6 +2499,7 @@ UT_Error fileOpen(XAP_Frame * pFrame, const char * pNewFile, IEFileType ieft)
 		if (UT_IS_IE_SUCCESS(errorCode))
 		{
 			pNewFrame->show();
+			AP_offerRecovery(pNewFrame);
 		}
 		else
 		{
@@ -2526,6 +2535,7 @@ UT_Error fileOpen(XAP_Frame * pFrame, const char * pNewFile, IEFileType ieft)
 	{
 		pFrame->updateZoom();
 		pFrame->show();
+		AP_offerRecovery(pFrame);
 	}
 	if (errorCode)
 	{

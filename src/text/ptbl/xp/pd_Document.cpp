@@ -4903,7 +4903,6 @@ bool PD_Document::getField(const pf_Frag_Strux* pfsBlock, UT_uint32 offset,
 	UT_return_val_if_fail (pfsBlock->getStruxType() == PTX_Block, false);
 
 	UT_uint32 cumOffset = 0;
-	const pf_Frag_Text * pft = nullptr;
 	for (const pf_Frag * pfTemp = pfsBlock->getNext(); (pfTemp); pfTemp = pfTemp->getNext())
 	{
 		cumOffset += pfTemp->getLength();
@@ -4913,13 +4912,12 @@ bool PD_Document::getField(const pf_Frag_Strux* pfsBlock, UT_uint32 offset,
 			{
 			case pf_Frag::PFT_Text:
 			case pf_Frag::PFT_Object:
-				pft = static_cast<const pf_Frag_Text *>(pfTemp);
-				pField = pft->getField();
-				return true; // break out of loop
-				break;
+				// pf_Frag_Object is not a pf_Frag_Text. The field lives on pf_Frag.
+				pField = pfTemp->getField();
+				return true;
 			default:
+				pField = nullptr;
 				return false;
-				break;
 			}
 		}
 

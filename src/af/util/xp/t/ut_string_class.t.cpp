@@ -93,6 +93,12 @@ TFTEST_MAIN("UT_UTF8String")
 	TFPASS(s4 == "application/vnd.oasis.opendocument.text");
 	g_free(string);
 
+	char raw[4] = {'a', 'b', 'c', 'd'};
+	UT_UTF8String s6;
+	s6.append(raw, 3);
+	TFPASS(s6.size() == 3);
+	TFPASS(s6 == "abc");
+
 	// see http://bugzilla.abisource.com/show_bug.cgi?id=13176
 	UT_UTF8String s5;
 	s5 = "http://www.abisource.com/";

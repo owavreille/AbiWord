@@ -57,39 +57,3 @@ if n_src != 1 or n_file != 1 or n_hash != 1:
 open("/tmp/release-notes.md", "w", encoding="utf-8").write(notes)
 PY
 gh release edit "$RELEASE_TAG" --notes-file /tmp/release-notes.md
-git fetch --depth=1 origin main
-git checkout -B publish-installer FETCH_HEAD
-DIGEST="$digest" SIZE="$size" SOURCE_SHA="$SOURCE_SHA" INSTALLER_SIGNED="${INSTALLER_SIGNED:-no}" "$py" - <<'PY'
-import os, re
-digest = os.environ["DIGEST"]
-size = os.environ["SIZE"]
-sha = os.environ["SOURCE_SHA"]
-readme = open("README.md", encoding="utf-8").read()
-readme, a = re.subn(
-    r"\| Size \| [^|\n]*bytes \|",
-    f"| Size | {size} bytes |", readme, count=1)
-readme, b = re.subn(
-    r"\| SHA-256 \| `[^`]+` \|",
-    f"| SHA-256 | `{digest}` |", readme, count=1)
-readme, c = re.subn(
-    r"\| Source commit \| `[^`]+` \|",
-    f"| Source commit | `{sha}` |", readme, count=1)
-signed = os.environ.get("INSTALLER_SIGNED") == "yes"
-signature = "Authenticode SHA-256, timestamped" if signed else "unsigned"
-readme, d = re.subn(
-    r"\| Signature \| [^|\n]* \|",
-    f"| Signature | {signature} |", readme, count=1)
-if a != 1 or b != 1 or c != 1 or d != 1:
-    raise SystemExit("README: installer rows not found")
-open("README.md", "w", encoding="utf-8").write(readme)
-PY
-git add README.md
-if git diff --cached --quiet; then
-	echo "Le README cite déjà cet installateur."
-	exit 0
-fi
-git -c user.name='github-actions[bot]' \
-    -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-    commit -m "Mettre à jour la taille et le condensat de l'installateur publié." \
-    -m "Le binaire vient de ${SOURCE_SHA}."
-git push origin HEAD:main

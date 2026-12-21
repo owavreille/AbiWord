@@ -25,6 +25,7 @@
 
 // Internal includes
 #include <ie_imp_OpenXML.h>
+#include <ie_imp_OpenXML_Encrypted.h>
 #include <string>
 
 /**
@@ -126,6 +127,9 @@ UT_Confidence_t IE_Imp_OpenXML_Sniffer::recognizeContents (GsfInput * input)
 		}
 		g_object_unref (G_OBJECT (zip));
 	}
+
+	if (confidence == UT_CONFIDENCE_ZILCH && openxml_encrypted_ole(input))
+		confidence = UT_CONFIDENCE_PERFECT;
 
 	return confidence;
 }

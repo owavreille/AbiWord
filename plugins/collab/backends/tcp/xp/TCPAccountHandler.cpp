@@ -99,9 +99,10 @@ ConnectResult TCPAccountHandler::connect()
 
 		try
 		{
+			const bool listenAll = getProperty("listen-all") == "true";
 			IOServerHandler* pDelegator = new IOServerHandler(port, 
 						std::bind(&TCPAccountHandler::_handleAccept, this, std::placeholders::_1, std::placeholders::_2),
-						std::bind(&TCPAccountHandler::handleEvent, this, std::placeholders::_1), m_io_service);
+						std::bind(&TCPAccountHandler::handleEvent, this, std::placeholders::_1), m_io_service, listenAll);
 			m_pDelegator = pDelegator;
 			m_bConnected = true; // todo: ask it to the acceptor
 			pDelegator->run();

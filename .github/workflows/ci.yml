@@ -28,7 +28,7 @@ jobs:
   cppcheck:
     name: 1. Analyse statique (cppcheck)
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v6
         with:
@@ -39,25 +39,17 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends cppcheck
 
-      - name: Analyser les fichiers C/C++ modifiés
+      - name: Analyser les fichiers C/C++ du dépôt
         run: |
           set -euo pipefail
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            base="${{ github.event.pull_request.base.sha }}"
-            head="${{ github.event.pull_request.head.sha }}"
-          else
-            base="HEAD~1"
-            head="HEAD"
-          fi
-
           mapfile -t changed < <(
-            git diff --name-only --diff-filter=ACMR "$base" "$head" -- \
-              '*.c' '*.cpp' '*.h' '*.hpp' ':(exclude)third_party/**' || true
+            find src plugins -type f \( -name '*.c' -o -name '*.cpp' -o -name '*.h' -o -name '*.hpp' \) \
+              ! -path '*/third_party/*' | sort
           )
 
           if [ "${#changed[@]}" -eq 0 ]; then
-            echo "Aucun fichier C/C++ modifié dans ce diff ; vérification de plugins/llm/xp."
-            changed=(plugins/llm/xp/ABI_LLM_Client.cpp plugins/llm/xp/ABI_LLM_Plugin.cpp)
+            echo "Aucun fichier C/C++ trouvé sous src/ ou plugins/."
+            exit 1
           fi
 
           printf 'Fichiers analysés (%d) :\n' "${#changed[@]}"
@@ -93,6 +85,16 @@ jobs:
             '-Dtoolbaritem(id)=' \
             '-Dtoolbariconmap(id,name)=' \
             '-DDefineToolbarIcon(name)=' \
+            '-DDeclare_Control(id,cls)=' \
+            '-Ddefn(T,X,Y)=' \
+            '-Dmenuitem(id)=' \
+            '-DBeginPopupMenu()=' \
+            '-DEndPopupMenu()=' \
+            '-D_FIELDTYPE(type,desc)=' \
+            '-D_FIELD(type,id,name)=' \
+            '-DUT_DEBUG_ONLY_ARG(x)=' \
+            '-DG_BEGIN_DECLS=' \
+            '-DG_END_DECLS=' \
             '-DAPF_MENU_LAYOUTS_MAIN_MENU=<stddef.h>' \
             '-DAPF_MENU_LAYOUTS_EMBEDDED_MENU=<stddef.h>' \
             '-DUT_return_if_fail(x)=do { if (!(x)) return; } while (0)' \
@@ -140,6 +142,16 @@ jobs:
             '-Dtoolbaritem(id)=' \
             '-Dtoolbariconmap(id,name)=' \
             '-DDefineToolbarIcon(name)=' \
+            '-DDeclare_Control(id,cls)=' \
+            '-Ddefn(T,X,Y)=' \
+            '-Dmenuitem(id)=' \
+            '-DBeginPopupMenu()=' \
+            '-DEndPopupMenu()=' \
+            '-D_FIELDTYPE(type,desc)=' \
+            '-D_FIELD(type,id,name)=' \
+            '-DUT_DEBUG_ONLY_ARG(x)=' \
+            '-DG_BEGIN_DECLS=' \
+            '-DG_END_DECLS=' \
             '-DAPF_MENU_LAYOUTS_MAIN_MENU=<stddef.h>' \
             '-DAPF_MENU_LAYOUTS_EMBEDDED_MENU=<stddef.h>' \
             '-DUT_return_if_fail(x)=do { if (!(x)) return; } while (0)' \
@@ -160,7 +172,7 @@ jobs:
   # ÉTAPE 2 : TESTS DE CHAQUE PLATEFORME (Linux, ASan/UBSan, macOS, Windows)
   # =========================================================================
   test-linux:
-    name: 2. Tests Linux (GTK / Valgrind)
+    name: 2. Tests Linux (GTK 4 / Valgrind)
     needs: [cppcheck]
     runs-on: ubuntu-latest
     container: quay.io/fedora/fedora:45
@@ -174,8 +186,8 @@ jobs:
             meson ninja-build ccache perl pkgconf-pkg-config gcc gcc-c++ \
             boost-devel fribidi-devel glib2-devel libgsf-devel \
             libxslt-devel libxml2-devel \
-            gtk3-devel cairo-devel pango-devel librsvg2-devel \
-            goffice-devel enchant2-devel \
+            gtk4-devel gtk4-devel-tools cairo-devel pango-devel librsvg2-devel \
+            enchant2-devel \
             libjpeg-turbo-devel libpng-devel zlib-devel pcre2-devel \
             libcurl-devel libsecret-devel redland-devel \
             libgcrypt-devel valgrind valgrind-devel \
@@ -196,7 +208,7 @@ jobs:
           CCACHE_MAXSIZE: 1G
         run: |
           ccache -z
-          meson setup build-meson --prefix=/usr --buildtype=debugoptimized -Dgtk4=false -Dredland=enabled -Dspell=enabled -Dtests=true
+          meson setup build-meson --prefix=/usr --buildtype=debugoptimized -Dgtk4=true -Dredland=enabled -Dspell=enabled -Dtests=true
           meson compile -C build-meson
           ccache -s
           xvfb-run -a meson test -C build-meson --print-errorlogs
@@ -209,6 +221,7 @@ jobs:
           test -f /tmp/meson-install/usr/share/abiword-3.1/omml_xslt/mml2omml.xsl
           test -f /tmp/meson-install/usr/share/abiword-3.1/ui/ap_UnixDialog_CollaborationShare.ui
           test -f /tmp/meson-install/usr/share/icons/hicolor/scalable/apps/com.abisource.AbiWord.svg
+          test -f /tmp/meson-install/usr/share/doc/abiword-3.1/COPYING
           test -f /tmp/meson-install/usr/lib64/pkgconfig/abiword-3.1.pc || test -f /tmp/meson-install/usr/lib/pkgconfig/abiword-3.1.pc
           LD_LIBRARY_PATH="/tmp/meson-install/usr/lib64:/tmp/meson-install/usr/lib" \
             /tmp/meson-install/usr/bin/abiword --version
@@ -260,6 +273,7 @@ jobs:
           test -x stage-macos/AbiWord.app/Contents/MacOS/AbiWord
           test -f stage-macos/AbiWord.app/Contents/Info.plist
           test -d stage-macos/AbiWord.app/Contents/Resources/MainMenu.nib
+          test -f stage-macos/AbiWord.app/Contents/Resources/COPYING
           tar -cf dist/macos-stage.tar -C stage-macos .
 
       - uses: actions/upload-artifact@v7
@@ -414,7 +428,7 @@ jobs:
           CCACHE_NOHASHDIR: "1"
           CCACHE_MAXSIZE: 1G
           ASAN_OPTIONS: detect_leaks=0:halt_on_error=1
-          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=0
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
         run: |
           # Fedora 45's system librdf.so.0 (Redland 1.0.17) triggers an upstream
           # heap-buffer-overflow in librdf_log_simple under ASan. Redland remains
@@ -470,7 +484,7 @@ jobs:
           CCACHE_NOHASHDIR: "1"
           CCACHE_MAXSIZE: 1G
           ASAN_OPTIONS: detect_leaks=0:halt_on_error=1:allocator_may_return_null=1
-          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=0
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
         run: |
           ccache -z
           meson setup build-fuzz \

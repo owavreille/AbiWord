@@ -201,7 +201,7 @@ void UT_UTF8Stringbuf::append (const char * sz, size_t n /* == 0 => null-termina
 	int bytesExpectedInSequence = 0;
 	size_t np = 0;
 
-	while ((!n && *p) || (np < n))
+	while (n ? (np < n) : (*p != 0))
 	{
 		if ((*p & 0x80) == 0x00) // plain us-ascii part of latin-1
 		{

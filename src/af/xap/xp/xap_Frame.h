@@ -119,6 +119,7 @@ public:
 	void                        setView(AV_View * pView) {m_pView = pView;}
 	void                        setDoc(AD_Document * pDoc) {m_pDoc = pDoc;}
 	const char *				getFilename() const;
+	int                         getUntitledNumber() const { return m_iUntitled; }
 	const std::string &			getTitle() const;
 	const char *				getNonDecoratedTitle() const;
 

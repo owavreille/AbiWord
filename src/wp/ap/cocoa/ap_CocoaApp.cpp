@@ -1247,8 +1247,8 @@ void AP_CocoaApp::catchSignals(int /*sig_num*/)
     
     UT_DEBUGMSG(("Oh no - we just segfaulted!\n"));
 
-    saveRecoveryFiles();
-
+    /* Signal handlers must not export documents. Autosave backups are
+     * offered the next time the document is opened. */
     fflush(stdout);
     
     // Abort and dump core

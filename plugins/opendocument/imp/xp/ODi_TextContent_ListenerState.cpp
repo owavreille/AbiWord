@@ -96,6 +96,7 @@ ODi_TextContent_ListenerState::ODi_TextContent_ListenerState (
                   m_bPendingAnnotationAuthor(false),
                   m_bPendingAnnotationDate(false),
                   m_bPendingAnnotationInitials(false),
+                  m_bPendingNoteCitation(false),
                   m_iAnnotation(0),
 		  m_bPageReferencePending(false),
 		  m_iPageNum(0),

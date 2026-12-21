@@ -40,7 +40,8 @@ class IOServerHandler
 {
 public:
 	IOServerHandler(int port, std::function<void (IOServerHandler*, std::shared_ptr<Session>)> af,
-					std::function<void (std::shared_ptr<Session>)> ef, boost::asio::io_service& io_service_)
+					std::function<void (std::shared_ptr<Session>)> ef, boost::asio::io_service& io_service_,
+					bool listenAll = false)
 	:	accept_synchronizer(std::bind(&IOServerHandler::_signal, this)),
 		io_service(io_service_),
 		m_pAcceptor(NULL),
@@ -49,7 +50,10 @@ public:
 		m_ef(ef)
 	{
  		UT_DEBUGMSG(("IOServerHandler()\n"));
- 		m_pAcceptor = new boost::asio::ip::tcp::acceptor(io_service, boost::asio::ip::tcp::endpoint(boost::asio::ip::tcp::v4(), port));
+		const boost::asio::ip::address bindAddress = listenAll
+			? boost::asio::ip::address(boost::asio::ip::address_v4::any())
+			: boost::asio::ip::address(boost::asio::ip::address_v4::loopback());
+ 		m_pAcceptor = new boost::asio::ip::tcp::acceptor(io_service, boost::asio::ip::tcp::endpoint(bindAddress, port));
 	}
 
 	virtual ~IOServerHandler()

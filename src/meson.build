@@ -591,6 +591,7 @@ endif
 # --- ap (src/wp/ap/Makefile.am) ---
 libabiword_sources += files(
   'wp/ap/xp/ap_App.cpp',
+  'wp/ap/xp/ap_Recovery.cpp',
   'wp/ap/xp/ap_Args.cpp',
   'wp/ap/xp/ap_Convert.cpp',
   'wp/ap/xp/ap_Dialog_Modeless.cpp',

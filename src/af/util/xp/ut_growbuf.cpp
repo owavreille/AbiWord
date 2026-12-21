@@ -222,9 +222,8 @@ UT_GrowBufElement * UT_GrowBuf::getPointer(UT_uint32 position) const
 {
 	// return a read-only pointer to the buffer
 	
-	if (!m_pBuf || !m_iSize)
+	if (!m_pBuf || !m_iSize || position >= m_iSize)
 		return nullptr;
-	UT_ASSERT(position < m_iSize);
 	return m_pBuf+position;
 }
 

@@ -102,6 +102,8 @@ bool XAP_Win32Clipboard::addData(const char * format, void* pData, UT_sint32 iNu
 	// SetClipboardData takes ownership only when it succeeds.
 	if (SetClipboardData(iFormat, hData) == nullptr)
 	{
+		// SetClipboardData takes ownership only on success.
+		// cppcheck-suppress doubleFree
 		GlobalFree(hData);
 		return false;
 	}

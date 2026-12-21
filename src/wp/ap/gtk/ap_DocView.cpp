@@ -85,6 +85,21 @@ ap_DocView_new (void)
 	UT_DEBUGMSG(("Constructing ApDocView \n"));
 	abi = static_cast<ApDocView *>(g_object_new (ap_DocView_get_type (), nullptr));
 
-	return GTK_WIDGET (abi);
+	GtkWidget * widget = GTK_WIDGET (abi);
+#if GTK_CHECK_VERSION(4, 0, 0)
+	gtk_widget_set_focusable(widget, TRUE);
+	gtk_accessible_update_property(GTK_ACCESSIBLE(widget),
+		GTK_ACCESSIBLE_PROPERTY_LABEL, "Document",
+		-1);
+#else
+	AtkObject * accessible = gtk_widget_get_accessible(widget);
+	if (accessible)
+	{
+		atk_object_set_role(accessible, ATK_ROLE_TEXT);
+		atk_object_set_name(accessible, "Document");
+		atk_object_set_description(accessible, "Document");
+	}
+#endif
+	return widget;
 }
 

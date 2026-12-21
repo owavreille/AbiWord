@@ -59,6 +59,7 @@ private:
 	HWND									m_hServerLabel;
 	HWND									m_hPortLabel;
 	HWND									m_hAllowAllCheck;
+	HWND									m_hListenAllCheck;
 	HWND									m_hAutoconnectCheck;
 	HFONT									m_hFont;
 

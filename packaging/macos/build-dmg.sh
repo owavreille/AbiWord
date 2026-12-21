@@ -41,6 +41,13 @@ RES="$CONTENTS/Resources"
 FW="$CONTENTS/Frameworks"
 PLUGINS="$CONTENTS/PlugIns"
 mkdir -p "$RES" "$FW" "$PLUGINS"
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+if [[ ! -f "$RES/COPYING" && -f "$ROOT/COPYING" ]]; then
+	cp "$ROOT/COPYING" "$RES/COPYING"
+fi
+if [[ ! -f "$RES/TRADEMARK.TXT" && -f "$ROOT/TRADEMARK.TXT" ]]; then
+	cp "$ROOT/TRADEMARK.TXT" "$RES/TRADEMARK.TXT"
+fi
 
 # Aplatir les .nib installés via nobase_resources_DATA afin que NSBundle les trouve dans Contents/Resources/
 if [[ -d "$RES/wp/main/cocoa/MainMenu.nib" ]]; then

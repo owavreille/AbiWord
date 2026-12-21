@@ -46,6 +46,9 @@ TFTEST_MAIN("UT_ByteBuf")
 	TFPASS(ptr);
 	TFPASS(*ptr == c);
 
+	TFPASS(mybuf->getPointer(mybuf->getLength()) == nullptr);
+	TFPASS(mybuf->getPointer(mybuf->getLength() + 1) == nullptr);
+
 	FREEP(buf);
 	FREEP(buf2);
 	delete mybuf;

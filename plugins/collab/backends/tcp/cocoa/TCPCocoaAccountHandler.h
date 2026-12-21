@@ -32,6 +32,7 @@ private:
 	void * m_address;
 	void * m_port;
 	void * m_allow;
+	void * m_listen;
 	void * m_startup;
 };
 

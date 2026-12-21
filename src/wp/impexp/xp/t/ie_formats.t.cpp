@@ -24,6 +24,7 @@
 #include <gsf/gsf-outfile-zip.h>
 #include <gsf/gsf-output-memory.h>
 #include <gsf/gsf-output-stdio.h>
+#include <gsf/gsf-output.h>
 
 #include "tf_test.h"
 #include "pd_Document.h"
@@ -5687,6 +5688,10 @@ TFTEST_MAIN("Cocoa PDF export keeps extractable e-acute text")
 	const std::string decoded = pdf_inflate_streams(bytes);
 	const std::string literals = pdf_literals(bytes) + pdf_literals(decoded);
 	const std::string utf16CafePdf("c\0a\0f\0\xe9\0P\0d\0f", 14);
+	// Core Graphics stores e-acute as a MacRoman or WinAnsi byte in the
+	// page content stream, which pdf_literals joins back into one word.
+	const std::string macRomanCafePdf("caf\x8ePdf");
+	const std::string winAnsiCafePdf("caf\xe9Pdf");
 	const bool cmapHasAcute =
 		decoded.find("00E9") != std::string::npos ||
 		decoded.find("00e9") != std::string::npos ||
@@ -5695,6 +5700,8 @@ TFTEST_MAIN("Cocoa PDF export keeps extractable e-acute text")
 	const bool hasAcute =
 		pdf_has_text(bytes, "caf\xc3\xa9Pdf") ||
 		literals.find(utf16CafePdf) != std::string::npos ||
+		literals.find(macRomanCafePdf) != std::string::npos ||
+		literals.find(winAnsiCafePdf) != std::string::npos ||
 		(cmapHasAcute && pdf_has_text(bytes, "caf") && pdf_has_text(bytes, "Pdf"));
 	TFPASS(hasAcute);
 }
@@ -6283,5 +6290,46 @@ TFTEST_MAIN("DOCX import reuses a repeated image")
 	}
 	TFPASS(document_text(doc).find("DeuxImages") != std::string::npos);
 	TFPASS(count_images(doc) >= 2);
+	doc->unref();
+}
+
+TFTEST_MAIN("Encrypted DOCX OLE is reported as protected")
+{
+	ensure_plugin(".docx", "openxml");
+	const std::string path = UT_createTmpFile("fmtencdocx", ".docx");
+	if (!TFPASS(!path.empty()))
+		return;
+
+	GError * error = nullptr;
+	GsfOutput * sink = gsf_output_stdio_new(path.c_str(), &error);
+	if (error)
+	{
+		g_error_free(error);
+		error = nullptr;
+	}
+	GsfOutfile * ole = sink ? gsf_outfile_msole_new(sink) : nullptr;
+	bool wrote = ole && ole_write_named(ole, "EncryptedPackage", "encrypted-docx-fixture");
+	if (ole)
+	{
+		wrote = gsf_output_close(GSF_OUTPUT(ole)) && wrote;
+		g_object_unref(ole);
+	}
+	if (sink)
+	{
+		// Closing the OLE outfile already closes the stdio sink.
+		if (!gsf_output_is_closed(sink))
+			wrote = gsf_output_close(sink) && wrote;
+		g_object_unref(sink);
+	}
+	if (!TFPASS(wrote))
+	{
+		std::remove(path.c_str());
+		return;
+	}
+
+	PD_Document * doc = new PD_Document();
+	const UT_Error err = doc->readFromFile(path.c_str(), IEFT_Unknown, nullptr);
+	std::remove(path.c_str());
+	TFPASS(err == UT_IE_PROTECTED);
 	doc->unref();
 }

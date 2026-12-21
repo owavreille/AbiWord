@@ -69,3 +69,5 @@
 #undef TFSUITE
 #include "src/wp/ap/xp/t/ap_FontMenu.t.cpp"
 #undef TFSUITE
+#include "src/wp/ap/xp/t/ap_Recovery.t.cpp"
+#undef TFSUITE

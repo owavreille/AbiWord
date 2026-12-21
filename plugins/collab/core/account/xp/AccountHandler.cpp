@@ -135,6 +135,8 @@ void AccountHandler::getSessionsAsync(BuddyPtr pBuddy)
 
 void AccountHandler::joinSessionAsync(BuddyPtr pBuddy, DocHandle& docHandle)
 {
+	if (pBuddy)
+		m_pendingJoins.note(docHandle.getSessionId(), pBuddy->getDescriptor().utf8_str());
 	JoinSessionRequestEvent event( docHandle.getSessionId() );
 	send(&event, pBuddy);
 }
@@ -398,6 +400,11 @@ void AccountHandler::_handlePacket(Packet* packet, BuddyPtr buddy)
 		case PCT_JoinSessionRequestResponseEvent:
 		{
 			JoinSessionRequestResponseEvent* jsre = static_cast<JoinSessionRequestResponseEvent*>( packet );
+			if (!buddy || !m_pendingJoins.consume(jsre->getSessionId(), buddy->getDescriptor().utf8_str()))
+			{
+				UT_DEBUGMSG(("Discarding unsolicited join response for session %s\n", jsre->getSessionId().c_str()));
+				break;
+			}
 			PD_Document* pDoc = nullptr;
 			if (AbiCollabSessionManager::deserializeDocument(&pDoc, jsre->m_sZABW, false) == UT_OK)
 			{

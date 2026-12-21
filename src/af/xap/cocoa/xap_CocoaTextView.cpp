@@ -39,6 +39,12 @@
 #include "fv_View.h"
 
 #include "pd_Document.h"
+#include "pt_PieceTable.h"
+#include "pf_Frag.h"
+#include "pf_Frag_Strux.h"
+#include "pf_Frag_Text.h"
+
+#include <string>
 
 static NSRect cocoa_view_rect_on_screen(NSView* view, NSRect rect)
 {
@@ -59,12 +65,42 @@ static NSRect cocoa_view_rect_on_screen(NSView* view, NSRect rect)
 	const XAP_StringSet * pSS = XAP_App::getApp() ? XAP_App::getApp()->getStringSet() : nullptr;
 	NSString * documentLabel = pSS ? LocalizedString(pSS, XAP_STRING_ID_ACCESSIBILITY_Document) : nil;
 	[self setAccessibilityLabel:[documentLabel length] ? documentLabel : @"Document"];
+	[self setAccessibilityElement:YES];
 	[self setCursor:[NSCursor IBeamCursor]];
 	NSTrackingArea * tracking = [[NSTrackingArea alloc] initWithRect:NSZeroRect
 		options:(NSTrackingMouseMoved | NSTrackingActiveInKeyWindow | NSTrackingInVisibleRect)
 		owner:self userInfo:nil];
 	[self addTrackingArea:tracking];
 	return self;
+}
+
+- (id)accessibilityValue
+{
+	XAP_Frame * frame = [self xapFrame];
+	FV_View * view = frame ? static_cast<FV_View *>(frame->getCurrentView()) : nullptr;
+	PD_Document * doc = view ? view->getDocument() : nullptr;
+	pt_PieceTable * piece = doc ? doc->getPieceTable() : nullptr;
+	std::string utf8;
+	if (piece)
+	{
+		bool started = false;
+		for (pf_Frag * frag = piece->getFragments().getFirst(); frag; frag = frag->getNext())
+		{
+			if (frag->getType() == pf_Frag::PFT_Strux)
+			{
+				const PTStruxType kind = static_cast<const pf_Frag_Strux *>(frag)->getStruxType();
+				if (started && kind == PTX_Block)
+					utf8.push_back('\n');
+			}
+			else if (frag->getType() == pf_Frag::PFT_Text)
+			{
+				utf8 += static_cast<const pf_Frag_Text *>(frag)->toString();
+				started = true;
+			}
+		}
+	}
+	NSString * value = [NSString stringWithUTF8String:utf8.c_str()];
+	return value ? value : @"";
 }
 
 - (void)mouseMoved:(NSEvent *)theEvent

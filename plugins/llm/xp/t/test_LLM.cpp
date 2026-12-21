@@ -64,6 +64,15 @@ int main()
 	abi_llm_apply_defaults(kept);
 	expect_eq(abi_llm_request_url(kept), "http://127.0.0.1:8080/v1/chat/completions", "une adresse libre est conservee");
 	expect_has(abi_llm_request_json(kept, ""), "\"model\":\"local-model\"", "un modele libre est conserve");
+	expect(abi_llm_url_allowed("http://127.0.0.1:11434/v1/chat/completions"), "HTTP local 127.0.0.1 est autorise");
+	expect(abi_llm_url_allowed("http://localhost:8080/v1/chat/completions"), "HTTP localhost est autorise");
+	expect(abi_llm_url_allowed("http://[::1]:8080/v1/chat/completions"), "HTTP IPv6 loopback est autorise");
+	expect(!abi_llm_url_allowed("http://example.com/v1/chat/completions"), "HTTP distant est refuse");
+	expect(abi_llm_url_allowed("https://api.openai.com/v1/chat/completions"), "HTTPS distant est autorise");
+	ABI_LLM_Settings remoteHttp;
+	remoteHttp.endpoint = "http://example.com/v1/chat/completions";
+	const ABI_LLM_Result refused = abi_llm_complete(remoteHttp, "texte");
+	expect(!refused.ok, "un appel HTTP distant est refuse avant le reseau");
 
 	ABI_LLM_Settings anthropic;
 	anthropic.provider = "anthropic";

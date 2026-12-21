@@ -36,6 +36,7 @@
 #include "pd_Document.h"
 #include "ie_imp.h"
 #include "ut_go_file.h"
+#include "ap_Recovery.h"
 
 #if defined(TOOLKIT_WIN)
 
@@ -67,6 +68,7 @@ XAP_Frame* AP_App::openFile(const char* uri, const char* file)
 								   XAP_Dialog_MessageBox::b_O,
 								   XAP_Dialog_MessageBox::a_OK);
 		}
+		AP_offerRecovery(pFrame);
 	} else {
 		errorMsgBadFile (pFrame, file ? file : uri, error);
 		if (getFrameCount() > 1) {
@@ -97,6 +99,7 @@ bool AP_App::openCmdLineFiles(const AP_Args * args)
 		// no files to open, this is ok
 		XAP_Frame * pFrame = newFrame();
 		pFrame->loadDocument((const char *)nullptr, IEFT_Unknown);
+		AP_offerRecovery(pFrame);
 		return true;
 	}
 
@@ -134,6 +137,7 @@ bool AP_App::openCmdLineFiles(const AP_Args * args)
 		
 		XAP_Frame * pFrame = newFrame();
 		pFrame->loadDocument((const char *)nullptr, IEFT_Unknown);
+		AP_offerRecovery(pFrame);
 		if (args->m_sMerge) {
 			PD_Document * pDoc = static_cast<PD_Document*>(pFrame->getCurrentDoc());
 			if (pDoc)
@@ -176,7 +180,7 @@ bool AP_App::openCmdLinePlugins(const AP_Args * Args, bool &bSuccess)
 		}
 		if(!bFound)
 		{
-			fprintf(stderr, "Plugin %s not found or loaded \n",szRequest);
+			fprintf(stderr, "Plugin %s not found or loaded \n", szRequest ? szRequest : "");
 			bSuccess = false;
 			return false;
 		}

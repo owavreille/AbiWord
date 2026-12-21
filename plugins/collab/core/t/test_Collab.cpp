@@ -13,6 +13,7 @@
 
 #define SERIALIZATION_TEST 1
 #include "Serialization.h"
+#include "PendingJoin.h"
 
 namespace {
 
@@ -95,6 +96,16 @@ int main()
 		in.Skip(10);
 		expect(in.failed(), "Skip past EOF must fail");
 		expect(in.EndOfFile(), "failed archive reports EOF");
+	}
+
+	// 5. Unsolicited join responses must be rejected until a join was requested
+	{
+		PendingJoinSet pending;
+		expect(!pending.consume("sess-1", "buddy-a"), "a join response without a pending request is rejected");
+		pending.note("sess-1", "buddy-a");
+		expect(!pending.consume("sess-1", "buddy-b"), "a join response from another buddy is rejected");
+		expect(pending.consume("sess-1", "buddy-a"), "the matching pending join is accepted once");
+		expect(!pending.consume("sess-1", "buddy-a"), "a consumed join cannot be replayed");
 	}
 
 	if (g_failures != 0)

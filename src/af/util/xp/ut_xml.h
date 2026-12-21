@@ -153,6 +153,7 @@ class ABI_EXPORT UT_XML
       Reader () {}
     };
 
+  // cppcheck-suppress danglingLifetime
   void setReader (Reader * pReader) { m_pReader = pReader; }
 
  protected:

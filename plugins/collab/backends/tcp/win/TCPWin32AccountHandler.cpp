@@ -47,6 +47,7 @@ static std::wstring tcp_label(XAP_String_Id id, const wchar_t * fallback)
 #define ABI_RID_DIALOG_COLLABTCP_JOINRADIO 206
 #define ABI_RID_DIALOG_COLLABTCP_AUTOCONNECTCHECK 207
 #define ABI_RID_DIALOG_COLLABTCP_ALLOWALLCHECK 208
+#define ABI_RID_DIALOG_COLLABTCP_LISTENALLCHECK 209
 
 AccountHandlerConstructor TCPAccountHandlerConstructor = &TCPWin32AccountHandler::static_constructor;
 
@@ -134,6 +135,7 @@ TCPWin32AccountHandler::TCPWin32AccountHandler()
 	m_hServerLabel(NULL),
 	m_hPortLabel(NULL),
 	m_hAllowAllCheck(NULL),
+	m_hListenAllCheck(NULL),
 	m_hAutoconnectCheck(NULL),
 	m_hFont(nullptr)
 {
@@ -168,6 +170,7 @@ void TCPWin32AccountHandler::embedDialogWidgets(void* pEmbeddingParent)
 	const std::wstring connect = tcp_label(AP_STRING_ID_DLG_COLLAB_TCP_Connect, L"Connect to Another Computer");
 	const std::wstring grant = tcp_label(AP_STRING_ID_DLG_COLLAB_TCP_Grant, L"Automatically grant buddies access to shared documents");
 	const std::wstring startup = tcp_label(AP_STRING_ID_DLG_COLLAB_TCP_Startup, L"Connect on Application Startup");
+	const std::wstring listenAll = tcp_label(AP_STRING_ID_DLG_COLLAB_TCP_ListenAll, L"Accept connections from other computers");
 
 	// "Address:"
 	m_hServerLabel = CreateWindowExW(WS_EX_NOPARENTNOTIFY, L"STATIC", address.c_str(), SS_LEFT | WS_CHILD | WS_VISIBLE,
@@ -205,9 +208,14 @@ void TCPWin32AccountHandler::embedDialogWidgets(void* pEmbeddingParent)
 	14, 115, 290, 15, hBox,  (HMENU) ABI_RID_DIALOG_COLLABTCP_ALLOWALLCHECK,  m_hInstance, nullptr);
 	UT_return_if_fail(m_hAllowAllCheck);
 
+	// Checkbox for listening beyond localhost
+	m_hListenAllCheck = CreateWindowExW(WS_EX_NOPARENTNOTIFY, L"BUTTON", listenAll.c_str(), BS_CHECKBOX | BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP,
+	14, 135, 290, 15, hBox,  (HMENU) ABI_RID_DIALOG_COLLABTCP_LISTENALLCHECK,  m_hInstance, nullptr);
+	UT_return_if_fail(m_hListenAllCheck);
+
 	// Checkbox for Connect on Startup
 	m_hAutoconnectCheck = CreateWindowExW(WS_EX_NOPARENTNOTIFY, L"BUTTON", startup.c_str(), BS_CHECKBOX | BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP,
-	14, 135, 225, 15, hBox,  (HMENU) ABI_RID_DIALOG_COLLABTCP_AUTOCONNECTCHECK,  m_hInstance, nullptr);
+	14, 155, 225, 15, hBox,  (HMENU) ABI_RID_DIALOG_COLLABTCP_AUTOCONNECTCHECK,  m_hInstance, nullptr);
 	UT_return_if_fail(m_hAutoconnectCheck);
 	
 	// Font setting code borrowed from XAP_Win32Dlg_About
@@ -222,7 +230,7 @@ void TCPWin32AccountHandler::embedDialogWidgets(void* pEmbeddingParent)
 	}
 	m_hFont = CreateFontIndirectW(&lf);
 	HWND rgFontReceivers[] =
-		{ m_hServerRadio, m_hJoinRadio, m_hServerLabel, m_hPortLabel, m_hServerEntry, m_hPortEntry, m_hAllowAllCheck, m_hAutoconnectCheck};
+		{ m_hServerRadio, m_hJoinRadio, m_hServerLabel, m_hPortLabel, m_hServerEntry, m_hPortEntry, m_hAllowAllCheck, m_hListenAllCheck, m_hAutoconnectCheck};
 	for (UT_uint32 iWnd = 0; iWnd < G_N_ELEMENTS(rgFontReceivers); iWnd++)
 		SendMessage(rgFontReceivers[iWnd], WM_SETFONT, (WPARAM) m_hFont, 0);
 	
@@ -230,8 +238,9 @@ void TCPWin32AccountHandler::embedDialogWidgets(void* pEmbeddingParent)
 	_checkButtonHwnd(m_hServerRadio, true);
 	EnableWindow(m_hServerEntry, false);
 	
-	// default to autoconnect
-	_checkButtonHwnd(m_hAutoconnectCheck, true);
+	// default to localhost only and no autoconnect
+	_checkButtonHwnd(m_hListenAllCheck, false);
+	_checkButtonHwnd(m_hAutoconnectCheck, false);
 }
 
 #define DESTROY_WINDOW(M) do { if (M) { DestroyWindow(M); M = nullptr; } } while (0)
@@ -251,6 +260,7 @@ void TCPWin32AccountHandler::removeDialogWidgets(void* pEmbeddingParent)
 	DESTROY_WINDOW(m_hServerRadio);
 	DESTROY_WINDOW(m_hJoinRadio);
 	DESTROY_WINDOW(m_hAllowAllCheck);
+	DESTROY_WINDOW(m_hListenAllCheck);
 	DESTROY_WINDOW(m_hAutoconnectCheck);
 	if (m_hFont)
 	{
@@ -264,9 +274,33 @@ void TCPWin32AccountHandler::removeDialogWidgets(void* pEmbeddingParent)
 
 void TCPWin32AccountHandler::loadProperties()
 {
-	UT_DEBUGMSG(("TCPWin32AccountHandler::storeProperties()\n"));
+	UT_DEBUGMSG(("TCPWin32AccountHandler::loadProperties()\n"));
+	if (!m_hServerRadio || !m_hJoinRadio)
+		return;
 
-	UT_ASSERT_HARMLESS(UT_NOT_IMPLEMENTED);
+	const bool serve = getProperty("server").empty();
+	_checkButtonHwnd(m_hServerRadio, serve);
+	_checkButtonHwnd(m_hJoinRadio, !serve);
+	if (m_hServerEntry)
+	{
+		UT_Win32LocaleString host;
+		host.fromUTF8(getProperty("server").c_str());
+		SetWindowTextW(m_hServerEntry, host.c_str() ? host.c_str() : L"");
+		EnableWindow(m_hServerEntry, !serve);
+	}
+	if (m_hPortEntry)
+	{
+		const std::string port = hasProperty("port") ? getProperty("port") : "";
+		UT_Win32LocaleString portText;
+		portText.fromUTF8(port.empty() ? "25509" : port.c_str());
+		SetWindowTextW(m_hPortEntry, portText.c_str() ? portText.c_str() : L"25509");
+	}
+	if (m_hAllowAllCheck)
+		_checkButtonHwnd(m_hAllowAllCheck, hasProperty("allow-all") && getProperty("allow-all") == "true");
+	if (m_hListenAllCheck)
+		_checkButtonHwnd(m_hListenAllCheck, hasProperty("listen-all") && getProperty("listen-all") == "true");
+	if (m_hAutoconnectCheck)
+		_checkButtonHwnd(m_hAutoconnectCheck, hasProperty("autoconnect") && getProperty("autoconnect") == "true");
 }
 
 void TCPWin32AccountHandler::storeProperties()
@@ -307,6 +341,11 @@ void TCPWin32AccountHandler::storeProperties()
 	if (m_hAllowAllCheck)
 	{
 		addProperty("allow-all", _isCheckedHwnd(m_hAllowAllCheck) ? "true" : "false" );
+	}
+
+	if (m_hListenAllCheck)
+	{
+		addProperty("listen-all", _isCheckedHwnd(m_hListenAllCheck) ? "true" : "false" );
 	}
 
 	if (m_hAutoconnectCheck)

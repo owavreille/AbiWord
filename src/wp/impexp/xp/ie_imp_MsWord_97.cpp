@@ -7811,8 +7811,8 @@ bool IE_Imp_MsWord_97::_findNextTextboxSection()
 	{
 		// move to the start of the doc first
 		m_pTextboxEndSection = nullptr;
-		m_vecTextboxPos.qsort(s_cmp_lids);
-		
+		if (m_vecTextboxPos.getItemCount() > 0)
+			m_vecTextboxPos.qsort(s_cmp_lids);
 	}
 	if(m_iNextTextbox >= m_vecTextboxPos.getItemCount())
 	{

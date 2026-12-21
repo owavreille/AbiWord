@@ -1526,8 +1526,8 @@ void AP_UnixApp::catchSignals(int /*sig_num*/)
 	}
 #endif
 
-    saveRecoveryFiles();
-
+    /* Signal handlers must not export documents. Autosave backups are
+     * offered the next time the document is opened. */
     fflush(stdout);
 
     // Abort and dump core

@@ -29,6 +29,7 @@
 #include <packet/xp/AbiCollab_Packet.h>
 #include <account/xp/Buddy.h>
 #include <account/xp/EventListener.h>
+#include "PendingJoin.h"
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -193,4 +194,5 @@ private:
 
 	bool									m_bCanOffer;
 	std::vector<BuddyPtr>					m_vBuddies;
+	PendingJoinSet							m_pendingJoins;
 };
