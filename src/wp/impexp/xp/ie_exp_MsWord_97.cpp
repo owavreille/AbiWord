@@ -2629,7 +2629,7 @@ static Buf stylesheet()
 	out.insert(out.end(), normal.begin(), normal.end());
 	for (int slot = 1; slot <= 9; ++slot)
 	{
-		char name[16];
+		char name[32];
 		snprintf(name, sizeof(name), "heading %d", slot);
 		const Buf heading = paragraph_style(static_cast<unsigned>(slot), name);
 		append_u16(out, static_cast<unsigned>(heading.size()));

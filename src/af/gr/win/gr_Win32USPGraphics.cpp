@@ -1640,7 +1640,7 @@ void GR_Win32USPGraphics::renderChars(GR_RenderInfo & ri)
 		const FLOAT s = static_cast<FLOAT>(iFontScale) / 100.0f;
 		XFORM xf = { s, 0.0f, 0.0f, 1.0f, static_cast<FLOAT>(xoff) * (1.0f - s), 0.0f };
 		SetWorldTransform(m_hdc, &xf);
-		for (UT_sint32 i = 0; i < iGlyphCount; ++i)
+		for (UT_uint32 i = 0; i < iGlyphCount; ++i)
 		{
 			RI.s_pAdvances[iGlyphOffset + i] = (RI.s_pAdvances[iGlyphOffset + i] * 100) / iFontScale;
 			if (pJustify)
@@ -1660,7 +1660,7 @@ void GR_Win32USPGraphics::renderChars(GR_RenderInfo & ri)
 								  RI.s_pGoffsets + iGlyphOffset);
 	if (bFontScale)
 	{
-		for (UT_sint32 i = 0; i < iGlyphCount; ++i)
+		for (UT_uint32 i = 0; i < iGlyphCount; ++i)
 		{
 			RI.s_pAdvances[iGlyphOffset + i] = (RI.s_pAdvances[iGlyphOffset + i] * iFontScale) / 100;
 			if (pJustify)
