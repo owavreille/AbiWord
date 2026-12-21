@@ -106,6 +106,7 @@ if toolkit == 'gtk'
       core_deps += [gtk_print_dep]
     endif
   else
+    warning('L\'option -Dgtk4=false (GTK 3.24) est dépréciée et sera retirée une fois GTK 4 validé en production (voir docs/GTK3_REMOVAL_PLAN.md).')
     gtk_dep = dependency('gtk+-3.0', version: '>= 3.24.0')
     gtk_print_dep = dependency('gtk+-unix-print-3.0', version: '>= 3.24.0')
     rsvg_dep = dependency('librsvg-2.0', version: '>= 2.52.0')

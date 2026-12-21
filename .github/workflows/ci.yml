@@ -245,9 +245,9 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: .ccache-macos
-          key: ccache-macos26-${{ github.sha }}
+          key: ccache-macos26-release-lto-${{ github.sha }}
           restore-keys: |
-            ccache-macos26-
+            ccache-macos26-release-lto-
 
       - name: Configurer, compiler et tester avec Meson (Cocoa)
         env:
@@ -261,7 +261,7 @@ jobs:
           export CPPFLAGS="-I$BREW_PREFIX/include -I$BREW_PREFIX/opt/jpeg-turbo/include"
           export LDFLAGS="-L$BREW_PREFIX/lib -L$BREW_PREFIX/opt/jpeg-turbo/lib"
           ccache -z
-          meson setup build-meson --prefix=/ --buildtype=debugoptimized -Dredland=enabled -Dspell=enabled -Dtests=true
+          meson setup build-meson --prefix=/ --buildtype=release -Db_lto=true -Dredland=enabled -Dspell=enabled -Dtests=true
           meson compile -C build-meson
           ccache -s
           meson test -C build-meson --print-errorlogs
@@ -336,9 +336,9 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: .ccache-win32
-          key: ccache-win32-fedora45-${{ github.sha }}
+          key: ccache-win32-fedora45-release-lto-${{ github.sha }}
           restore-keys: |
-            ccache-win32-fedora45-
+            ccache-win32-fedora45-release-lto-
 
       - name: Configurer et compiler AbiWord Win32 avec Meson
         env:
@@ -353,7 +353,8 @@ jobs:
             --cross-file meson/cross-mingw64.ini \
             --cross-file /tmp/cross-ccache.ini \
             --prefix=/usr/x86_64-w64-mingw32/sys-root/mingw \
-            --buildtype=debugoptimized \
+            --buildtype=release \
+            -Db_lto=true \
             -Dredland=enabled -Dspell=enabled -Dtests=true
           meson compile -C build
           ccache -s
@@ -741,6 +742,14 @@ jobs:
           "@
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Benchmark CLI AbiWord.exe (document 100+ pages)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $binDir = (Resolve-Path 'dist/windows-x86_64/bin').Path
+          python tools/bench_cli.py --abiword (Join-Path $binDir 'AbiWord.exe') --formats pdf,docx,odt,rtf --min-pages 100 --max-total 90
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
   # =========================================================================
   # ÉTAPE 3 : EXÉCUTABLES, PAQUETS ET PUBLICATION (après tous les tests)
   # =========================================================================
@@ -942,6 +951,13 @@ jobs:
           PY
           rm -rf "$work"
 
+      - name: Benchmark CLI Linux .deb (document 100+ pages)
+        env:
+          NO_AT_BRIDGE: 1
+          GDK_BACKEND: x11
+        run: |
+          python3 tools/bench_cli.py --abiword abiword --wrapper "xvfb-run -a" --formats pdf,docx,odt,rtf --min-pages 100 --max-total 60
+
       - uses: actions/upload-artifact@v7
         with:
           name: AbiWord-linux-amd64-deb
@@ -1037,6 +1053,7 @@ jobs:
                           ET.fromstring(z.read(name))
               print("OK:", path)
           PY
+          python3 tools/bench_cli.py --abiword "$abi" --formats pdf,docx,odt,rtf --min-pages 100 --max-total 60
 
       - uses: actions/upload-artifact@v7
         with:
