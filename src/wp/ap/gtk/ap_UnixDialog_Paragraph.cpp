@@ -852,15 +852,15 @@ void AP_UnixDialog_Paragraph::_populateWindowData(void)
 
 	// indent and paragraph margins
 	UT_ASSERT(m_spinbuttonLeft);
-	XAP_gtk_entry_set_text(GTK_ENTRY(m_spinbuttonLeft),
+	abi_gtk_entry_set_text(m_spinbuttonLeft,
 					   (const gchar *) _getSpinItemValue(id_SPIN_LEFT_INDENT));
 
 	UT_ASSERT(m_spinbuttonRight);
-	XAP_gtk_entry_set_text(GTK_ENTRY(m_spinbuttonRight),
+	abi_gtk_entry_set_text(m_spinbuttonRight,
 					   (const gchar *) _getSpinItemValue(id_SPIN_RIGHT_INDENT));
 
 	UT_ASSERT(m_spinbuttonBy);
-	XAP_gtk_entry_set_text(GTK_ENTRY(m_spinbuttonBy),
+	abi_gtk_entry_set_text(m_spinbuttonBy,
 					   (const gchar *) _getSpinItemValue(id_SPIN_SPECIAL_INDENT));
 
 	UT_ASSERT(m_listSpecial);
@@ -869,15 +869,15 @@ void AP_UnixDialog_Paragraph::_populateWindowData(void)
 
 	// spacing
 	UT_ASSERT(m_spinbuttonLeft);
-	XAP_gtk_entry_set_text(GTK_ENTRY(m_spinbuttonBefore),
+	abi_gtk_entry_set_text(m_spinbuttonBefore,
 					   (const gchar *) _getSpinItemValue(id_SPIN_BEFORE_SPACING));
 
 	UT_ASSERT(m_spinbuttonRight);
-	XAP_gtk_entry_set_text(GTK_ENTRY(m_spinbuttonAfter),
+	abi_gtk_entry_set_text(m_spinbuttonAfter,
 					   (const gchar *) _getSpinItemValue(id_SPIN_AFTER_SPACING));
 
 	UT_ASSERT(m_spinbuttonAt);
-	XAP_gtk_entry_set_text(GTK_ENTRY(m_spinbuttonAt),
+	abi_gtk_entry_set_text(m_spinbuttonAt,
 					   (const gchar *) _getSpinItemValue(id_SPIN_SPECIAL_SPACING));
 
 	UT_ASSERT(m_listLineSpacing);
@@ -926,14 +926,14 @@ void AP_UnixDialog_Paragraph::_syncControls(tControl changed, bool bAll /* = fal
 		{
 		case indent_NONE:
 			// clear the spin control
-			XAP_gtk_entry_set_text(GTK_ENTRY(m_spinbuttonBy), "");
+			abi_gtk_entry_set_text(m_spinbuttonBy, "");
 			gtk_widget_set_sensitive(m_spinbuttonBy, FALSE);
 			break;
 
 		default:
 			// set the spin control
 			gtk_widget_set_sensitive(m_spinbuttonBy, TRUE);
-			XAP_gtk_entry_set_text(GTK_ENTRY(m_spinbuttonBy), _getSpinItemValue(id_SPIN_SPECIAL_INDENT));
+			abi_gtk_entry_set_text(m_spinbuttonBy, _getSpinItemValue(id_SPIN_SPECIAL_INDENT));
 			break;
 		}
 	}
@@ -957,14 +957,14 @@ void AP_UnixDialog_Paragraph::_syncControls(tControl changed, bool bAll /* = fal
 		case spacing_ONEANDHALF:
 		case spacing_DOUBLE:
 			// clear the spin control
-			XAP_gtk_entry_set_text(GTK_ENTRY(m_spinbuttonAt), "");
+			abi_gtk_entry_set_text(m_spinbuttonAt, "");
 			gtk_widget_set_sensitive(m_spinbuttonAt, FALSE);
 			break;
 
 		default:
 			// set the spin control
 			gtk_widget_set_sensitive(m_spinbuttonAt, TRUE);
-			XAP_gtk_entry_set_text(GTK_ENTRY(m_spinbuttonAt), _getSpinItemValue(id_SPIN_SPECIAL_SPACING));
+			abi_gtk_entry_set_text(m_spinbuttonAt, _getSpinItemValue(id_SPIN_SPECIAL_SPACING));
 			break;
 		}
 	}
@@ -977,22 +977,22 @@ void AP_UnixDialog_Paragraph::_syncControls(tControl changed, bool bAll /* = fal
 		switch (changed)
 		{
 		case id_SPIN_LEFT_INDENT:
-			XAP_gtk_entry_set_text(GTK_ENTRY(m_spinbuttonLeft), 	_getSpinItemValue(id_SPIN_LEFT_INDENT));
+			abi_gtk_entry_set_text(m_spinbuttonLeft, 	_getSpinItemValue(id_SPIN_LEFT_INDENT));
 			break;
 		case id_SPIN_RIGHT_INDENT:
-			XAP_gtk_entry_set_text(GTK_ENTRY(m_spinbuttonRight), 	_getSpinItemValue(id_SPIN_RIGHT_INDENT));
+			abi_gtk_entry_set_text(m_spinbuttonRight, 	_getSpinItemValue(id_SPIN_RIGHT_INDENT));
 			break;
 		case id_SPIN_SPECIAL_INDENT:
-			XAP_gtk_entry_set_text(GTK_ENTRY(m_spinbuttonBy), 		_getSpinItemValue(id_SPIN_SPECIAL_INDENT));
+			abi_gtk_entry_set_text(m_spinbuttonBy, 		_getSpinItemValue(id_SPIN_SPECIAL_INDENT));
 			break;
 		case id_SPIN_BEFORE_SPACING:
-			XAP_gtk_entry_set_text(GTK_ENTRY(m_spinbuttonBefore), 	_getSpinItemValue(id_SPIN_BEFORE_SPACING));
+			abi_gtk_entry_set_text(m_spinbuttonBefore, 	_getSpinItemValue(id_SPIN_BEFORE_SPACING));
 			break;
 		case id_SPIN_AFTER_SPACING:
-			XAP_gtk_entry_set_text(GTK_ENTRY(m_spinbuttonAfter), 	_getSpinItemValue(id_SPIN_AFTER_SPACING));
+			abi_gtk_entry_set_text(m_spinbuttonAfter, 	_getSpinItemValue(id_SPIN_AFTER_SPACING));
 			break;
 		case id_SPIN_SPECIAL_SPACING:
-			XAP_gtk_entry_set_text(GTK_ENTRY(m_spinbuttonAt), 		_getSpinItemValue(id_SPIN_SPECIAL_SPACING));
+			abi_gtk_entry_set_text(m_spinbuttonAt, 		_getSpinItemValue(id_SPIN_SPECIAL_SPACING));
 			break;
 		default:
 			break;

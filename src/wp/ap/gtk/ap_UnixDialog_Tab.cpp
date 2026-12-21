@@ -397,7 +397,7 @@ AP_UnixDialog_Tab::onDefaultTabChanged (double value)
 
 	UT_DEBUGMSG(("onDefaultTabChanged() %s\n", text));
 
-	XAP_gtk_entry_set_text (GTK_ENTRY (m_sbDefaultTab), text);
+	abi_gtk_entry_set_text (m_sbDefaultTab, text);
 
     _storeWindowData ();
 }
@@ -406,7 +406,7 @@ AP_UnixDialog_Tab::onDefaultTabChanged (double value)
 void 
 AP_UnixDialog_Tab::onDefaultTabFocusOut ()
 {
-	const gchar *text = XAP_gtk_entry_get_text (GTK_ENTRY (m_sbDefaultTab));
+	const gchar *text = abi_gtk_entry_get_text (m_sbDefaultTab);
 	UT_LocaleTransactor t(LC_NUMERIC, "C"); // FIXME: remove when we support localized dimensions
 	if (UT_isValidDimensionString (text)) {
 		// set
@@ -424,7 +424,7 @@ AP_UnixDialog_Tab::onDefaultTabFocusOut ()
 
 			g_signal_handler_block (G_OBJECT (m_sbDefaultTab), m_hSigDefaultTabChanged);
 			gtk_spin_button_set_value (GTK_SPIN_BUTTON (m_sbDefaultTab), pos);
-			XAP_gtk_entry_set_text (GTK_ENTRY (m_sbDefaultTab), text);
+			abi_gtk_entry_set_text (m_sbDefaultTab, text);
 			g_signal_handler_unblock (G_OBJECT (m_sbDefaultTab), m_hSigDefaultTabChanged);
 		}
 	}
@@ -435,7 +435,7 @@ AP_UnixDialog_Tab::onDefaultTabFocusOut ()
 		const gchar *dimtext = UT_formatDimensionString (dim, value);
 
 		g_signal_handler_block (G_OBJECT (m_sbDefaultTab), m_hSigDefaultTabChanged);
-		XAP_gtk_entry_set_text (GTK_ENTRY (m_sbDefaultTab), dimtext);
+		abi_gtk_entry_set_text (m_sbDefaultTab, dimtext);
 		g_signal_handler_unblock (G_OBJECT (m_sbDefaultTab), m_hSigDefaultTabChanged);
 
 	    _storeWindowData ();
@@ -466,7 +466,7 @@ AP_UnixDialog_Tab::onAddTab ()
 
 	g_signal_handler_block (G_OBJECT (m_sbPosition), m_hSigPositionChanged);
 	gtk_spin_button_set_value (GTK_SPIN_BUTTON (m_sbPosition), pos);
-	XAP_gtk_entry_set_text (GTK_ENTRY (m_sbPosition), text.c_str ());
+	abi_gtk_entry_set_text (m_sbPosition, text.c_str ());
 	g_signal_handler_unblock (G_OBJECT (m_sbPosition), m_hSigPositionChanged);
 	
 	g_signal_handler_block (G_OBJECT (m_cobAlignment), m_hSigAlignmentChanged);
@@ -510,7 +510,7 @@ AP_UnixDialog_Tab::onPositionChanged (double value)
 	const gchar *text = UT_formatDimensionString (dim, value);
 	g_signal_handler_block(G_OBJECT (m_sbPosition), m_hSigPositionChanged);
 	g_signal_handler_block(G_OBJECT (m_tsSelection), m_hTabSelected);
-	XAP_gtk_entry_set_text (GTK_ENTRY (m_sbPosition), text);
+	abi_gtk_entry_set_text (m_sbPosition, text);
 
 	_event_TabChange ();
 	_event_Update ();
@@ -522,7 +522,7 @@ AP_UnixDialog_Tab::onPositionChanged (double value)
 void 
 AP_UnixDialog_Tab::onPositionFocusOut ()
 {
-	const gchar *text = XAP_gtk_entry_get_text (GTK_ENTRY (m_sbPosition));
+	const gchar *text = abi_gtk_entry_get_text (m_sbPosition);
 	UT_LocaleTransactor t(LC_NUMERIC, "C"); // FIXME: remove when we support localized dimensions
 	if (UT_isValidDimensionString (text)) {
 		// set
@@ -538,7 +538,7 @@ AP_UnixDialog_Tab::onPositionFocusOut ()
 
 		g_signal_handler_block (G_OBJECT (m_sbPosition), m_hSigPositionChanged);
 		gtk_spin_button_set_value (GTK_SPIN_BUTTON (m_sbPosition), pos);
-		XAP_gtk_entry_set_text (GTK_ENTRY (m_sbPosition), dimtext);
+		abi_gtk_entry_set_text (m_sbPosition, dimtext);
 		g_signal_handler_unblock (G_OBJECT (m_sbPosition), m_hSigPositionChanged);
 
 		_event_Update ();
@@ -550,7 +550,7 @@ AP_UnixDialog_Tab::onPositionFocusOut ()
 		const gchar *dimtext = UT_formatDimensionString (dim, value);
 
 		g_signal_handler_block (G_OBJECT (m_sbPosition), m_hSigPositionChanged);
-		XAP_gtk_entry_set_text (GTK_ENTRY (m_sbPosition), dimtext);
+		abi_gtk_entry_set_text (m_sbPosition, dimtext);
 		g_signal_handler_unblock (G_OBJECT (m_sbPosition), m_hSigPositionChanged);
 	}
 }
@@ -676,7 +676,7 @@ AP_UnixDialog_Tab::_setDefaultTabStop (const gchar *defaultTabStop)
 
 	g_signal_handler_block (G_OBJECT (m_sbDefaultTab), m_hSigDefaultTabChanged);
 	gtk_spin_button_set_value (GTK_SPIN_BUTTON (m_sbDefaultTab), pos);
-	XAP_gtk_entry_set_text (GTK_ENTRY (m_sbDefaultTab), text.utf8_str());
+	abi_gtk_entry_set_text (m_sbDefaultTab, text.utf8_str());
 	g_signal_handler_unblock (G_OBJECT (m_sbDefaultTab), m_hSigDefaultTabChanged);
 }
 
@@ -712,7 +712,7 @@ AP_UnixDialog_Tab::_setSelectTab (UT_sint32 v)
 const char * 
 AP_UnixDialog_Tab::_gatherTabEdit ()
 {
-	return XAP_gtk_entry_get_text (GTK_ENTRY (m_sbPosition));
+	return abi_gtk_entry_get_text (m_sbPosition);
 }
 
 //! Set selected tab stop position.
@@ -727,7 +727,7 @@ AP_UnixDialog_Tab::_setTabEdit (const char *pszStr)
 
 	g_signal_handler_block (G_OBJECT (m_sbPosition), m_hSigPositionChanged);
 	gtk_spin_button_set_value (GTK_SPIN_BUTTON (m_sbPosition), pos);
-	XAP_gtk_entry_set_text (GTK_ENTRY (m_sbPosition), pszStr);
+	abi_gtk_entry_set_text (m_sbPosition, pszStr);
 	g_signal_handler_unblock (G_OBJECT (m_sbPosition), m_hSigPositionChanged);
 }
 

@@ -214,7 +214,7 @@ one.
 char *
 wvGetFontnameFromCode (FFN_STTBF * item, int fontcode)
 {
-    if (fontcode >= item->nostrings)
+    if (!item || !item->ffn || fontcode < 0 || fontcode >= item->nostrings)
 	return (NULL);
 
     return (wvWideStrToMB (item->ffn[fontcode].xszFfn));

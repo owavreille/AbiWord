@@ -417,7 +417,7 @@ wvGetSTTBF6 (STTBF * anS, U32 offset, U32 len, wvStream * fd)
 U16 *
 UssrStrBegin (STTBF * sttbf, int no)
 {
-    if (no >= sttbf->nostrings)
+    if (!sttbf || !sttbf->u16strings || no < 0 || no >= sttbf->nostrings || !sttbf->u16strings[no])
 	return (NULL);
 
     return (sttbf->u16strings[no] + 11);
