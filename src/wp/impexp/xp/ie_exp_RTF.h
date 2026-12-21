@@ -41,7 +41,7 @@ class ie_exp_RTF_MsWord97ListMulti;
 class ie_exp_RTF_ListOveride;
 class _rtf_font_info;
 
-// The exporter/writer for RTF file format (based upon spec version 1.5).
+// The exporter/writer for RTF file format (based upon spec version 1.9.1).
 
 class ABI_EXPORT IE_Exp_RTF_Sniffer : public IE_ExpSniffer
 {
@@ -129,6 +129,8 @@ protected:
 	UT_Error	        _writeDocumentLocal(bool bSkipHeader);
 	UT_sint32			_findColor(const char * szColor) const;
 	UT_sint32           _findOrAddColor (const char * szColor);
+	UT_sint32           _rtfColorIndex(UT_sint32 ndx) const
+	{ return (ndx < 0) ? 0 : ndx + 1; }
 	void				_addColor(const char * szColor);
 	void				_rtf_open_brace(void);
 	void				_rtf_close_brace(void);

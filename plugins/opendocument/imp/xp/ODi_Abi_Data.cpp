@@ -21,6 +21,7 @@
  
 // Class definition include
 #include "ODi_Abi_Data.h"
+#include "ODc_Crypto.h"
 
 // AbiWord includes
 #include "ut_unicode.h"
@@ -32,12 +33,21 @@
 
 // External includes
 #include <glib-object.h>
+#include <glib.h>
 
 /**
  * Constructor
  */
 ODi_Abi_Data::ODi_Abi_Data(PD_Document* pDocument, GsfInfile* pGsfInfile) :
-    m_pAbiDocument (pDocument), m_pGsfInfile (pGsfInfile) {
+    m_pAbiDocument (pDocument), m_pGsfInfile (pGsfInfile),
+    m_pCryptoInfo(nullptr), m_pPassword(nullptr) {
+}
+
+void ODi_Abi_Data::setCrypto(const std::map<std::string, ODc_CryptoInfo>* cryptoInfo,
+                             const std::string* password)
+{
+    m_pCryptoInfo = cryptoInfo;
+    m_pPassword = password;
 }
 
 
@@ -52,13 +62,12 @@ ODi_Abi_Data::ODi_Abi_Data(PD_Document* pDocument, GsfInfile* pGsfInfile) :
 bool ODi_Abi_Data::addImageDataItem(UT_String& rDataId, const gchar** ppAtts) {
     
     const gchar* pHRef = UT_getAttribute ("xlink:href", ppAtts);
-    UT_return_val_if_fail(pHRef && *pHRef, false);
+    if (!pHRef || !*pHRef)
+        return false;
 
     UT_Error error = UT_OK;
     UT_ByteBufPtr img_buf(new UT_ByteBuf);
     GsfInfile* pPictures_dir = nullptr;
-    FG_ConstGraphicPtr pFG;
-    UT_ConstByteBufPtr pPictData;
     UT_uint32 imageID;
     
     // The subdirectory that holds the picture. e.g: "ObjectReplacements" or "Pictures"
@@ -85,14 +94,16 @@ bool ODi_Abi_Data::addImageDataItem(UT_String& rDataId, const gchar** ppAtts) {
         return false;
     }
 
+    std::string packagePath;
     if (dirName.empty()) {
-        error = _loadStream(m_pGsfInfile, fileName.c_str(), img_buf);
+        packagePath = fileName.c_str();
+        error = _loadStream(m_pGsfInfile, fileName.c_str(), img_buf, packagePath.c_str());
     } else {
         pPictures_dir =
             GSF_INFILE(gsf_infile_child_by_name(m_pGsfInfile, dirName.c_str()));
         UT_return_val_if_fail(pPictures_dir, false);
-        // Loads img_buf
-        error = _loadStream(pPictures_dir, fileName.c_str(), img_buf);
+        packagePath = std::string(dirName.c_str()) + "/" + fileName.c_str();
+        error = _loadStream(pPictures_dir, fileName.c_str(), img_buf, packagePath.c_str());
         g_object_unref (G_OBJECT (pPictures_dir));
     }
 
@@ -100,6 +111,40 @@ bool ODi_Abi_Data::addImageDataItem(UT_String& rDataId, const gchar** ppAtts) {
         return false;
     }
 
+    if (!_storeImageBuffer(rDataId, img_buf))
+        return false;
+
+    m_href_to_id[pHRef] = rDataId.c_str();
+    return true;
+}
+
+bool ODi_Abi_Data::addImageFromBase64(UT_String& rDataId, const std::string& base64)
+{
+    if (base64.empty())
+        return false;
+
+    gsize decodedLen = 0;
+    guchar * decoded = g_base64_decode(base64.c_str(), &decodedLen);
+    if (!decoded || decodedLen == 0)
+    {
+        g_free(decoded);
+        return false;
+    }
+
+    UT_ByteBufPtr img_buf(new UT_ByteBuf);
+    img_buf->append(reinterpret_cast<const UT_Byte *>(decoded), static_cast<UT_uint32>(decodedLen));
+    g_free(decoded);
+
+    UT_uint32 imageID = m_pAbiDocument->getUID(UT_UniqueId::Image);
+    UT_String_sprintf(rDataId, "%d", imageID);
+    return _storeImageBuffer(rDataId, img_buf);
+}
+
+bool ODi_Abi_Data::_storeImageBuffer(UT_String& rDataId, const UT_ByteBufPtr& img_buf)
+{
+    UT_Error error = UT_OK;
+    FG_ConstGraphicPtr pFG;
+    UT_ConstByteBufPtr pPictData;
 
     // Builds pImporter from img_buf
     error = IE_ImpGraphic::loadGraphic (img_buf, IEGFT_Unknown, pFG);
@@ -131,9 +176,6 @@ bool ODi_Abi_Data::addImageDataItem(UT_String& rDataId, const gchar** ppAtts) {
         UT_ASSERT_HARMLESS(UT_SHOULD_NOT_HAPPEN);
         return false;
     }
-
-    // Add this id to the cache only after createDataItem() succeeds.
-    m_href_to_id[pHRef] = rDataId.c_str();
 
     return true;
 }
@@ -191,11 +233,12 @@ bool ODi_Abi_Data::addObjectDataItem(UT_String& rDataId, const gchar** ppAtts, i
             return false;
         }
         if (GSF_IS_INFILE(pChild)) {
-            error = _loadStream(GSF_INFILE(pChild), "content.xml", object_buf);
+            std::string objectPath = std::string(fileName.c_str()) + "/content.xml";
+            error = _loadStream(GSF_INFILE(pChild), "content.xml", object_buf, objectPath.c_str());
             g_object_unref(G_OBJECT(pChild));
         } else {
             g_object_unref(G_OBJECT(pChild));
-            error = _loadStream(m_pGsfInfile, fileName.c_str(), object_buf);
+            error = _loadStream(m_pGsfInfile, fileName.c_str(), object_buf, fileName.c_str());
         }
     } else {
         if (fileName.empty()) {
@@ -204,7 +247,8 @@ bool ODi_Abi_Data::addObjectDataItem(UT_String& rDataId, const gchar** ppAtts, i
         pObjects_dir =
             GSF_INFILE(gsf_infile_child_by_name(m_pGsfInfile, dirName.c_str()));
         UT_return_val_if_fail(pObjects_dir, false);
-        error = _loadStream(pObjects_dir, fileName.c_str(), object_buf);
+        std::string objectPath = std::string(dirName.c_str()) + "/" + fileName.c_str();
+        error = _loadStream(pObjects_dir, fileName.c_str(), object_buf, objectPath.c_str());
         g_object_unref (G_OBJECT (pObjects_dir));
     }
 
@@ -277,7 +321,8 @@ bool ODi_Abi_Data::addObjectDataItem(UT_String& rDataId, const gchar** ppAtts, i
  */
 UT_Error ODi_Abi_Data::_loadStream (GsfInfile* oo,
                                    const char* stream,
-                                   const UT_ByteBufPtr & buf)
+                                   const UT_ByteBufPtr & buf,
+                                   const char* packagePath)
 {
     guint8 const *data = nullptr;
     size_t len = 0;
@@ -288,6 +333,22 @@ UT_Error ODi_Abi_Data::_loadStream (GsfInfile* oo,
 
     if (!input){
     	return UT_ERROR;
+    }
+
+    if (m_pCryptoInfo && m_pPassword && packagePath && *packagePath)
+    {
+        auto pos = m_pCryptoInfo->find(packagePath);
+        if (pos == m_pCryptoInfo->end() && packagePath[0] == '.' && packagePath[1] == '/')
+            pos = m_pCryptoInfo->find(packagePath + 2);
+        if (pos != m_pCryptoInfo->end())
+        {
+            GsfInput * decrypted = nullptr;
+            UT_Error decryptErr = ODc_Crypto::decrypt(input, pos->second, m_pPassword->c_str(), &decrypted);
+            g_object_unref(G_OBJECT(input));
+            if (decryptErr != UT_OK || !decrypted)
+                return decryptErr != UT_OK ? decryptErr : UT_ERROR;
+            input = decrypted;
+        }
     }
   
     if (gsf_input_size (input) > (gsf_off_t)(256 * 1024 * 1024)) {

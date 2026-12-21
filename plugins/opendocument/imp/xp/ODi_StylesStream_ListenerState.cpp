@@ -123,21 +123,12 @@ void ODi_StylesStream_ListenerState::startElement (const gchar* pName,
 
     } else if (!strcmp (pName, "text:list-style")) {
         
-        if (!strcmp("office:automatic-styles",
-                      m_rElementStack.getStartTag(0)->getName())) {
-
-            // An automatic list style defined on the styles stream means
-            // that it is used on headers/footers.
-            // AbiWord doesn't support lists on header/footers, so, I will ignore
-            // this style.
-        } else {
-            ODi_ListenerState* pStyle;
-            
-            // It's a regular style.
-            pStyle = m_pStyles->addList(ppAtts, m_rElementStack);
-            if (pStyle) {
-                rAction.pushState(pStyle, false);
-            }
+        ODi_ListenerState* pStyle;
+        
+        // Automatic list styles on the styles stream are used by headers and footers.
+        pStyle = m_pStyles->addList(ppAtts, m_rElementStack);
+        if (pStyle) {
+            rAction.pushState(pStyle, false);
         }
     }
     else if(!strcmp (pName, "text:outline-style"))

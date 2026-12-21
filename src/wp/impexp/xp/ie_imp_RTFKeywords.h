@@ -282,6 +282,7 @@ _rtf_keyword rtfKeywords[] = {
 	{"colw", false, false, NO_CONTEXT, RTF_KW_colw },
 	{"comment", false, false, NO_CONTEXT, RTF_KW_comment },
 	{"company", false, false, NO_CONTEXT, RTF_KW_company }, /* 7.0 */
+	{"contextualspace", false, false, NO_CONTEXT, RTF_KW_contextualspace }, /* 2007 */
 	{"cpg", false, false, NO_CONTEXT, RTF_KW_cpg },
 	{"crauth", true, false, NO_CONTEXT, RTF_KW_crauth }, /* 97 */
 	{"crdate", true, false, NO_CONTEXT, RTF_KW_crdate }, /* 97 */

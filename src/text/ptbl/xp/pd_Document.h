@@ -686,6 +686,13 @@ PT_AttrPropIndex            getAPIFromSOH(pf_Frag_Object* odh) const;
 	virtual void setMetaDataProp (const std::string & key, const std::string & value) override;
 	virtual bool getMetaDataProp (const std::string & key, std::string & outProp) const override;
 
+	void addIgnoredWord(const std::string & word);
+	void addIgnoredWord(const UT_UCS4Char * word, size_t len);
+	bool isIgnoredWord(const std::string & word) const;
+	bool isIgnoredWord(const UT_UCS4Char * word, size_t len) const;
+	const std::vector<std::string> & getIgnoredWords() const
+	{ return m_ignoredWords; }
+
 	// RIVERA TODO not working and may not be needed
 	virtual void setAnnotationProp (const std::string & key, const std::string & value) override;
 	virtual bool getAnnotationProp (const std::string & key, std::string & outProp) const override;
@@ -878,6 +885,8 @@ private:
 	std::vector<std::string> m_vBookmarkNames;
 	bool                    m_bLockedStyles;
 	std::map<std::string, std::string> m_metaDataMap;
+	std::vector<std::string> m_ignoredWords;
+	std::unordered_set<std::string> m_ignoredWordSet;
 	PT_AttrPropIndex        m_indexAP;
 	bool                    m_bDontImmediatelyLayout;
 

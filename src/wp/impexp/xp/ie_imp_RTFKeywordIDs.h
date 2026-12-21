@@ -289,6 +289,7 @@ typedef enum: uint16_t {
 	RTF_KW_colw,
 	RTF_KW_comment,
 	RTF_KW_company,
+	RTF_KW_contextualspace,
 	RTF_KW_cpg,
 	RTF_KW_crauth,
 	RTF_KW_crdate,

@@ -2625,24 +2625,50 @@ wvApplysprmCHpsInc (CHP * achp, U8 * pointer, U16 * pos)
        sprmCHpsInc is stored only in grpprls linked to piece table entries.
      */
 
-    wvError (
-	     ("This document has an unsupported sprm (sprmCHpsInc), please mail"));
-    wvError (
-	     ("Caolan.McNamara@ul.ie with this document, as i haven't been able to "));
-    wvError (("get any examples of it so as to figure out how to handle it\n"));
-
     param = dread_8ubit (NULL, &pointer);
     (*pos)++;
 
-    /*
-       Now for christ sake !!, how on earth would i have an "ordered array of the
-       font sizes that are defined for the fonts recorded in the system file", that
-       sounds to me that i would have to have access to the fonts on the actual
-       machine that word was last run on !, it sounds to me that this sprm might only
-       be used during the editing of a file, so im going to have to ignore it because
-       it complete goobledegook to me
-     */
-
+    {
+	static const U16 sizes[] = {
+	    16, 18, 20, 22, 24, 28, 32, 36, 40, 44, 48, 52, 56, 72, 96, 144
+	};
+	const int n = (int) (sizeof (sizes) / sizeof (sizes[0]));
+	const S8 delta = (S8) param;
+	int index = 0;
+	int i;
+	if (delta == 0)
+	    return;
+	if (delta > 0)
+	  {
+	      for (i = 0; i < n; i++)
+		{
+		    if (sizes[i] > achp->hps)
+		      {
+			  index = i;
+			  break;
+		      }
+		    index = n - 1;
+		}
+	      index += delta - 1;
+	      if (index > n - 1)
+		  index = n - 1;
+	  }
+	else
+	  {
+	      for (i = n - 1; i >= 0; i--)
+		{
+		    if (sizes[i] <= achp->hps)
+		      {
+			  index = i;
+			  break;
+		      }
+		}
+	      index += delta;
+	      if (index < 0)
+		  index = 0;
+	  }
+	achp->hps = sizes[index];
+    }
 }
 
 void
@@ -2681,20 +2707,47 @@ wvApplysprmCHpsPosAdj (CHP * achp, U8 * pointer, U16 * pos)
     param = dread_8ubit (NULL, &pointer);
     (*pos)++;
 
-    /*
-       please see wvApplysprmCHpsInc for why this is unfinished
-     */
+    {
+	static const U16 sizes[] = {
+	    16, 18, 20, 22, 24, 28, 32, 36, 40, 44, 48, 52, 56, 72, 96, 144
+	};
+	const int n = (int) (sizeof (sizes) / sizeof (sizes[0]));
+	int index = 0;
+	int i;
+	if (param && achp->hpsPos == 0)
+	  {
+	      for (i = n - 1; i >= 0; i--)
+		{
+		    if (sizes[i] <= achp->hps)
+		      {
+			  index = i;
+			  break;
+		      }
+		}
+	      if (index > 0)
+		  index--;
+	      achp->hps = sizes[index];
+	  }
+	else if (!param && achp->hpsPos != 0)
+	  {
+	      for (i = 0; i < n; i++)
+		{
+		    if (sizes[i] > achp->hps)
+		      {
+			  index = i;
+			  break;
+		      }
+		    index = n - 1;
+		}
+	      achp->hps = sizes[index];
+	  }
+    }
 
-#if 0
-    if ((param != 0) && (achp->hpsPos == 0))
-	/*decrease chp.hps */ ;
-    else if ((param == 0) && (achp->hpsPos != 0))
-	/*increase chp.hps */ ;
-#endif
-
-    achp->hpsPos = param;
-
-
+    achp->hpsPos = param ? 1 : 0;
+    if (achp->iss == 0 && param)
+	achp->iss = ((S8) param < 0) ? 2 : 1;
+    else if (param == 0)
+	achp->iss = 0;
 }
 
 void

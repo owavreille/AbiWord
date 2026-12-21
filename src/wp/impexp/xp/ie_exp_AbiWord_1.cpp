@@ -189,6 +189,7 @@ protected:
 	void				_handleStyles(void);
 	void				_handleLists(void);
 	void				_handlePageSize(void);
+	void				_handleIgnoredWords(void);
 	void				_handleDataItems(void);
     void                _handleMetaData(void);
     void                _handleRDF(void);
@@ -388,6 +389,12 @@ void s_AbiWord_1_Listener::_openTag(const char * szPrefix, bool bHasContent,
 			if( !m_pDocument->isExportAuthorAtts() && strcmp(szName,PT_AUTHOR_NAME) == 0)
 				continue;
 
+			if (strcmp(szName, "fileformat") == 0)
+			{
+				m_pie->addString(szName, "1.1");
+				continue;
+			}
+
 			if ((strcmp (szName, "href") == 0) || (strcmp (szName, "xlink:href") == 0))
 			{
 				url = UT_escapeURL(szValue);
@@ -519,7 +526,7 @@ s_AbiWord_1_Listener::s_AbiWord_1_Listener(PD_Document * pDocument,
         here are now found in PD_Document::setAttrProp()
 
 	************************************************************************************/
-	m_pie->setDocType ("<!DOCTYPE abiword PUBLIC \"-//ABISOURCE//DTD AWML 1.0 Strict//EN\" \"http://www.abisource.com/awml.dtd\">\n");
+	m_pie->setDocType ("<!DOCTYPE abiword PUBLIC \"-//ABISOURCE//DTD AWML 1.1 Strict//EN\" \"http://www.abisource.com/awml.dtd\">\n");
 
 	// we want to update the XID counter and the template status
 	const PP_PropertyVector attr = {
@@ -552,6 +559,7 @@ s_AbiWord_1_Listener::s_AbiWord_1_Listener(PD_Document * pDocument,
 	_handleStyles();
 	_handleLists();
 	_handlePageSize();
+	_handleIgnoredWords();
 	if(m_pDocument->isExportAuthorAtts())
 		_handleAuthors();
 }
@@ -1290,6 +1298,22 @@ void s_AbiWord_1_Listener::_handleRDF(void)
   }
   
   m_pie->endElement();
+}
+
+void s_AbiWord_1_Listener::_handleIgnoredWords(void)
+{
+	const std::vector<std::string> & words = m_pDocument->getIgnoredWords();
+	if (words.empty())
+		return;
+
+	m_pie->startElement("ignoredwords");
+	for (const std::string & word : words)
+	{
+		m_pie->startElement("iw");
+		m_pie->addString(nullptr, word);
+		m_pie->endElement();
+	}
+	m_pie->endElement();
 }
 
 void s_AbiWord_1_Listener::_handlePageSize(void)

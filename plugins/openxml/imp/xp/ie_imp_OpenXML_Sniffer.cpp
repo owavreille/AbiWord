@@ -25,6 +25,7 @@
 
 // Internal includes
 #include <ie_imp_OpenXML.h>
+#include <string>
 
 /**
  * Constructor
@@ -89,8 +90,38 @@ UT_Confidence_t IE_Imp_OpenXML_Sniffer::recognizeContents (GsfInput * input)
 
 		if (pInput) 
 		{
-			//For now we'll ignore parsing the content types file; just it being there is good enough.
-			confidence = UT_CONFIDENCE_PERFECT;
+			const gsf_off_t size = gsf_input_size(pInput);
+			if (size > 0 && size < 1024 * 1024)
+			{
+				const guint8 * bytes = gsf_input_read(pInput, static_cast<size_t>(size), nullptr);
+				if (bytes)
+				{
+					std::string types;
+					if (size >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
+					{
+						for (gsf_off_t i = 2; i + 1 < size; i += 2)
+						{
+							if (bytes[i + 1] == 0)
+								types.push_back(static_cast<char>(bytes[i]));
+						}
+					}
+					else if (size >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
+					{
+						for (gsf_off_t i = 2; i + 1 < size; i += 2)
+						{
+							if (bytes[i] == 0)
+								types.push_back(static_cast<char>(bytes[i + 1]));
+						}
+					}
+					else
+						types.assign(reinterpret_cast<const char *>(bytes), static_cast<size_t>(size));
+					if (types.find("wordprocessingml.document.main+xml") != std::string::npos ||
+						types.find("wordprocessingml.template.main+xml") != std::string::npos ||
+						types.find("wordprocessingml.document.macroEnabled.main+xml") != std::string::npos ||
+						types.find("wordprocessingml.template.macroEnabled.main+xml") != std::string::npos)
+						confidence = UT_CONFIDENCE_PERFECT;
+				}
+			}
 			g_object_unref (G_OBJECT (pInput));
 		}
 		g_object_unref (G_OBJECT (zip));

@@ -22,7 +22,9 @@
 
 #pragma once
 
+#include <map>
 #include <stack>
+#include <string>
 #include <vector>
 
 #include <gsf/gsf.h>
@@ -68,13 +70,8 @@ public:
 
     virtual ~ODi_StreamListener();
 
-    void startElement (const gchar* pName, const gchar** ppAtts) override {
-        _startElement(pName, ppAtts, false);
-    }
-
-    void endElement (const gchar* pName) override {
-        _endElement(pName, false);
-    }
+    void startElement (const gchar* pName, const gchar** ppAtts) override;
+    void endElement (const gchar* pName) override;
 
     void charData (const gchar* pBuffer, int length) override;
 
@@ -93,6 +90,9 @@ private:
                        bool doingRecursion);
 
     void _endElement (const gchar* pName, bool doingRecursion);
+    void _pushNamespaces(const gchar** ppAtts);
+    std::string _canonicalName(const gchar* pName, bool attribute) const;
+    const gchar* _lookupNamespace(const std::string& prefix) const;
 
     void _handleStateAction();
     void _clear();
@@ -156,4 +156,8 @@ private:
 
     std::stack<ODi_StreamListener::StackCell> m_stateStack;
     std::vector<ODi_Postpone_ListenerState*> m_postponedParsing;
+    std::vector<std::map<std::string, std::string> > m_nsStack;
+    std::vector<std::string> m_rewrittenNames;
+    std::vector<std::string> m_rewrittenStorage;
+    std::vector<const gchar*> m_rewrittenAtts;
 };

@@ -128,13 +128,25 @@ void OXMLi_StreamListener::setupStates(OXML_PartType type, const char * partId)
 		this->pushState(state);
 		state = new OXMLi_ListenerState_Image(true);
 		this->pushState(state);
+		state = new OXMLi_ListenerState_Math();
+		this->pushState(state);
+		state = new OXMLi_ListenerState_Textbox();
+		this->pushState(state);
 		break;
 	case FOOTNOTES_PART: 
 		state = new OXMLi_ListenerState_Footnote();
 		this->pushState(state);
 		state = new OXMLi_ListenerState_Common();
 		this->pushState(state);
+		state = new OXMLi_ListenerState_Field();
+		this->pushState(state);
+		state = new OXMLi_ListenerState_Math();
+		this->pushState(state);
+		state = new OXMLi_ListenerState_Table();
+		this->pushState(state);
 		state = new OXMLi_ListenerState_Image(true);
+		this->pushState(state);
+		state = new OXMLi_ListenerState_Textbox();
 		this->pushState(state);
 		break;	
 	case ENDNOTES_PART: 
@@ -142,7 +154,15 @@ void OXMLi_StreamListener::setupStates(OXML_PartType type, const char * partId)
 		this->pushState(state);
 		state = new OXMLi_ListenerState_Common();
 		this->pushState(state);
+		state = new OXMLi_ListenerState_Field();
+		this->pushState(state);
+		state = new OXMLi_ListenerState_Math();
+		this->pushState(state);
+		state = new OXMLi_ListenerState_Table();
+		this->pushState(state);
 		state = new OXMLi_ListenerState_Image(true);
+		this->pushState(state);
+		state = new OXMLi_ListenerState_Textbox();
 		this->pushState(state);
 		break;
 	case COMMENTS_PART:
@@ -150,7 +170,15 @@ void OXMLi_StreamListener::setupStates(OXML_PartType type, const char * partId)
 		this->pushState(state);
 		state = new OXMLi_ListenerState_Common();
 		this->pushState(state);
+		state = new OXMLi_ListenerState_Field();
+		this->pushState(state);
+		state = new OXMLi_ListenerState_Math();
+		this->pushState(state);
+		state = new OXMLi_ListenerState_Table();
+		this->pushState(state);
 		state = new OXMLi_ListenerState_Image(true);
+		this->pushState(state);
+		state = new OXMLi_ListenerState_Textbox();
 		this->pushState(state);
 		break;
 	case COMMENTSEX_PART:
@@ -196,6 +224,7 @@ void OXMLi_StreamListener::startElement (const gchar* pName, const gchar** ppAtt
 {
 	UT_return_if_fail(!m_states.empty() || m_parseStatus == UT_OK);
 
+	m_namespaces->pushScope();
 	std::map<std::string, std::string>* atts = m_namespaces->processAttributes(pName, ppAtts);
 	std::string name = m_namespaces->processName(pName);
 	if (m_fallbackDepth > 0)
@@ -305,6 +334,7 @@ void OXMLi_StreamListener::endElement (const gchar* pName)
 	if (m_fallbackDepth > 0)
 	{
 		m_fallbackDepth--;
+		m_namespaces->popScope();
 		return;
 	}
 
@@ -326,6 +356,8 @@ void OXMLi_StreamListener::endElement (const gchar* pName)
 			xxx_UT_DEBUGMSG(("FRT:Invalid endElement request: [%s]\n", rqst.pName.c_str()));
 		}
 	} while ( this->getStatus() == UT_OK && it!=m_states.end() && !rqst.handled);
+
+	m_namespaces->popScope();
 }
 
 void OXMLi_StreamListener::charData (const gchar* pBuffer, int length)

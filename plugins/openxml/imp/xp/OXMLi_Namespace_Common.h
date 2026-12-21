@@ -32,6 +32,7 @@
 #include <functional>
 #include <map>
 #include <string>
+#include <vector>
 
 
 //defines
@@ -84,13 +85,21 @@ public:
 	bool isPrefixSupported(const std::string& prefix) const;
 	std::string processName(const char* name);
 	std::map<std::string, std::string>* processAttributes(const char* tag, const char** attributes);
+	void pushScope();
+	void popScope();
 
 
 private:
+	struct Scope
+	{
+		std::map<std::string, std::string, std::less<>> nsToURI;
+		std::map<std::string, std::string, std::less<>> nsToKey;
+	};
 	std::map<std::string, std::string, std::less<>> m_nsToURI;
 	std::map<std::string, std::string, std::less<>> m_uriToKey;
 	std::map<std::string, std::string, std::less<>> m_nsToKey;
 	std::map<std::string, std::string> m_attsMap;
+	std::vector<Scope> m_scopeStack;
 
 };
 

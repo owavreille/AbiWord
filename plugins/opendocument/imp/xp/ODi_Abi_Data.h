@@ -29,6 +29,7 @@
 
 #include "ut_types.h"
 #include "ut_bytebuf.h"
+#include "ODc_Crypto.h"
 // AbiWord classes
 class PD_Document;
 class UT_String;
@@ -50,16 +51,24 @@ public:
      * @param ppAtts The attributes of a <draw:image> element.
      */
     bool addImageDataItem(UT_String& rDataId, const gchar** ppAtts);
+    bool addImageFromBase64(UT_String& rDataId, const std::string& base64);
 
     bool addObjectDataItem(UT_String& rDataId, const gchar** ppAtts, int& pto_Type);
 
+    void setCrypto(const std::map<std::string, ODc_CryptoInfo>* cryptoInfo,
+                   const std::string* password);
+
 private:
 
-    UT_Error _loadStream(GsfInfile* oo, const char* stream, const UT_ByteBufPtr& buf);
+    UT_Error _loadStream(GsfInfile* oo, const char* stream, const UT_ByteBufPtr& buf,
+                         const char* packagePath = nullptr);
+    bool _storeImageBuffer(UT_String& rDataId, const UT_ByteBufPtr& img_buf);
     void _splitDirectoryAndFileName(const gchar* pHRef, UT_String& dirName, UT_String& fileName) const;
 
     PD_Document* m_pAbiDocument;
     GsfInfile* m_pGsfInfile;
+    const std::map<std::string, ODc_CryptoInfo>* m_pCryptoInfo;
+    const std::string* m_pPassword;
 
     // Stores all added data items id's, given its hrefs.
     // Used to avoid adding multiple data items for the same picture.

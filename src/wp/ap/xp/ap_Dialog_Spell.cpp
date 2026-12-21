@@ -40,6 +40,7 @@
 #include "ap_Prefs.h"
 
 #include "ap_Dialog_Spell.h"
+#include "pd_Document.h"
 
 SpellChecker *
 AP_Dialog_Spell::_getDict (void)
@@ -71,6 +72,9 @@ AP_Dialog_Spell::_spellCheckWord (const UT_UCS4Char * word, UT_uint32 len)
 
 	// no checker, don't mark as wrong
 	if (!checker)
+		return true;
+
+	if (m_pDoc && m_pDoc->isIgnoredWord(word, len))
 		return true;
 
 	if (checker->checkWord (word, len) == SpellChecker::LOOKUP_SUCCEEDED)
@@ -374,6 +378,8 @@ bool AP_Dialog_Spell::addIgnoreAll(void)
 	if (!checker)
 		return false;
 	checker->ignoreWord(m_pWord,m_iWordLength);
+	if (m_pDoc)
+		m_pDoc->addIgnoredWord(m_pWord, static_cast<size_t>(m_iWordLength));
 	return true;
 }
 

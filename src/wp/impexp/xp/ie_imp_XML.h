@@ -165,6 +165,7 @@ protected:
 	const char *	m_szFileName;
 
 	std::string		m_currentMetaDataName;
+	std::string		m_currentIgnoredWord;
 	UT_uint32       m_currentRevisionId;
 	time_t          m_currentRevisionTime;
 	UT_uint32       m_currentRevisionVersion;

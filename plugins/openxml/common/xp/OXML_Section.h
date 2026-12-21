@@ -71,6 +71,10 @@ public:
 		{ m_headerIds[type] = g_strdup(id); }
 	void setFooterId(const char * id, OXML_HeaderFooterType type)
 		{ m_footerIds[type] = g_strdup(id); }
+	void setTitlePage(bool enabled)
+		{ m_titlePage = enabled; }
+	bool getTitlePage() const
+		{ return m_titlePage; }
 
 	bool operator ==(const std::string & id);
 	friend bool operator ==(const OXML_SharedSection& lhs, const std::string & id);
@@ -127,6 +131,7 @@ private:
 	int m_target;
 	bool m_handledHdrFtr;
 	int m_pendingHdrFtr; // 0 none, 1 header, 2 footer
+	bool m_titlePage;
 
 	UT_Error _setReferenceIds();
 	UT_Error _serializeHdrFtrContent(IE_Exp_OpenXML* exporter, bool bHeader, const gchar* id);

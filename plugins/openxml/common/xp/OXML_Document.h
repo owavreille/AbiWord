@@ -134,6 +134,8 @@ public:
 	void setPageMargins(const std::string & top, const std::string & left, const std::string & right, const std::string & bottom);
 	void setHdrFtrMargins(const std::string & header, const std::string & footer);
 	void setColumns(const std::string & colNum, const std::string & colSep);
+	void setEvenAndOddHeaders(bool enabled) { m_evenAndOddHeaders = enabled; }
+	bool getEvenAndOddHeaders() const { return m_evenAndOddHeaders; }
 
 	const std::string & getPageWidth() const { return m_pageWidth; }
 	const std::string & getPageHeight() const { return m_pageHeight; }
@@ -181,6 +183,7 @@ private:
 
 	std::string m_colNum;
 	std::string m_colSep;
+	bool m_evenAndOddHeaders;
 
 	void _assignHdrFtrIds();
 	UT_Error applyPageProps(PD_Document* pDocument);

@@ -739,7 +739,7 @@ bool IE_Exp_RTF::_write_rtf_header(void)
 	UT_DEBUGMSG(("Belcon:in  IE_Exp_RTF::_write_rtf_header,langcode=%d\n",langcode));
 
 	_rtf_open_brace();
-	_rtf_keyword("rtf",1);				// major version number of spec version 1.5
+	_rtf_keyword("rtf",1);				// major version number of RTF 1.9.1
 
 	_rtf_keyword("ansi");
 	bool wrote_cpg = 0;
@@ -831,6 +831,7 @@ bool IE_Exp_RTF::_write_rtf_header(void)
 		_rtf_nl();
 		_rtf_open_brace();
 		_rtf_keyword("colortbl");
+		_rtf_semi(); // automatic colour, as Word writes it
 		for (k=0; k<kLimit; k++)
 		{
 			const char * szColor = (const char *)m_vecColors.getNthItem(k);
@@ -1883,7 +1884,7 @@ void IE_Exp_RTF::_write_parafmt(const PP_AttrProp * pSpanAP, const PP_AttrProp *
 		ndx_col =_findOrAddColor(pszBotBorderColor);
 		if(ndx_col < 0)
 			ndx_col = 0;
-		_rtf_keyword("brdrcf",ndx_col);
+		_rtf_keyword("brdrcf", _rtfColorIndex(ndx_col));
 		if(pszBotBorderWidth)
 		{
 			_rtf_keyword_ifnotdefault_twips("brdrw",static_cast<const char*>(pszBotBorderWidth),0);			
@@ -1901,7 +1902,7 @@ void IE_Exp_RTF::_write_parafmt(const PP_AttrProp * pSpanAP, const PP_AttrProp *
 		ndx_col =_findOrAddColor(pszLeftBorderColor);
 		if(ndx_col < 0)
 			ndx_col = 0;
-		_rtf_keyword("brdrcf",ndx_col);
+		_rtf_keyword("brdrcf", _rtfColorIndex(ndx_col));
 		if(pszLeftBorderWidth)
 		{
 			_rtf_keyword_ifnotdefault_twips("brdrw",static_cast<const char*>(pszLeftBorderWidth),0);			
@@ -1919,7 +1920,7 @@ void IE_Exp_RTF::_write_parafmt(const PP_AttrProp * pSpanAP, const PP_AttrProp *
 		ndx_col =_findOrAddColor(pszRightBorderColor);
 		if(ndx_col < 0)
 			ndx_col = 0;
-		_rtf_keyword("brdrcf",ndx_col);
+		_rtf_keyword("brdrcf", _rtfColorIndex(ndx_col));
 		if(pszRightBorderWidth)
 		{
 			_rtf_keyword_ifnotdefault_twips("brdrw",static_cast<const char*>(pszRightBorderWidth),0);			
@@ -1937,7 +1938,7 @@ void IE_Exp_RTF::_write_parafmt(const PP_AttrProp * pSpanAP, const PP_AttrProp *
 		ndx_col =_findOrAddColor(pszTopBorderColor);
 		if(ndx_col < 0)
 			ndx_col = 0;
-		_rtf_keyword("brdrcf",ndx_col);
+		_rtf_keyword("brdrcf", _rtfColorIndex(ndx_col));
 		if(pszTopBorderWidth)
 		{
 			_rtf_keyword_ifnotdefault_twips("brdrw",static_cast<const char*>(pszTopBorderWidth),0);			
@@ -1957,7 +1958,7 @@ void IE_Exp_RTF::_write_parafmt(const PP_AttrProp * pSpanAP, const PP_AttrProp *
 		ndx_col =_findOrAddColor(szShadingForeCol);
 		if(ndx_col < 0)
 			ndx_col = 0;
-		_rtf_keyword("cbpat",ndx_col);
+		_rtf_keyword("cbpat", _rtfColorIndex(ndx_col));
 		
 	}
 
@@ -1994,7 +1995,7 @@ void IE_Exp_RTF::_write_charfmt(const s_RTF_AttrPropAdapter & apa)
 		UT_ASSERT_HARMLESS(ndxColor != -1);
 
 		if (ndxColor > 0) // black text (0) is the default; skip if not found (-1)
-			_rtf_keyword("cf",ndxColor);
+			_rtf_keyword("cf", _rtfColorIndex(ndxColor));
 	}
 
 	szColor = _getStyleProp(pADStyle,&apa,"bgcolor");
@@ -2005,8 +2006,8 @@ void IE_Exp_RTF::_write_charfmt(const s_RTF_AttrPropAdapter & apa)
 		UT_ASSERT_HARMLESS(ndxColor != -1);
 		if (ndxColor != 1) // white background, the default
 		{
-			_rtf_keyword("cb",ndxColor);
-			_rtf_keyword("highlight",ndxColor);
+			_rtf_keyword("cb", _rtfColorIndex(ndxColor));
+			_rtf_keyword("highlight", _rtfColorIndex(ndxColor));
 		}
 	}
 	const gchar * szFont = nullptr;
@@ -2039,6 +2040,13 @@ void IE_Exp_RTF::_write_charfmt(const s_RTF_AttrPropAdapter & apa)
 	const gchar * szFontWeight = _getStyleProp(pADStyle,&apa,"font-weight");
 	if (szFontWeight && *szFontWeight && (strcmp(szFontWeight,"bold")==0))
 		_rtf_keyword("b");
+
+	const gchar * szFontVariant = _getStyleProp(pADStyle,&apa,"font-variant");
+	if (szFontVariant && strcmp(szFontVariant, "small-caps") == 0)
+		_rtf_keyword("scaps");
+	const gchar * szTextTransform = _getStyleProp(pADStyle,&apa,"text-transform");
+	if (szTextTransform && strcmp(szTextTransform, "uppercase") == 0)
+		_rtf_keyword("caps");
 
 	const gchar * szFontDecoration = _getStyleProp(pADStyle,&apa,"text-decoration");
 	if (szFontDecoration && *szFontDecoration)
@@ -2093,7 +2101,7 @@ void IE_Exp_RTF::_write_charfmt(const s_RTF_AttrPropAdapter & apa)
 
 	const gchar * szDecorColor = _getStyleProp(pADStyle, &apa, "text-decoration-color");
 	if (szDecorColor && *szDecorColor)
-		_rtf_keyword("ulc", _findOrAddColor(szDecorColor));
+		_rtf_keyword("ulc", _rtfColorIndex(_findOrAddColor(szDecorColor)));
 
 	const gchar * szEffect = _getStyleProp(pADStyle, &apa, "text-effect");
 	if (szEffect && *szEffect)
@@ -2164,7 +2172,7 @@ void IE_Exp_RTF::_write_charfmt(const s_RTF_AttrPropAdapter & apa)
 	}
 	DELETEP(pADStyle);
 
-	// TODO do something with our font-stretch and font-variant properties
+	// font-variant, text-transform, letter-spacing and font-scale are written above.
 	// note: we assume that kerning has been turned off at global scope.
 
 	// MUST BE LAST after all other props have been processed

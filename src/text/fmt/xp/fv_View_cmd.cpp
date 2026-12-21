@@ -6111,6 +6111,8 @@ void FV_View::cmdContextIgnoreAll(void)
 	SpellChecker * pChecker = getDictForSelection();
 	UT_return_if_fail(pChecker);
 	pChecker->ignoreWord ((const UT_UCS4Char *)pBuf, (size_t)iLength);
+	if (m_pDoc)
+		m_pDoc->addIgnoredWord ((const UT_UCS4Char *)pBuf, (size_t)iLength);
 	{
 		// remove the squiggles, too
 		fl_DocSectionLayout * pSL = m_pLayout->getFirstSection();

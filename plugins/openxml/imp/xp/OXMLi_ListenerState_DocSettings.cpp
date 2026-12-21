@@ -38,7 +38,14 @@
 
 void OXMLi_ListenerState_DocSettings::startElement (OXMLi_StartElementRequest * rqst)
 {
-	if (nameMatches(rqst->pName, NS_W_KEY, "themeFontLang")) {
+	if (nameMatches(rqst->pName, NS_W_KEY, "evenAndOddHeaders")) {
+		OXML_Document * doc = OXML_Document::getInstance();
+		const gchar * isOn = attrMatches(NS_W_KEY, "val", rqst->ppAtts);
+		const bool on = (isOn == nullptr || (strcmp(isOn, "0") != 0 && strcmp(isOn, "false") != 0 && strcmp(isOn, "off") != 0));
+		if (doc)
+			doc->setEvenAndOddHeaders(on);
+		rqst->handled = true;
+	} else if (nameMatches(rqst->pName, NS_W_KEY, "themeFontLang")) {
 		const gchar * val = attrMatches(NS_W_KEY, "val", rqst->ppAtts);
 		const gchar * eastAsia = attrMatches(NS_W_KEY, "eastAsia", rqst->ppAtts);
 		const gchar * bidi = attrMatches(NS_W_KEY, "bidi", rqst->ppAtts);
@@ -68,7 +75,8 @@ void OXMLi_ListenerState_DocSettings::startElement (OXMLi_StartElementRequest * 
 
 void OXMLi_ListenerState_DocSettings::endElement (OXMLi_EndElementRequest * rqst)
 {
-	if (nameMatches(rqst->pName, NS_W_KEY, "themeFontLang")) {
+	if (nameMatches(rqst->pName, NS_W_KEY, "themeFontLang") ||
+		nameMatches(rqst->pName, NS_W_KEY, "evenAndOddHeaders")) {
 		rqst->handled = true;
 	}
 }

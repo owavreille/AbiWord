@@ -19,11 +19,13 @@
  * 02110-1301 USA.
  */
 
+#include <cstring>
 #include <string>
 
 #include "fp_PageSize.h"
 #include "ut_types.h"
 #include "pd_Document.h"
+#include "pt_Types.h"
 
 #include "OXML_Document.h"
 
@@ -64,7 +66,8 @@ OXML_SharedSection OXML_Document::getCurrentSection()
 OXML_Document::OXML_Document()
 	: OXML_ObjectWithAttrProp(),
 	m_theme(),
-	m_fontManager()
+	m_fontManager(),
+	m_evenAndOddHeaders(false)
 {
 	clearStyles();
 	clearHeaders();
@@ -645,6 +648,10 @@ UT_Error OXML_Document::addToPT(PD_Document * pDocument)
 	//Adding styles to PT
 	OXML_StyleMap::iterator it1;
 	for (it1 = m_styles_by_id.begin(); it1 != m_styles_by_id.end(); it1++) {
+		const gchar * styleType = nullptr;
+		if (it1->second->getAttribute(PT_TYPE_ATTRIBUTE_NAME, styleType) == UT_OK &&
+			styleType && (!strcmp(styleType, "T") || !strcmp(styleType, "N")))
+			continue;
 		ret = it1->second->addToPT(pDocument);
 		if (ret != UT_OK)
 			return ret;
@@ -656,9 +663,12 @@ UT_Error OXML_Document::addToPT(PD_Document * pDocument)
 	OXML_SectionVector::iterator it2;
 	for (it2 = m_sections.begin(); it2 != m_sections.end(); it2++) {
 		//set page margins here
-		ret = (*it2)->setPageMargins(m_pageMarginTop, m_pageMarginLeft, m_pageMarginRight, m_pageMarginBottom);
-		if (ret != UT_OK)
-			return ret;
+		const gchar * sectionMargin = nullptr;
+		if ((*it2)->getProperty("page-margin-top", sectionMargin) != UT_OK) {
+			ret = (*it2)->setPageMargins(m_pageMarginTop, m_pageMarginLeft, m_pageMarginRight, m_pageMarginBottom);
+			if (ret != UT_OK)
+				return ret;
+		}
 		if (!m_pageMarginHeader.empty()) {
 			ret = (*it2)->setProperty("page-margin-header", m_pageMarginHeader);
 			if (ret != UT_OK)
@@ -763,8 +773,8 @@ std::string OXML_Document::getMappedNumberingId(const std::string & numId) const
 
 bool OXML_Document::setMappedNumberingId(const std::string & numId, const std::string & abstractNumId)
 {
-	m_numberingMap.insert(std::make_pair(numId, abstractNumId));
-	return m_numberingMap.find(numId) != m_numberingMap.end();
+	m_numberingMap[numId] = abstractNumId;
+	return true;
 }
 
 std::string OXML_Document::getBookmarkName(const std::string & bookmarkId) const

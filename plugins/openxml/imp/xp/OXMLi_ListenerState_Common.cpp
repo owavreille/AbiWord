@@ -462,6 +462,27 @@ void OXMLi_ListenerState_Common::startElement (OXMLi_StartElementRequest * rqst)
 			}
 		}		
 		rqst->handled = true;
+	} else if ( nameMatches(rqst->pName, NS_W_KEY, "keepNext") ||
+				nameMatches(rqst->pName, NS_W_KEY, "keepLines") ||
+				nameMatches(rqst->pName, NS_W_KEY, "bidi")) {
+		if (rqst->context->size() < 2)
+			return;
+		std::string contextTag = rqst->context->at(rqst->context->size() - 2);
+		if (contextMatches(contextTag, NS_W_KEY, "p") ||
+			contextMatches(contextTag, NS_W_KEY, "pPrDefault") ||
+			contextMatches(contextTag, NS_W_KEY, "lvl") ||
+			contextMatches(contextTag, NS_W_KEY, "style")) {
+			OXML_SharedElement para = rqst->stck->top();
+			const gchar * isOn = attrMatches(NS_W_KEY, "val", rqst->ppAtts);
+			const bool on = (isOn == nullptr || (strcmp(isOn, "0") != 0 && strcmp(isOn, "false") != 0 && strcmp(isOn, "off") != 0));
+			if (nameMatches(rqst->pName, NS_W_KEY, "keepNext"))
+				para->setProperty("keep-with-next", on ? "yes" : "no");
+			else if (nameMatches(rqst->pName, NS_W_KEY, "keepLines"))
+				para->setProperty("keep-together", on ? "yes" : "no");
+			else
+				para->setProperty("dom-dir", on ? "rtl" : "ltr");
+		}
+		rqst->handled = true;
 	} else if ( nameMatches(rqst->pName, NS_W_KEY, "jc") ||
 				nameMatches(rqst->pName, NS_W_KEY, "ind") ||
 				nameMatches(rqst->pName, NS_W_KEY, "spacing") ||
@@ -483,11 +504,14 @@ void OXMLi_ListenerState_Common::startElement (OXMLi_StartElementRequest * rqst)
 			if (!val || !*val)
 				return;
 
-			if (!strcmp(val, "left")) {
+			const gchar * dir = nullptr;
+			para->getProperty("dom-dir", dir);
+			const bool rtl = dir && !strcmp(dir, "rtl");
+			if (!strcmp(val, "left") || (!strcmp(val, "start") && !rtl) || (!strcmp(val, "end") && rtl)) {
 				UT_return_if_fail( _error_if_fail( UT_OK == para->setProperty("text-align", "left") ));
 			} else if (!strcmp(val, "center")) {
 				UT_return_if_fail( _error_if_fail( UT_OK == para->setProperty("text-align", "center") ));
-			} else if (!strcmp(val, "right")) {
+			} else if (!strcmp(val, "right") || (!strcmp(val, "end") && !rtl) || (!strcmp(val, "start") && rtl)) {
 				UT_return_if_fail( _error_if_fail( UT_OK == para->setProperty("text-align", "right") ));
 			} else if (!strcmp(val, "numTab")) {
 				//Deprecated; align left
@@ -500,6 +524,10 @@ void OXMLi_ListenerState_Common::startElement (OXMLi_StartElementRequest * rqst)
 		} else if (nameMatches(rqst->pName, NS_W_KEY, "ind")) {
 			const gchar * left = attrMatches(NS_W_KEY, "left", rqst->ppAtts);
 			const gchar * right = attrMatches(NS_W_KEY, "right", rqst->ppAtts);
+			if (!left)
+				left = attrMatches(NS_W_KEY, "start", rqst->ppAtts);
+			if (!right)
+				right = attrMatches(NS_W_KEY, "end", rqst->ppAtts);
 			const gchar * fLine = attrMatches(NS_W_KEY, "firstLine", rqst->ppAtts);
 			const gchar * hanging = attrMatches(NS_W_KEY, "hanging", rqst->ppAtts);
 
@@ -587,7 +615,10 @@ void OXMLi_ListenerState_Common::startElement (OXMLi_StartElementRequest * rqst)
 				nameMatches(rqst->pName, NS_W_KEY, "lang") ||
 				nameMatches(rqst->pName, NS_W_KEY, "noProof") ||
 				nameMatches(rqst->pName, NS_W_KEY, "vanish") ||
-				nameMatches(rqst->pName, NS_W_KEY, "sz") ) {
+				nameMatches(rqst->pName, NS_W_KEY, "sz") ||
+				nameMatches(rqst->pName, NS_W_KEY, "caps") ||
+				nameMatches(rqst->pName, NS_W_KEY, "smallCaps") ||
+				nameMatches(rqst->pName, NS_W_KEY, "rtl") ) {
 		//Verify the context...
 		if (rqst->context->size() < 2)
 			return;
@@ -798,6 +829,24 @@ void OXMLi_ListenerState_Common::startElement (OXMLi_StartElementRequest * rqst)
 				std::string pt_value = UT_convertToDimensionlessString(sz);
 				pt_value += "pt";
 				UT_return_if_fail( this->_error_if_fail( UT_OK == run->setProperty("font-size", pt_value.c_str()) ));
+			} else if (nameMatches(rqst->pName, NS_W_KEY, "caps")) {
+				const gchar * isOn = attrMatches(NS_W_KEY, "val", rqst->ppAtts);
+				if (isOn == nullptr || !strcmp(isOn, "on") || !strcmp(isOn, "1") || !strcmp(isOn, "true") )
+					run->setProperty("text-transform", "uppercase");
+				else
+					run->setProperty("text-transform", "none");
+			} else if (nameMatches(rqst->pName, NS_W_KEY, "smallCaps")) {
+				const gchar * isOn = attrMatches(NS_W_KEY, "val", rqst->ppAtts);
+				if (isOn == nullptr || !strcmp(isOn, "on") || !strcmp(isOn, "1") || !strcmp(isOn, "true") )
+					run->setProperty("font-variant", "small-caps");
+				else
+					run->setProperty("font-variant", "normal");
+			} else if (nameMatches(rqst->pName, NS_W_KEY, "rtl")) {
+				const gchar * isOn = attrMatches(NS_W_KEY, "val", rqst->ppAtts);
+				if (isOn == nullptr || !strcmp(isOn, "on") || !strcmp(isOn, "1") || !strcmp(isOn, "true") )
+					run->setProperty("dir-override", "rtl");
+				else
+					run->setProperty("dir-override", "ltr");
 			}
 			rqst->handled = true;
 		}
@@ -811,11 +860,19 @@ void OXMLi_ListenerState_Common::startElement (OXMLi_StartElementRequest * rqst)
 	} else if (	nameMatches(rqst->pName, NS_W_KEY, "type") ||
 				nameMatches(rqst->pName, NS_W_KEY, "footerReference") ||
 				nameMatches(rqst->pName, NS_W_KEY, "headerReference") ||
-				nameMatches(rqst->pName, NS_W_KEY, "cols")) {
+				nameMatches(rqst->pName, NS_W_KEY, "cols") ||
+				nameMatches(rqst->pName, NS_W_KEY, "titlePg")) {
 		//Verify the context...
 		std::string contextTag = rqst->context->back();
 		if (contextMatches(contextTag, NS_W_KEY, "sectPr")) {
-			if (nameMatches(rqst->pName, NS_W_KEY, "type")) {
+			if (nameMatches(rqst->pName, NS_W_KEY, "titlePg")) {
+				OXML_SharedSection last = rqst->sect_stck->top();
+				const gchar * isOn = attrMatches(NS_W_KEY, "val", rqst->ppAtts);
+				const bool on = (isOn == nullptr || (strcmp(isOn, "0") != 0 && strcmp(isOn, "false") != 0 && strcmp(isOn, "off") != 0));
+				if (last)
+					last->setTitlePage(on);
+				rqst->handled = true;
+			} else if (nameMatches(rqst->pName, NS_W_KEY, "type")) {
 				const gchar * val = attrMatches(NS_W_KEY, "val", rqst->ppAtts);
 				UT_return_if_fail( this->_error_if_fail(val != nullptr) );
 
@@ -1141,7 +1198,10 @@ void OXMLi_ListenerState_Common::endElement (OXMLi_EndElementRequest * rqst)
 		}
 	} else if (	nameMatches(rqst->pName, NS_W_KEY, "jc") || 
 				nameMatches(rqst->pName, NS_W_KEY, "ind") ||
-				nameMatches(rqst->pName, NS_W_KEY, "spacing") ) {
+				nameMatches(rqst->pName, NS_W_KEY, "spacing") ||
+				nameMatches(rqst->pName, NS_W_KEY, "keepNext") ||
+				nameMatches(rqst->pName, NS_W_KEY, "keepLines") ||
+				nameMatches(rqst->pName, NS_W_KEY, "bidi") ) {
 		rqst->handled = true;
 	} else if (	nameMatches(rqst->pName, NS_W_KEY, "b") || 
 				nameMatches(rqst->pName, NS_W_KEY, "i") || 
@@ -1156,12 +1216,16 @@ void OXMLi_ListenerState_Common::endElement (OXMLi_EndElementRequest * rqst)
 				nameMatches(rqst->pName, NS_W_KEY, "noProof") ||
 				nameMatches(rqst->pName, NS_W_KEY, "vanish") ||
 				nameMatches(rqst->pName, NS_W_KEY, "fldChar") ||
-				nameMatches(rqst->pName, NS_W_KEY, "sz") ) {
+				nameMatches(rqst->pName, NS_W_KEY, "sz") ||
+				nameMatches(rqst->pName, NS_W_KEY, "caps") ||
+				nameMatches(rqst->pName, NS_W_KEY, "smallCaps") ||
+				nameMatches(rqst->pName, NS_W_KEY, "rtl") ) {
 		rqst->handled = true;
 	} else if (	nameMatches(rqst->pName, NS_W_KEY, "type") ||
 				nameMatches(rqst->pName, NS_W_KEY, "footerReference") ||
 				nameMatches(rqst->pName, NS_W_KEY, "headerReference") ||
-				nameMatches(rqst->pName, NS_W_KEY, "cols")) {
+				nameMatches(rqst->pName, NS_W_KEY, "cols") ||
+				nameMatches(rqst->pName, NS_W_KEY, "titlePg")) {
 		std::string contextTag = rqst->context->back();
 		if (contextMatches(contextTag, NS_W_KEY, "sectPr")) {
 			rqst->handled = true;

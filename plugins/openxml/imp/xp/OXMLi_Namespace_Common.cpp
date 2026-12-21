@@ -45,6 +45,7 @@ void OXMLi_Namespace_Common::reset()
 	m_uriToKey.clear();
 	m_nsToKey.clear();
 	m_attsMap.clear();
+	m_scopeStack.clear();
 
 	static constexpr struct {
 		const char* key;
@@ -143,6 +144,21 @@ std::string OXMLi_Namespace_Common::processName(const char* name)
 		}
 		UT_DEBUGMSG(("FRT:OpenXML importer unhandled namespace:%.*s\n", static_cast<int>(ns.size()), ns.data()));
 	}
+	else if (name && *name)
+	{
+		auto iter = m_nsToKey.find(std::string_view());
+		if (iter == m_nsToKey.end())
+			iter = m_nsToKey.find("");
+		if (iter != m_nsToKey.end())
+		{
+			std::string pName;
+			pName.reserve(iter->second.size() + 1 + strlen(name));
+			pName.append(iter->second);
+			pName.push_back(':');
+			pName.append(name);
+			return pName;
+		}
+	}
 	return std::string(name);
 }
 
@@ -162,6 +178,17 @@ std::map<std::string, std::string>* OXMLi_Namespace_Common::processAttributes(co
 		std::string_view ns;
 		std::string_view attrName;
 
+		if (!strcmp(rawName, "xmlns"))
+		{
+			auto keyIt = m_uriToKey.find(std::string_view(pp[1]));
+			if (keyIt != m_uriToKey.end())
+			{
+				m_nsToURI[""] = pp[1];
+				m_nsToKey[""] = keyIt->second;
+			}
+			continue;
+		}
+
 		if (!colon || colon[1] == '\0')
 		{
 			//attribute doesn't have a namespace prefix
@@ -175,9 +202,14 @@ std::map<std::string, std::string>* OXMLi_Namespace_Common::processAttributes(co
 			}
 			if (tagNs.empty())
 			{
-				//well, tag also doesn't have a namespace prefix, let's skip this attribute
-				UT_DEBUGMSG(("FRT:OpenXML importer unhandled attribute:%s\n", rawName));
-				continue;
+				auto def = m_nsToKey.find("");
+				if (def != m_nsToKey.end())
+					tagNs = std::string_view();
+				else
+				{
+					UT_DEBUGMSG(("FRT:OpenXML importer unhandled attribute:%s\n", rawName));
+					continue;
+				}
 			}
 			ns = tagNs;
 			attrName = rawName;
@@ -203,7 +235,7 @@ std::map<std::string, std::string>* OXMLi_Namespace_Common::processAttributes(co
 		}
 		else
 		{
-			auto iter = m_nsToKey.find(ns);
+			auto iter = ns.empty() ? m_nsToKey.find("") : m_nsToKey.find(ns);
 			if (iter == m_nsToKey.end())
 			{
 				UT_DEBUGMSG(("FRT:OpenXML importer unhandled namespace:%.*s\n", static_cast<int>(ns.size()), ns.data()));
@@ -220,4 +252,21 @@ std::map<std::string, std::string>* OXMLi_Namespace_Common::processAttributes(co
 	}
 
 	return &m_attsMap;
+}
+
+void OXMLi_Namespace_Common::pushScope()
+{
+	Scope scope;
+	scope.nsToURI = m_nsToURI;
+	scope.nsToKey = m_nsToKey;
+	m_scopeStack.push_back(scope);
+}
+
+void OXMLi_Namespace_Common::popScope()
+{
+	if (m_scopeStack.empty())
+		return;
+	m_nsToURI = m_scopeStack.back().nsToURI;
+	m_nsToKey = m_scopeStack.back().nsToKey;
+	m_scopeStack.pop_back();
 }

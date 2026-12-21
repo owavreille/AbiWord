@@ -966,7 +966,12 @@ RTFProps_bCharProps::RTFProps_bCharProps(void):
 	bm_bgcolourNumber(false),
 	bm_listTag(false),
 	bm_RTL(false),
-	bm_dirOverride(false)
+	bm_dirOverride(false),
+	bm_Hidden(false),
+	bm_caps(false),
+	bm_scaps(false),
+	bm_letterSpacing(false),
+	bm_charScaleX(false)
 {
 }
 
@@ -990,7 +995,10 @@ RTFProps_bParaProps::RTFProps_bParaProps(void):
 	bm_curTabType(false),
 	bm_curTabLeader(false),
 	bm_rtfListTable(false),
-	bm_dom_dir(false)
+	bm_dom_dir(false),
+	bm_keepTogether(false),
+	bm_keepWithNext(false),
+	bm_contextualSpacing(false)
 {
 }
 
@@ -1231,6 +1239,11 @@ RTFProps_CharProps::RTFProps_CharProps(void)
 	m_dir = UT_BIDI_UNSET;
 	m_dirOverride = UT_BIDI_UNSET;
 	m_Hidden = false;
+	m_caps = false;
+	m_scaps = false;
+	m_hasLetterSpacing = false;
+	m_letterSpacing = 0.0;
+	m_charScaleX = 100;
 	m_eRevision = PP_REVISION_NONE;
 	m_iCurrentRevisionId = 0;
 }
@@ -1270,6 +1283,11 @@ RTFProps_ParaProps::RTFProps_ParaProps(void)
 	m_bInTable = false;
 	m_eRevision = PP_REVISION_NONE;
 	m_iCurrentRevisionId = 0;
+	m_keepTogether = false;
+	m_keepWithNext = false;
+	m_keepTogetherSet = false;
+	m_keepWithNextSet = false;
+	m_contextualSpacing = false;
 	m_bMergeBordersShading = false;
 	m_bBotBorder = false;
 	m_iBotBorderStyle = 0; // Number to represent style of border
@@ -1378,6 +1396,11 @@ RTFProps_ParaProps& RTFProps_ParaProps::operator=(const RTFProps_ParaProps& othe
 		m_iShadingPattern = other.m_iShadingPattern;
 		m_iShadingForeCol = other.m_iShadingForeCol;
 		m_iShadingBackCol = other.m_iShadingBackCol;
+		m_keepTogether = other.m_keepTogether;
+		m_keepWithNext = other.m_keepWithNext;
+		m_keepTogetherSet = other.m_keepTogetherSet;
+		m_keepWithNextSet = other.m_keepWithNextSet;
+		m_contextualSpacing = other.m_contextualSpacing;
 	}
 
 	m_dir = other.m_dir;
@@ -1393,6 +1416,13 @@ RTFProps_ImageProps::RTFProps_ImageProps()
 	scaleX = scaleY = 100;
 	bCrop = false;
 	cropt = cropb = cropl = cropr = 0;
+	dibitmap = false;
+	wbitmap = false;
+	wbmBitsPixel = 1;
+	wbmPlanes = 1;
+	wbmWidthBytes = 0;
+	picw = 0;
+	pich = 0;
 }
 
 RTFProps_CellProps::RTFProps_CellProps()
@@ -5129,12 +5159,12 @@ bool IE_Imp_RTF::TranslateKeywordID(RTF_KEYWORD_ID keywordID,
 	case RTF_KW_footerr:
 	{
 		UT_uint32 footerID = 0;
-		return HandleHeaderFooter (RTFHdrFtr::hftFooterEven, footerID);
+		return HandleHeaderFooter (RTFHdrFtr::hftFooter, footerID);
 	}
 	case RTF_KW_footerl:
 	{
 		UT_uint32 footerID = 0;
-		return HandleHeaderFooter (RTFHdrFtr::hftFooter, footerID);
+		return HandleHeaderFooter (RTFHdrFtr::hftFooterEven, footerID);
 	}
 	case RTF_KW_footery:
 		// Height ot the header in twips
@@ -5269,12 +5299,12 @@ bool IE_Imp_RTF::TranslateKeywordID(RTF_KEYWORD_ID keywordID,
 	case RTF_KW_headerr:
 	{
 		UT_uint32 headerID = 0;
-		return HandleHeaderFooter (RTFHdrFtr::hftHeaderEven, headerID);
+		return HandleHeaderFooter (RTFHdrFtr::hftHeader, headerID);
 	}
 	case RTF_KW_headerl:
 	{
 		UT_uint32 headerID = 0;
-		return HandleHeaderFooter (RTFHdrFtr::hftHeader, headerID);
+		return HandleHeaderFooter (RTFHdrFtr::hftHeaderEven, headerID);
 	}
 	case RTF_KW_highlight:
 		return HandleBackgroundColour(param);
@@ -5361,10 +5391,58 @@ bool IE_Imp_RTF::TranslateKeywordID(RTF_KEYWORD_ID keywordID,
 		m_currentRTFState.m_paraProps.m_isList = true;
 		return true;
 	case RTF_KW_landscape:
-        // TODO
-        // Just set landscape mode.
-        //
+		if (!getLoadStylesOnly())
+		{
+			fp_PageSize & page = getDoc()->m_docPageSize;
+			const double width = page.Width(DIM_IN);
+			const double height = page.Height(DIM_IN);
+			// Word may already write the oriented paperw/paperh.
+			if (width > height)
+			{
+				page.setPortrait();
+				page.Set(height, width, DIM_IN);
+			}
+			page.setLandscape();
+		}
 		break;
+	case RTF_KW_facingp:
+	case RTF_KW_titlepg:
+		// Even/odd and first-page headers are attached when \headerl/\headerf appear.
+		return true;
+	case RTF_KW_caps:
+		return HandleBoolCharacterProp(fParam ? (param != 0) : true,
+									   &m_currentRTFState.m_charProps.m_caps);
+	case RTF_KW_scaps:
+		return HandleBoolCharacterProp(fParam ? (param != 0) : true,
+									   &m_currentRTFState.m_charProps.m_scaps);
+	case RTF_KW_keep:
+		m_currentRTFState.m_paraProps.m_keepTogether = fParam ? (param != 0) : true;
+		m_currentRTFState.m_paraProps.m_keepTogetherSet = true;
+		return true;
+	case RTF_KW_keepn:
+		m_currentRTFState.m_paraProps.m_keepWithNext = fParam ? (param != 0) : true;
+		m_currentRTFState.m_paraProps.m_keepWithNextSet = true;
+		return true;
+	case RTF_KW_expnd:
+		m_currentRTFState.m_charProps.m_letterSpacing = (fParam ? param : 0) * 0.25;
+		m_currentRTFState.m_charProps.m_hasLetterSpacing = true;
+		return true;
+	case RTF_KW_charscalex:
+		m_currentRTFState.m_charProps.m_charScaleX = fParam ? param : 100;
+		return true;
+	case RTF_KW_embo:
+	case RTF_KW_impr:
+	case RTF_KW_outl:
+	case RTF_KW_shad:
+		// AbiWord has no emboss, engrave, outline or shadow character property.
+		return true;
+	case RTF_KW_upr:
+		return HandleUpr();
+	case RTF_KW_ud:
+		return true;
+	case RTF_KW_contextualspace:
+		m_currentRTFState.m_paraProps.m_contextualSpacing = fParam ? (param != 0) : true;
+		return true;
 	case RTF_KW_ltrpar:
 		xxx_UT_DEBUGMSG(("rtf imp.: ltrpar\n"));
 		m_currentRTFState.m_paraProps.m_dir = UT_BIDI_LTR;
@@ -6305,6 +6383,8 @@ bool IE_Imp_RTF::HandleStarKeyword()
 					//StartAnnotation();
 					return true;
 				}
+				case RTF_KW_ud:
+					return true;
 				default:
 
 					UT_DEBUGMSG (("RTF: default case star keyword %s not handled\n", keyword_star));
@@ -6462,6 +6542,26 @@ bool IE_Imp_RTF::buildCharacterProps(std::string & propBuffer)
 	// italic
 	propBuffer += "; font-style:";
 	propBuffer += m_currentRTFState.m_charProps.m_italic ? "italic" : "normal";
+
+	propBuffer += "; font-variant:";
+	propBuffer += m_currentRTFState.m_charProps.m_scaps ? "small-caps" : "normal";
+	propBuffer += "; text-transform:";
+	propBuffer += m_currentRTFState.m_charProps.m_caps ? "uppercase" : "none";
+	if (m_currentRTFState.m_charProps.m_hasLetterSpacing)
+	{
+		propBuffer += UT_std_string_sprintf("; letter-spacing:%spt",
+			std_size_string(static_cast<float>(m_currentRTFState.m_charProps.m_letterSpacing)));
+	}
+	if (m_currentRTFState.m_charProps.m_charScaleX != 100)
+	{
+		propBuffer += UT_std_string_sprintf("; font-scale:%d%%",
+			static_cast<int>(m_currentRTFState.m_charProps.m_charScaleX));
+		propBuffer += "; font-stretch:";
+		if (m_currentRTFState.m_charProps.m_charScaleX < 100)
+			propBuffer += "condensed";
+		else
+			propBuffer += "expanded";
+	}
 
 	// hidden
 	if(m_currentRTFState.m_charProps.m_Hidden)
@@ -7420,6 +7520,12 @@ bool IE_Imp_RTF::ApplyParagraphAttributes(bool bDontInsert)
 			break;
 	}
 	propBuffer += "; ";
+	if (m_currentRTFState.m_paraProps.m_keepTogetherSet)
+		propBuffer += m_currentRTFState.m_paraProps.m_keepTogether ? "keep-together:yes; " : "keep-together:no; ";
+	if (m_currentRTFState.m_paraProps.m_keepWithNextSet)
+		propBuffer += m_currentRTFState.m_paraProps.m_keepWithNext ? "keep-with-next:yes; " : "keep-with-next:no; ";
+	if (m_currentRTFState.m_paraProps.m_contextualSpacing)
+		propBuffer += "contextual-spacing:yes; ";
 
 	// indents - first, left and right, top and bottom
 	propBuffer += UT_std_string_sprintf("margin-top:%s; ",		UT_convertInchesToDimensionString(DIM_IN, static_cast<double>(m_currentRTFState.m_paraProps.m_spaceBefore)/1440));
@@ -8641,6 +8747,49 @@ bool IE_Imp_RTF::ParseCharParaProps( unsigned char * pKeyword,
 		pChars->m_bold = fParam ? false : true;
 		return true;
 	}
+	else if (strcmp(reinterpret_cast<char*>(pKeyword), "caps") == 0)
+	{
+		pbChars->bm_caps = true;
+		pChars->m_caps = fParam ? (param != 0) : true;
+		return true;
+	}
+	else if (strcmp(reinterpret_cast<char*>(pKeyword), "scaps") == 0)
+	{
+		pbChars->bm_scaps = true;
+		pChars->m_scaps = fParam ? (param != 0) : true;
+		return true;
+	}
+	else if (strcmp(reinterpret_cast<char*>(pKeyword), "keep") == 0)
+	{
+		pbParas->bm_keepTogether = true;
+		pParas->m_keepTogether = fParam ? (param != 0) : true;
+		return true;
+	}
+	else if (strcmp(reinterpret_cast<char*>(pKeyword), "keepn") == 0)
+	{
+		pbParas->bm_keepWithNext = true;
+		pParas->m_keepWithNext = fParam ? (param != 0) : true;
+		return true;
+	}
+	else if (strcmp(reinterpret_cast<char*>(pKeyword), "contextualspace") == 0)
+	{
+		pbParas->bm_contextualSpacing = true;
+		pParas->m_contextualSpacing = fParam ? (param != 0) : true;
+		return true;
+	}
+	else if (strcmp(reinterpret_cast<char*>(pKeyword), "expnd") == 0)
+	{
+		pbChars->bm_letterSpacing = true;
+		pChars->m_hasLetterSpacing = true;
+		pChars->m_letterSpacing = (fParam ? param : 0) * 0.25;
+		return true;
+	}
+	else if (strcmp(reinterpret_cast<char*>(pKeyword), "charscalex") == 0)
+	{
+		pbChars->bm_charScaleX = true;
+		pChars->m_charScaleX = fParam ? param : 100;
+		return true;
+	}
 	else if (strcmp(reinterpret_cast<char*>(pKeyword), "cf") == 0) // color
 	{
 		pChars->m_hasColour = true;
@@ -8665,11 +8814,12 @@ bool IE_Imp_RTF::ParseCharParaProps( unsigned char * pKeyword,
 		// superscript: see up keyword
 		bool ok;
 		UT_uint32 pos = (UT_uint32) (fParam ? param : 6);
-		ok = HandleBoolCharacterProp((pos != 0) ? true : false, &(pChars->m_superscript));
+		pbChars->bm_subscript = true;
+		ok = HandleBoolCharacterProp((pos != 0) ? true : false, &(pChars->m_subscript));
 		if (ok)
 		{
-			pbChars->bm_superscript_pos = true;
-			ok = HandleFloatCharacterProp (pos*0.5, &(pChars->m_superscript_pos));
+			pbChars->bm_subscript_pos = true;
+			ok = HandleFloatCharacterProp (pos*0.5, &(pChars->m_subscript_pos));
 		}
 		return ok;
 	}
@@ -11135,6 +11285,23 @@ bool IE_Imp_RTF::HandleStrikeout(bool state)
 	return HandleBoolCharacterProp(state, &m_currentRTFState.m_charProps.m_strikeout);
 }
 
+bool IE_Imp_RTF::HandleUpr()
+{
+	unsigned char ch = 0;
+	while (ReadCharFromFile(&ch))
+	{
+		if (ch == ' ' || ch == '\r' || ch == '\n' || ch == '\t')
+			continue;
+		if (ch == '{')
+		{
+			// Skip the ANSI copy and stay inside \upr so {\*\ud ...} is read.
+			return SkipCurrentGroup(true);
+		}
+		return SkipBackChar(ch);
+	}
+	return false;
+}
+
 bool IE_Imp_RTF::HandleSuperscript(bool state)
 {
 	return HandleBoolCharacterProp(state, &m_currentRTFState.m_charProps.m_superscript);
@@ -12418,6 +12585,18 @@ bool IE_Imp_RTF::buildAllProps(std::string & s,
 			    break;
 		}
 	}
+	if (pbParas->bm_keepTogether)
+	{
+		s += pParas->m_keepTogether ? "keep-together:yes; " : "keep-together:no; ";
+	}
+	if (pbParas->bm_keepWithNext)
+	{
+		s += pParas->m_keepWithNext ? "keep-with-next:yes; " : "keep-with-next:no; ";
+	}
+	if (pbParas->bm_contextualSpacing)
+	{
+		s += pParas->m_contextualSpacing ? "contextual-spacing:yes; " : "contextual-spacing:no; ";
+	}
 
 //
 // Character Properties.
@@ -12434,6 +12613,31 @@ bool IE_Imp_RTF::buildAllProps(std::string & s,
 	{
 		s += " font-style:";
 		s += pChars->m_italic ? "italic" : "normal";
+		s += ";";
+	}
+	if (pbChars->bm_scaps)
+	{
+		s += " font-variant:";
+		s += pChars->m_scaps ? "small-caps" : "normal";
+		s += ";";
+	}
+	if (pbChars->bm_caps)
+	{
+		s += " text-transform:";
+		s += pChars->m_caps ? "uppercase" : "none";
+		s += ";";
+	}
+	if (pbChars->bm_letterSpacing)
+	{
+		s += UT_std_string_sprintf(" letter-spacing:%spt;",
+			std_size_string(static_cast<float>(pChars->m_letterSpacing)));
+	}
+	if (pbChars->bm_charScaleX)
+	{
+		s += UT_std_string_sprintf(" font-scale:%d%%;",
+			static_cast<int>(pChars->m_charScaleX));
+		s += " font-stretch:";
+		s += pChars->m_charScaleX < 100 ? "condensed" : "expanded";
 		s += ";";
 	}
 	// underline & overline & strike-out

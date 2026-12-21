@@ -266,6 +266,7 @@
 \colw :Section Formatting Properties:Value
 \comment:Information Group:Destination
 \company 7.0:Information Group:Destination
+\contextualspace 2007:Paragraph Formatting Properties:Flag
 \cpg:Code Page Support:Value
 \crauthN 97:Character Text:Value
 \crdateN 97:Character Text:Value

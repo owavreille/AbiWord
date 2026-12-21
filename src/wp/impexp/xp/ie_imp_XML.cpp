@@ -286,6 +286,7 @@ void IE_Imp_XML::charData(const gchar *s, int len)
 						m_bStripLeading = (buf[buf.size()-1] == UCS_SPACE);
 						return;
 					case _PS_IgnoredWordsItem:
+						m_currentIgnoredWord.append(s, static_cast<size_t>(len));
 						return;
 					case _PS_Meta:
 						{

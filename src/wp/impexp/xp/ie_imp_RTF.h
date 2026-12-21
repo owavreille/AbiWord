@@ -102,6 +102,11 @@ public:
 	UT_BidiCharType m_dir;
 	UT_BidiCharType m_dirOverride;
 	bool    m_Hidden;
+	bool    m_caps;
+	bool    m_scaps;
+	bool    m_hasLetterSpacing;
+	double  m_letterSpacing;
+	UT_sint32 m_charScaleX;
 	PP_RevisionType m_eRevision;
 	UT_uint32 m_iCurrentRevisionId;
 };
@@ -134,6 +139,10 @@ public:
 	bool bm_RTL;
 	bool bm_dirOverride;
 	bool bm_Hidden;
+	bool bm_caps;
+	bool bm_scaps;
+	bool bm_letterSpacing;
+	bool bm_charScaleX;
 };
 
 struct ABI_EXPORT _rtfListTable
@@ -244,6 +253,11 @@ struct ABI_EXPORT RTFProps_ParaProps
 	bool            m_bInTable; // true if paragraph is in a table
 	PP_RevisionType m_eRevision;
 	UT_uint32 m_iCurrentRevisionId;
+	bool            m_keepTogether;
+	bool            m_keepWithNext;
+	bool            m_keepTogetherSet;
+	bool            m_keepWithNextSet;
+	bool            m_contextualSpacing;
 	// Borders & shading
 	bool            m_bMergeBordersShading;
 	bool            m_bBotBorder;
@@ -299,6 +313,9 @@ public:
 	bool        bm_curTabLeader;       // Current Tab Leader
 	bool        bm_rtfListTable;
 	bool        bm_dom_dir;
+	bool        bm_keepTogether;
+	bool        bm_keepWithNext;
+	bool        bm_contextualSpacing;
 };
 
 
@@ -440,6 +457,13 @@ struct ABI_EXPORT RTFProps_ImageProps
 	UT_sint32 cropb;
 	UT_sint32 cropl;
 	UT_sint32 cropr;
+	bool dibitmap;
+	bool wbitmap;
+	UT_sint32 wbmBitsPixel;
+	UT_sint32 wbmPlanes;
+	UT_sint32 wbmWidthBytes;
+	UT_sint32 picw;
+	UT_sint32 pich;
 };
 
 // Section properties
@@ -762,6 +786,7 @@ private:
 	bool HandleBookmark (RTFBookmarkType type);
 	bool HandleRDFAnchor (RTFBookmarkType type);
 	bool HandleListTag(long id);
+	bool HandleUpr();
 
 	bool HandleDeltaMoveID();
 	bool HandleRevisedText(PP_RevisionType eType, UT_uint32 iId);

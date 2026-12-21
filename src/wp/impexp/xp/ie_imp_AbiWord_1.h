@@ -34,7 +34,7 @@
 
 class PD_Document;
 
-// The importer/reader for AbiWord file format version 1.
+// The importer/reader for AbiWord file format versions 1.0 and 1.1.
 
 class ABI_EXPORT IE_Imp_AbiWord_1_Sniffer : public IE_ImpSniffer
 {

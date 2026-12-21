@@ -3022,7 +3022,7 @@ void s_RTF_ListenerWriteDoc::_exportCellProps(PT_AttrPropIndex  api, std::string
 			m_sLastColor = sWork;
 			if(bWriteColor)
 			{
-				m_pie->_rtf_keyword("brdrcf",iColor);
+				m_pie->_rtf_keyword("brdrcf", m_pie->_rtfColorIndex(iColor));
 			}
 		}
 	}
@@ -3052,7 +3052,7 @@ void s_RTF_ListenerWriteDoc::_exportCellProps(PT_AttrPropIndex  api, std::string
 
 		if(bWriteColor)
 		{
-			m_pie->_rtf_keyword("clcbpat",iColor); // cell background color
+			m_pie->_rtf_keyword("clcbpat", m_pie->_rtfColorIndex(iColor)); // cell background color
 		}
 	}
 //
@@ -3152,7 +3152,7 @@ void s_RTF_ListenerWriteDoc::_exportCellProps(PT_AttrPropIndex  api, std::string
 			m_sLastColor = sWork;
 			if(bWriteColor)
 			{
-				m_pie->_rtf_keyword("brdrcf",iColor);
+				m_pie->_rtf_keyword("brdrcf", m_pie->_rtfColorIndex(iColor));
 			}
 		}
 	}
@@ -3237,7 +3237,7 @@ void s_RTF_ListenerWriteDoc::_exportCellProps(PT_AttrPropIndex  api, std::string
 			m_sLastColor = sWork;
 			if(bWriteColor)
 			{
-				m_pie->_rtf_keyword("brdrcf",iColor);
+				m_pie->_rtf_keyword("brdrcf", m_pie->_rtfColorIndex(iColor));
 			}
 		}
 	}
@@ -3322,7 +3322,7 @@ void s_RTF_ListenerWriteDoc::_exportCellProps(PT_AttrPropIndex  api, std::string
 			m_sLastColor = sWork;
 			if(bWriteColor)
 			{
-				m_pie->_rtf_keyword("brdrcf",iColor);
+				m_pie->_rtf_keyword("brdrcf", m_pie->_rtfColorIndex(iColor));
 			}
 		}
 	}

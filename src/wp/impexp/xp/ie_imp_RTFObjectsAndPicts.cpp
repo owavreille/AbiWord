@@ -29,6 +29,8 @@
 
 #include <utility>
 #include <string>
+#include <vector>
+#include <cstring>
 
 #include "ut_locale.h"
 #include "ut_unicode.h"
@@ -59,11 +61,145 @@ iegftForRTF(IE_Imp_RTF::PictFormat format)
 	case IE_Imp_RTF::picSVG:  return IEGFT_SVG;
 	case IE_Imp_RTF::picBMP:  return IEGFT_BMP;
 	case IE_Imp_RTF::picWMF:  return IEGFT_WMF;
+	case IE_Imp_RTF::picEMF:  return IEGFT_EMF;
 	default:
 		break;
 	}
 
 	return IEGFT_Unknown;
+}
+
+static void append_le16(std::vector<UT_Byte> & out, unsigned value)
+{
+	out.push_back(static_cast<UT_Byte>(value & 0xff));
+	out.push_back(static_cast<UT_Byte>((value >> 8) & 0xff));
+}
+
+static void append_le32(std::vector<UT_Byte> & out, unsigned value)
+{
+	out.push_back(static_cast<UT_Byte>(value & 0xff));
+	out.push_back(static_cast<UT_Byte>((value >> 8) & 0xff));
+	out.push_back(static_cast<UT_Byte>((value >> 16) & 0xff));
+	out.push_back(static_cast<UT_Byte>((value >> 24) & 0xff));
+}
+
+static unsigned read_le16(const UT_Byte * p)
+{
+	return static_cast<unsigned>(p[0]) | (static_cast<unsigned>(p[1]) << 8);
+}
+
+static unsigned read_le32(const UT_Byte * p)
+{
+	return static_cast<unsigned>(p[0]) | (static_cast<unsigned>(p[1]) << 8) |
+		(static_cast<unsigned>(p[2]) << 16) | (static_cast<unsigned>(p[3]) << 24);
+}
+
+static bool wrap_dib_as_bmp(UT_ByteBufPtr & pictData)
+{
+	if (!pictData || pictData->getLength() < 12)
+		return false;
+	const UT_Byte * src = pictData->getPointer(0);
+	if (src[0] == 'B' && src[1] == 'M')
+		return true;
+	const unsigned dibSize = read_le32(src);
+	if (dibSize != 12 && dibSize != 40 && dibSize != 108 && dibSize != 124)
+		return false;
+	unsigned palette = 0;
+	if (dibSize == 12)
+	{
+		const unsigned bits = read_le16(src + 10);
+		if (bits <= 8)
+			palette = (1u << bits) * 3;
+	}
+	else
+	{
+		const unsigned bits = read_le16(src + 14);
+		unsigned colors = read_le32(src + 32);
+		if (bits <= 8 && colors == 0)
+			colors = 1u << bits;
+		palette = colors * 4;
+	}
+	const unsigned offBits = 14 + dibSize + palette;
+	const unsigned fileSize = 14 + pictData->getLength();
+	std::vector<UT_Byte> bmp;
+	bmp.reserve(fileSize);
+	bmp.push_back('B');
+	bmp.push_back('M');
+	append_le32(bmp, fileSize);
+	append_le16(bmp, 0);
+	append_le16(bmp, 0);
+	append_le32(bmp, offBits);
+	bmp.insert(bmp.end(), src, src + pictData->getLength());
+	UT_ByteBufPtr wrapped(new UT_ByteBuf);
+	wrapped->append(&bmp[0], static_cast<UT_uint32>(bmp.size()));
+	pictData = wrapped;
+	return true;
+}
+
+static bool wrap_wbitmap_as_bmp(UT_ByteBufPtr & pictData, const RTFProps_ImageProps & imgProps)
+{
+	if (!pictData)
+		return false;
+	const int width = imgProps.picw > 0 ? imgProps.picw : 0;
+	const int height = imgProps.pich > 0 ? imgProps.pich : 0;
+	const int bits = imgProps.wbmBitsPixel > 0 ? imgProps.wbmBitsPixel : 1;
+	int stride = imgProps.wbmWidthBytes;
+	if (stride <= 0 && width > 0)
+		stride = ((width * bits + 31) / 32) * 4;
+	if (width <= 0 || height <= 0 || stride <= 0)
+		return false;
+	const unsigned pixelBytes = static_cast<unsigned>(stride) * static_cast<unsigned>(height);
+	if (pictData->getLength() < pixelBytes)
+		return false;
+	unsigned paletteEntries = 0;
+	if (bits <= 8)
+		paletteEntries = 1u << bits;
+	const unsigned offBits = 14 + 40 + paletteEntries * 4;
+	const unsigned fileSize = offBits + pixelBytes;
+	std::vector<UT_Byte> bmp;
+	bmp.reserve(fileSize);
+	bmp.push_back('B');
+	bmp.push_back('M');
+	append_le32(bmp, fileSize);
+	append_le16(bmp, 0);
+	append_le16(bmp, 0);
+	append_le32(bmp, offBits);
+	append_le32(bmp, 40);
+	append_le32(bmp, static_cast<unsigned>(width));
+	append_le32(bmp, static_cast<unsigned>(height));
+	append_le16(bmp, imgProps.wbmPlanes > 0 ? static_cast<unsigned>(imgProps.wbmPlanes) : 1);
+	append_le16(bmp, static_cast<unsigned>(bits));
+	append_le32(bmp, 0);
+	append_le32(bmp, pixelBytes);
+	append_le32(bmp, 0);
+	append_le32(bmp, 0);
+	append_le32(bmp, paletteEntries);
+	append_le32(bmp, 0);
+	if (paletteEntries == 2)
+	{
+		bmp.insert(bmp.end(), 4, 0);
+		bmp.push_back(0xff);
+		bmp.push_back(0xff);
+		bmp.push_back(0xff);
+		bmp.push_back(0);
+	}
+	else
+	{
+		for (unsigned i = 0; i < paletteEntries; ++i)
+		{
+			const UT_Byte v = paletteEntries > 1 ? static_cast<UT_Byte>((i * 255) / (paletteEntries - 1)) : 0;
+			bmp.push_back(v);
+			bmp.push_back(v);
+			bmp.push_back(v);
+			bmp.push_back(0);
+		}
+	}
+	const UT_Byte * src = pictData->getPointer(0);
+	bmp.insert(bmp.end(), src, src + pixelBytes);
+	UT_ByteBufPtr wrapped(new UT_ByteBuf);
+	wrapped->append(&bmp[0], static_cast<UT_uint32>(bmp.size()));
+	pictData = wrapped;
+	return true;
 }
 
 /*!
@@ -147,6 +283,14 @@ bool IE_Imp_RTF::LoadPictData(PictFormat format, const char * image_name,
 			}
 			pictData->append(&ch, 1);
 		}
+	}
+
+	if (format == picBMP)
+	{
+		if (imgProps.wbitmap)
+			wrap_wbitmap_as_bmp(pictData, imgProps);
+		else
+			wrap_dib_as_bmp(pictData);
 	}
 
 	error = IE_ImpGraphic::loadGraphic(pictData, iegftForRTF(format), pFG);
@@ -435,6 +579,37 @@ bool IE_Imp_RTF::HandlePicture()
 				break;
 			case RTF_KW_wmetafile:
 				format = picWMF;
+				break;
+			case RTF_KW_emfblip:
+				format = picEMF;
+				break;
+			case RTF_KW_dibitmap:
+				format = picBMP;
+				imageProps.dibitmap = true;
+				break;
+			case RTF_KW_wbitmap:
+				format = picBMP;
+				imageProps.wbitmap = true;
+				break;
+			case RTF_KW_wbmbitspixel:
+				if (parameterUsed)
+					imageProps.wbmBitsPixel = parameter;
+				break;
+			case RTF_KW_wbmplanes:
+				if (parameterUsed)
+					imageProps.wbmPlanes = parameter;
+				break;
+			case RTF_KW_wbmwidthbytes:
+				if (parameterUsed)
+					imageProps.wbmWidthBytes = parameter;
+				break;
+			case RTF_KW_picw:
+				if (parameterUsed)
+					imageProps.picw = parameter;
+				break;
+			case RTF_KW_pich:
+				if (parameterUsed)
+					imageProps.pich = parameter;
 				break;
 			case RTF_KW_svgblip:
 				format = picSVG;

@@ -24,6 +24,9 @@
 
 #include "ut_std_string.h"
 
+#include <map>
+#include <string>
+
 // Internal includes
 #include "ODi_ListenerState.h"
 
@@ -100,6 +103,9 @@ private:
 	bool m_bInAltTitle;
 	std::string m_sAltDesc;
 	bool m_bInAltDesc;
+	bool m_bInBinaryData;
+	bool m_bAwaitingBinaryImage;
+	std::string m_sBinaryData;
 	std::map<std::string, std::string> m_mPendingImgProps;
 };
 

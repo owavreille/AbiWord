@@ -322,6 +322,35 @@ bool PD_Document::getMetaDataProp (const std::string & key, std::string & outPro
 	return found;
 }
 
+void PD_Document::addIgnoredWord(const std::string & word)
+{
+	if (word.empty())
+		return;
+	if (m_ignoredWordSet.insert(word).second)
+		m_ignoredWords.push_back(word);
+}
+
+void PD_Document::addIgnoredWord(const UT_UCS4Char * word, size_t len)
+{
+	if (!word || !len)
+		return;
+	UT_UTF8String utf8(word, len);
+	addIgnoredWord(utf8.utf8_str());
+}
+
+bool PD_Document::isIgnoredWord(const std::string & word) const
+{
+	return !word.empty() && m_ignoredWordSet.find(word) != m_ignoredWordSet.end();
+}
+
+bool PD_Document::isIgnoredWord(const UT_UCS4Char * word, size_t len) const
+{
+	if (!word || !len)
+		return false;
+	UT_UTF8String utf8(word, len);
+	return isIgnoredWord(utf8.utf8_str());
+}
+
 // RIVERA TODO not working and may not be needed
 void PD_Document::setAnnotationProp ( const std::string & /*key*/,
 									  const std::string & /*value*/ )
@@ -6529,6 +6558,15 @@ bool PD_Document::setAttrProp(const PP_PropertyVector & ppAttr)
 
 		// now overlay the attribs we were passed ...
 		bRet = setAttributes(ppAttr);
+		if (bRet)
+		{
+			// Imported 1.0 files keep their original fileformat attribute.
+			// The in-memory document and every later save use dialect 1.1.
+			PP_PropertyVector format = {
+				"fileformat", ABIWORD_FILEFORMAT_VERSION
+			};
+			bRet = setAttributes(format);
+		}
 	}
 	else if(ppAttr.empty())
 	{

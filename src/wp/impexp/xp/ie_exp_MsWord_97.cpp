@@ -22,8 +22,8 @@
 /*
  * Word 97 binary document, as specified by [MS-DOC] and written by
  * LibreOffice's ww8 exporter: a FIB at the start of WordDocument, Unicode
- * text at fcMin, formatted-disk pages after the text, one Sepx shared by
- * every section, and the piece table, stylesheet, section table and document
+ * text at fcMin, formatted-disk pages after the text, one Sepx per section,
+ * and the piece table, stylesheet, section table, list tables and document
  * properties in the 1Table stream. Subdocuments follow the main text in
  * MS-DOC order: footnotes, headers, annotations, endnotes. ccpHdd stays 0
  * when there is no header, as LibreOffice writes it. A document with one
@@ -71,6 +71,11 @@
 #include "pf_Frag_Text.h"
 #include "pp_AttrProp.h"
 #include "ut_units.h"
+#include "ut_misc.h"
+#include "ut_color.h"
+#include "fl_AutoNum.h"
+#include "fl_AutoLists.h"
+#include "fp_types.h"
 
 namespace {
 
@@ -103,6 +108,115 @@ struct Paragraph
 	std::string pap_grpprl;
 	const PP_AttrProp * block_ap = nullptr;
 	uint16_t end_mark = 0x000D;
+	uint16_t istd = 0;
+};
+
+static unsigned nfc_of_type(FL_ListType type, bool & bullet)
+{
+	bullet = IS_BULLETED_LIST_TYPE(type);
+	if (bullet)
+		return 23;
+	if (type == LOWERCASE_LIST)
+		return 4;
+	if (type == UPPERCASE_LIST)
+		return 3;
+	if (type == LOWERROMAN_LIST)
+		return 2;
+	if (type == UPPERROMAN_LIST)
+		return 1;
+	return 0;
+}
+
+struct ListCatalog
+{
+	struct Level
+	{
+		bool bullet = false;
+		unsigned start = 1;
+		unsigned nfc = 0;
+	};
+	struct Item
+	{
+		UT_uint32 id = 0;
+		unsigned lfo = 0;
+		bool bullet = false;
+		unsigned start = 1;
+		unsigned nfc = 0;
+		Level levels[9];
+	};
+	std::vector<Item> items;
+
+	static UT_uint32 root_id(PD_Document * doc, UT_uint32 id)
+	{
+		UT_uint32 current = id;
+		for (int guard = 0; doc && current && guard < 16; ++guard)
+		{
+			fl_AutoNum * list = doc->getListByID(current).get();
+			if (!list || !list->getParentID())
+				break;
+			current = list->getParentID();
+		}
+		return current ? current : id;
+	}
+
+	void fill_level(Item & item, unsigned ilvl, fl_AutoNum * list)
+	{
+		if (ilvl > 8 || !list)
+			return;
+		item.levels[ilvl].start = list->getStartValue32() ? list->getStartValue32() : 1;
+		item.levels[ilvl].nfc = nfc_of_type(list->getType(), item.levels[ilvl].bullet);
+	}
+
+	unsigned lfo_of(PD_Document * doc, UT_uint32 id)
+	{
+		if (!id)
+			return 0;
+		const UT_uint32 root = root_id(doc, id);
+		Item * found = nullptr;
+		for (size_t i = 0; i < items.size(); ++i)
+		{
+			if (items[i].id == root)
+			{
+				found = &items[i];
+				break;
+			}
+		}
+		if (!found)
+		{
+			Item item;
+			item.id = root;
+			item.lfo = static_cast<unsigned>(items.size() + 1);
+			item.start = 1;
+			item.nfc = 0;
+			for (int i = 0; i < 9; ++i)
+			{
+				item.levels[i].start = 1;
+				item.levels[i].nfc = 0;
+			}
+			if (doc)
+			{
+				if (fl_AutoNum * list = doc->getListByID(root).get())
+				{
+					item.start = list->getStartValue32() ? list->getStartValue32() : 1;
+					item.nfc = nfc_of_type(list->getType(), item.bullet);
+					fill_level(item, 0, list);
+				}
+			}
+			items.push_back(item);
+			found = &items.back();
+		}
+		if (doc)
+		{
+			if (fl_AutoNum * list = doc->getListByID(id).get())
+			{
+				unsigned ilvl = list->getLevel() ? list->getLevel() - 1 : 0;
+				if (ilvl > 8)
+					ilvl = 8;
+				fill_level(*found, ilvl, list);
+			}
+		}
+		return found->lfo;
+	}
 };
 
 struct FontCatalog
@@ -218,6 +332,7 @@ struct NoteStory
 	unsigned cp = 0;
 	bool placed = false;
 	std::vector<Paragraph> text;
+	std::string author;
 };
 
 struct BodyExport
@@ -228,6 +343,31 @@ struct BodyExport
 };
 
 static const gchar * block_property(PD_Document * doc, const PP_AttrProp * ap, const char * name);
+
+static unsigned nearest_ico(const UT_RGBColor & rgb)
+{
+	static const unsigned pal[16][3] = {
+		{0x00, 0x00, 0x00}, {0x00, 0x00, 0xff}, {0x00, 0xff, 0xff}, {0x00, 0xff, 0x00},
+		{0xff, 0x00, 0xff}, {0xff, 0x00, 0x00}, {0xff, 0xff, 0x00}, {0xff, 0xff, 0xff},
+		{0x00, 0x00, 0x80}, {0x00, 0x80, 0x80}, {0x00, 0x80, 0x00}, {0x80, 0x00, 0x80},
+		{0x80, 0x00, 0x00}, {0x80, 0x80, 0x00}, {0x80, 0x80, 0x80}, {0xc0, 0xc0, 0xc0}
+	};
+	unsigned best = 1;
+	unsigned best_d = 0xffffffffu;
+	for (unsigned i = 0; i < 16; ++i)
+	{
+		const int dr = static_cast<int>(rgb.m_red) - static_cast<int>(pal[i][0]);
+		const int dg = static_cast<int>(rgb.m_grn) - static_cast<int>(pal[i][1]);
+		const int db = static_cast<int>(rgb.m_blu) - static_cast<int>(pal[i][2]);
+		const unsigned d = static_cast<unsigned>(dr * dr + dg * dg + db * db);
+		if (d < best_d)
+		{
+			best_d = d;
+			best = i + 1;
+		}
+	}
+	return best;
+}
 
 static std::string character_grpprl(PD_Document * doc, FontCatalog & fonts, const PP_AttrProp * span, const PP_AttrProp * block)
 {
@@ -267,7 +407,129 @@ static std::string character_grpprl(PD_Document * doc, FontCatalog & fonts, cons
 		append_sprm(grpprl, 0x4A50, font, 2); // sprmCRgFtc1
 		append_sprm(grpprl, 0x4A51, font, 2); // sprmCRgFtc2
 	}
+	if (const gchar * decoration = resolve("text-decoration"))
+	{
+		if (strstr(decoration, "line-through"))
+			append_sprm(grpprl, 0x0837, 1, 1); // sprmCFStrike
+	}
+	if (const gchar * position = resolve("text-position"))
+	{
+		if (!strcmp(position, "superscript"))
+			append_sprm(grpprl, 0x2A48, 1, 1); // sprmCIss
+		else if (!strcmp(position, "subscript"))
+			append_sprm(grpprl, 0x2A48, 2, 1);
+	}
+	if (const gchar * color = resolve("color"))
+	{
+		UT_RGBColor rgb;
+		UT_parseColor(color, rgb);
+		const unsigned cv = static_cast<unsigned>(rgb.m_red)
+			| (static_cast<unsigned>(rgb.m_grn) << 8)
+			| (static_cast<unsigned>(rgb.m_blu) << 16);
+		append_sprm(grpprl, 0x6870, cv, 4); // sprmCCv
+		append_sprm(grpprl, 0x2A42, nearest_ico(rgb), 1); // sprmCIco
+	}
+	if (const gchar * highlight = resolve("bgcolor"))
+	{
+		if (strcmp(highlight, "transparent") != 0)
+		{
+			UT_RGBColor rgb;
+			UT_parseColor(highlight, rgb);
+			append_sprm(grpprl, 0x2A0C, nearest_ico(rgb), 1); // sprmCHighlight
+		}
+	}
+	if (const gchar * variant = resolve("font-variant"))
+	{
+		if (!strcmp(variant, "small-caps"))
+			append_sprm(grpprl, 0x083A, 1, 1); // sprmCFSmallCaps
+	}
+	if (const gchar * transform = resolve("text-transform"))
+	{
+		if (!strcmp(transform, "uppercase"))
+			append_sprm(grpprl, 0x083B, 1, 1); // sprmCFCaps
+	}
 	return grpprl;
+}
+
+static uint16_t style_istd(const PP_AttrProp * ap)
+{
+	const gchar * style = nullptr;
+	if (!ap || !ap->getAttribute("style", style) || !style)
+		return 0;
+	if (!strncmp(style, "Heading ", 8) && style[8] >= '1' && style[8] <= '9' && style[9] == '\0')
+		return static_cast<uint16_t>(style[8] - '0');
+	return 0;
+}
+
+static bool append_image(PD_Document * doc, Paragraph & current, const PP_AttrProp * ap, std::vector<Picture> & pics);
+static void append_ascii_text(Paragraph & paragraph, const std::string & text);
+
+static void append_field_chars(Paragraph & paragraph, const std::string & instr, const std::string & result)
+{
+	append_special(paragraph, 0x0013);
+	append_ascii_text(paragraph, instr);
+	append_special(paragraph, 0x0014);
+	append_ascii_text(paragraph, result.empty() ? " " : result);
+	append_special(paragraph, 0x0015);
+}
+
+static const char * field_instruction(const char * type)
+{
+	if (!type)
+		return nullptr;
+	if (!strcmp(type, "page_number"))
+		return " PAGE ";
+	if (!strcmp(type, "page_count"))
+		return " NUMPAGES ";
+	if (!strcmp(type, "date") || !strcmp(type, "meta_date"))
+		return " DATE ";
+	if (!strcmp(type, "time"))
+		return " TIME ";
+	if (!strcmp(type, "file_name") || !strcmp(type, "short_file_name"))
+		return " FILENAME ";
+	return nullptr;
+}
+
+static void append_object_run(Paragraph & paragraph, PD_Document * doc, const pf_Frag_Object * object, std::vector<Picture> & pics)
+{
+	const PP_AttrProp * ap = nullptr;
+	doc->getAttrProp(object->getIndexAP(), &ap);
+	if (object->getObjectType() == PTO_Image)
+	{
+		append_image(doc, paragraph, ap, pics);
+		return;
+	}
+	if (object->getObjectType() == PTO_Hyperlink)
+	{
+		const gchar * href = nullptr;
+		if (ap && ap->getAttribute("xlink:href", href) && href && *href)
+		{
+			std::string instr = " HYPERLINK \"";
+			for (const char * p = href; *p; ++p)
+			{
+				if (*p == '"' || *p == '\\')
+					instr.push_back('\\');
+				instr.push_back(*p);
+			}
+			instr += "\" ";
+			append_special(paragraph, 0x0013);
+			append_ascii_text(paragraph, instr);
+			append_special(paragraph, 0x0014);
+		}
+		else
+		{
+			append_special(paragraph, 0x0015);
+		}
+		return;
+	}
+	if (object->getObjectType() == PTO_Field)
+	{
+		const gchar * type = nullptr;
+		if (ap)
+			ap->getAttribute("type", type);
+		if (const char * instr = field_instruction(type))
+			append_field_chars(paragraph, instr, " ");
+	}
 }
 
 static const gchar * block_property(PD_Document * doc, const PP_AttrProp * ap, const char * name)
@@ -300,9 +562,29 @@ static bool parse_signed_twips(const gchar * text, int & out)
 	return true;
 }
 
-static std::string paragraph_grpprl(PD_Document * doc, const PP_AttrProp * ap)
+static std::string paragraph_grpprl(PD_Document * doc, const PP_AttrProp * ap, ListCatalog * lists = nullptr)
 {
 	std::string grpprl;
+	if (lists && ap)
+	{
+		const gchar * listid = nullptr;
+		const gchar * level = nullptr;
+		if (ap->getAttribute("listid", listid) && listid && *listid && strcmp(listid, "0") != 0)
+		{
+			const unsigned lfo = lists->lfo_of(doc, static_cast<UT_uint32>(atoi(listid)));
+			unsigned ilvl = 0;
+			if (ap->getAttribute("level", level) && level && *level)
+			{
+				const int parsed = atoi(level);
+				if (parsed > 0)
+					ilvl = static_cast<unsigned>(parsed - 1);
+			}
+			if (ilvl > 8)
+				ilvl = 8;
+			append_sprm(grpprl, 0x460B, lfo, 2); // sprmPIlfo
+			append_sprm(grpprl, 0x260A, ilvl, 1); // sprmPIlvl
+		}
+	}
 	unsigned jc = 0;
 	if (const gchar * align = block_property(doc, ap, "text-align"))
 	{
@@ -512,19 +794,35 @@ struct OpenNote
 static bool feed_table(OpenTable & table, PD_Document * doc, FontCatalog & fonts,
 	unsigned content_w, pf_Frag * frag, std::vector<Picture> & pics,
 	bool & in_paragraph, Paragraph & current, std::vector<Paragraph> & dest,
-	std::vector<NoteStory> * notes);
+	std::vector<NoteStory> * notes, ListCatalog * lists);
 
 static void feed_body_note(OpenNote & note, std::vector<NoteStory> & notes,
 	PD_Document * doc, FontCatalog & fonts, unsigned content_w,
 	pf_Frag * frag, std::vector<Picture> & pics);
+
+static void append_utf8_units(std::u16string & text, const std::string & utf8)
+{
+	if (utf8.empty())
+		return;
+	glong written = 0;
+	gunichar2 * wide = g_utf8_to_utf16(utf8.c_str(), static_cast<glong>(utf8.size()), nullptr, &written, nullptr);
+	if (!wide)
+	{
+		for (size_t i = 0; i < utf8.size(); ++i)
+			text.push_back(static_cast<char16_t>(static_cast<unsigned char>(utf8[i])));
+		return;
+	}
+	for (glong i = 0; i < written; ++i)
+		text.push_back(static_cast<char16_t>(wide[i]));
+	g_free(wide);
+}
 
 static void append_ascii_text(Paragraph & paragraph, const std::string & text)
 {
 	if (text.empty())
 		return;
 	Run run;
-	for (size_t i = 0; i < text.size(); ++i)
-		run.text.push_back(static_cast<char16_t>(static_cast<unsigned char>(text[i])));
+	append_utf8_units(run.text, text);
 	paragraph.runs.push_back(run);
 }
 
@@ -616,46 +914,64 @@ static Paragraph build_toc_paragraph(PD_Document * doc, const PP_AttrProp * ap)
 	return para;
 }
 
-static Buf build_plc_fld_mom(const std::vector<Paragraph> & paragraphs, unsigned ccp_text)
+static unsigned char field_flt_from_units(const std::vector<uint16_t> & units, unsigned begin, unsigned end)
+{
+	std::string instr;
+	for (unsigned i = begin; i < end && i < units.size(); ++i)
+	{
+		if (units[i] == 0x0014 || units[i] == 0x0015)
+			break;
+		if (units[i] < 128)
+			instr.push_back(static_cast<char>(units[i]));
+	}
+	if (instr.find("HYPERLINK") != std::string::npos)
+		return 0x58;
+	if (instr.find("NUMPAGES") != std::string::npos)
+		return 0x1A;
+	if (instr.find("FILENAME") != std::string::npos)
+		return 0x1D;
+	if (instr.find("PAGE") != std::string::npos)
+		return 0x21;
+	if (instr.find("DATE") != std::string::npos)
+		return 0x1F;
+	if (instr.find("TIME") != std::string::npos)
+		return 0x20;
+	if (instr.find("TOC") != std::string::npos)
+		return 0x0D;
+	return 0x13;
+}
+
+static Buf build_plc_fld_units(const std::vector<uint16_t> & units, unsigned base, unsigned ccp)
 {
 	std::vector<unsigned> cps;
 	std::vector<std::pair<unsigned char, unsigned char> > flds;
-	unsigned cp = 0;
-	for (size_t p = 0; p < paragraphs.size(); ++p)
+	const unsigned end = base + ccp;
+	for (unsigned cp = 0; cp < ccp && base + cp < units.size(); ++cp)
 	{
-		for (size_t r = 0; r < paragraphs[p].runs.size(); ++r)
+		const uint16_t ch = units[base + cp];
+		if (ch == 0x0013)
 		{
-			const Run & run = paragraphs[p].runs[r];
-			const bool is_spec = !run.grpprl.empty() && run.text.size() == 1;
-			if (is_spec)
-			{
-				const char16_t ch = run.text[0];
-				if (ch == 0x0013)
-				{
-					cps.push_back(cp);
-					flds.push_back(std::make_pair(static_cast<unsigned char>(0x13), static_cast<unsigned char>(0x0D)));
-				}
-				else if (ch == 0x0014)
-				{
-					cps.push_back(cp);
-					flds.push_back(std::make_pair(static_cast<unsigned char>(0x14), static_cast<unsigned char>(0xFF)));
-				}
-				else if (ch == 0x0015)
-				{
-					cps.push_back(cp);
-					flds.push_back(std::make_pair(static_cast<unsigned char>(0x15), static_cast<unsigned char>(0x80)));
-				}
-			}
-			cp += static_cast<unsigned>(run.text.size());
+			cps.push_back(cp);
+			flds.push_back(std::make_pair(static_cast<unsigned char>(0x13),
+				field_flt_from_units(units, base + cp + 1, end)));
 		}
-		cp += 1;
+		else if (ch == 0x0014)
+		{
+			cps.push_back(cp);
+			flds.push_back(std::make_pair(static_cast<unsigned char>(0x14), static_cast<unsigned char>(0xFF)));
+		}
+		else if (ch == 0x0015)
+		{
+			cps.push_back(cp);
+			flds.push_back(std::make_pair(static_cast<unsigned char>(0x15), static_cast<unsigned char>(0x80)));
+		}
 	}
 	Buf out;
 	if (cps.empty())
 		return out;
 	for (size_t i = 0; i < cps.size(); ++i)
 		append_u32(out, cps[i]);
-	append_u32(out, ccp_text);
+	append_u32(out, ccp);
 	for (size_t i = 0; i < flds.size(); ++i)
 	{
 		out.push_back(flds[i].first);
@@ -664,7 +980,7 @@ static Buf build_plc_fld_mom(const std::vector<Paragraph> & paragraphs, unsigned
 	return out;
 }
 
-static BodyExport collect_paragraphs(PD_Document * doc, std::vector<Picture> & pics, FontCatalog & fonts, unsigned content_w)
+static BodyExport collect_paragraphs(PD_Document * doc, std::vector<Picture> & pics, FontCatalog & fonts, unsigned content_w, ListCatalog & lists)
 {
 	BodyExport out;
 	Paragraph current;
@@ -687,7 +1003,7 @@ static BodyExport collect_paragraphs(PD_Document * doc, std::vector<Picture> & p
 			continue;
 		}
 		if (accept && !frame_depth &&
-			feed_table(open_table, doc, fonts, content_w, frag, pics, in_paragraph, current, out.paragraphs, &out.notes))
+			feed_table(open_table, doc, fonts, content_w, frag, pics, in_paragraph, current, out.paragraphs, &out.notes, &lists))
 			continue;
 		if (frag->getType() == pf_Frag::PFT_Strux)
 		{
@@ -718,6 +1034,13 @@ static BodyExport collect_paragraphs(PD_Document * doc, std::vector<Picture> & p
 					static_cast<int>(out.notes.size()));
 				NoteStory story;
 				story.kind = note_kind;
+				const PP_AttrProp * noteAP = nullptr;
+				if (doc->getAttrProp(frag->getIndexAP(), &noteAP) && noteAP)
+				{
+					const gchar * author = nullptr;
+					if (noteAP->getProperty("annotation-author", author) && author)
+						story.author = author;
+				}
 				out.notes.push_back(story);
 				open_note = OpenNote();
 				open_note.depth = 1;
@@ -734,7 +1057,8 @@ static BodyExport collect_paragraphs(PD_Document * doc, std::vector<Picture> & p
 					const PP_AttrProp * blockAP = nullptr;
 					doc->getAttrProp(frag->getIndexAP(), &blockAP);
 					current.block_ap = blockAP;
-					current.pap_grpprl = paragraph_grpprl(doc, blockAP);
+					current.pap_grpprl = paragraph_grpprl(doc, blockAP, &lists);
+					current.istd = style_istd(blockAP);
 					in_paragraph = true;
 				}
 				else if (in_paragraph)
@@ -826,16 +1150,16 @@ static BodyExport collect_paragraphs(PD_Document * doc, std::vector<Picture> & p
 		if (frag->getType() == pf_Frag::PFT_Object)
 		{
 			const pf_Frag_Object * object = static_cast<const pf_Frag_Object *>(frag);
-			if (object->getObjectType() != PTO_Image)
+			if (object->getObjectType() != PTO_Image &&
+				object->getObjectType() != PTO_Hyperlink &&
+				object->getObjectType() != PTO_Field)
 				continue;
 			if (!in_paragraph)
 			{
 				current = Paragraph();
 				in_paragraph = true;
 			}
-			const PP_AttrProp * ap = nullptr;
-			doc->getAttrProp(object->getIndexAP(), &ap);
-			append_image(doc, current, ap, pics);
+			append_object_run(current, doc, object, pics);
 			continue;
 		}
 		if (frag->getType() != pf_Frag::PFT_Text)
@@ -1437,6 +1761,7 @@ static bool feed_table_note(OpenTable & table, PD_Document * doc, FontCatalog & 
 			table.note_paragraph = Paragraph();
 			table.note_paragraph.block_ap = ap;
 			table.note_paragraph.pap_grpprl = paragraph_grpprl(doc, ap);
+			table.note_paragraph.istd = style_istd(ap);
 			table.note_para = true;
 			return true;
 		}
@@ -1496,7 +1821,7 @@ static void feed_body_note(OpenNote & note, std::vector<NoteStory> & notes,
 		return;
 	NoteStory & story = notes.back();
 	if (note.depth == 1 && note.frame == 0 &&
-		feed_table(note.table, doc, fonts, content_w, frag, pics, note.in_paragraph, note.paragraph, story.text, nullptr))
+		feed_table(note.table, doc, fonts, content_w, frag, pics, note.in_paragraph, note.paragraph, story.text, nullptr, nullptr))
 		return;
 	if (frag->getType() == pf_Frag::PFT_Strux)
 	{
@@ -1532,6 +1857,7 @@ static void feed_body_note(OpenNote & note, std::vector<NoteStory> & notes,
 			note.paragraph = Paragraph();
 			note.paragraph.block_ap = ap;
 			note.paragraph.pap_grpprl = paragraph_grpprl(doc, ap);
+			note.paragraph.istd = style_istd(ap);
 			note.in_paragraph = true;
 			return;
 		}
@@ -1585,7 +1911,7 @@ static void feed_body_note(OpenNote & note, std::vector<NoteStory> & notes,
 static bool feed_table(OpenTable & table, PD_Document * doc, FontCatalog & fonts,
 	unsigned content_w, pf_Frag * frag, std::vector<Picture> & pics,
 	bool & in_paragraph, Paragraph & current, std::vector<Paragraph> & dest,
-	std::vector<NoteStory> * notes)
+	std::vector<NoteStory> * notes, ListCatalog * lists)
 {
 	if (table.note_depth > 0)
 		return feed_table_note(table, doc, fonts, frag, pics, notes);
@@ -1610,10 +1936,14 @@ static bool feed_table(OpenTable & table, PD_Document * doc, FontCatalog & fonts
 		if (kind == PTX_SectionTable)
 		{
 			++table.depth;
+			if (table.depth > 1)
+				close_table_paragraph(table);
 			return true;
 		}
 		if (kind == PTX_EndTable)
 		{
+			if (table.depth > 1)
+				close_table_paragraph(table);
 			if (table.depth > 0)
 				--table.depth;
 			if (table.depth == 0)
@@ -1625,7 +1955,26 @@ static bool feed_table(OpenTable & table, PD_Document * doc, FontCatalog & fonts
 			return true;
 		}
 		if (table.depth > 1)
+		{
+			if (kind == PTX_Block)
+			{
+				close_table_paragraph(table);
+				if (table.current < 0)
+				{
+					table.cells.push_back(TableCell());
+					table.current = static_cast<int>(table.cells.size() - 1);
+				}
+				const PP_AttrProp * ap = nullptr;
+				doc->getAttrProp(frag->getIndexAP(), &ap);
+				table.paragraph = Paragraph();
+				table.paragraph.block_ap = ap;
+				table.paragraph.pap_grpprl = paragraph_grpprl(doc, ap, lists);
+				table.paragraph.istd = style_istd(ap);
+				append_sprm(table.paragraph.pap_grpprl, 0x6649, static_cast<unsigned>(table.depth), 4); // sprmPItap
+				table.in_paragraph = true;
+			}
 			return true;
+		}
 		if (table.frame_depth > 0)
 		{
 			if (kind == PTX_SectionFrame)
@@ -1714,7 +2063,8 @@ static bool feed_table(OpenTable & table, PD_Document * doc, FontCatalog & fonts
 			doc->getAttrProp(frag->getIndexAP(), &ap);
 			table.paragraph = Paragraph();
 			table.paragraph.block_ap = ap;
-			table.paragraph.pap_grpprl = paragraph_grpprl(doc, ap);
+			table.paragraph.pap_grpprl = paragraph_grpprl(doc, ap, lists);
+			table.paragraph.istd = style_istd(ap);
 			table.in_paragraph = true;
 			return true;
 		}
@@ -1722,7 +2072,7 @@ static bool feed_table(OpenTable & table, PD_Document * doc, FontCatalog & fonts
 	}
 	if (table.depth == 0)
 		return false;
-	if (table.depth > 1 || table.frame_depth > 0)
+	if (table.frame_depth > 0)
 		return true;
 	if (!table.in_paragraph)
 	{
@@ -1736,13 +2086,7 @@ static bool feed_table(OpenTable & table, PD_Document * doc, FontCatalog & fonts
 	}
 	if (frag->getType() == pf_Frag::PFT_Object)
 	{
-		const pf_Frag_Object * object = static_cast<const pf_Frag_Object *>(frag);
-		if (object->getObjectType() == PTO_Image)
-		{
-			const PP_AttrProp * ap = nullptr;
-			doc->getAttrProp(object->getIndexAP(), &ap);
-			append_image(doc, table.paragraph, ap, pics);
-		}
+		append_object_run(table.paragraph, doc, static_cast<const pf_Frag_Object *>(frag), pics);
 		return true;
 	}
 	if (frag->getType() == pf_Frag::PFT_Text)
@@ -1755,7 +2099,7 @@ static bool feed_table(OpenTable & table, PD_Document * doc, FontCatalog & fonts
 	return true;
 }
 
-static Headers collect_headers(PD_Document * doc, std::vector<Picture> & pics, FontCatalog & fonts, unsigned content_w)
+static Headers collect_headers(PD_Document * doc, std::vector<Picture> & pics, FontCatalog & fonts, unsigned content_w, ListCatalog & lists)
 {
 	Headers out;
 	pt_PieceTable * table = doc->getPieceTable();
@@ -1773,7 +2117,7 @@ static Headers collect_headers(PD_Document * doc, std::vector<Picture> & pics, F
 	for (pf_Frag * frag = table->getFragments().getFirst(); frag; frag = frag->getNext())
 	{
 		if (in_story && skip_depth == 0 &&
-			feed_table(open_table, doc, fonts, content_w, frag, pics, in_paragraph, current, out.stories[current_id].paragraphs, nullptr))
+			feed_table(open_table, doc, fonts, content_w, frag, pics, in_paragraph, current, out.stories[current_id].paragraphs, nullptr, &lists))
 			continue;
 		if (frag->getType() == pf_Frag::PFT_Strux)
 		{
@@ -1788,7 +2132,8 @@ static Headers collect_headers(PD_Document * doc, std::vector<Picture> & pics, F
 					const PP_AttrProp * blockAP = nullptr;
 					doc->getAttrProp(frag->getIndexAP(), &blockAP);
 					current.block_ap = blockAP;
-					current.pap_grpprl = paragraph_grpprl(doc, blockAP);
+					current.pap_grpprl = paragraph_grpprl(doc, blockAP, &lists);
+					current.istd = style_istd(blockAP);
 					in_paragraph = true;
 				}
 				continue;
@@ -1892,16 +2237,16 @@ static Headers collect_headers(PD_Document * doc, std::vector<Picture> & pics, F
 		if (frag->getType() == pf_Frag::PFT_Object)
 		{
 			const pf_Frag_Object * object = static_cast<const pf_Frag_Object *>(frag);
-			if (object->getObjectType() != PTO_Image)
+			if (object->getObjectType() != PTO_Image &&
+				object->getObjectType() != PTO_Hyperlink &&
+				object->getObjectType() != PTO_Field)
 				continue;
 			if (!in_paragraph)
 			{
 				current = Paragraph();
 				in_paragraph = true;
 			}
-			const PP_AttrProp * ap = nullptr;
-			doc->getAttrProp(object->getIndexAP(), &ap);
-			append_image(doc, current, ap, pics);
+			append_object_run(current, doc, object, pics);
 			continue;
 		}
 		if (frag->getType() != pf_Frag::PFT_Text)
@@ -1969,7 +2314,8 @@ static bool needs_header_text(const Headers & headers)
 
 static void append_paragraphs(const std::vector<Paragraph> & paragraphs,
 	std::vector<uint16_t> & units, std::vector<ChRun> & runs,
-	std::vector<unsigned> & bounds, std::vector<std::string> & pap_grpprls)
+	std::vector<unsigned> & bounds, std::vector<std::string> & pap_grpprls,
+	std::vector<uint16_t> & pap_istds)
 {
 	for (size_t p = 0; p < paragraphs.size(); ++p)
 	{
@@ -2010,6 +2356,7 @@ static void append_paragraphs(const std::vector<Paragraph> & paragraphs,
 		units.push_back(paragraphs[p].end_mark);
 		bounds.push_back(FC_MIN + static_cast<unsigned>(units.size() * 2));
 		pap_grpprls.push_back(paragraphs[p].pap_grpprl);
+		pap_istds.push_back(paragraphs[p].istd);
 	}
 }
 
@@ -2119,8 +2466,18 @@ static unsigned papx_record_size(const std::string & grp)
 
 // MS-DOC 2.9.174 PapxInFkp: each unique GrpPrlAndIstd is stored from the
 // end of the 512-byte FKP page at an even offset; BX[0] holds offset / 2.
+static std::string papx_key(uint16_t istd, const std::string & grp)
+{
+	std::string key;
+	key.push_back(static_cast<char>(istd & 0xff));
+	key.push_back(static_cast<char>((istd >> 8) & 0xff));
+	key += grp;
+	return key;
+}
+
 static Buf make_papx(const std::vector<unsigned> & bounds,
-	const std::vector<std::string> & pap_grpprls, size_t from, size_t until)
+	const std::vector<std::string> & pap_grpprls, const std::vector<uint16_t> & pap_istds,
+	size_t from, size_t until)
 {
 	Buf page(PAGE, 0);
 	const unsigned count = static_cast<unsigned>(until - from);
@@ -2135,7 +2492,9 @@ static Buf make_papx(const std::vector<unsigned> & bounds,
 	for (size_t i = from; i < until; ++i)
 	{
 		const std::string grp = effective_pap_grpprl(pap_grpprls[i]);
-		std::map<std::string, unsigned char>::const_iterator it = placed.find(grp);
+		const uint16_t istd = i < pap_istds.size() ? pap_istds[i] : 0;
+		const std::string key = papx_key(istd, grp);
+		std::map<std::string, unsigned char>::const_iterator it = placed.find(key);
 		unsigned char word = 0;
 		if (it != placed.end())
 		{
@@ -2149,20 +2508,20 @@ static Buf make_papx(const std::vector<unsigned> & bounds,
 			if (total & 1)
 			{
 				page[end] = static_cast<unsigned char>((total + 1) / 2);
-				page[end + 1] = 0;
-				page[end + 2] = 0;
+				page[end + 1] = static_cast<unsigned char>(istd & 0xff);
+				page[end + 2] = static_cast<unsigned char>((istd >> 8) & 0xff);
 				memcpy(&page[end + 3], grp.data(), grp.size());
 			}
 			else
 			{
 				page[end] = 0;
 				page[end + 1] = static_cast<unsigned char>(total / 2);
-				page[end + 2] = 0;
-				page[end + 3] = 0;
+				page[end + 2] = static_cast<unsigned char>(istd & 0xff);
+				page[end + 3] = static_cast<unsigned char>((istd >> 8) & 0xff);
 				memcpy(&page[end + 4], grp.data(), grp.size());
 			}
 			word = static_cast<unsigned char>(end / 2);
-			placed[grp] = word;
+			placed[key] = word;
 		}
 		page[pos + (i - from) * 13] = word;
 	}
@@ -2171,7 +2530,7 @@ static Buf make_papx(const std::vector<unsigned> & bounds,
 }
 
 static std::vector<FkpPage> pack_papx(const std::vector<unsigned> & bounds,
-	const std::vector<std::string> & pap_grpprls)
+	const std::vector<std::string> & pap_grpprls, const std::vector<uint16_t> & pap_istds)
 {
 	std::vector<FkpPage> pages;
 	if (bounds.size() < 2)
@@ -2192,13 +2551,15 @@ static std::vector<FkpPage> pack_papx(const std::vector<unsigned> & bounds,
 			if (at & 1)
 				++at;
 			const std::string grp = effective_pap_grpprl(pap_grpprls[j]);
-			const bool is_new = unique.find(grp) == unique.end();
+			const uint16_t istd = j < pap_istds.size() ? pap_istds[j] : 0;
+			const std::string key = papx_key(istd, grp);
+			const bool is_new = unique.find(key) == unique.end();
 			const unsigned add = is_new ? papx_record_size(grp) : 0;
 			if (at + data_bytes + add <= 510)
 			{
 				if (is_new)
 				{
-					unique.insert(grp);
+					unique.insert(key);
 					data_bytes += add;
 				}
 				best = j + 1;
@@ -2213,35 +2574,41 @@ static std::vector<FkpPage> pack_papx(const std::vector<unsigned> & bounds,
 		FkpPage page;
 		page.start = bounds[i];
 		page.limit = bounds[best];
-		page.page = make_papx(bounds, pap_grpprls, i, best);
+		page.page = make_papx(bounds, pap_grpprls, pap_istds, i, best);
 		pages.push_back(page);
 		i = best;
 	}
 	return pages;
 }
 
+static Buf paragraph_style(unsigned sti, const char * name)
+{
+	Buf std;
+	append_u16(std, sti);
+	append_u16(std, 1 | (0x0FFF << 4));
+	append_u16(std, 2);
+	append_u16(std, 0);
+	append_u16(std, 0);
+	unsigned nlen = 0;
+	for (const char * p = name; *p; ++p)
+		++nlen;
+	append_u16(std, nlen);
+	for (const char * p = name; *p; ++p)
+		append_u16(std, static_cast<unsigned char>(*p));
+	append_u16(std, 0);
+	append_u16(std, 2);
+	append_u16(std, 0);
+	append_u16(std, 0);
+	poke_u16(std, 6, static_cast<unsigned>(std.size()));
+	return std;
+}
+
 static Buf stylesheet()
 {
 	// StdfBase, then the Unicode name, then the two UPX records of a
 	// paragraph style (paragraph properties, then character properties).
-	// bchUpe must equal the STD size. Slots 1..14 exist and are empty:
-	// the fixed-index styles are required, and 13 and 14 must be empty.
-	Buf normal;
-	append_u16(normal, 0);
-	append_u16(normal, 1 | (0x0FFF << 4));
-	append_u16(normal, 2);
-	append_u16(normal, 0);
-	append_u16(normal, 0);
-	append_u16(normal, 6);
-	const char * name = "Normal";
-	for (const char * p = name; *p; ++p)
-		append_u16(normal, static_cast<unsigned char>(*p));
-	append_u16(normal, 0);
-	append_u16(normal, 2);
-	append_u16(normal, 0);
-	append_u16(normal, 0);
-	poke_u16(normal, 6, static_cast<unsigned>(normal.size()));
-
+	// bchUpe must equal the STD size. Slots 1..9 are Heading 1..9.
+	// Slots 10..14 stay empty: 13 and 14 must be empty.
 	Buf stshi;
 	append_u16(stshi, 15);
 	append_u16(stshi, 10);
@@ -2256,11 +2623,147 @@ static Buf stylesheet()
 	Buf out;
 	append_u16(out, static_cast<unsigned>(stshi.size()));
 	out.insert(out.end(), stshi.begin(), stshi.end());
+	const Buf normal = paragraph_style(0, "Normal");
 	append_u16(out, static_cast<unsigned>(normal.size()));
 	out.insert(out.end(), normal.begin(), normal.end());
-	for (int slot = 1; slot < 15; ++slot)
+	for (int slot = 1; slot <= 9; ++slot)
+	{
+		char name[16];
+		snprintf(name, sizeof(name), "heading %d", slot);
+		const Buf heading = paragraph_style(static_cast<unsigned>(slot), name);
+		append_u16(out, static_cast<unsigned>(heading.size()));
+		out.insert(out.end(), heading.begin(), heading.end());
+	}
+	for (int slot = 10; slot < 15; ++slot)
 		append_u16(out, 0);
 	return out;
+}
+
+static void append_lvl(Buf & out, const ListCatalog::Level & level, unsigned ilvl)
+{
+	append_u32(out, level.start);
+	out.push_back(static_cast<unsigned char>(level.nfc));
+	out.push_back(0);
+	for (unsigned i = 0; i < 9; ++i)
+		out.push_back(!level.bullet && i <= ilvl ? static_cast<unsigned char>((i * 2) + 1) : 0);
+	out.push_back(0); // ixchFollow tab
+	append_u32(out, 0);
+	append_u32(out, 0);
+	out.push_back(0);
+	out.push_back(0);
+	append_u16(out, 0);
+	if (level.bullet)
+	{
+		append_u16(out, 1);
+		append_u16(out, 0x00B7);
+	}
+	else
+	{
+		append_u16(out, (ilvl + 1) * 2);
+		for (unsigned i = 0; i <= ilvl; ++i)
+		{
+			append_u16(out, i);
+			append_u16(out, '.');
+		}
+	}
+}
+
+static Buf plf_lst(const ListCatalog & lists)
+{
+	Buf out;
+	if (lists.items.empty())
+		return out;
+	append_u16(out, static_cast<unsigned>(lists.items.size()));
+	for (size_t i = 0; i < lists.items.size(); ++i)
+	{
+		append_u32(out, lists.items[i].id ? lists.items[i].id : static_cast<UT_uint32>(i + 1));
+		append_u32(out, 0);
+		for (int s = 0; s < 9; ++s)
+			append_u16(out, 0x0FFF);
+		out.push_back(0x00); // multi-level list
+		out.push_back(0);
+	}
+	for (size_t i = 0; i < lists.items.size(); ++i)
+	{
+		for (unsigned ilvl = 0; ilvl < 9; ++ilvl)
+		{
+			ListCatalog::Level level = lists.items[i].levels[ilvl];
+			if (!level.nfc && !level.bullet && ilvl > 0)
+			{
+				level = lists.items[i].levels[0];
+				if (!level.nfc && !lists.items[i].bullet)
+					level.nfc = lists.items[i].nfc;
+				level.bullet = lists.items[i].bullet;
+				level.start = lists.items[i].start;
+			}
+			append_lvl(out, level, ilvl);
+		}
+	}
+	return out;
+}
+
+static Buf plf_lfo(const ListCatalog & lists)
+{
+	Buf out;
+	if (lists.items.empty())
+		return out;
+	append_u32(out, static_cast<unsigned>(lists.items.size()));
+	for (size_t i = 0; i < lists.items.size(); ++i)
+	{
+		append_u32(out, lists.items[i].id ? lists.items[i].id : static_cast<UT_uint32>(i + 1));
+		append_u32(out, 0);
+		append_u32(out, 0);
+		out.push_back(0);
+		out.push_back(0);
+		out.push_back(0);
+		out.push_back(0);
+	}
+	return out;
+}
+
+static Buf annotation_owners(const std::vector<std::string> & authors)
+{
+	Buf out;
+	if (authors.empty())
+		return out;
+	for (size_t i = 0; i < authors.size(); ++i)
+	{
+		std::u16string wide;
+		append_utf8_units(wide, authors[i]);
+		append_u16(out, static_cast<unsigned>(wide.size()));
+		for (size_t c = 0; c < wide.size(); ++c)
+			append_u16(out, static_cast<unsigned>(wide[c]));
+	}
+	return out;
+}
+
+static void append_atrd(Buf & out, const std::string & author, unsigned ibst)
+{
+	std::string initials;
+	bool word = true;
+	for (size_t i = 0; i < author.size() && initials.size() < 9; ++i)
+	{
+		const unsigned char ch = static_cast<unsigned char>(author[i]);
+		if (ch == ' ' || ch == '\t')
+		{
+			word = true;
+			continue;
+		}
+		if (word)
+		{
+			initials.push_back(static_cast<char>(ch));
+			word = false;
+		}
+	}
+	std::u16string wideInitials;
+	append_utf8_units(wideInitials, initials);
+	append_u16(out, static_cast<unsigned>(wideInitials.size() > 9 ? 9 : wideInitials.size()));
+	for (size_t i = 0; i < 9; ++i)
+		append_u16(out, i < wideInitials.size() ? static_cast<unsigned>(wideInitials[i]) : 0);
+	append_u16(out, ibst);
+	append_u16(out, 0); // ak
+	append_u16(out, 0); // grfbmc
+	append_u32(out, 0xFFFFFFFF); // lTagBkmk unused
 }
 
 static Buf font_ffn(const std::string & name)
@@ -2886,6 +3389,7 @@ struct WrittenNotes
 	unsigned ccp = 0;
 	std::vector<unsigned> ref_cp;
 	std::vector<unsigned> txt_cp;
+	std::vector<std::string> authors;
 };
 
 static void prepend_special(std::vector<Paragraph> & story, char16_t ch)
@@ -2902,7 +3406,8 @@ static void prepend_special(std::vector<Paragraph> & story, char16_t ch)
 static WrittenNotes write_notes(const std::vector<NoteStory> & notes, int kind, bool leading_ref,
 	unsigned ccp_text,
 	std::vector<uint16_t> & units, std::vector<ChRun> & runs,
-	std::vector<unsigned> & bounds, std::vector<std::string> & pap_grpprls)
+	std::vector<unsigned> & bounds, std::vector<std::string> & pap_grpprls,
+	std::vector<uint16_t> & pap_istds)
 {
 	std::vector<size_t> order;
 	for (size_t i = 0; i < notes.size(); ++i)
@@ -2931,6 +3436,7 @@ static WrittenNotes write_notes(const std::vector<NoteStory> & notes, int kind, 
 			continue;
 		out.ref_cp.push_back(note.cp);
 		out.txt_cp.push_back(static_cast<unsigned>(units.size()) - base);
+		out.authors.push_back(note.author);
 		std::vector<Paragraph> story = note.text;
 		if (leading_ref)
 			prepend_special(story, static_cast<char16_t>(0x0002));
@@ -2938,7 +3444,7 @@ static WrittenNotes write_notes(const std::vector<NoteStory> & notes, int kind, 
 			story.push_back(Paragraph());
 		if (!story.empty() && story.back().end_mark == 0x0007)
 			story.push_back(Paragraph());
-		append_paragraphs(story, units, runs, bounds, pap_grpprls);
+		append_paragraphs(story, units, runs, bounds, pap_grpprls, pap_istds);
 		++out.count;
 	}
 	out.ccp = static_cast<unsigned>(units.size()) - base;
@@ -2956,7 +3462,8 @@ static Buf plc_cps(const std::vector<unsigned> & cps)
 	return out;
 }
 
-static Buf plc_with_data(const std::vector<unsigned> & cps, unsigned end_cp, unsigned data_size, bool numbered)
+static Buf plc_with_data(const std::vector<unsigned> & cps, unsigned end_cp, unsigned data_size, bool numbered,
+	const std::vector<std::string> * authors = nullptr, const std::vector<std::string> * owners = nullptr)
 {
 	Buf out;
 	for (size_t i = 0; i < cps.size(); ++i)
@@ -2966,6 +3473,20 @@ static Buf plc_with_data(const std::vector<unsigned> & cps, unsigned end_cp, uns
 	{
 		if (data_size == 2)
 			append_u16(out, numbered ? static_cast<unsigned>(i + 1) : 0);
+		else if (data_size == 30 && authors && owners)
+		{
+			const std::string author = i < authors->size() ? (*authors)[i] : std::string();
+			unsigned ibst = 0;
+			for (size_t o = 0; o < owners->size(); ++o)
+			{
+				if ((*owners)[o] == author)
+				{
+					ibst = static_cast<unsigned>(o);
+					break;
+				}
+			}
+			append_atrd(out, author, ibst);
+		}
 		else
 			out.insert(out.end(), data_size, 0);
 	}
@@ -2974,11 +3495,13 @@ static Buf plc_with_data(const std::vector<unsigned> & cps, unsigned end_cp, uns
 
 static void append_note_plcs(Buf & table, const WrittenNotes & written, unsigned end_cp,
 	unsigned data_size, bool numbered,
-	unsigned & ref_at, unsigned & ref_len, unsigned & txt_at, unsigned & txt_len)
+	unsigned & ref_at, unsigned & ref_len, unsigned & txt_at, unsigned & txt_len,
+	const std::vector<std::string> * owners = nullptr)
 {
 	if (!written.count)
 		return;
-	const Buf ref = plc_with_data(written.ref_cp, end_cp, data_size, numbered);
+	const Buf ref = plc_with_data(written.ref_cp, end_cp, data_size, numbered,
+		data_size == 30 ? &written.authors : nullptr, owners);
 	const Buf txt = plc_cps(written.txt_cp);
 	ref_at = static_cast<unsigned>(table.size());
 	ref_len = static_cast<unsigned>(ref.size());
@@ -2993,9 +3516,10 @@ UT_Error IE_Exp_MsWord_97::_writeDocument(void)
 	const PageLayout layout = read_page_layout(getDoc());
 	std::vector<Picture> pictures;
 	FontCatalog fonts;
-	BodyExport body = collect_paragraphs(getDoc(), pictures, fonts, layout.content_w);
+	ListCatalog lists;
+	BodyExport body = collect_paragraphs(getDoc(), pictures, fonts, layout.content_w, lists);
 	std::vector<Paragraph> & paragraphs = body.paragraphs;
-	Headers headers = collect_headers(getDoc(), pictures, fonts, layout.content_w);
+	Headers headers = collect_headers(getDoc(), pictures, fonts, layout.content_w, lists);
 	const Buf data = layout_pictures(pictures);
 	seal_pictures(paragraphs, pictures);
 	for (std::map<std::string, Story>::iterator it = headers.stories.begin(); it != headers.stories.end(); ++it)
@@ -3008,10 +3532,11 @@ UT_Error IE_Exp_MsWord_97::_writeDocument(void)
 	std::vector<ChRun> runs;
 	std::vector<unsigned> bounds;
 	std::vector<std::string> pap_grpprls;
+	std::vector<uint16_t> pap_istds;
 	bounds.push_back(FC_MIN);
-	append_paragraphs(paragraphs, units, runs, bounds, pap_grpprls);
+	append_paragraphs(paragraphs, units, runs, bounds, pap_grpprls, pap_istds);
 	const unsigned ccp_text = static_cast<unsigned>(units.size());
-	const WrittenNotes feet = write_notes(body.notes, 1, true, ccp_text, units, runs, bounds, pap_grpprls);
+	const WrittenNotes feet = write_notes(body.notes, 1, true, ccp_text, units, runs, bounds, pap_grpprls, pap_istds);
 	const unsigned ccp_ftn = feet.ccp;
 
 	// LibreOffice leaves ccpHdd at 0 when the document has no header. A
@@ -3057,8 +3582,8 @@ UT_Error IE_Exp_MsWord_97::_writeDocument(void)
 				hdd_cp.push_back(static_cast<unsigned>(units.size()) - hdd_base);
 				if (per_section[s].slot[slot].empty())
 					continue;
-				append_paragraphs(per_section[s].slot[slot], units, runs, bounds, pap_grpprls);
-				append_paragraphs(std::vector<Paragraph>(1), units, runs, bounds, pap_grpprls);
+				append_paragraphs(per_section[s].slot[slot], units, runs, bounds, pap_grpprls, pap_istds);
+				append_paragraphs(std::vector<Paragraph>(1), units, runs, bounds, pap_grpprls, pap_istds);
 			}
 		}
 		ccp_hdd = static_cast<unsigned>(units.size()) - hdd_base;
@@ -3074,14 +3599,14 @@ UT_Error IE_Exp_MsWord_97::_writeDocument(void)
 			hdd_cp.clear();
 		}
 	}
-	const WrittenNotes anns = write_notes(body.notes, 3, false, ccp_text, units, runs, bounds, pap_grpprls);
+	const WrittenNotes anns = write_notes(body.notes, 3, false, ccp_text, units, runs, bounds, pap_grpprls, pap_istds);
 	const unsigned ccp_atn = anns.ccp;
-	const WrittenNotes ends = write_notes(body.notes, 2, true, ccp_text, units, runs, bounds, pap_grpprls);
+	const WrittenNotes ends = write_notes(body.notes, 2, true, ccp_text, units, runs, bounds, pap_grpprls, pap_istds);
 	const unsigned ccp_edn = ends.ccp;
 	// MS-DOC 2.8.35 PlcPcd: one trailing paragraph mark past every non-empty
 	// subdocument. With only a header this is ccpText + ccpHdd + 1.
 	if (ccp_ftn || ccp_hdd || ccp_atn || ccp_edn)
-		append_paragraphs(std::vector<Paragraph>(1), units, runs, bounds, pap_grpprls);
+		append_paragraphs(std::vector<Paragraph>(1), units, runs, bounds, pap_grpprls, pap_istds);
 	if (runs.empty())
 	{
 		ChRun run;
@@ -3095,7 +3620,7 @@ UT_Error IE_Exp_MsWord_97::_writeDocument(void)
 		return UT_IE_COULDNOTWRITE;
 
 	const std::vector<FkpPage> ch_pages = pack_chpx(runs, fc_mac);
-	const std::vector<FkpPage> pap_pages = pack_papx(bounds, pap_grpprls);
+	const std::vector<FkpPage> pap_pages = pack_papx(bounds, pap_grpprls, pap_istds);
 	unsigned fkp_at = (fc_mac + PAGE - 1) & ~(PAGE - 1);
 	Buf word(fkp_at, 0);
 	for (size_t i = 0; i < units.size(); ++i)
@@ -3123,10 +3648,6 @@ UT_Error IE_Exp_MsWord_97::_writeDocument(void)
 	const unsigned stsh_at = static_cast<unsigned>(table.size());
 	table.insert(table.end(), stsh.begin(), stsh.end());
 
-	const Buf sepx = section_properties(layout, hf_flags);
-	const unsigned sepx_at = static_cast<unsigned>(word.size());
-	word.insert(word.end(), sepx.begin(), sepx.end());
-
 	std::vector<unsigned> section_cp;
 	section_cp.push_back(0);
 	{
@@ -3146,6 +3667,28 @@ UT_Error IE_Exp_MsWord_97::_writeDocument(void)
 			cp += chars + 1;
 		}
 	}
+	std::vector<unsigned> sepx_at;
+	for (size_t s = 0; s < section_cp.size(); ++s)
+	{
+		unsigned flags = hf_flags;
+		if (s < headers.sections.size())
+		{
+			std::vector<Paragraph> slot_text[6];
+			for (int slot = 0; slot < 6; ++slot)
+			{
+				const std::string & id = headers.sections[s].slot[slot];
+				if (id.empty())
+					continue;
+				std::map<std::string, Story>::const_iterator story = headers.stories.find(id);
+				if (story != headers.stories.end())
+					slot_text[slot] = story->second.paragraphs;
+			}
+			flags = header_flags(slot_text);
+		}
+		const Buf sepx = section_properties(layout, flags);
+		sepx_at.push_back(static_cast<unsigned>(word.size()));
+		word.insert(word.end(), sepx.begin(), sepx.end());
+	}
 	const unsigned sed_at = static_cast<unsigned>(table.size());
 	for (size_t i = 0; i < section_cp.size(); ++i)
 		append_u32(table, section_cp[i]);
@@ -3153,7 +3696,7 @@ UT_Error IE_Exp_MsWord_97::_writeDocument(void)
 	for (size_t i = 0; i < section_cp.size(); ++i)
 	{
 		append_u16(table, 0);
-		append_u32(table, sepx_at);
+		append_u32(table, sepx_at[i]);
 		append_u16(table, 0);
 		append_u32(table, 0xFFFFFFFF);
 	}
@@ -3169,9 +3712,21 @@ UT_Error IE_Exp_MsWord_97::_writeDocument(void)
 	const unsigned font_at = static_cast<unsigned>(table.size());
 	table.insert(table.end(), fontBytes.begin(), fontBytes.end());
 
-	const Buf fld_mom = build_plc_fld_mom(paragraphs, ccp_text);
+	const Buf fld_mom = build_plc_fld_units(units, 0, ccp_text);
 	const unsigned fld_mom_at = static_cast<unsigned>(table.size());
 	table.insert(table.end(), fld_mom.begin(), fld_mom.end());
+	const Buf fld_ftn = build_plc_fld_units(units, ccp_text, ccp_ftn);
+	const unsigned fld_ftn_at = static_cast<unsigned>(table.size());
+	table.insert(table.end(), fld_ftn.begin(), fld_ftn.end());
+	const Buf fld_hdr = build_plc_fld_units(units, ccp_text + ccp_ftn, ccp_hdd);
+	const unsigned fld_hdr_at = static_cast<unsigned>(table.size());
+	table.insert(table.end(), fld_hdr.begin(), fld_hdr.end());
+	const Buf fld_atn = build_plc_fld_units(units, ccp_text + ccp_ftn + ccp_hdd, ccp_atn);
+	const unsigned fld_atn_at = static_cast<unsigned>(table.size());
+	table.insert(table.end(), fld_atn.begin(), fld_atn.end());
+	const Buf fld_edn = build_plc_fld_units(units, ccp_text + ccp_ftn + ccp_hdd + ccp_atn, ccp_edn);
+	const unsigned fld_edn_at = static_cast<unsigned>(table.size());
+	table.insert(table.end(), fld_edn.begin(), fld_edn.end());
 
 	// FibRgFcLcb97 index 11 is fcPlcfHdd / lcbPlcfHdd. The CPs are relative
 	// to the header subdocument and the last one equals ccpHdd.
@@ -3188,8 +3743,35 @@ UT_Error IE_Exp_MsWord_97::_writeDocument(void)
 	unsigned fnd_ref_at = 0, fnd_txt_at = 0, and_ref_at = 0, and_txt_at = 0, edn_ref_at = 0, edn_txt_at = 0;
 	unsigned fnd_ref_len = 0, fnd_txt_len = 0, and_ref_len = 0, and_txt_len = 0, edn_ref_len = 0, edn_txt_len = 0;
 	append_note_plcs(table, feet, ccp_text, 2, true, fnd_ref_at, fnd_ref_len, fnd_txt_at, fnd_txt_len);
-	append_note_plcs(table, anns, ccp_text, 30, false, and_ref_at, and_ref_len, and_txt_at, and_txt_len);
+	std::vector<std::string> owners;
+	for (size_t i = 0; i < anns.authors.size(); ++i)
+	{
+		bool seen = false;
+		for (size_t o = 0; o < owners.size(); ++o)
+		{
+			if (owners[o] == anns.authors[i])
+			{
+				seen = true;
+				break;
+			}
+		}
+		if (!seen)
+			owners.push_back(anns.authors[i]);
+	}
+	append_note_plcs(table, anns, ccp_text, 30, false, and_ref_at, and_ref_len, and_txt_at, and_txt_len, &owners);
 	append_note_plcs(table, ends, ccp_text, 2, true, edn_ref_at, edn_ref_len, edn_txt_at, edn_txt_len);
+	const Buf owner_tbl = annotation_owners(owners);
+	const unsigned owner_at = static_cast<unsigned>(table.size());
+	if (!owner_tbl.empty())
+		table.insert(table.end(), owner_tbl.begin(), owner_tbl.end());
+	const Buf lst = plf_lst(lists);
+	const unsigned lst_at = static_cast<unsigned>(table.size());
+	if (!lst.empty())
+		table.insert(table.end(), lst.begin(), lst.end());
+	const Buf lfo = plf_lfo(lists);
+	const unsigned lfo_at = static_cast<unsigned>(table.size());
+	if (!lfo.empty())
+		table.insert(table.end(), lfo.begin(), lfo.end());
 
 	const unsigned dop_at = static_cast<unsigned>(table.size());
 	table.insert(table.end(), 500, 0);
@@ -3240,7 +3822,13 @@ UT_Error IE_Exp_MsWord_97::_writeDocument(void)
 	{
 		place(fib, 4, and_ref_at, and_ref_len);
 		place(fib, 5, and_txt_at, and_txt_len);
+		if (!owner_tbl.empty())
+			place(fib, 36, owner_at, static_cast<unsigned>(owner_tbl.size()));
 	}
+	if (!lst.empty())
+		place(fib, 73, lst_at, static_cast<unsigned>(lst.size()));
+	if (!lfo.empty())
+		place(fib, 74, lfo_at, static_cast<unsigned>(lfo.size()));
 	place(fib, 6, sed_at, sed_len);
 	if (ccp_hdd)
 		place(fib, 11, hdd_at, static_cast<unsigned>(hdd.size()));
@@ -3254,6 +3842,14 @@ UT_Error IE_Exp_MsWord_97::_writeDocument(void)
 	place(fib, 15, font_at, static_cast<unsigned>(fontBytes.size()));
 	if (!fld_mom.empty())
 		place(fib, 16, fld_mom_at, static_cast<unsigned>(fld_mom.size()));
+	if (!fld_hdr.empty())
+		place(fib, 17, fld_hdr_at, static_cast<unsigned>(fld_hdr.size()));
+	if (!fld_ftn.empty())
+		place(fib, 18, fld_ftn_at, static_cast<unsigned>(fld_ftn.size()));
+	if (!fld_atn.empty())
+		place(fib, 19, fld_atn_at, static_cast<unsigned>(fld_atn.size()));
+	if (!fld_edn.empty())
+		place(fib, 48, fld_edn_at, static_cast<unsigned>(fld_edn.size()));
 	place(fib, 31, dop_at, 500);
 	place(fib, 33, clx_at, clx_len);
 	memcpy(&word[0], &fib[0], FIB_BYTES);

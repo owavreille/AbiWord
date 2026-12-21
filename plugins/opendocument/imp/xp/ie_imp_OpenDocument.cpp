@@ -136,7 +136,8 @@ UT_Error IE_Imp_OpenDocument::_loadFile (GsfInput * oo_src)
         return UT_ERROR;
     }
 
-    m_pAbiData = new ODi_Abi_Data(getDoc(), m_pGsfInfile);    
+    m_pAbiData = new ODi_Abi_Data(getDoc(), m_pGsfInfile);
+    m_pAbiData->setCrypto(&m_cryptoInfo, &m_sPassword);
     m_pStreamListener = new ODi_StreamListener(getDoc(), m_pGsfInfile, &m_styles,
                                               *m_pAbiData);
     
@@ -169,6 +170,13 @@ UT_Error IE_Imp_OpenDocument::_loadFile (GsfInput * oo_src)
     err = _handleStylesStream ();
     if ( UT_IE_TRY_RECOVER == err ) {
         try_recover = true;        
+    }
+    else if ( UT_OK != err ) {
+        return err;
+    }
+    err = _handleSettingsStream ();
+    if ( UT_IE_TRY_RECOVER == err ) {
+        try_recover = true;
     }
     else if ( UT_OK != err ) {
         return err;

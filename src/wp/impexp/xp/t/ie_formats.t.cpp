@@ -38,6 +38,8 @@
 #include "pp_AttrProp.h"
 #include "xap_ModuleManager.h"
 #include "ut_units.h"
+#include "fl_AutoNum.h"
+#include "fp_types.h"
 
 #define TFSUITE "core.wp.impexp.formats"
 
@@ -303,7 +305,7 @@ static bool is_office_doc(const std::string & path)
 				const std::string::size_type papx = page + static_cast<std::string::size_type>(offset) * 2;
 				paragraphs = offset != 0 && papx + 3 <= word.size() &&
 					static_cast<unsigned char>(word[papx]) != 0 &&
-					le16(word, papx + 1) == 0;
+					le16(word, papx + 1) < 15;
 			}
 		}
 	}
@@ -1449,6 +1451,42 @@ static std::string text_property(PD_Document * doc, const char * needle, const c
 	return std::string();
 }
 
+static std::string block_value_for_text(PD_Document * doc, const char * needle, const char * name)
+{
+	pt_PieceTable * table = doc ? doc->getPieceTable() : nullptr;
+	if (!table)
+		return std::string();
+	pf_Frag * block = nullptr;
+	for (pf_Frag * frag = table->getFragments().getFirst(); frag; frag = frag->getNext())
+	{
+		if (frag->getType() == pf_Frag::PFT_Strux &&
+			static_cast<pf_Frag_Strux *>(frag)->getStruxType() == PTX_Block)
+			block = frag;
+		if (frag->getType() != pf_Frag::PFT_Text || !block)
+			continue;
+		if (static_cast<pf_Frag_Text *>(frag)->toString().find(needle) == std::string::npos)
+			continue;
+		return frag_value(doc, block, name);
+	}
+	return std::string();
+}
+
+static std::string first_strux_value(PD_Document * doc, PTStruxType kind, const char * name)
+{
+	pt_PieceTable * table = doc ? doc->getPieceTable() : nullptr;
+	if (!table)
+		return std::string();
+	for (pf_Frag * frag = table->getFragments().getFirst(); frag; frag = frag->getNext())
+	{
+		if (frag->getType() != pf_Frag::PFT_Strux)
+			continue;
+		if (static_cast<pf_Frag_Strux *>(frag)->getStruxType() != kind)
+			continue;
+		return frag_value(doc, frag, name);
+	}
+	return std::string();
+}
+
 static std::string cell_property(PD_Document * doc, const char * top, const char * name)
 {
 	pt_PieceTable * table = doc ? doc->getPieceTable() : nullptr;
@@ -1586,6 +1624,176 @@ static bool write_docx(const std::string & path, const std::string & document)
 	return ok;
 }
 
+static bool write_docx_parts(const std::string & path,
+	const std::string & content_types,
+	const std::string & root_rels,
+	const std::string & document,
+	const std::string & document_rels,
+	const std::string & extra_name,
+	const std::string & extra_xml,
+	const std::string & extra_name2 = std::string(),
+	const std::string & extra_xml2 = std::string(),
+	const std::string & extra_name3 = std::string(),
+	const std::string & extra_xml3 = std::string(),
+	const std::string & extra_name4 = std::string(),
+	const std::string & extra_xml4 = std::string())
+{
+	GError * error = nullptr;
+	GsfOutput * sink = gsf_output_stdio_new(path.c_str(), &error);
+	if (error)
+	{
+		g_error_free(error);
+		error = nullptr;
+	}
+	if (!sink)
+		return false;
+	GsfOutfile * zip = gsf_outfile_zip_new(sink, &error);
+	if (error)
+	{
+		g_error_free(error);
+		error = nullptr;
+	}
+	if (!zip)
+	{
+		g_object_unref(sink);
+		return false;
+	}
+
+	bool ok = zip_store(zip, "[Content_Types].xml", content_types);
+	GsfOutfile * reldir = ok ? zip_dir(zip, "_rels") : nullptr;
+	if (reldir)
+	{
+		ok = zip_store(reldir, ".rels", root_rels) && ok;
+		ok = gsf_output_close(GSF_OUTPUT(reldir)) && ok;
+		g_object_unref(reldir);
+	}
+	else
+		ok = false;
+
+	GsfOutfile * word = ok ? zip_dir(zip, "word") : nullptr;
+	if (word)
+	{
+		ok = zip_store(word, "document.xml", document) && ok;
+		GsfOutfile * wordrels = ok ? zip_dir(word, "_rels") : nullptr;
+		if (wordrels)
+		{
+			ok = zip_store(wordrels, "document.xml.rels", document_rels) && ok;
+			ok = gsf_output_close(GSF_OUTPUT(wordrels)) && ok;
+			g_object_unref(wordrels);
+		}
+		else
+			ok = false;
+		if (!extra_name.empty())
+			ok = zip_store(word, extra_name.c_str(), extra_xml) && ok;
+		if (!extra_name2.empty())
+			ok = zip_store(word, extra_name2.c_str(), extra_xml2) && ok;
+		if (!extra_name3.empty())
+			ok = zip_store(word, extra_name3.c_str(), extra_xml3) && ok;
+		if (!extra_name4.empty())
+			ok = zip_store(word, extra_name4.c_str(), extra_xml4) && ok;
+		ok = gsf_output_close(GSF_OUTPUT(word)) && ok;
+		g_object_unref(word);
+	}
+	else
+		ok = false;
+
+	ok = gsf_output_close(GSF_OUTPUT(zip)) && ok;
+	g_object_unref(zip);
+	ok = gsf_output_close(sink) && ok;
+	g_object_unref(sink);
+	return ok;
+}
+
+static bool write_odt(const std::string & path,
+	const std::string & content,
+	const std::string & styles = std::string(),
+	const std::string & settings = std::string(),
+	const std::string & picture = std::string())
+{
+	GError * error = nullptr;
+	GsfOutput * sink = gsf_output_stdio_new(path.c_str(), &error);
+	if (error)
+	{
+		g_error_free(error);
+		error = nullptr;
+	}
+	if (!sink)
+		return false;
+	GsfOutfile * zip = gsf_outfile_zip_new(sink, &error);
+	if (error)
+	{
+		g_error_free(error);
+		error = nullptr;
+	}
+	if (!zip)
+	{
+		g_object_unref(sink);
+		return false;
+	}
+
+	std::string manifest =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+		"<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.2\">"
+		"<manifest:file-entry manifest:full-path=\"/\" manifest:media-type=\"application/vnd.oasis.opendocument.text\"/>"
+		"<manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/>";
+	if (!styles.empty())
+		manifest += "<manifest:file-entry manifest:full-path=\"styles.xml\" manifest:media-type=\"text/xml\"/>";
+	if (!settings.empty())
+		manifest += "<manifest:file-entry manifest:full-path=\"settings.xml\" manifest:media-type=\"text/xml\"/>";
+	if (!picture.empty())
+		manifest += "<manifest:file-entry manifest:full-path=\"Pictures/tiny.png\" manifest:media-type=\"image/png\"/>";
+	manifest += "</manifest:manifest>";
+
+	bool ok = zip_store(zip, "mimetype", "application/vnd.oasis.opendocument.text");
+	GsfOutfile * meta = ok ? zip_dir(zip, "META-INF") : nullptr;
+	if (meta)
+	{
+		ok = zip_store(meta, "manifest.xml", manifest) && ok;
+		ok = gsf_output_close(GSF_OUTPUT(meta)) && ok;
+		g_object_unref(meta);
+	}
+	else
+		ok = false;
+	ok = zip_store(zip, "content.xml", content) && ok;
+	if (!styles.empty())
+		ok = zip_store(zip, "styles.xml", styles) && ok;
+	if (!settings.empty())
+		ok = zip_store(zip, "settings.xml", settings) && ok;
+	if (!picture.empty())
+	{
+		GsfOutfile * pictures = ok ? zip_dir(zip, "Pictures") : nullptr;
+		if (pictures)
+		{
+			ok = zip_store(pictures, "tiny.png", picture) && ok;
+			ok = gsf_output_close(GSF_OUTPUT(pictures)) && ok;
+			g_object_unref(pictures);
+		}
+		else
+			ok = false;
+	}
+
+	ok = gsf_output_close(GSF_OUTPUT(zip)) && ok;
+	g_object_unref(zip);
+	ok = gsf_output_close(sink) && ok;
+	g_object_unref(sink);
+	return ok;
+}
+
+static int count_images(PD_Document * doc)
+{
+	pt_PieceTable * table = doc ? doc->getPieceTable() : nullptr;
+	int count = 0;
+	if (!table)
+		return 0;
+	for (pf_Frag * frag = table->getFragments().getFirst(); frag; frag = frag->getNext())
+	{
+		if (frag->getType() == pf_Frag::PFT_Object &&
+			static_cast<pf_Frag_Object *>(frag)->getObjectType() == PTO_Image)
+			++count;
+	}
+	return count;
+}
+
 static bool insert_cell(PD_Document * doc, int left, int right, int top, int bot, const char * text, const char * botColor)
 {
 	PP_PropertyVector props = {
@@ -1637,7 +1845,7 @@ TFTEST_MAIN("ABW, RTF, DOC, DOCX and ODT exporters are available")
 	TFPASS(exporter_known(".odt"));
 }
 
-TFTEST_MAIN("Reference ABW, RTF and DOC files keep their text")
+TFTEST_MAIN("Reference ABW, RTF, DOC and ODT files keep their text")
 {
 	std::string path;
 	std::string text;
@@ -1653,6 +1861,21 @@ TFTEST_MAIN("Reference ABW, RTF and DOC files keep their text")
 	TFPASS(TF_Test::ensure_test_data("/test/wp/Word97Test.doc", path));
 	if (load_text(path, text))
 		TFPASS(text.find("Richard Of York") != std::string::npos);
+
+	ensure_plugin(".odt", "opendocument");
+	TFPASS(TF_Test::ensure_test_data("/test/wp/odt/parawithid/document.odt", path));
+	if (load_text(path, text))
+	{
+		TFPASS(text.find("This entire paragraph is linked") != std::string::npos);
+		TFPASS(text.find("Barry") != std::string::npos);
+	}
+
+	TFPASS(TF_Test::ensure_test_data("/test/wp/odt/external/external.odt", path));
+	if (load_text(path, text))
+	{
+		TFPASS(text.find("Both the Senarios and RDF data") != std::string::npos);
+		TFPASS(text.find("Some extra matter at the end of document") != std::string::npos);
+	}
 }
 
 TFTEST_MAIN("Plain text survives two round trips in ABW, RTF, DOC, DOCX and ODT")
@@ -3988,4 +4211,791 @@ TFTEST_MAIN("DOCX import places VML textboxes from margin offsets and group coor
 	TFPASS(captionH > expectCaptionH - 0.02 && captionH < expectCaptionH + 0.02);
 	TFPASS(imageWrap > 12.0 / 72.0 - 0.01 && imageWrap < 12.0 / 72.0 + 0.01);
 	TFPASS(captionWrap > 12.0 / 72.0 - 0.01 && captionWrap < 12.0 / 72.0 + 0.01);
+}
+
+TFTEST_MAIN("ABW 1.1 export writes fileformat, namespaces, UTF-8 and ignored words")
+{
+	PD_Document * doc = sample_document();
+	if (!TFPASS(doc != nullptr))
+		return;
+	doc->addIgnoredWord("AbiFmtIgnoreMe");
+	const std::string path = UT_createTmpFile("fmtabw11", ".abw");
+	if (!TFPASS(!path.empty()))
+	{
+		doc->unref();
+		return;
+	}
+	const UT_Error err = doc->AD_Document::saveAs(path.c_str(), IEFT_Unknown, false, nullptr);
+	doc->unref();
+	if (!TFPASS(err == UT_OK))
+	{
+		std::remove(path.c_str());
+		return;
+	}
+	const std::string saved = file_contents(path);
+	std::remove(path.c_str());
+	TFPASS(saved.find("fileformat=\"1.1\"") != std::string::npos);
+	TFPASS(saved.find("xmlns=\"http://www.abisource.com/awml.dtd\"") != std::string::npos);
+	TFPASS(saved.find("AWML 1.1 Strict") != std::string::npos);
+	TFPASS(saved.find("encoding=\"UTF-8\"") != std::string::npos ||
+		saved.find("encoding=\"utf-8\"") != std::string::npos);
+	TFPASS(saved.find("<ignoredwords>") != std::string::npos);
+	TFPASS(saved.find("<iw>AbiFmtIgnoreMe</iw>") != std::string::npos);
+}
+
+TFTEST_MAIN("ABW import keeps ignored words and still reads fileformat 1.0")
+{
+	const char * abw11 =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+		"<abiword version=\"3.1.0\" fileformat=\"1.1\" xmlns=\"http://www.abisource.com/awml.dtd\">\n"
+		"<ignoredwords><iw>AbiFmtIgnoreMe</iw></ignoredwords>\n"
+		"<section>\n"
+		"<p><c>caf\xc3\xa9 AbiFmtIgnoreMe</c></p>\n"
+		"</section>\n"
+		"</abiword>\n";
+	PD_Document * doc = import_bytes(abw11, ".abw");
+	if (!TFPASS(doc != nullptr))
+		return;
+	TFPASS(doc->isIgnoredWord("AbiFmtIgnoreMe"));
+	const std::string text = document_text(doc);
+	doc->unref();
+	TFPASS(text.find("caf") != std::string::npos);
+	TFPASS(text.find("AbiFmtIgnoreMe") != std::string::npos);
+
+	const char * abw10 =
+		"<?xml version=\"1.0\"?>\n"
+		"<abiword version=\"1.0\" fileformat=\"1.0\">\n"
+		"<section>\n"
+		"<p>Hello 1.0</p>\n"
+		"</section>\n"
+		"</abiword>\n";
+	PD_Document * old = import_bytes(abw10, ".abw");
+	if (!TFPASS(old != nullptr))
+		return;
+	const std::string oldText = document_text(old);
+	const std::string path = UT_createTmpFile("fmtabw10", ".abw");
+	if (!TFPASS(!path.empty()))
+	{
+		old->unref();
+		return;
+	}
+	const UT_Error err = old->AD_Document::saveAs(path.c_str(), IEFT_Unknown, false, nullptr);
+	old->unref();
+	if (!TFPASS(err == UT_OK))
+	{
+		std::remove(path.c_str());
+		return;
+	}
+	const std::string saved = file_contents(path);
+	std::remove(path.c_str());
+	TFPASS(oldText.find("Hello 1.0") != std::string::npos);
+	TFPASS(saved.find("fileformat=\"1.1\"") != std::string::npos);
+	TFPASS(saved.find("fileformat=\"1.0\"") == std::string::npos);
+}
+
+TFTEST_MAIN("ABW gzip .zabw round trip keeps UTF-8 text")
+{
+	PD_Document * doc = sample_document();
+	if (!TFPASS(doc != nullptr))
+		return;
+	const std::string path = UT_createTmpFile("fmtzabw", ".zabw");
+	if (!TFPASS(!path.empty()))
+	{
+		doc->unref();
+		return;
+	}
+	const UT_Error err = doc->AD_Document::saveAs(path.c_str(), IEFT_Unknown, false, nullptr);
+	doc->unref();
+	if (!TFPASS(err == UT_OK))
+	{
+		std::remove(path.c_str());
+		return;
+	}
+	const std::string packed = file_contents(path);
+	TFPASS(packed.size() >= 2 &&
+		static_cast<unsigned char>(packed[0]) == 0x1f &&
+		static_cast<unsigned char>(packed[1]) == 0x8b);
+	std::string text;
+	const bool loaded = load_text(path, text);
+	std::remove(path.c_str());
+	TFPASS(loaded);
+	TFPASS(text.find(MARKER) != std::string::npos);
+}
+
+TFTEST_MAIN("RTF import keeps caps, keep, landscape, unicode upr and facing headers")
+{
+	PD_Document * styled = import_bytes(
+		"{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Times;}}"
+		"{\\colortbl;\\red0\\green0\\blue0;\\red255\\green0\\blue0;}"
+		"\\paperw16838\\paperh11906\\landscape"
+		"\\pard\\keep\\keepn\\caps\\scaps\\expnd8\\charscalex80\\cf2 CapsKeep\\par}",
+		".rtf");
+	if (TFPASS(styled != nullptr))
+	{
+		TFPASS(document_text(styled).find("CapsKeep") != std::string::npos);
+		TFPASS(text_property(styled, "CapsKeep", "text-transform") == "uppercase");
+		TFPASS(text_property(styled, "CapsKeep", "font-variant") == "small-caps");
+		TFPASS(text_property(styled, "CapsKeep", "font-scale") == "80%");
+		TFPASS(first_strux_value(styled, PTX_Block, "keep-together") == "yes");
+		TFPASS(first_strux_value(styled, PTX_Block, "keep-with-next") == "yes");
+		TFPASS(!styled->m_docPageSize.isPortrait());
+		styled->unref();
+	}
+
+	PD_Document * upr = import_bytes(
+		"{\\rtf1\\ansi{\\upr{ANSI}{\\*\\ud{Unicode}}}\\par}",
+		".rtf");
+	if (TFPASS(upr != nullptr))
+	{
+		const std::string text = document_text(upr);
+		TFPASS(text.find("Unicode") != std::string::npos);
+		TFPASS(text.find("ANSI") == std::string::npos);
+		upr->unref();
+	}
+
+	PD_Document * facing = import_bytes(
+		"{\\rtf1\\ansi\\facingp\\titlepg"
+		"{\\headerl LeftEven}{\\headerr RightOdd}{\\headerf FirstPage}"
+		"\\pard BodyFacing\\par}",
+		".rtf");
+	if (TFPASS(facing != nullptr))
+	{
+		TFPASS(document_text(facing).find("BodyFacing") != std::string::npos);
+		TFPASS(!first_strux_value(facing, PTX_Section, "header-even").empty());
+		TFPASS(!first_strux_value(facing, PTX_Section, "header").empty() ||
+			!first_strux_value(facing, PTX_Section, "header-first").empty());
+		facing->unref();
+	}
+
+	PD_Document * emf = import_bytes(
+		"{\\rtf1\\ansi\\pard BeforeEMF{\\pict\\emfblip 01020304}AfterEMF\\par}",
+		".rtf");
+	if (TFPASS(emf != nullptr))
+	{
+		const std::string text = document_text(emf);
+		TFPASS(text.find("BeforeEMF") != std::string::npos);
+		TFPASS(text.find("AfterEMF") != std::string::npos);
+		emf->unref();
+	}
+
+	PD_Document * spaced = import_bytes(
+		"{\\rtf1\\ansi\\pard\\contextualspace ContextSpace\\par}",
+		".rtf");
+	if (TFPASS(spaced != nullptr))
+	{
+		TFPASS(first_strux_value(spaced, PTX_Block, "contextual-spacing") == "yes");
+		spaced->unref();
+	}
+
+	PD_Document * styleExp = import_bytes(
+		"{\\rtf1\\ansi{\\stylesheet{\\s1\\expnd8\\charscalex80 StyleExp;}}\\pard\\s1 StyleExpText\\par}",
+		".rtf");
+	if (TFPASS(styleExp != nullptr))
+	{
+		const gchar * spacing = nullptr;
+		const gchar * scale = nullptr;
+		TFPASS(styleExp->getStyleProperty("StyleExp", "letter-spacing", spacing) &&
+			spacing && std::strstr(spacing, "2") != nullptr);
+		TFPASS(styleExp->getStyleProperty("StyleExp", "font-scale", scale) &&
+			scale && std::strcmp(scale, "80%") == 0);
+		styleExp->unref();
+	}
+
+	PD_Document * dib = import_bytes(
+		"{\\rtf1\\ansi\\pard{\\pict\\dibitmap0\\picw1\\pich1 "
+		"28000000010000000100000001001800000000000400000000000000000000000000000000000000ff0000}"
+		"AfterDib\\par}",
+		".rtf");
+	if (TFPASS(dib != nullptr))
+	{
+		TFPASS(document_text(dib).find("AfterDib") != std::string::npos);
+		TFPASS(count_images(dib) >= 1);
+		dib->unref();
+	}
+}
+
+TFTEST_MAIN("RTF reference files keep caps, keep and facing pages")
+{
+	std::string path;
+	TFPASS(TF_Test::ensure_test_data("/test/wp/rtftest.rtf", path));
+	PD_Document * sample = new PD_Document();
+	if (TFPASS(UT_IS_IE_SUCCESS(sample->readFromFile(path.c_str(), IEFT_Unknown, nullptr))))
+	{
+		const gchar * caps = nullptr;
+		const gchar * keepn = nullptr;
+		TFPASS(sample->getStyleProperty("heading 2", "text-transform", caps) &&
+			caps && std::strcmp(caps, "uppercase") == 0);
+		TFPASS(sample->getStyleProperty("heading 1", "keep-with-next", keepn) &&
+			keepn && std::strcmp(keepn, "yes") == 0);
+	}
+	sample->unref();
+
+	TFPASS(TF_Test::ensure_test_data("/test/wp/bugs/915.rtf", path));
+	PD_Document * facing = new PD_Document();
+	if (TFPASS(UT_IS_IE_SUCCESS(facing->readFromFile(path.c_str(), IEFT_Unknown, nullptr))))
+	{
+		TFPASS(document_text(facing).find("One") != std::string::npos);
+		TFPASS(!first_strux_value(facing, PTX_Section, "header-even").empty());
+	}
+	facing->unref();
+}
+
+TFTEST_MAIN("RTF export writes automatic colour, caps, keep and landscape")
+{
+	if (!exporter_known(".rtf"))
+		return;
+
+	PD_Document * doc = sample_document();
+	if (!TFPASS(doc != nullptr))
+		return;
+
+	const PT_DocPosition body = first_block_content(doc);
+	const PP_PropertyVector spanProps = {
+		"text-transform", "uppercase",
+		"font-variant", "small-caps",
+		"color", "ff0000"
+	};
+	const PP_PropertyVector blockProps = {
+		"keep-together", "yes",
+		"keep-with-next", "yes"
+	};
+	doc->m_docPageSize.setLandscape();
+	if (!TFPASS(doc->changeSpanFmt(PTC_AddFmt, body, body + static_cast<PT_DocPosition>(std::strlen(MARKER)),
+			PP_NOPROPS, spanProps)) ||
+		!TFPASS(doc->changeStruxFmt(PTC_AddFmt, body, body,
+			PP_NOPROPS, blockProps, PTX_Block)))
+	{
+		doc->unref();
+		return;
+	}
+
+	const std::string path = UT_createTmpFile("fmtrtf2", ".rtf");
+	if (!TFPASS(!path.empty()))
+	{
+		doc->unref();
+		return;
+	}
+	const UT_Error err = doc->AD_Document::saveAs(path.c_str(), IEFT_Unknown, false, nullptr);
+	doc->unref();
+	if (!TFPASS(err == UT_OK))
+	{
+		std::remove(path.c_str());
+		return;
+	}
+	const std::string rtf = file_contents(path);
+	TFPASS(rtf.find("{\\colortbl;") != std::string::npos);
+	TFPASS(rtf.find("\\caps") != std::string::npos);
+	TFPASS(rtf.find("\\scaps") != std::string::npos);
+	TFPASS(rtf.find("\\keep") != std::string::npos);
+	TFPASS(rtf.find("\\keepn") != std::string::npos);
+	TFPASS(rtf.find("\\landscape") != std::string::npos);
+	TFPASS(rtf.find("\\cf1") == std::string::npos || rtf.find("\\cf2") != std::string::npos);
+	TFPASS(rtf.find("\\clcbpat0") == std::string::npos);
+
+	PD_Document * again = new PD_Document();
+	if (TFPASS(UT_IS_IE_SUCCESS(again->readFromFile(path.c_str(), IEFT_Unknown, nullptr))))
+	{
+		TFPASS(document_text(again).find(MARKER) != std::string::npos);
+		TFPASS(text_property(again, MARKER, "text-transform") == "uppercase");
+		TFPASS(first_strux_value(again, PTX_Block, "keep-together") == "yes");
+		TFPASS(!again->m_docPageSize.isPortrait());
+	}
+	again->unref();
+	std::remove(path.c_str());
+}
+
+TFTEST_MAIN("DOC export keeps lists, links, colours, headings and nested tables")
+{
+	if (!exporter_known(".doc"))
+		return;
+
+	PD_Document * doc = new PD_Document();
+	if (!TFPASS(doc->newDocument() == UT_OK))
+	{
+		doc->unref();
+		return;
+	}
+
+	const PT_DocPosition body = first_block_content(doc);
+	const PP_PropertyVector spanProps = {
+		"color", "ff0000",
+		"text-decoration", "line-through",
+		"text-position", "superscript",
+		"text-transform", "uppercase",
+		"font-variant", "small-caps"
+	};
+	const PP_PropertyVector headingAtts = {
+		"style", "Heading 1"
+	};
+	fl_AutoNumPtr list(new fl_AutoNum(1, 0, NUMBERED_LIST, 1, "%L.", ".", doc, nullptr));
+	doc->addList(list);
+	const PP_PropertyVector listAtts = {
+		"listid", "1",
+		"level", "1",
+		"parentid", "0"
+	};
+	const PP_PropertyVector href = {
+		"xlink:href", "https://example.test/doc"
+	};
+	const PP_PropertyVector fieldAtts = {
+		"type", "page_number"
+	};
+	const PP_PropertyVector annProps = {
+		"annotation-author", "AliceDoc"
+	};
+
+	if (!TFPASS(doc->insertSpan(body, std::string("RougeDoc"))) ||
+		!TFPASS(doc->changeSpanFmt(PTC_AddFmt, body, body + 8, PP_NOPROPS, spanProps)) ||
+		!TFPASS(doc->insertStrux(document_end(doc), PTX_Block, headingAtts, PP_NOPROPS)) ||
+		!TFPASS(doc->insertSpan(document_end(doc), std::string("TitreDoc"))) ||
+		!TFPASS(doc->insertStrux(document_end(doc), PTX_Block, listAtts, PP_NOPROPS)) ||
+		!TFPASS(doc->insertSpan(document_end(doc), std::string("ListeDoc"))) ||
+		!TFPASS(doc->insertStrux(document_end(doc), PTX_Block)) ||
+		!TFPASS(doc->insertObject(document_end(doc), PTO_Hyperlink, href, PP_NOPROPS)) ||
+		!TFPASS(doc->insertSpan(document_end(doc), std::string("LienDoc"))) ||
+		!TFPASS(doc->insertObject(document_end(doc), PTO_Hyperlink, PP_NOPROPS, PP_NOPROPS)) ||
+		!TFPASS(doc->insertObject(document_end(doc), PTO_Field, fieldAtts, PP_NOPROPS)) ||
+		!TFPASS(doc->insertStrux(document_end(doc), PTX_SectionAnnotation, PP_NOPROPS, annProps)) ||
+		!TFPASS(doc->insertStrux(document_end(doc), PTX_Block)) ||
+		!TFPASS(doc->insertSpan(document_end(doc), std::string("NoteAuteur"))) ||
+		!TFPASS(doc->insertStrux(document_end(doc), PTX_EndAnnotation)) ||
+		!TFPASS(doc->insertStrux(document_end(doc), PTX_SectionTable)) ||
+		!TFPASS(doc->insertStrux(document_end(doc), PTX_SectionCell)) ||
+		!TFPASS(doc->insertStrux(document_end(doc), PTX_Block)) ||
+		!TFPASS(doc->insertSpan(document_end(doc), std::string("CelluleDoc"))) ||
+		!TFPASS(doc->insertStrux(document_end(doc), PTX_SectionTable)) ||
+		!TFPASS(doc->insertStrux(document_end(doc), PTX_SectionCell)) ||
+		!TFPASS(doc->insertStrux(document_end(doc), PTX_Block)) ||
+		!TFPASS(doc->insertSpan(document_end(doc), std::string("ImbriqueDoc"))) ||
+		!TFPASS(doc->insertStrux(document_end(doc), PTX_EndCell)) ||
+		!TFPASS(doc->insertStrux(document_end(doc), PTX_EndTable)) ||
+		!TFPASS(doc->insertStrux(document_end(doc), PTX_EndCell)) ||
+		!TFPASS(doc->insertStrux(document_end(doc), PTX_EndTable)))
+	{
+		doc->unref();
+		return;
+	}
+
+	const std::string path = UT_createTmpFile("fmtdocplus", ".doc");
+	if (!TFPASS(!path.empty()))
+	{
+		doc->unref();
+		return;
+	}
+	const UT_Error err = doc->AD_Document::saveAs(path.c_str(), IEFT_Unknown, false, nullptr);
+	doc->unref();
+	if (!TFPASS(err == UT_OK))
+	{
+		std::remove(path.c_str());
+		return;
+	}
+
+	GsfInput * input = nullptr;
+	GsfInfile * ole = package_open(path, input, gsf_infile_msole_new);
+	if (!TFPASS(ole != nullptr))
+	{
+		package_close(input, ole);
+		std::remove(path.c_str());
+		return;
+	}
+	const std::string word = ole_read(ole, "WordDocument");
+	const std::string table = ole_read(ole, "1Table");
+	TFPASS(word.find(utf16_ascii("RougeDoc")) != std::string::npos);
+	TFPASS(word.find(utf16_ascii("TitreDoc")) != std::string::npos);
+	TFPASS(word.find(utf16_ascii("ListeDoc")) != std::string::npos);
+	TFPASS(word.find(utf16_ascii("LienDoc")) != std::string::npos);
+	TFPASS(word.find(utf16_ascii("HYPERLINK")) != std::string::npos);
+	TFPASS(word.find(utf16_ascii("PAGE")) != std::string::npos);
+	TFPASS(word.find(utf16_ascii("ImbriqueDoc")) != std::string::npos);
+	TFPASS(table.find(utf16_ascii("heading 1")) != std::string::npos);
+	TFPASS(table.find(utf16_ascii("AliceDoc")) != std::string::npos);
+	TFPASS(word.size() >= 0x9A + 74 * 8 && le32(word, 0x9A + 73 * 8 + 4) > 0);
+	TFPASS(word.size() >= 0x9A + 75 * 8 && le32(word, 0x9A + 74 * 8 + 4) > 0);
+	package_close(input, ole);
+
+	PD_Document * again = new PD_Document();
+	if (TFPASS(UT_IS_IE_SUCCESS(again->readFromFile(path.c_str(), IEFT_Unknown, nullptr))))
+	{
+		const std::string text = document_text(again);
+		TFPASS(text.find("RougeDoc") != std::string::npos);
+		TFPASS(text.find("TitreDoc") != std::string::npos);
+		TFPASS(text.find("ListeDoc") != std::string::npos);
+		TFPASS(text.find("LienDoc") != std::string::npos);
+		TFPASS(text.find("ImbriqueDoc") != std::string::npos);
+		TFPASS(text.find("NoteAuteur") != std::string::npos);
+		TFPASS(first_strux_value(again, PTX_SectionAnnotation, "annotation-author") == "AliceDoc");
+		TFPASS(text_property(again, "RougeDoc", "color") == "ff0000");
+		TFPASS(text_property(again, "RougeDoc", "text-transform") == "uppercase");
+		TFPASS(first_strux_value(again, PTX_Block, "style") == "Normal" ||
+			first_strux_value(again, PTX_Block, "style") == "Heading 1");
+	}
+	again->unref();
+	std::remove(path.c_str());
+}
+
+TFTEST_MAIN("DOCX import keeps Strict alignment, keep, caps and section margins")
+{
+	ensure_plugin(".docx", "openxml");
+	if (!TFPASS(exporter_known(".docx")))
+		return;
+
+	const char * types =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+		"<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
+		"<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+		"<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>"
+		"</Types>";
+	const char * rels =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+		"<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/>"
+		"</Relationships>";
+	const char * docrels =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>";
+	const char * document =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<document xmlns=\"http://purl.oclc.org/ooxml/wordprocessingml/main\">"
+		"<body>"
+		"<p><pPr><jc val=\"start\"/><keepNext/><keepLines/></pPr>"
+		"<r><rPr><caps/><smallCaps/></rPr><t>StrictKeep</t></r></p>"
+		"<p><pPr><jc val=\"end\"/><ind start=\"720\" end=\"360\"/></pPr>"
+		"<r><t>StrictEnd</t></r></p>"
+		"<sectPr><pgMar top=\"2880\" right=\"1440\" bottom=\"1440\" left=\"1440\" header=\"720\" footer=\"720\"/></sectPr>"
+		"</body></document>";
+
+	const std::string path = UT_createTmpFile("fmtstrict", ".docx");
+	if (!TFPASS(!path.empty()) ||
+		!TFPASS(write_docx_parts(path, types, rels, document, docrels, "", "")))
+	{
+		std::remove(path.c_str());
+		return;
+	}
+	PD_Document * doc = new PD_Document();
+	const UT_Error err = doc->readFromFile(path.c_str(), IEFT_Unknown, nullptr);
+	std::remove(path.c_str());
+	if (!TFPASS(UT_IS_IE_SUCCESS(err)))
+	{
+		doc->unref();
+		return;
+	}
+	TFPASS(document_text(doc).find("StrictKeep") != std::string::npos);
+	TFPASS(block_value_for_text(doc, "StrictKeep", "text-align") == "left");
+	TFPASS(block_value_for_text(doc, "StrictKeep", "keep-with-next") == "yes");
+	TFPASS(block_value_for_text(doc, "StrictKeep", "keep-together") == "yes");
+	TFPASS(text_property(doc, "StrictKeep", "text-transform") == "uppercase");
+	TFPASS(text_property(doc, "StrictKeep", "font-variant") == "small-caps");
+	TFPASS(block_value_for_text(doc, "StrictEnd", "text-align") == "right");
+	TFPASS(first_strux_value(doc, PTX_Section, "page-margin-top").find("2") == 0);
+	doc->unref();
+}
+
+TFTEST_MAIN("DOCX import applies numbering startOverride and title page headers")
+{
+	ensure_plugin(".docx", "openxml");
+	if (!TFPASS(exporter_known(".docx")))
+		return;
+
+	const char * types =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+		"<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
+		"<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+		"<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>"
+		"<Override PartName=\"/word/numbering.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml\"/>"
+		"<Override PartName=\"/word/settings.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml\"/>"
+		"<Override PartName=\"/word/header1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml\"/>"
+		"<Override PartName=\"/word/footnotes.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml\"/>"
+		"</Types>";
+	const char * rels =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+		"<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/>"
+		"</Relationships>";
+	const char * docrels =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+		"<Relationship Id=\"rIdNum\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering\" Target=\"numbering.xml\"/>"
+		"<Relationship Id=\"rIdSet\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings\" Target=\"settings.xml\"/>"
+		"<Relationship Id=\"rIdHdr\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/header\" Target=\"header1.xml\"/>"
+		"<Relationship Id=\"rIdFn\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes\" Target=\"footnotes.xml\"/>"
+		"</Relationships>";
+	const char * document =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" "
+		"xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">"
+		"<w:body>"
+		"<w:p><w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr></w:pPr>"
+		"<w:r><w:t>OverrideItem</w:t></w:r></w:p>"
+		"<w:p><w:r><w:footnoteReference w:id=\"1\"/></w:r></w:p>"
+		"<w:sectPr>"
+		"<w:headerReference w:type=\"first\" r:id=\"rIdHdr\"/>"
+		"<w:titlePg/>"
+		"</w:sectPr>"
+		"</w:body></w:document>";
+	const char * numbering =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<w:numbering xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
+		"<w:abstractNum w:abstractNumId=\"0\">"
+		"<w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%1.\"/></w:lvl>"
+		"</w:abstractNum>"
+		"<w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/>"
+		"<w:lvlOverride w:ilvl=\"0\"><w:startOverride w:val=\"5\"/>"
+		"<w:lvl w:ilvl=\"0\"><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%1.\"/></w:lvl>"
+		"</w:lvlOverride>"
+		"</w:num></w:numbering>";
+	const char * settings =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<w:settings xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
+		"<w:evenAndOddHeaders/>"
+		"</w:settings>";
+	const char * header =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<w:hdr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
+		"<w:p><w:r><w:t>TitrePage</w:t></w:r></w:p>"
+		"</w:hdr>";
+	const char * footnotes =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<w:footnotes xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
+		"<w:footnote w:id=\"1\">"
+		"<w:tbl><w:tr><w:tc><w:p><w:r><w:t>NoteTable</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"
+		"</w:footnote></w:footnotes>";
+
+	const std::string path = UT_createTmpFile("fmtnum", ".docx");
+	if (!TFPASS(!path.empty()) ||
+		!TFPASS(write_docx_parts(path, types, rels, document, docrels,
+			"numbering.xml", numbering, "settings.xml", settings,
+			"header1.xml", header, "footnotes.xml", footnotes)))
+	{
+		std::remove(path.c_str());
+		return;
+	}
+
+	PD_Document * doc = new PD_Document();
+	const UT_Error err = doc->readFromFile(path.c_str(), IEFT_Unknown, nullptr);
+	std::remove(path.c_str());
+	if (!TFPASS(UT_IS_IE_SUCCESS(err)))
+	{
+		doc->unref();
+		return;
+	}
+	const std::string text = document_text(doc);
+	TFPASS(text.find("OverrideItem") != std::string::npos);
+	TFPASS(text.find("TitrePage") != std::string::npos);
+	TFPASS(text.find("NoteTable") != std::string::npos);
+	TFPASS(!first_strux_value(doc, PTX_Section, "header-first").empty());
+	const std::string listid = block_value_for_text(doc, "OverrideItem", "listid");
+	TFPASS(!listid.empty() && listid != "0");
+	if (!listid.empty())
+	{
+		fl_AutoNumPtr list = doc->getListByID(static_cast<UT_uint32>(atoi(listid.c_str())));
+		TFPASS(list && list->getStartValue32() == 5);
+	}
+	doc->unref();
+}
+
+TFTEST_MAIN("DOCX sniffer rejects a spreadsheet package")
+{
+	ensure_plugin(".docx", "openxml");
+	const char * types =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+		"<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
+		"<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+		"<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>"
+		"</Types>";
+	const char * rels =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+		"<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/>"
+		"</Relationships>";
+	const char * docrels =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>";
+	const char * document =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
+		"<w:body><w:p><w:r><w:t>SniffSheet</w:t></w:r></w:p></w:body></w:document>";
+
+	const std::string path = UT_createTmpFile("fmtsniff", ".zip");
+	if (!TFPASS(!path.empty()) ||
+		!TFPASS(write_docx_parts(path, types, rels, document, docrels, "", "")))
+	{
+		std::remove(path.c_str());
+		return;
+	}
+	PD_Document * doc = new PD_Document();
+	const UT_Error err = doc->readFromFile(path.c_str(), IEFT_Unknown, nullptr);
+	std::remove(path.c_str());
+	const std::string text = UT_IS_IE_SUCCESS(err) ? document_text(doc) : std::string();
+	doc->unref();
+	TFPASS(text.find("SniffSheet") == std::string::npos);
+}
+
+TFTEST_MAIN("ODT import resolves namespace URIs, settings, header lists and grouped images")
+{
+	ensure_plugin(".odt", "opendocument");
+	if (!TFPASS(exporter_known(".odt")))
+		return;
+
+	const char * content =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+		"<o:document-content xmlns:o=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\""
+		" xmlns:t=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\""
+		" xmlns:d=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\""
+		" xmlns:s=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\""
+		" xmlns:x=\"http://www.w3.org/1999/xlink\""
+		" o:version=\"1.2\">"
+		"<o:body><o:text>"
+		"<t:p>PrefixBody</t:p>"
+		"<d:g>"
+		"<d:frame d:name=\"Grouped\" t:anchor-type=\"as-char\" s:width=\"0.2in\" s:height=\"0.2in\">"
+		"<d:image x:href=\"Pictures/tiny.png\"/>"
+		"</d:frame>"
+		"</d:g>"
+		"</o:text></o:body></o:document-content>";
+	const char * styles =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+		"<office:document-styles xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\""
+		" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\""
+		" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\""
+		" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\">"
+		"<office:automatic-styles>"
+		"<style:page-layout style:name=\"PM1\">"
+		"<style:page-layout-properties fo:page-width=\"21cm\" fo:page-height=\"29.7cm\"/>"
+		"</style:page-layout>"
+		"<text:list-style style:name=\"HL1\">"
+		"<text:list-level-style-bullet text:level=\"1\" text:bullet-char=\"•\"/>"
+		"</text:list-style>"
+		"</office:automatic-styles>"
+		"<office:master-styles>"
+		"<style:master-page style:name=\"Standard\" style:page-layout-name=\"PM1\">"
+		"<style:header>"
+		"<text:list text:style-name=\"HL1\"><text:list-item><text:p>HeaderListItem</text:p></text:list-item></text:list>"
+		"</style:header>"
+		"</style:master-page>"
+		"</office:master-styles>"
+		"</office:document-styles>";
+	const char * settings =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+		"<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\""
+		" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\">"
+		"<office:settings><config:config-item-set config:name=\"ooo:view-settings\">"
+		"<config:config-item config:name=\"ZoomFactor\" config:type=\"short\">168</config:config-item>"
+		"</config:config-item-set></office:settings></office:document-settings>";
+
+	UT_ConstByteBufPtr png = tiny_png();
+	const std::string picture(reinterpret_cast<const char *>(png->getPointer(0)), png->getLength());
+	const std::string path = UT_createTmpFile("fmtodtns", ".odt");
+	if (!TFPASS(!path.empty()) ||
+		!TFPASS(write_odt(path, content, styles, settings, picture)))
+	{
+		std::remove(path.c_str());
+		return;
+	}
+
+	PD_Document * doc = new PD_Document();
+	const UT_Error err = doc->readFromFile(path.c_str(), IEFT_Unknown, nullptr);
+	std::remove(path.c_str());
+	if (!TFPASS(UT_IS_IE_SUCCESS(err)))
+	{
+		doc->unref();
+		return;
+	}
+	const std::string text = document_text(doc);
+	TFPASS(text.find("PrefixBody") != std::string::npos);
+	TFPASS(text.find("HeaderListItem") != std::string::npos);
+	TFPASS(count_images(doc) >= 1);
+	doc->unref();
+}
+
+TFTEST_MAIN("ODT import reads office:binary-data images")
+{
+	ensure_plugin(".odt", "opendocument");
+	if (!TFPASS(exporter_known(".odt")))
+		return;
+
+	UT_ConstByteBufPtr png = tiny_png();
+	gchar * encoded = g_base64_encode(png->getPointer(0), png->getLength());
+	if (!TFPASS(encoded != nullptr))
+		return;
+	std::string content =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+		"<office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\""
+		" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\""
+		" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\""
+		" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\">"
+		"<office:body><office:text><text:p>BinaryImage"
+		"<draw:frame text:anchor-type=\"as-char\" svg:width=\"0.2in\" svg:height=\"0.2in\">"
+		"<draw:image><office:binary-data>";
+	content += encoded;
+	content +=
+		"</office:binary-data></draw:image></draw:frame>"
+		"</text:p></office:text></office:body></office:document-content>";
+	g_free(encoded);
+
+	const std::string path = UT_createTmpFile("fmtodtbin", ".odt");
+	if (!TFPASS(!path.empty()) || !TFPASS(write_odt(path, content)))
+	{
+		std::remove(path.c_str());
+		return;
+	}
+
+	PD_Document * doc = new PD_Document();
+	const UT_Error err = doc->readFromFile(path.c_str(), IEFT_Unknown, nullptr);
+	std::remove(path.c_str());
+	if (!TFPASS(UT_IS_IE_SUCCESS(err)))
+	{
+		doc->unref();
+		return;
+	}
+	TFPASS(document_text(doc).find("BinaryImage") != std::string::npos);
+	TFPASS(count_images(doc) >= 1);
+	doc->unref();
+}
+
+TFTEST_MAIN("ODT export writes math anchors and notes configuration")
+{
+	ensure_plugin(".odt", "opendocument");
+	if (!TFPASS(exporter_known(".odt")))
+		return;
+
+	PD_Document * doc = new PD_Document();
+	if (!TFPASS(doc->newDocument() == UT_OK))
+	{
+		doc->unref();
+		return;
+	}
+	const char payload[] = "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mi>x</mi></math>";
+	UT_ByteBufPtr bytes(new UT_ByteBuf);
+	bytes->append(reinterpret_cast<const UT_Byte *>(payload), static_cast<UT_uint32>(sizeof payload - 1));
+	const PP_PropertyVector atts = {"dataid", "eq1"};
+	const PP_PropertyVector props = {"width", "120", "height", "40"};
+	if (!TFPASS(doc->createDataItem("eq1", false, bytes, "application/mathml+xml", nullptr)) ||
+		!TFPASS(doc->insertObject(first_block_content(doc), PTO_Math, atts, props)))
+	{
+		doc->unref();
+		return;
+	}
+
+	const std::string path = UT_createTmpFile("fmtodtmath", ".odt");
+	const UT_Error err = doc->AD_Document::saveAs(path.c_str(), IEFT_Unknown, false, nullptr);
+	doc->unref();
+	if (!TFPASS(err == UT_OK))
+	{
+		std::remove(path.c_str());
+		return;
+	}
+
+	GsfInput * input = nullptr;
+	GsfInfile * zip = package_open(path, input, gsf_infile_zip_new);
+	const std::string content = zip ? zip_read(zip, "content.xml") : std::string();
+	const std::string styles = zip ? zip_read(zip, "styles.xml") : std::string();
+	package_close(input, zip);
+	std::remove(path.c_str());
+	TFPASS(content.find("text:anchor-type=\"as-char\"") != std::string::npos);
+	TFPASS(styles.find("text:notes-configuration") != std::string::npos);
+	TFPASS(styles.find("text:note-class=\"footnote\"") != std::string::npos);
+	TFPASS(styles.find("text:note-class=\"endnote\"") != std::string::npos);
 }

@@ -199,6 +199,9 @@ bool ODe_Styles::write(GsfOutput* pODT) const {
 	UT_return_val_if_fail(_writeStyles(pODT, m_textStyles.enumerate()), false);
 	UT_return_val_if_fail(_writeStyles(pODT, m_paragraphStyles.enumerate()), false);
 	UT_return_val_if_fail(_writeStyles(pODT, m_graphicStyles.enumerate()), false);
+
+    output += "  <text:notes-configuration text:note-class=\"footnote\" style:num-format=\"1\" text:start-value=\"0\" text:footnotes-position=\"page\" text:start-numbering-at=\"document\"/>\n";
+    output += "  <text:notes-configuration text:note-class=\"endnote\" style:num-format=\"i\" text:start-value=\"0\" text:start-numbering-at=\"document\"/>\n";
     
     output += " </office:styles>\n";
     ODe_writeUTF8String(pODT, output);

@@ -59,7 +59,9 @@ ODi_Frame_ListenerState::ODi_Frame_ListenerState(PD_Document* pDocument,
 		m_bInlineImagePending(false),
 		m_bPositionedImagePending(false),
 		m_bInAltTitle(false),
-		m_bInAltDesc(false)
+		m_bInAltDesc(false),
+		m_bInBinaryData(false),
+		m_bAwaitingBinaryImage(false)
 {
     if (m_rElementStack.hasElement("office:document-content")) {
         m_bOnContentStream = true;
@@ -99,6 +101,9 @@ void ODi_Frame_ListenerState::startElement (const gchar* pName,
         }
     } else if (!strcmp(pName, "draw:image")) {
         _drawImage(ppAtts, rAction);
+	} else if (!strcmp(pName, "office:binary-data")) {
+		m_bInBinaryData = true;
+		m_sBinaryData.clear();
 	} else if (!strcmp(pName, "svg:title")) {
 		m_bInAltTitle = true;
 	} else if (!strcmp(pName, "svg:desc")) {
@@ -143,6 +148,30 @@ void ODi_Frame_ListenerState::endElement (const gchar* pName,
         m_pMathBB->append(reinterpret_cast<const UT_Byte *>(">"), 1);
         return;
     }
+
+    if (!strcmp(pName, "office:binary-data")) {
+		m_bInBinaryData = false;
+		if (m_bAwaitingBinaryImage)
+		{
+			UT_String dataId;
+			if (m_rAbiData.addImageFromBase64(dataId, m_sBinaryData))
+			{
+				if (m_inlinedImage)
+				{
+					m_mPendingImgProps["dataid"] = dataId.c_str();
+					m_bInlineImagePending = true;
+				}
+				else
+				{
+					m_mPendingImgProps["strux-image-dataid"] = dataId.c_str();
+					m_bPositionedImagePending = true;
+				}
+			}
+			m_bAwaitingBinaryImage = false;
+		}
+		m_sBinaryData.clear();
+		return;
+	}
 
     if (!strcmp(pName, "draw:frame")) {
 		
@@ -247,6 +276,9 @@ void ODi_Frame_ListenerState::charData (const gchar* pBuffer, int length)
     if (m_bInMath && m_pMathBB) {
         m_pMathBB->append(reinterpret_cast<const UT_Byte *>(pBuffer), length);
         return;
+	} else if (m_bInBinaryData) {
+		m_sBinaryData.append(reinterpret_cast<const char*>(pBuffer), length);
+		return;
 	} else if (m_bInAltTitle) {
 		m_sAltTitle += std::string(reinterpret_cast<const char*>(pBuffer), length);
 	} else if (m_bInAltDesc) {
@@ -320,6 +352,14 @@ void ODi_Frame_ListenerState::_drawImage (const gchar** ppAtts,
         
         
         if(!m_rAbiData.addImageDataItem(dataId, ppAtts)) {
+            const gchar * href = UT_getAttribute("xlink:href", ppAtts);
+            if (!href || !*href)
+            {
+                m_bAwaitingBinaryImage = true;
+                m_inlinedImage = false;
+                m_mPendingImgProps["props"] = props.c_str();
+                return;
+            }
             UT_DEBUGMSG(("ODT import: no suitable image importer found\n"));
             return;
         }
@@ -343,8 +383,17 @@ void ODi_Frame_ListenerState::_drawInlineImage (const gchar** ppAtts)
     m_inlinedImage = true;
 
     if(!m_rAbiData.addImageDataItem(dataId, ppAtts)) {
-        UT_DEBUGMSG(("ODT import: no suitable image importer found\n"));
-        return;
+        const gchar * href = UT_getAttribute("xlink:href", ppAtts);
+        if (!href || !*href)
+        {
+            m_bAwaitingBinaryImage = true;
+            m_inlinedImage = true;
+        }
+        else
+        {
+            UT_DEBUGMSG(("ODT import: no suitable image importer found\n"));
+            return;
+        }
     }
 
     UT_String propsBuffer;
@@ -364,11 +413,13 @@ void ODi_Frame_ListenerState::_drawInlineImage (const gchar** ppAtts)
     }
 
     m_mPendingImgProps["props"] = propsBuffer.c_str();
-    m_mPendingImgProps["dataid"] = dataId.c_str();
+    if (!m_bAwaitingBinaryImage)
+        m_mPendingImgProps["dataid"] = dataId.c_str();
 
     // don't write the image out yet as we might get more properties, for
     // example alt descriptions from the <svg:desc> tag
-    m_bInlineImagePending = true;
+    if (!m_bAwaitingBinaryImage)
+        m_bInlineImagePending = true;
 }
 
 /**

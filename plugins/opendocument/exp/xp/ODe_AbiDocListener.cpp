@@ -1367,7 +1367,7 @@ void ODe_AbiDocListener::_insertMath(PT_AttrPropIndex api) {
     if(pAP->getProperty("width", szMath)) {
         dInch = static_cast<double>(atoi(szMath))/UT_LAYOUT_RESOLUTION;
         UT_UTF8String_sprintf(dimension,"%fin",dInch);
-        output += "<draw:frame svg:width=\"";
+        output += "<draw:frame text:anchor-type=\"as-char\" svg:width=\"";
         output += dimension;
         output += "\" svg:height=\"";
     } else {

@@ -39,6 +39,146 @@
 #include "ut_string.h"
 #include "ut_std_vector.h"
 
+#include <cstring>
+
+namespace {
+
+const char * canonicalPrefixForUri(const char * uri)
+{
+    if (!uri)
+        return nullptr;
+    static const struct { const char * uri; const char * prefix; } kMap[] = {
+        { "urn:oasis:names:tc:opendocument:xmlns:office:1.0", "office" },
+        { "urn:oasis:names:tc:opendocument:xmlns:style:1.0", "style" },
+        { "urn:oasis:names:tc:opendocument:xmlns:text:1.0", "text" },
+        { "urn:oasis:names:tc:opendocument:xmlns:table:1.0", "table" },
+        { "urn:oasis:names:tc:opendocument:xmlns:drawing:1.0", "draw" },
+        { "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0", "fo" },
+        { "http://www.w3.org/1999/xlink", "xlink" },
+        { "http://purl.org/dc/elements/1.1/", "dc" },
+        { "urn:oasis:names:tc:opendocument:xmlns:meta:1.0", "meta" },
+        { "urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0", "number" },
+        { "urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0", "svg" },
+        { "urn:oasis:names:tc:opendocument:xmlns:chart:1.0", "chart" },
+        { "urn:oasis:names:tc:opendocument:xmlns:dr3d:1.0", "dr3d" },
+        { "http://www.w3.org/1998/Math/MathML", "math" },
+        { "urn:oasis:names:tc:opendocument:xmlns:form:1.0", "form" },
+        { "urn:oasis:names:tc:opendocument:xmlns:script:1.0", "script" },
+        { "urn:oasis:names:tc:opendocument:xmlns:presentation:1.0", "presentation" },
+        { "urn:oasis:names:tc:opendocument:xmlns:animation:1.0", "anim" },
+        { "urn:oasis:names:tc:opendocument:xmlns:smil-compatible:1.0", "smil" },
+        { "urn:oasis:names:tc:opendocument:xmlns:config:1.0", "config" },
+        { "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0", "manifest" },
+        { "http://www.w3.org/XML/1998/namespace", "xml" },
+        { "urn:oasis:names:tc:opendocument:xmlns:of:1.2", "of" },
+        { "http://www.w3.org/1999/xhtml", "xhtml" },
+        { "urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0", "loext" },
+    };
+    for (const auto & entry : kMap)
+    {
+        if (!strcmp(uri, entry.uri))
+            return entry.prefix;
+    }
+    return nullptr;
+}
+
+}
+
+void ODi_StreamListener::startElement (const gchar* pName, const gchar** ppAtts)
+{
+    _pushNamespaces(ppAtts);
+    const std::string rewritten = _canonicalName(pName, false);
+    m_rewrittenNames.push_back(rewritten);
+
+    m_rewrittenStorage.clear();
+    m_rewrittenAtts.clear();
+    if (ppAtts)
+    {
+        for (int i = 0; ppAtts[i]; i += 2)
+        {
+            m_rewrittenStorage.push_back(_canonicalName(ppAtts[i], true));
+            m_rewrittenStorage.push_back(ppAtts[i + 1] ? ppAtts[i + 1] : "");
+        }
+    }
+    for (const auto & item : m_rewrittenStorage)
+        m_rewrittenAtts.push_back(item.c_str());
+    m_rewrittenAtts.push_back(nullptr);
+
+    _startElement(m_rewrittenNames.back().c_str(), m_rewrittenAtts.data(), false);
+}
+
+void ODi_StreamListener::endElement (const gchar* pName)
+{
+    const std::string rewritten = m_rewrittenNames.empty() ? _canonicalName(pName, false) : m_rewrittenNames.back();
+    _endElement(rewritten.c_str(), false);
+    if (!m_rewrittenNames.empty())
+        m_rewrittenNames.pop_back();
+    if (!m_nsStack.empty())
+        m_nsStack.pop_back();
+}
+
+void ODi_StreamListener::_pushNamespaces(const gchar** ppAtts)
+{
+    std::map<std::string, std::string> current;
+    if (!m_nsStack.empty())
+        current = m_nsStack.back();
+    else
+        current["xml"] = "http://www.w3.org/XML/1998/namespace";
+    if (ppAtts)
+    {
+        for (int i = 0; ppAtts[i]; i += 2)
+        {
+            if (!strcmp(ppAtts[i], "xmlns"))
+                current[""] = ppAtts[i + 1] ? ppAtts[i + 1] : "";
+            else if (!strncmp(ppAtts[i], "xmlns:", 6))
+                current[ppAtts[i] + 6] = ppAtts[i + 1] ? ppAtts[i + 1] : "";
+        }
+    }
+    m_nsStack.push_back(current);
+}
+
+const gchar* ODi_StreamListener::_lookupNamespace(const std::string& prefix) const
+{
+    if (m_nsStack.empty())
+        return nullptr;
+    auto it = m_nsStack.back().find(prefix);
+    if (it == m_nsStack.back().end())
+        return nullptr;
+    return it->second.c_str();
+}
+
+std::string ODi_StreamListener::_canonicalName(const gchar* pName, bool attribute) const
+{
+    if (!pName)
+        return std::string();
+    if (!strcmp(pName, "xmlns") || !strncmp(pName, "xmlns:", 6))
+        return pName;
+
+    const char * colon = strchr(pName, ':');
+    std::string prefix;
+    const char * local = pName;
+    if (colon && colon[1])
+    {
+        prefix.assign(pName, static_cast<size_t>(colon - pName));
+        local = colon + 1;
+    }
+    else if (attribute)
+    {
+        // Unprefixed attributes are in no namespace.
+        return pName;
+    }
+    const gchar * uri = _lookupNamespace(prefix);
+    const char * canonical = canonicalPrefixForUri(uri);
+    if (!canonical)
+        return pName;
+    if (!strcmp(canonical, "xml") && !strcmp(local, pName))
+        return pName;
+    std::string out(canonical);
+    out.push_back(':');
+    out.append(local);
+    return out;
+}
+
 /**
  * Constructor
  */
@@ -418,6 +558,11 @@ void ODi_StreamListener::_clear ()
         }
         m_stateStack.pop();
     }
+
+    m_nsStack.clear();
+    m_rewrittenNames.clear();
+    m_rewrittenStorage.clear();
+    m_rewrittenAtts.clear();
 }
 
 

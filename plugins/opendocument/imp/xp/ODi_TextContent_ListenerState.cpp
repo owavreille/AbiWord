@@ -577,9 +577,17 @@ void ODi_TextContent_ListenerState::startElement (const gchar* pName,
         
     } else if (!strcmp(pName, "draw:frame")) {
         
-        if (!strcmp(m_rElementStack.getStartTag(0)->getName(), "text:p") ||
-            !strcmp(m_rElementStack.getStartTag(0)->getName(), "text:h") ||
-            !strcmp(m_rElementStack.getStartTag(0)->getName(), "office:text")) 
+        const char * frameParent = m_rElementStack.getStartTag(0)->getName();
+        if (!strcmp(frameParent, "text:p") ||
+            !strcmp(frameParent, "text:h") ||
+            !strcmp(frameParent, "office:text") ||
+            !strcmp(frameParent, "draw:g") ||
+            !strcmp(frameParent, "draw:rect") ||
+            !strcmp(frameParent, "draw:ellipse") ||
+            !strcmp(frameParent, "draw:circle") ||
+            !strcmp(frameParent, "draw:custom-shape") ||
+            !strcmp(frameParent, "draw:caption") ||
+            !strcmp(frameParent, "draw:text-box")) 
 	{
             
             const gchar* pVal = nullptr;
@@ -800,8 +808,18 @@ void ODi_TextContent_ListenerState::startElement (const gchar* pName,
 	  
 	}        
     } else if (!strcmp(pName, "draw:g")) {
-      UT_DEBUGMSG(("Unallowed drawing element %s \n",pName));
-       rAction.ignoreElement();  // ignore drawing shapes since AbiWord can't handle them
+      // Groups are walked so nested frames and replacement images can be imported.
+    } else if (!strcmp(pName, "draw:rect") ||
+               !strcmp(pName, "draw:ellipse") ||
+               !strcmp(pName, "draw:circle") ||
+               !strcmp(pName, "draw:line") ||
+               !strcmp(pName, "draw:polyline") ||
+               !strcmp(pName, "draw:polygon") ||
+               !strcmp(pName, "draw:path") ||
+               !strcmp(pName, "draw:custom-shape") ||
+               !strcmp(pName, "draw:connector") ||
+               !strcmp(pName, "draw:caption")) {
+      // AbiWord has no Draw engine. Nested frames and replacement images are still imported.
 
     } else if (!strcmp(pName, "table:table")) {
         _insureInSection();
@@ -1718,7 +1736,7 @@ void ODi_TextContent_ListenerState::_openAbiSection(
         
         pMasterPageStyle = m_pStyles->getMasterPageStyle("Standard");
 
-        if (pMasterPageStyle) {
+        if (pMasterPageStyle && pMasterPageStyle->getPageLayout()) {
             masterPageProps = pMasterPageStyle->getSectionProps();
             dataID = pMasterPageStyle->getSectionDataID();
             if (pMasterPageStyle->getPageLayout() && pMasterPageStyle->getPageLayout()->getMarginLeft().size()){

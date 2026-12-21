@@ -19,6 +19,10 @@
  * 02110-1301 USA.
  */
 
+#ifdef HAVE_CONFIG_H
+#include "config.h"
+#endif
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -46,6 +50,9 @@
 #include "ie_types.h"
 #include "pp_Author.h"
 #include "pp_AttrProp.h"
+#ifdef ENABLE_SPELL
+#include "spell_manager.h"
+#endif
 
 #include <sstream>
 
@@ -936,6 +943,7 @@ void IE_Imp_AbiWord_1::startElement(const gchar *name,
 	case TT_IGNOREDWORD:
 		X_VerifyParseState(_PS_IgnoredWordsSec);
 		m_parseState = _PS_IgnoredWordsItem;
+		m_currentIgnoredWord.clear();
 		return;
 
 	case TT_METADATA:
@@ -1320,11 +1328,35 @@ void IE_Imp_AbiWord_1::endElement(const gchar *name)
 
 	case TT_IGNOREDWORDS:
 		X_VerifyParseState(_PS_IgnoredWordsSec);
+#ifdef ENABLE_SPELL
+		{
+			SpellChecker * checker = SpellManager::instance().lastDictionary();
+			if (checker)
+			{
+				for (const std::string & word : getDoc()->getIgnoredWords())
+				{
+					UT_UCS4String ucs4(word.c_str());
+					if (ucs4.size())
+						checker->ignoreWord(ucs4.ucs4_str(), ucs4.size());
+				}
+			}
+		}
+#endif
 		m_parseState = _PS_Doc;
 		return;
 
 	case TT_IGNOREDWORD:
 		X_VerifyParseState(_PS_IgnoredWordsItem);
+		{
+			std::string word = m_currentIgnoredWord;
+			while (!word.empty() && (word.front() == ' ' || word.front() == '\t' || word.front() == '\n' || word.front() == '\r'))
+				word.erase(word.begin());
+			while (!word.empty() && (word.back() == ' ' || word.back() == '\t' || word.back() == '\n' || word.back() == '\r'))
+				word.pop_back();
+			if (!word.empty())
+				getDoc()->addIgnoredWord(word);
+		}
+		m_currentIgnoredWord.clear();
 		m_parseState = _PS_IgnoredWordsSec;
 		return;
 

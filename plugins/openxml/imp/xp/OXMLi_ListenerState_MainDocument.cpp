@@ -113,6 +113,8 @@ void OXMLi_ListenerState_MainDocument::startElement (OXMLi_StartElementRequest *
 		bottom += "in";
 		
 		doc->setPageMargins(top, left, right, bottom);
+		if (!rqst->sect_stck->empty())
+			rqst->sect_stck->top()->setPageMargins(top, left, right, bottom);
 
 		std::string headerMargin;
 		if (hdr && *hdr)

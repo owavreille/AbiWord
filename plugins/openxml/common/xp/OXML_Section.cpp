@@ -46,7 +46,8 @@ OXML_Section::OXML_Section() :
 	m_lastParagraph(nullptr),
 	m_target(0),
 	m_handledHdrFtr(false),
-	m_pendingHdrFtr(0)
+	m_pendingHdrFtr(0),
+	m_titlePage(false)
 {
 	m_headerIds[0] = nullptr;
 	m_headerIds[1] = nullptr;
@@ -66,7 +67,8 @@ OXML_Section::OXML_Section(const std::string & id) :
 	m_lastParagraph(nullptr),
 	m_target(0),
 	m_handledHdrFtr(false),
-	m_pendingHdrFtr(0)
+	m_pendingHdrFtr(0),
+	m_titlePage(false)
 {
 	m_headerIds[0] = nullptr;
 	m_headerIds[1] = nullptr;
@@ -775,9 +777,9 @@ UT_Error OXML_Section::_setReferenceIds()
 			UT_return_val_if_fail( nullptr != abw_id, UT_ERROR );
 			if (i == DEFAULT_HDRFTR) {
 				this->setAttribute("header", abw_id );
-			} else if (i == FIRSTPAGE_HDRFTR) {
+			} else if (i == FIRSTPAGE_HDRFTR && m_titlePage) {
 				this->setAttribute("header-first", abw_id );
-			} else if (i == EVENPAGE_HDRFTR) {
+			} else if (i == EVENPAGE_HDRFTR && doc->getEvenAndOddHeaders()) {
 				this->setAttribute("header-even", abw_id );
 			}	
 		}
@@ -793,9 +795,9 @@ UT_Error OXML_Section::_setReferenceIds()
 			UT_return_val_if_fail( nullptr != abw_id, UT_ERROR );
 			if (i == DEFAULT_HDRFTR) {
 				this->setAttribute("footer", abw_id );
-			} else if (i == FIRSTPAGE_HDRFTR) {
+			} else if (i == FIRSTPAGE_HDRFTR && m_titlePage) {
 				this->setAttribute("footer-first", abw_id );
-			} else if (i == EVENPAGE_HDRFTR) {
+			} else if (i == EVENPAGE_HDRFTR && doc->getEvenAndOddHeaders()) {
 				this->setAttribute("footer-even", abw_id );
 			}	
 		}

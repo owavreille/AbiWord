@@ -41,7 +41,9 @@ OXMLi_ListenerState_Numbering::OXMLi_ListenerState_Numbering():
 	OXMLi_ListenerState(),
 	m_currentList(nullptr),
 	m_currentNumId(""),
-	m_parentListId("")
+	m_parentListId(""),
+	m_currentOverrideIlvl(""),
+	m_clonedPrefix("")
 {
 
 }
@@ -53,7 +55,6 @@ void OXMLi_ListenerState_Numbering::startElement (OXMLi_StartElementRequest * rq
 		nameMatches(rqst->pName, NS_W_KEY, "multiLevelType") ||
 		nameMatches(rqst->pName, NS_W_KEY, "name") ||
 		nameMatches(rqst->pName, NS_W_KEY, "nsid") ||
-		nameMatches(rqst->pName, NS_W_KEY, "numStyleLink") ||
 		nameMatches(rqst->pName, NS_W_KEY, "styleLink") ||
 		nameMatches(rqst->pName, NS_W_KEY, "tmpl") ||
 		nameMatches(rqst->pName, NS_W_KEY, "isLgl") ||
@@ -65,6 +66,13 @@ void OXMLi_ListenerState_Numbering::startElement (OXMLi_StartElementRequest * rq
 		)
 	{
 		//TODO: add functionality here
+		rqst->handled = true;
+	}
+	else if(nameMatches(rqst->pName, NS_W_KEY, "numStyleLink"))
+	{
+		const gchar* val = attrMatches(NS_W_KEY, "val", rqst->ppAtts);
+		if(val && *val && !m_parentListId.empty())
+			m_abstractStyleLink[m_parentListId] = val;
 		rqst->handled = true;
 	}
 	else if(nameMatches(rqst->pName, NS_W_KEY, "abstractNum"))
@@ -82,7 +90,50 @@ void OXMLi_ListenerState_Numbering::startElement (OXMLi_StartElementRequest * rq
 		const gchar* ilvl = attrMatches(NS_W_KEY, "ilvl", rqst->ppAtts);
 		if(ilvl)
 		{
+			if (!m_currentNumId.empty() && !m_currentOverrideIlvl.empty())
+			{
+				ensureOverrideClone();
+				if (!m_clonedPrefix.empty())
+					m_parentListId = m_clonedPrefix;
+			}
 			handleLevel(ilvl);
+			if (!m_currentNumId.empty() && !m_currentOverrideIlvl.empty() && m_currentList)
+			{
+				OXML_Document* doc = OXML_Document::getInstance();
+				if (doc)
+				{
+					OXML_SharedList existing = doc->getListById(m_currentList->getId());
+					if (existing)
+						m_currentList->setStartValue(existing->getStartValue());
+				}
+			}
+		}
+		rqst->handled = true;
+	}
+	else if(nameMatches(rqst->pName, NS_W_KEY, "lvlOverride"))
+	{
+		const gchar* ilvl = attrMatches(NS_W_KEY, "ilvl", rqst->ppAtts);
+		m_currentOverrideIlvl = ilvl ? ilvl : "0";
+		ensureOverrideClone();
+		rqst->handled = true;
+	}
+	else if(nameMatches(rqst->pName, NS_W_KEY, "startOverride"))
+	{
+		const gchar* val = attrMatches(NS_W_KEY, "val", rqst->ppAtts);
+		if(val && !m_clonedPrefix.empty())
+		{
+			const int iIlvl = atoi(m_currentOverrideIlvl.c_str());
+			char padded[8];
+			g_snprintf(padded, sizeof(padded), "%02d", iIlvl < 0 ? 0 : iIlvl);
+			std::string listId(m_clonedPrefix);
+			listId += padded;
+			OXML_Document* doc = OXML_Document::getInstance();
+			if(doc)
+			{
+				OXML_SharedList list = doc->getListById(atoi(listId.c_str()));
+				if(list)
+					list->setStartValue(atoi(val));
+			}
 		}
 		rqst->handled = true;
 	}
@@ -128,11 +179,12 @@ void OXMLi_ListenerState_Numbering::startElement (OXMLi_StartElementRequest * rq
 		const gchar* val = attrMatches(NS_W_KEY, "val", rqst->ppAtts);
 		if(val && !m_currentNumId.empty())
 		{
-			std::string abstractNumId("1"); //starts at 10 instead of zero
-			abstractNumId += val;
+			m_numAbstract[m_currentNumId] = val;
+			std::string abstractNumId = resolveAbstractPrefix(val);
 			OXML_Document* doc = OXML_Document::getInstance();
 			if(doc)
 				doc->setMappedNumberingId(m_currentNumId, abstractNumId);
+			m_clonedPrefix.clear();
 		}
 		rqst->handled = true;	
 	}
@@ -155,7 +207,6 @@ void OXMLi_ListenerState_Numbering::startElement (OXMLi_StartElementRequest * rq
 void OXMLi_ListenerState_Numbering::endElement (OXMLi_EndElementRequest * rqst)
 {
 	if (
-		nameMatches(rqst->pName, NS_W_KEY, "numbering") ||
 		nameMatches(rqst->pName, NS_W_KEY, "abstractNum") ||
 		nameMatches(rqst->pName, NS_W_KEY, "multiLevelType") ||
 		nameMatches(rqst->pName, NS_W_KEY, "name") ||
@@ -172,10 +223,57 @@ void OXMLi_ListenerState_Numbering::endElement (OXMLi_EndElementRequest * rqst)
 		nameMatches(rqst->pName, NS_W_KEY, "numFmt") ||
 		nameMatches(rqst->pName, NS_W_KEY, "start") ||
 		nameMatches(rqst->pName, NS_W_KEY, "suff") ||
-		nameMatches(rqst->pName, NS_W_KEY, "abstractNumId")
+		nameMatches(rqst->pName, NS_W_KEY, "abstractNumId") ||
+		nameMatches(rqst->pName, NS_W_KEY, "startOverride")
 		)
 	{
 		//TODO: add functionality here
+		rqst->handled = true;
+	}
+	else if(nameMatches(rqst->pName, NS_W_KEY, "numbering"))
+	{
+		OXML_Document* doc = OXML_Document::getInstance();
+		if (doc)
+		{
+			for (const auto & item : m_numAbstract)
+			{
+				std::string prefix("1");
+				prefix += item.second;
+				if (m_abstractStyleLink.find(prefix) == m_abstractStyleLink.end())
+					continue;
+				const std::string resolved = resolveAbstractPrefix(item.second);
+				if (resolved == prefix)
+					continue;
+				const std::string mapped = doc->getMappedNumberingId(item.first);
+				std::string clonePrefix("2");
+				clonePrefix += item.first;
+				if (mapped == clonePrefix)
+				{
+					for (int iIlvl = 0; iIlvl <= 8; ++iIlvl)
+					{
+						char padded[8];
+						g_snprintf(padded, sizeof(padded), "%02d", iIlvl);
+						std::string srcId(resolved);
+						srcId += padded;
+						std::string dstId(clonePrefix);
+						dstId += padded;
+						OXML_SharedList src = doc->getListById(atoi(srcId.c_str()));
+						OXML_SharedList dst = doc->getListById(atoi(dstId.c_str()));
+						if (!src || !dst)
+							continue;
+						const UT_sint32 keepStart = dst->getStartValue();
+						dst->setType(src->getType());
+						if (src->getDelim())
+							dst->setDelim(src->getDelim());
+						if (src->getDecimal())
+							dst->setDecimal(src->getDecimal());
+						dst->setStartValue(keepStart);
+					}
+				}
+				else if (mapped == prefix || mapped.empty())
+					doc->setMappedNumberingId(item.first, resolved);
+			}
+		}
 		rqst->handled = true;
 	}
 	else if(nameMatches(rqst->pName, NS_W_KEY, "lvl"))
@@ -196,6 +294,13 @@ void OXMLi_ListenerState_Numbering::endElement (OXMLi_EndElementRequest * rqst)
 	else if(nameMatches(rqst->pName, NS_W_KEY, "num"))
 	{
 		m_currentNumId.clear(); //set it to empty string
+		m_clonedPrefix.clear();
+		m_currentOverrideIlvl.clear();
+		rqst->handled = true;
+	}
+	else if(nameMatches(rqst->pName, NS_W_KEY, "lvlOverride"))
+	{
+		m_currentOverrideIlvl.clear();
 		rqst->handled = true;
 	}
 	else if(nameMatches(rqst->pName, NS_W_KEY, "pPr") || 
@@ -260,6 +365,77 @@ void OXMLi_ListenerState_Numbering::handleLevel(const gchar* ilvl)
 		parentListId += parentPadded;
 		m_currentList->setParentId(atoi(parentListId.c_str())); //has parent (ilvl-1)
 	}
+}
+
+std::string OXMLi_ListenerState_Numbering::resolveAbstractPrefix(const std::string & abstractNumId)
+{
+	std::string prefix("1");
+	prefix += abstractNumId;
+	auto link = m_abstractStyleLink.find(prefix);
+	if (link == m_abstractStyleLink.end())
+		return prefix;
+
+	OXML_Document* doc = OXML_Document::getInstance();
+	if (!doc)
+		return prefix;
+	OXML_SharedStyle style = doc->getStyleById(link->second);
+	if (!style)
+		style = doc->getStyleByName(link->second);
+	if (!style)
+		return prefix;
+	const gchar * numId = nullptr;
+	if (style->getAttribute("oxml-numid", numId) != UT_OK || !numId || !*numId)
+		return prefix;
+	std::string mapped = doc->getMappedNumberingId(numId);
+	return mapped.empty() ? prefix : mapped;
+}
+
+void OXMLi_ListenerState_Numbering::ensureOverrideClone()
+{
+	if (!m_clonedPrefix.empty() || m_currentNumId.empty())
+		return;
+	OXML_Document* doc = OXML_Document::getInstance();
+	if (!doc)
+		return;
+	std::string source = doc->getMappedNumberingId(m_currentNumId);
+	if (source.empty())
+		return;
+
+	m_clonedPrefix = "2";
+	m_clonedPrefix += m_currentNumId;
+	for (int iIlvl = 0; iIlvl <= 8; ++iIlvl)
+	{
+		char padded[8];
+		g_snprintf(padded, sizeof(padded), "%02d", iIlvl);
+		std::string oldId(source);
+		oldId += padded;
+		OXML_SharedList src = doc->getListById(atoi(oldId.c_str()));
+		if (!src)
+			continue;
+		OXML_List* copy = new OXML_List();
+		std::string newId(m_clonedPrefix);
+		newId += padded;
+		copy->setId(atoi(newId.c_str()));
+		copy->setLevel(src->getLevel());
+		copy->setType(src->getType());
+		copy->setStartValue(src->getStartValue());
+		copy->setDelim(src->getDelim());
+		copy->setDecimal(src->getDecimal());
+		if (iIlvl <= 0)
+			copy->setParentId(0);
+		else
+		{
+			char parentPadded[8];
+			g_snprintf(parentPadded, sizeof(parentPadded), "%02d", iIlvl - 1);
+			std::string parentId(m_clonedPrefix);
+			parentId += parentPadded;
+			copy->setParentId(atoi(parentId.c_str()));
+		}
+		copy->appendProperties(src->getProperties());
+		copy->appendAttributes(src->getAttributes());
+		doc->addList(OXML_SharedList(copy));
+	}
+	doc->setMappedNumberingId(m_currentNumId, m_clonedPrefix);
 }
 
 void OXMLi_ListenerState_Numbering::handleFormattingType(const gchar* val)

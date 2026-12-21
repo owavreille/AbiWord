@@ -27,6 +27,8 @@
 #include <OXMLi_ListenerState.h>
 #include <OXMLi_Types.h>
 #include <OXML_Types.h>
+#include <map>
+#include <string>
 
 /* \class OXMLi_ListenerState_Numbering
  * \brief This ListenerState parses the Document Numbering part.
@@ -43,9 +45,15 @@ private:
 	OXML_List* m_currentList;
 	std::string m_currentNumId;
 	std::string m_parentListId;
+	std::string m_currentOverrideIlvl;
+	std::string m_clonedPrefix;
+	std::map<std::string, std::string> m_abstractStyleLink;
+	std::map<std::string, std::string> m_numAbstract;
 
 	void handleLevel(const gchar* ilvl);
 	void handleFormattingType(const gchar* val);
+	void ensureOverrideClone();
+	std::string resolveAbstractPrefix(const std::string & abstractNumId);
 
 };
 

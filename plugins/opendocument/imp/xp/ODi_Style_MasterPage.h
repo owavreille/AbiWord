@@ -58,16 +58,22 @@ public:
     }
 
     inline void definePageSizeTag(PD_Document* pDocument) const {
-        m_pPageLayoutStyle->definePageSizeTag(pDocument);
+        if (m_pPageLayoutStyle)
+            m_pPageLayoutStyle->definePageSizeTag(pDocument);
     }
 
     inline const std::string getSectionProps() const {
+        if (!m_pPageLayoutStyle)
+            return std::string();
         return m_pPageLayoutStyle->getSectionProps(
 			!m_AW_headerSectionID.empty() || !m_AW_evenHeaderSectionID.empty(),
 			!m_AW_footerSectionID.empty() || !m_AW_evenFooterSectionID.empty());
     }
 
     inline const std::string& getSectionDataID() const {
+        static const std::string empty;
+        if (!m_pPageLayoutStyle)
+            return empty;
         return m_pPageLayoutStyle->getSectionDataID();
     }
 

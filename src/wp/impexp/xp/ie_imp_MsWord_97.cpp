@@ -114,11 +114,11 @@ static const gchar * s_translateStyleId(UT_uint32 id)
 		case 2:  return "Heading 2";
 		case 3:  return "Heading 3";
 		case 4:  return "Heading 4";
-		case 5:  return nullptr /*"Heading 5"*/;
-		case 6:  return nullptr /*"Heading 6"*/;
-		case 7:  return nullptr /*"Heading 7"*/;
-		case 8:  return nullptr /*"Heading 8"*/;
-		case 9:  return nullptr /*"Heading 9"*/;
+		case 5:  return "Heading 5";
+		case 6:  return "Heading 6";
+		case 7:  return "Heading 7";
+		case 8:  return "Heading 8";
+		case 9:  return "Heading 9";
 		case 10: return nullptr /*"Index 1"*/;  /* Really a dup of 92? */
 		case 11: return nullptr /*"Index 2"*/;
 		case 12: return nullptr /*"Index 3"*/;
@@ -5627,7 +5627,7 @@ void IE_Imp_MsWord_97::_generateCharProps(UT_String &s, const CHP * achp, wvPars
 	}
 
 	// superscript && subscript
-	if (achp->iss == 1) {
+	if (achp->iss == 1 || (achp->iss == 0 && achp->hpsPos)) {
 		s += "text-position: superscript;";
 	} else if (achp->iss == 2) {
 		s += "text-position: subscript;";

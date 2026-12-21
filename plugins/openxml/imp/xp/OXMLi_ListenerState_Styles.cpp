@@ -92,8 +92,12 @@ void OXMLi_ListenerState_Styles::startElement (OXMLi_StartElementRequest * rqst)
 		}
 		else if (!strcmp(type, "character")) {
 			type = "C"; //Type is C for "character"
+		} else if (!strcmp(type, "table")) {
+			type = "T";
+		} else if (!strcmp(type, "numbering")) {
+			type = "N";
 		} else {
-			type = "P"; //Type is P for "paragraph", "numbering", and "table"
+			type = "P";
 		}
 		m_pCurrentStyle->setAttribute(PT_TYPE_ATTRIBUTE_NAME, type);
 
@@ -123,6 +127,10 @@ void OXMLi_ListenerState_Styles::startElement (OXMLi_StartElementRequest * rqst)
 			m_szValZero = true;
 			rqst->handled = true;
 		}
+	} else if (nameMatches(rqst->pName, NS_W_KEY, "numId") && m_pCurrentStyle) {
+		const gchar * val = attrMatches(NS_W_KEY, "val", rqst->ppAtts);
+		if (val && *val)
+			m_pCurrentStyle->setAttribute("oxml-numid", val);
 	}
 }
 
@@ -152,6 +160,17 @@ void OXMLi_ListenerState_Styles::endElement (OXMLi_EndElementRequest * rqst)
 			//Pass the retrieved properties to a new style object
 			UT_return_if_fail(_error_if_fail(UT_OK == m_pCurrentStyle->appendProperties(props)));
 		}
+		PP_PropertyVector attrs = dummy->getAttributes();
+		PP_PropertyVector kept;
+		for (size_t i = 0; i + 1 < attrs.size(); i += 2)
+		{
+			if (attrs[i] == "listid" || attrs[i] == "level" || attrs[i] == "parentid")
+				continue;
+			kept.push_back(attrs[i]);
+			kept.push_back(attrs[i + 1]);
+		}
+		if (!kept.empty())
+			m_pCurrentStyle->appendAttributes(kept);
 		rqst->stck->pop();
 
 		rqst->handled = !nameMatches(rqst->pName, NS_W_KEY, "tblPr") &&

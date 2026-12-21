@@ -35,7 +35,6 @@
  
 // Internal includes
 #include "ODe_Common.h"
-#include <boost/algorithm/string.hpp>
 
 /**
  * Ensure that the manifest:file-entry XML elements exist for all the parent
@@ -48,7 +47,18 @@ void ODe_ManifestWriter::ensureDirectoryManifest( PD_Document* /*pDoc*/,
                                                   std::set< std::string >& pathsAlreadyWritten )
 {
     std::vector<std::string> directories;
-    boost::split(directories, path, boost::is_any_of("/"));
+    std::string::size_type start = 0;
+    while (start <= path.size())
+    {
+        const std::string::size_type slash = path.find('/', start);
+        if (slash == std::string::npos)
+        {
+            directories.push_back(path.substr(start));
+            break;
+        }
+        directories.push_back(path.substr(start, slash - start));
+        start = slash + 1;
+    }
     if( !directories.empty() )
     {
         directories.pop_back();

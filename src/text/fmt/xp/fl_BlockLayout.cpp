@@ -169,6 +169,9 @@ fl_BlockLayout::_spellCheckWord(const UT_UCS4Char * word,
 		return true;
 	}
 
+	if (m_pDoc && m_pDoc->isIgnoredWord(word, len))
+		return true;
+
 	if (checker->checkWord (word, len) == SpellChecker::LOOKUP_SUCCEEDED)
 		return true;
 	return false;
@@ -5323,7 +5326,10 @@ fl_BlockLayout::_doCheckWord(const fl_PartOfBlockPtr& pPOB,
 
 		// Find out if the word is in the document's list of ignored
 		// words
-		pPOB->setIsIgnored(_getSpellChecker(iBlockPos)->isIgnored(pWord, iLength));
+		SpellChecker * checker = _getSpellChecker(iBlockPos);
+		const bool ignored = (m_pDoc && m_pDoc->isIgnoredWord(pWord, static_cast<size_t>(iLength)))
+			|| (checker && checker->isIgnored(pWord, static_cast<size_t>(iLength)));
+		pPOB->setIsIgnored(ignored);
 
 		// Word not correct or recognized, so squiggle it
 		if (bAddSquiggle)
