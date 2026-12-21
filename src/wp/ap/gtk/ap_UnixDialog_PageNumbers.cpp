@@ -44,23 +44,29 @@
 
 /*****************************************************************/
 
-static gint s_preview_draw(GtkWidget * /*w*/,
+static void s_preview_draw(GtkDrawingArea * /*area*/,
 			   cairo_t * /*cr*/,
-			   AP_UnixDialog_PageNumbers * dlg)
+			   int /*width*/,
+			   int /*height*/,
+			   gpointer data)
 {
+	auto * dlg = static_cast<AP_UnixDialog_PageNumbers *>(data);
 	UT_ASSERT(dlg);
 	dlg->event_PreviewDraw();
-	return FALSE;
 }
 
 static void s_position_changed (GtkWidget * w, AP_UnixDialog_PageNumbers *dlg)
 {
+	if (!abi_gtk_toggle_get_active(w))
+		return;
 	int pos = GPOINTER_TO_INT (g_object_get_data(G_OBJECT (w), "user_data"));
 	dlg->event_HdrFtrChanged((AP_Dialog_PageNumbers::tControl)pos);
 }
 
 static void s_alignment_changed (GtkWidget * w, AP_UnixDialog_PageNumbers *dlg)
 {
+	if (!abi_gtk_toggle_get_active(w))
+		return;
 	int align = GPOINTER_TO_INT (g_object_get_data(G_OBJECT (w), "user_data"));
 	dlg->event_AlignChanged ((AP_Dialog_PageNumbers::tAlign)align);
 }
@@ -218,16 +224,18 @@ GtkWidget * AP_UnixDialog_PageNumbers::_constructWindow (void)
 	abi_gtk_toggle_set_active(radioFooter, true);
 	abi_gtk_toggle_set_active(radioRight, true);
 
-	// Connect clicked signals so that our callbacks get called.
-	g_signal_connect(G_OBJECT(radioHeader), "clicked", G_CALLBACK(s_position_changed),  static_cast<gpointer>(this));
-	g_signal_connect(G_OBJECT(radioFooter), "clicked", G_CALLBACK(s_position_changed),  static_cast<gpointer>(this));
-	g_signal_connect(G_OBJECT(radioLeft),   "clicked", G_CALLBACK(s_alignment_changed), static_cast<gpointer>(this));
-	g_signal_connect(G_OBJECT(radioCenter), "clicked", G_CALLBACK(s_alignment_changed), static_cast<gpointer>(this));
-	g_signal_connect(G_OBJECT(radioRight),  "clicked", G_CALLBACK(s_alignment_changed), static_cast<gpointer>(this));
+	// Connect toggled signals so that our callbacks get called.
+	g_signal_connect(G_OBJECT(radioHeader), "toggled", G_CALLBACK(s_position_changed),  static_cast<gpointer>(this));
+	g_signal_connect(G_OBJECT(radioFooter), "toggled", G_CALLBACK(s_position_changed),  static_cast<gpointer>(this));
+	g_signal_connect(G_OBJECT(radioLeft),   "toggled", G_CALLBACK(s_alignment_changed), static_cast<gpointer>(this));
+	g_signal_connect(G_OBJECT(radioCenter), "toggled", G_CALLBACK(s_alignment_changed), static_cast<gpointer>(this));
+	g_signal_connect(G_OBJECT(radioRight),  "toggled", G_CALLBACK(s_alignment_changed), static_cast<gpointer>(this));
 
 	// the expose event off the preview
-	g_signal_connect(G_OBJECT(m_previewArea), "draw", G_CALLBACK(s_preview_draw),
-			 static_cast<gpointer>(this));
+	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(m_previewArea),
+				       s_preview_draw,
+				       static_cast<gpointer>(this),
+				       nullptr);
 
 	g_object_unref(G_OBJECT(builder));
 

@@ -263,8 +263,14 @@ void AP_UnixDialog_Styles::s_selection_changed(GtkSelectionModel *, guint, guint
 static void
 s_typeslist_changed (GtkWidget *w, gpointer d)
 {
+	if (!abi_gtk_toggle_get_active(w))
+		return;
 	AP_UnixDialog_Styles * dlg = static_cast <AP_UnixDialog_Styles *>(d);
-	dlg->event_ListClicked (gtk_button_get_label (GTK_BUTTON(w)));
+	const char * label = GTK_IS_CHECK_BUTTON(w)
+		? gtk_check_button_get_label(GTK_CHECK_BUTTON(w))
+		: gtk_button_get_label(GTK_BUTTON(w));
+	if (label)
+		dlg->event_ListClicked (label);
 }
 
 static void
@@ -346,30 +352,30 @@ static void s_styletype(GtkWidget * widget, AP_UnixDialog_Styles * me)
 	me->event_styleType();
 }
 
-static gboolean s_paraPreview_draw(GtkWidget * widget, gpointer /* data */, AP_UnixDialog_Styles * me)
+static void s_paraPreview_draw(GtkDrawingArea * area, cairo_t *, int, int, gpointer data)
 {
-	UT_UNUSED(widget);
-	UT_ASSERT(widget && me);
+	auto * me = static_cast<AP_UnixDialog_Styles *>(data);
+	UT_UNUSED(area);
+	UT_ASSERT(area && me);
 	me->event_paraPreviewDraw();
-	return FALSE;
 }
 
 
-static gboolean s_charPreview_draw(GtkWidget * widget, gpointer /* data */, AP_UnixDialog_Styles * me)
+static void s_charPreview_draw(GtkDrawingArea * area, cairo_t *, int, int, gpointer data)
 {
-	UT_UNUSED(widget);
-	UT_ASSERT(widget && me);
+	auto * me = static_cast<AP_UnixDialog_Styles *>(data);
+	UT_UNUSED(area);
+	UT_ASSERT(area && me);
 	me->event_charPreviewDraw();
-	return FALSE;
 }
 
 
-static gboolean s_modifyPreview_draw(GtkWidget * widget, gpointer /* data */, AP_UnixDialog_Styles * me)
+static void s_modifyPreview_draw(GtkDrawingArea * area, cairo_t *, int, int, gpointer data)
 {
-	UT_UNUSED(widget);
-	UT_ASSERT(widget && me);
+	auto * me = static_cast<AP_UnixDialog_Styles *>(data);
+	UT_UNUSED(area);
+	UT_ASSERT(area && me);
 	me->event_ModifyPreviewDraw();
-	return FALSE;
 }
 
 static void s_modify_format_cb(GtkWidget * widget, 
@@ -467,15 +473,15 @@ void AP_UnixDialog_Styles::runModal(XAP_Frame * pFrame)
 	_populateWindowData();
 
 	// the expose event of the preview
-	g_signal_connect(G_OBJECT(m_wParaPreviewArea),
-			 "draw",
-			 G_CALLBACK(s_paraPreview_draw),
-			 reinterpret_cast<gpointer>(this));
+	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(m_wParaPreviewArea),
+				       s_paraPreview_draw,
+				       reinterpret_cast<gpointer>(this),
+				       nullptr);
 
-	g_signal_connect(G_OBJECT(m_wCharPreviewArea),
-			 "draw",
-			 G_CALLBACK(s_charPreview_draw),
-			 reinterpret_cast<gpointer>(this));
+	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(m_wCharPreviewArea),
+				       s_charPreview_draw,
+				       reinterpret_cast<gpointer>(this),
+				       nullptr);
 
 	// connect the select_row signal to the clist
 	g_signal_connect(gtk_list_view_get_model(GTK_LIST_VIEW(m_tvStyles)),
@@ -687,18 +693,18 @@ GtkWidget * AP_UnixDialog_Styles::_constructWindow(void)
 void AP_UnixDialog_Styles::_connectSignals(void) const
 {
 	// connect signal for this list
-	g_signal_connect (G_OBJECT(GTK_BUTTON(m_rbList1)), 
-			  "clicked",
+	g_signal_connect (G_OBJECT(m_rbList1), 
+			  "toggled",
 			  G_CALLBACK(s_typeslist_changed),
 			  (void*)reinterpret_cast<gconstpointer>(this));
 	
-	g_signal_connect (G_OBJECT(GTK_BUTTON(m_rbList2)), 
-			  "clicked",
+	g_signal_connect (G_OBJECT(m_rbList2), 
+			  "toggled",
 			  G_CALLBACK(s_typeslist_changed),
 			  (void*)reinterpret_cast<gconstpointer>(this));
 	
-	g_signal_connect (G_OBJECT(GTK_BUTTON(m_rbList3)), 
-			  "clicked",
+	g_signal_connect (G_OBJECT(m_rbList3), 
+			  "toggled",
 			  G_CALLBACK(s_typeslist_changed),
 			  (void*)reinterpret_cast<gconstpointer>(this));
 	
@@ -1154,10 +1160,10 @@ void AP_UnixDialog_Styles::_connectModifySignals(void)
 					   G_CALLBACK(s_modify_format_cb),
 					   reinterpret_cast<gpointer>(this));
 
-	g_signal_connect(G_OBJECT(m_wModifyDrawingArea),
-			 "draw",
-			 G_CALLBACK(s_modifyPreview_draw),
-			 reinterpret_cast<gpointer>(this));
+	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(m_wModifyDrawingArea),
+				       s_modifyPreview_draw,
+				       reinterpret_cast<gpointer>(this),
+				       nullptr);
 
 	g_signal_connect(G_OBJECT(m_wDeletePropButton),
 					   "clicked",

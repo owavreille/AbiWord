@@ -225,19 +225,11 @@ static void s_line_clicked(GtkWidget * widget, AP_UnixDialog_Columns * dlg)
 	dlg->checkLineBetween();
 }
 
-static gboolean s_preview_draw(GtkWidget * widget, gpointer /* data */, AP_UnixDialog_Columns * dlg)
+static void s_preview_draw(GtkDrawingArea * area, cairo_t *, int, int, gpointer data)
 {
-	UT_return_val_if_fail(widget && dlg, FALSE);
+	auto * dlg = static_cast<AP_UnixDialog_Columns *>(data);
+	UT_return_if_fail(area && dlg);
 	dlg->event_previewDraw();
-	return FALSE;
-}
-
-static gboolean s_window_draw(GtkWidget * widget, gpointer /* data */, AP_UnixDialog_Columns * dlg)
-{
-	UT_return_val_if_fail(widget && dlg, FALSE);
-// We shouldn't need to do this, the widget machinery should do this.
-//	dlg->event_previewInvalidate();
-	return FALSE;
 }
 
 
@@ -774,20 +766,15 @@ void AP_UnixDialog_Columns::_connectsignals(void)
 					   reinterpret_cast<gpointer>(this));
 
 	g_signal_connect(G_OBJECT(m_wlineBetween),
-					   "clicked",
+					   "toggled",
 					   G_CALLBACK(s_line_clicked),
 					   reinterpret_cast<gpointer>(this));
 
 	// the expose event of the preview
-	g_signal_connect(G_OBJECT(m_wpreviewArea),
-			 "draw",
-			 G_CALLBACK(s_preview_draw),
-			 reinterpret_cast<gpointer>(this));
-
-	g_signal_connect_after(G_OBJECT(m_windowMain),
-			       "draw",
-			       G_CALLBACK(s_window_draw),
-			       reinterpret_cast<gpointer>(this));
+	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(m_wpreviewArea),
+				       s_preview_draw,
+				       reinterpret_cast<gpointer>(this),
+				       nullptr);
 }
 
 void AP_UnixDialog_Columns::_populateWindowData(void)

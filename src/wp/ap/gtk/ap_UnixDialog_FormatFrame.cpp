@@ -114,11 +114,11 @@ static void s_border_thickness(GtkWidget *widget, gpointer data )
 	dlg->event_BorderThicknessChanged();
 }
 
-static gboolean s_preview_draw(GtkWidget * widget, gpointer /* data */, AP_UnixDialog_FormatFrame * dlg)
+static void s_preview_draw(GtkDrawingArea * area, cairo_t *, int, int, gpointer data)
 {
-	UT_return_val_if_fail(widget && dlg, FALSE);
+	auto * dlg = static_cast<AP_UnixDialog_FormatFrame *>(data);
+	UT_return_if_fail(area && dlg);
 	dlg->event_previewDraw();
-	return FALSE;
 }
 
 static gboolean s_select_image(GtkWidget *widget, gpointer data)
@@ -583,10 +583,10 @@ void AP_UnixDialog_FormatFrame::_connectSignals(void)
 							G_CALLBACK(s_border_thickness),
 							reinterpret_cast<gpointer>(this));
 						   
-	g_signal_connect(G_OBJECT(m_wPreviewArea),
-			 "draw",
-			 G_CALLBACK(s_preview_draw),
-			 reinterpret_cast<gpointer>(this));
+	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(m_wPreviewArea),
+				       s_preview_draw,
+				       reinterpret_cast<gpointer>(this),
+				       nullptr);
 }
 
 void AP_UnixDialog_FormatFrame::_populateWindowData(void)

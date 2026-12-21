@@ -481,9 +481,6 @@ gboolean XAP_UnixDialog_Insert_Symbol::Key_Pressed(guint ev_keyval)
 		move = 1;
 		break;
 	case GDK_KEY_Return:
-		g_signal_stop_emission (G_OBJECT(m_windowMain), 
-			g_signal_lookup ("key_press_event", 
-			G_OBJECT_TYPE (m_windowMain)), 0);
 		event_Insert();
 		return TRUE ;
 		break;
@@ -502,10 +499,7 @@ gboolean XAP_UnixDialog_Insert_Symbol::Key_Pressed(guint ev_keyval)
 		  m_iy = iy;
 		}
 		iDrawSymbol->drawarea(m_CurrentSymbol, m_PreviousSymbol);
-
-		g_signal_stop_emission (G_OBJECT(m_windowMain), 
-								g_signal_lookup ("key_press_event", 
-												 G_OBJECT_TYPE (m_windowMain)), 0);
+		return TRUE;
 	}
 
 	return FALSE ;

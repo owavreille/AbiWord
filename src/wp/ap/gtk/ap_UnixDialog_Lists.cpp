@@ -155,12 +155,12 @@ static void s_closeClicked (GtkWidget * /*widget*/, AP_UnixDialog_Lists * me)
 	me->closeClicked();
 }
 
-static gboolean s_preview_draw(GtkWidget * widget, gpointer /* data */, AP_UnixDialog_Lists * me)
+static void s_preview_draw(GtkDrawingArea * area, cairo_t *, int, int, gpointer data)
 {
-	UT_DEBUG_ONLY_ARG(widget);
-	UT_ASSERT(widget && me);
+	auto * me = static_cast<AP_UnixDialog_Lists *>(data);
+	UT_DEBUG_ONLY_ARG(area);
+	UT_ASSERT(area && me);
 	me->previewDraw();
-	return FALSE;
 }
 
 static gboolean s_update (int /*unused*/)
@@ -1155,10 +1155,10 @@ void AP_UnixDialog_Lists::_connectSignals(void)
 										  G_CALLBACK (s_valueChanged), this);
 
 	// the expose event of the preview
-	g_signal_connect(G_OBJECT(m_wPreviewArea),
-					   "draw",
-					   G_CALLBACK(s_preview_draw),
-					   static_cast<gpointer>(this));
+	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(m_wPreviewArea),
+				       s_preview_draw,
+				       static_cast<gpointer>(this),
+				       nullptr);
 	g_signal_connect(G_OBJECT(m_windowMain),
 					 "destroy",
 					 G_CALLBACK(s_destroy_clicked),

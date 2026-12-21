@@ -11,13 +11,15 @@
 
 #include <string>
 
+#include "ut_types.h"
+
 class XAP_Frame;
 
 /* Chemin de sauvegarde plus récent que le document, ou chaîne vide. */
-std::string AP_findNewerRecoveryPath(const std::string & originalPath);
+ABI_EXPORT std::string AP_findNewerRecoveryPath(const std::string & originalPath);
 
 /* Base UntitledN dans le répertoire privé, pour un document sans nom. */
-std::string AP_recoveryUntitledBase(int untitledNumber);
+ABI_EXPORT std::string AP_recoveryUntitledBase(int untitledNumber);
 
 /* Propose la restauration d'une sauvegarde plus récente. */
-void AP_offerRecovery(XAP_Frame * frame);
+ABI_EXPORT void AP_offerRecovery(XAP_Frame * frame);

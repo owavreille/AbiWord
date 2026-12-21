@@ -364,7 +364,9 @@ wvAssembleSimplePAP (wvVersion ver, PAP * apap, U32 fc, PAPX_FKP * fkp, wvParseS
     index = wvGetIndexFCInFKP_PAPX (fkp, fc);
 
     wvTrace (("index is %d, using %d\n", index, index - 1));
-    papx = &(fkp->grppapx[index - 1]);
+    papx = (fkp && fkp->grppapx && index > 0 && index <= (int)fkp->crun)
+	? &(fkp->grppapx[index - 1])
+	: NULL;
 
     if (papx)
       {

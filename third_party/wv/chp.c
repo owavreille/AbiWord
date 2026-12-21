@@ -766,7 +766,9 @@ wvAssembleSimpleCHP (wvVersion ver, CHP * achp, const PAP * apap, U32 fc, CHPX_F
 
 		wvTrace (("index is %d, using %d\n", index, index - 1));
 
-		chpx = &(fkp->grpchpx[index - 1]);
+		chpx = (fkp->grpchpx && index > 0 && index <= (int)fkp->crun)
+			? &(fkp->grpchpx[index - 1])
+			: NULL;
 
 		/* apply CHPX from FKP */
 		if ((chpx) && (chpx->cbGrpprl > 0))

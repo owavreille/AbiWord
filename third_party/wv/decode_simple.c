@@ -695,7 +695,7 @@ wvGetSimpleParaBounds (wvVersion ver, PAPX_FKP * fkp, U32 * fcFirst,
 
     wvStream_goto (fd, currentpos);
 
-    if (!fkp->rgfc)
+    if (!fkp->rgfc || fkp->crun == 0)
 	return (1);
     return (wvGetIntervalBounds
 	    (fcFirst, fcLim, currentfc, fkp->rgfc, fkp->crun + 1));
@@ -751,7 +751,7 @@ wvGetSimpleCharBounds (wvVersion ver, CHPX_FKP * fkp, U32 * fcFirst,
 
     wvStream_goto (fd, currentpos);
 
-    if (!fkp->rgfc)
+    if (!fkp->rgfc || fkp->crun == 0)
 	return (1);
     return (wvGetIntervalBounds
 	    (fcFirst, fcLim, currentfc, fkp->rgfc, fkp->crun + 1));
@@ -762,6 +762,8 @@ wvGetIntervalBounds (U32 * fcFirst, U32 * fcLim, U32 currentfc, U32 * rgfc,
 		     U32 nopos)
 {
     U32 i = 0;
+    if (!rgfc || nopos < 2)
+	return (1);
     while (i < nopos - 1)
       {
 	  wvTrace (
