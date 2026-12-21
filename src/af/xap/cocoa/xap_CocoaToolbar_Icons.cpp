@@ -343,8 +343,9 @@ static void abiHslToRgb(float hue, float saturation, float lightness, float *red
 }
 
 /* Colibre art is drawn for a light background: gray strokes near #3a3a38
- * and dark purple or blue shapes. On a dark titlebar both disappear.
- * Dark Aqua raises the lightness and keeps the hue. Aqua draws the file.
+ * disappear on a dark titlebar. Dark Aqua lifts those neutral strokes and
+ * only the darkest colors, while keeping the original shading and hue.
+ * Aqua draws the file.
  */
 static NSImage *abiNeutralLiftedCopy(NSImage *source, NSSize pointSize)
 {
@@ -399,8 +400,6 @@ static NSImage *abiNeutralLiftedCopy(NSImage *source, NSSize pointSize)
 			const float peak = red > green ? (red > blue ? red : blue) : (green > blue ? green : blue);
 			const float floor = red < green ? (red < blue ? red : blue) : (green < blue ? green : blue);
 			float lightness = (peak + floor) * 0.5f;
-			if (lightness >= 0.72f)
-				continue;
 			float hue = 0.0f;
 			float saturation = 0.0f;
 			const float delta = peak - floor;
@@ -414,7 +413,15 @@ static NSImage *abiNeutralLiftedCopy(NSImage *source, NSSize pointSize)
 					hue = (red - green) / delta + 4.0f;
 				hue /= 6.0f;
 			}
-			lightness = 0.72f;
+			if (saturation < 0.22f) {
+				if (lightness >= 0.78f)
+					continue;
+				lightness = 0.62f + lightness * (0.90f - 0.62f) / 0.78f;
+			} else if (lightness < 0.42f) {
+				lightness = 0.46f + lightness * 0.20f;
+			} else {
+				continue;
+			}
 			float liftedRed, liftedGreen, liftedBlue;
 			abiHslToRgb(hue, saturation, lightness, &liftedRed, &liftedGreen, &liftedBlue);
 			auto store = [&](float channel) {
