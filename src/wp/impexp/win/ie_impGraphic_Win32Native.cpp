@@ -196,7 +196,7 @@ UT_Error IE_ImpGraphic_Win32Native::importGraphic(const UT_ConstByteBufPtr& pBB,
 		FG_ConstGraphicPtr alt;
 		if (fallback.importGraphic(pBB, alt) == UT_OK && alt)
 		{
-			pfg = alt;
+			pfg = std::move(alt);
 			return UT_OK;
 		}
 		return err;
