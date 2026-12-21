@@ -645,10 +645,16 @@ UT_Error IE_Exp_EPUB::package()
     // <manifest>
     gsf_xml_out_start_element(opfXml, "manifest");
 	gchar *basedir = g_filename_from_uri(m_oebpsDir.c_str(),NULL,NULL);
-	UT_ASSERT(basedir);
+	if (!basedir)
+	{
+		g_object_unref(G_OBJECT(opfXml));
+		gsf_output_close(opf);
+		g_object_unref(G_OBJECT(opf));
+		return UT_ERROR;
+	}
 	std::string _baseDir = basedir;
 	std::vector<std::string> listing = getFileList(_baseDir);
-	FREEP(basedir);
+	g_free(basedir);
 
 	std::set<std::string> manifestIds;
 	for (std::vector<std::string>::iterator i = listing.begin(); i

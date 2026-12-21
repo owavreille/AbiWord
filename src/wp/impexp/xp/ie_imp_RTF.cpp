@@ -2770,7 +2770,8 @@ UT_Error IE_Imp_RTF::_isBidiDocument()
 	char * token = nullptr;
 	
 	size_t iBytes = UT_MIN(8192, gsf_input_remaining(m_pImportFile));
-	gsf_input_read(m_pImportFile, iBytes, (guint8*)buff);
+	if (iBytes > 0 && !gsf_input_read(m_pImportFile, iBytes, (guint8*)buff))
+		iBytes = 0;
 
 	UT_DEBUGMSG(("IE_Imp_RTF::_isBidiDocument: looking for RTL tokens\n"));
 	while (iBytes)
@@ -2791,7 +2792,8 @@ UT_Error IE_Imp_RTF::_isBidiDocument()
 			break;
 		
 		iBytes = UT_MIN(8192, gsf_input_remaining(m_pImportFile));
-		gsf_input_read(m_pImportFile, iBytes, (guint8*)buff);
+		if (iBytes > 0 && !gsf_input_read(m_pImportFile, iBytes, (guint8*)buff))
+			break;
 	}
 
 	if(token)

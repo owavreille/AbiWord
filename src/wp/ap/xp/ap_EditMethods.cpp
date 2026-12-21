@@ -1720,15 +1720,14 @@ Defun0(fileNew)
 #else
 	XAP_Frame * pNewFrame = pApp->newFrame();
 #endif
+	if (!pNewFrame)
+		return false;
 
 	// the IEFileType here doesn't really matter, since the name is nullptr
 	UT_Error error = pNewFrame->loadDocument((const char *)nullptr, IEFT_Unknown);
 
-	if (pNewFrame)
-	{
-		pNewFrame->show();
-		AP_offerRecovery(pNewFrame);
-	}
+	pNewFrame->show();
+	AP_offerRecovery(pNewFrame);
 	return E2B(error);
 }
 
@@ -5070,7 +5069,7 @@ Defun(contextImage)
 	}
 	// get the menu from pRun
 	fp_EmbedRun *pEmbedRun = dynamic_cast<fp_EmbedRun*>(pRun);
-	return s_doContextMenu((pRun)? pEmbedRun->getContextualMenu(): EV_EMC_EMBED, pCallData->m_xPos, pCallData->m_yPos, pView, pFrame);
+	return s_doContextMenu((pEmbedRun)? pEmbedRun->getContextualMenu(): EV_EMC_EMBED, pCallData->m_xPos, pCallData->m_yPos, pView, pFrame);
 }
 
 
@@ -5117,7 +5116,7 @@ Defun(contextEmbedLayout)
 	}
 	// get the menu from pRun
 	fp_EmbedRun *pEmbedRun = dynamic_cast<fp_EmbedRun*>(pRun);
-	return s_doContextMenu((pRun)? pEmbedRun->getContextualMenu(): EV_EMC_EMBED, pCallData->m_xPos, pCallData->m_yPos, pView, pFrame);
+	return s_doContextMenu((pEmbedRun)? pEmbedRun->getContextualMenu(): EV_EMC_EMBED, pCallData->m_xPos, pCallData->m_yPos, pView, pFrame);
 }
 
 Defun(contextHyperlink)

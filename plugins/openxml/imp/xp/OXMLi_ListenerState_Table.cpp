@@ -155,7 +155,8 @@ void OXMLi_ListenerState_Table::startElement (OXMLi_StartElementRequest * rqst)
 	}
 
 	//Table Properties
-	else if(nameMatches(rqst->pName, NS_W_KEY, "gridCol") && 
+	else if(nameMatches(rqst->pName, NS_W_KEY, "gridCol") &&
+			!rqst->context->empty() &&
 			contextMatches(rqst->context->back(), NS_W_KEY, "tblGrid"))
 	{
 		if(m_tableStack.empty())
@@ -186,6 +187,7 @@ void OXMLi_ListenerState_Table::startElement (OXMLi_StartElementRequest * rqst)
 		rqst->handled = true;
 	}
 	else if(nameMatches(rqst->pName, NS_W_KEY, "trHeight") &&
+			!rqst->context->empty() &&
 			contextMatches(rqst->context->back(), NS_W_KEY, "trPr"))
 	{
 		if(m_tableStack.empty())
@@ -373,8 +375,20 @@ void OXMLi_ListenerState_Table::startElement (OXMLi_StartElementRequest * rqst)
 	{
 		if(m_tableStack.empty())
 		{
+			if (rqst->stck->empty())
+			{
+				rqst->handled = false;
+				rqst->valid = false;
+				return;
+			}
 			//we must be in tblStyle in styles, so let's push the table instance to m_tableStack
-			auto tbl = std::static_pointer_cast<OXML_Element_Table>(rqst->stck->top());
+			auto tbl = std::dynamic_pointer_cast<OXML_Element_Table>(rqst->stck->top());
+			if (!tbl)
+			{
+				rqst->handled = false;
+				rqst->valid = false;
+				return;
+			}
 			m_tableStack.push(tbl);
 		}
 		rqst->handled = true;
@@ -383,8 +397,20 @@ void OXMLi_ListenerState_Table::startElement (OXMLi_StartElementRequest * rqst)
 	{
 		if(m_rowStack.empty())
 		{
+			if (rqst->stck->empty())
+			{
+				rqst->handled = false;
+				rqst->valid = false;
+				return;
+			}
 			//we must be in styles, so let's push the row instance to m_rowStack
-			OXML_Element_Row* row = static_cast<OXML_Element_Row*>(rqst->stck->top().get());
+			OXML_Element_Row* row = dynamic_cast<OXML_Element_Row*>(rqst->stck->top().get());
+			if (!row)
+			{
+				rqst->handled = false;
+				rqst->valid = false;
+				return;
+			}
 			m_rowStack.push(row);
 		}
 		rqst->handled = true;
@@ -393,9 +419,21 @@ void OXMLi_ListenerState_Table::startElement (OXMLi_StartElementRequest * rqst)
 	{
 		if(m_cellStack.empty())
 		{
+			if (rqst->stck->empty())
+			{
+				rqst->handled = false;
+				rqst->valid = false;
+				return;
+			}
 			//we must be in styles, so let's push the cell instance to m_cellStack
 			OXML_SharedElement_Cell cell =
-				std::static_pointer_cast<OXML_Element_Cell>(rqst->stck->top());
+				std::dynamic_pointer_cast<OXML_Element_Cell>(rqst->stck->top());
+			if (!cell)
+			{
+				rqst->handled = false;
+				rqst->valid = false;
+				return;
+			}
 			m_cellStack.push(cell);
 		}
 		rqst->handled = true;

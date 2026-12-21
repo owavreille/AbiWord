@@ -2042,7 +2042,9 @@ static std::string s_unfoldVCard(const std::string& text)
             ++i;
             if (i < text.size() && text[i] == '\r')
                 ++i;
-            if (i < text.size() && text[i] == '\n')
+            if (i >= text.size())
+                break;
+            if (text[i] == '\n')
                 continue;
         }
         if (text[i] == '\n' && i + 1 < text.size() && (text[i + 1] == ' ' || text[i + 1] == '\t'))
@@ -5147,9 +5149,12 @@ RDFModel_XMLIDLimited::update()
         PD_URI s = m_delegate->getSubject( idref, rdflink );
         POCol polist = m_delegate->getArcsOut( s );
 
-        const gchar* szName = s.toString().c_str();
+        const std::string name = s.toString();
         std::string po = encodePOCol( polist );
-        AP->setProperty(szName, po);
+        AP->setProperty(name.c_str(), po);
+        delete m_AP;
+        m_AP = AP;
+        m_version = m_delegate->getVersion();
         return;
     }
     

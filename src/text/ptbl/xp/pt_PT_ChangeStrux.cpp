@@ -800,7 +800,11 @@ bool pt_PieceTable::changeLastStruxFmtNoUndo(PT_DocPosition dpos, PTStruxType ps
 		char * pProps2 = g_strdup(pProps);
 
 		const gchar ** pPropsArray = UT_splitPropsToArray(pProps2);
-		UT_return_val_if_fail( pPropsArray, false );
+		if (!pPropsArray)
+		{
+			FREEP(pProps2);
+			return false;
+		}
 
 		bool bRet = changeLastStruxFmtNoUndo(dpos, pst, attrs, PP_std_copyProps(pPropsArray), bSkipEmbededSections);
 

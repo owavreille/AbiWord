@@ -47,6 +47,7 @@ DefaultReader::~DefaultReader ()
 
 bool DefaultReader::openFile (const char * szFilename)
 {
+	closeFile();
 #ifdef _WIN32
 	WCHAR wFilename[MAX_PATH];
 	wFilename[0] = 0;

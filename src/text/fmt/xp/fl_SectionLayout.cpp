@@ -2326,7 +2326,7 @@ void fl_DocSectionLayout::_lookupProperties(const PP_AttrProp* pSectionAP)
 		if(pView->getBidiOrder() == FV_Order_Logical_LTR)
 			m_iColumnOrder = 0;
 		else
-			m_iColumnOrder = 0;
+			m_iColumnOrder = 1;
 	}
 	else if(pszColumnOrder && pszColumnOrder[0])
 	{

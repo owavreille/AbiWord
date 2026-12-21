@@ -100,16 +100,16 @@ public:
 	virtual bool EndOfFile() const = 0;
 	bool failed() const { return m_bFailed; }
 	void fail() { m_bFailed = true; }
-protected:
-	Archive( bool bLoading )
-	: m_bLoading( bLoading )
-	, m_bFailed( false )
-	{}
 	virtual bool canSerialize(unsigned int count) const
 	{
 		(void)count;
 		return !m_bFailed;
 	}
+protected:
+	Archive( bool bLoading )
+	: m_bLoading( bLoading )
+	, m_bFailed( false )
+	{}
 private:
 	bool	m_bLoading;
 	bool	m_bFailed;

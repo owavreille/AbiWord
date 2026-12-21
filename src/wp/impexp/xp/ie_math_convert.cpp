@@ -138,7 +138,7 @@ bool convertMathMLtoLaTeX(const UT_UTF8String & sMathML, UT_UTF8String & sLaTeX)
     
     sLaTeX.assign((const char*)pLatex, len);
 	
-    g_free(pLatex);
+    xmlFree(pLatex);
     xmlFreeDoc(res);
     xmlFreeDoc(doc);
     return true;
@@ -152,24 +152,29 @@ bool convertLaTeXtoEqn(const UT_UTF8String & sLaTeX,UT_UTF8String & eqnLaTeX)
     if (sLaTeX.empty())
 	return false;
 
-    if(strcmp((sLaTeX.substr(1,2)).utf8_str(),"\\[")==0 && strcmp((sLaTeX.substr(sLaTeX.size()-2,2)).utf8_str(),"\\]")==0)
+    if(sLaTeX.size() >= 5 && strcmp((sLaTeX.substr(1,2)).utf8_str(),"\\[")==0 && strcmp((sLaTeX.substr(sLaTeX.size()-2,2)).utf8_str(),"\\]")==0)
     {
         UT_uint32 i=3;
 	UT_uint32 j=sLaTeX.size()-3;
 
-	while((strcmp((sLaTeX.substr(i,1)).utf8_str(),"\n")==0 || strcmp((sLaTeX.substr(i,1)).utf8_str(),"\t")==0) && i+2< sLaTeX.size())
+	while(i + 2 < sLaTeX.size() && (strcmp((sLaTeX.substr(i,1)).utf8_str(),"\n")==0 || strcmp((sLaTeX.substr(i,1)).utf8_str(),"\t")==0))
 	{
 	    i++;
 	}
-	while((strcmp((sLaTeX.substr(j,1)).utf8_str(),"\n")==0 || strcmp((sLaTeX.substr(j,1)).utf8_str(),"\t")==0) && j> 2)
+	while(j > 2 && (strcmp((sLaTeX.substr(j,1)).utf8_str(),"\n")==0 || strcmp((sLaTeX.substr(j,1)).utf8_str(),"\t")==0))
 	{
 	    j--;
 	}
 
+	if (j < i)
+	{
+	    eqnLaTeX.clear();
+	    return true;
+	}
 	eqnLaTeX = sLaTeX.substr(i,(j-i)+1);
 	return true;
     }
-    else if(strcmp((sLaTeX.substr(0,1)).utf8_str(),"$")==0 && strcmp((sLaTeX.substr(sLaTeX.size()-1,1)).utf8_str(),"$")==0)
+    else if(sLaTeX.size() >= 2 && strcmp((sLaTeX.substr(0,1)).utf8_str(),"$")==0 && strcmp((sLaTeX.substr(sLaTeX.size()-1,1)).utf8_str(),"$")==0)
     {
 	eqnLaTeX = sLaTeX.substr(1,sLaTeX.size()-2);
 	return true;
@@ -246,7 +251,7 @@ bool convertOMMLtoMathML(const std::string & pOMML, std::string & pMathML)
         pMathML = pMathML.substr(22);
     }
 
-    g_free(qMathML);
+    xmlFree(qMathML);
     xmlFreeDoc(res);
     xmlFreeDoc(doc);
     return true;
@@ -323,12 +328,12 @@ bool convertMathMLtoOMML(const std::string & rMathML, std::string & rOMML)
         rOMML.assign(temp.c_str());
     }
 
-    if(strncmp((rOMML.substr(rOMML.length()-1)).c_str(),"\n",1)==0)
+    if (!rOMML.empty() && rOMML.back() == '\n')
     {
-        rOMML = rOMML.substr(0,rOMML.length()-1);
+        rOMML.pop_back();
     }
 
-    g_free(sOMML);
+    xmlFree(sOMML);
     xmlFreeDoc(res);
     xmlFreeDoc(doc);
     return true;

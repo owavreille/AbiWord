@@ -667,10 +667,10 @@ void GlobSessionPacket::serialize( Archive& ar )
 	unsigned int count = 0;
 	if (ar.isLoading())
 	{
-		// Same ceiling as std::vector serialization. A peer-supplied count
-		// used to resize before any packet was known to exist.
+		// Same ceiling as std::vector serialization. Also require at least 1 byte
+		// per child packet in the stream before resizing m_pPackets.
 		ar << COMPACT_INT(count);
-		if (ar.failed() || count > (1u << 20))
+		if (ar.failed() || count > (1u << 20) || !ar.canSerialize(count))
 		{
 			ar.fail();
 			return;
@@ -681,8 +681,11 @@ void GlobSessionPacket::serialize( Archive& ar )
 		{
 			UT_uint8 classId = 0;
 			ar << classId;
-			if (ar.failed())
+			if (ar.failed() || static_cast<PClassType>(classId) == PCT_GlobSessionPacket)
+			{
+				ar.fail();
 				return;
+			}
 			Packet* created = Packet::createPacket( (PClassType)classId );
 			if (!created || !SessionPacket::isInstanceOf(*created))
 			{

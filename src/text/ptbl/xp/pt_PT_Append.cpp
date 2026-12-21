@@ -303,7 +303,11 @@ bool pt_PieceTable::appendLastStruxFmt(PTStruxType pst, const PP_PropertyVector 
 		char * pProps2 = g_strdup(pProps);
 
 		const gchar ** pPropsArray = UT_splitPropsToArray(pProps2);
-		UT_return_val_if_fail( pPropsArray, false );
+		if (!pPropsArray)
+		{
+			FREEP(pProps2);
+			return false;
+		}
 
 		bool bRet = appendLastStruxFmt(pst, attributes, PP_std_copyProps(pPropsArray), bSkipEmbededSections);
 

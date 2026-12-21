@@ -50,9 +50,9 @@ public:
 
 	T pop()
 	{
-		if (m_queue.size() == 0)
-			throw EmptyQueueException();
 		abicollab::scoped_lock lock(m_mutex);
+		if (m_queue.empty())
+			throw EmptyQueueException();
 		T t = m_queue.front();
 		m_queue.pop_front();
 		return t;
@@ -60,7 +60,8 @@ public:
 
 	bool peek()
 	{
-		return m_queue.size() > 0;
+		abicollab::scoped_lock lock(m_mutex);
+		return !m_queue.empty();
 	}
 
 private:

@@ -7967,13 +7967,13 @@ bool fl_BlockLayout::doclistener_insertBlock(const PX_ChangeRecord_Strux * pcrx,
 	fl_SectionLayout* pSL = static_cast<fl_SectionLayout *>(myContainingLayout());
 	UT_return_val_if_fail(pSL,false);
 	fl_BlockLayout* pNewBL = static_cast<fl_BlockLayout *>(pSL->insert(sdh, this, pcrx->getIndexAP(),FL_CONTAINER_BLOCK));
-	if(isHdrFtr())
-		pNewBL->setHdrFtr();
 	if (!pNewBL)
 	{
 		UT_DEBUGMSG(("no memory for BlockLayout\n"));
 		return false;
 	}
+	if(isHdrFtr())
+		pNewBL->setHdrFtr();
 	xxx_UT_DEBUGMSG(("Inserting block %x it's sectionLayout type is %d \n",pNewBL,pNewBL->getSectionLayout()->getContainerType()));
 	//xxx_UT_DEBUGMSG(("Inserting block at pos %d \n",getPosition(true)));
 	//xxx_UT_DEBUGMSG(("shd of strux block = %x of new block is %x \n",getStruxDocHandle(),pNewBL->getStruxDocHandle()));

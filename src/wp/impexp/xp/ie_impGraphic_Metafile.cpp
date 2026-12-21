@@ -633,9 +633,10 @@ void MetafileRasterizer::blitPackedDib(int xDest, int yDest, int cxDest, int cyD
 	UT_uint32 colors = abi_u32(dib, 32);
 	if (bitCount > 0 && bitCount <= 8 && colors == 0)
 		colors = 1u << bitCount;
-	const UT_uint32 cbBmi = biSize + colors * 4;
-	if (cbBmi > cbDib)
+	const UT_uint64 cbBmi64 = static_cast<UT_uint64>(biSize) + static_cast<UT_uint64>(colors) * 4u;
+	if (cbBmi64 > cbDib)
 		return;
+	const UT_uint32 cbBmi = static_cast<UT_uint32>(cbBmi64);
 	blitDibBits(xDest, yDest, cxDest, cyDest, xSrc, ySrc, cxSrc, cySrc,
 				dib, cbBmi, dib + cbBmi, cbDib - cbBmi);
 }
@@ -660,9 +661,11 @@ void MetafileRasterizer::blitDibBits(int xDest, int yDest, int cxDest, int cyDes
 	if (cxDest == 0) cxDest = cxSrc;
 	if (cyDest == 0) cyDest = cySrc;
 
-	const int stride = ((dibW * bitCount + 31) / 32) * 4;
-	if (stride <= 0 || static_cast<UT_uint32>(stride) * static_cast<UT_uint32>(dibH) > cbBits + 4)
+	const UT_uint64 stride64 = ((static_cast<UT_uint64>(dibW) * static_cast<UT_uint64>(bitCount) + 31u) / 32u) * 4u;
+	if (stride64 == 0 || stride64 > static_cast<UT_uint64>(cbBits) + 4u
+		|| stride64 * static_cast<UT_uint64>(dibH) > static_cast<UT_uint64>(cbBits) + 4u)
 		return;
+	const size_t stride = static_cast<size_t>(stride64);
 
 	const PointD p0 = toPixel(xDest, yDest);
 	const PointD p1 = toPixel(xDest + cxDest, yDest + cyDest);
@@ -691,22 +694,22 @@ void MetafileRasterizer::blitDibBits(int xDest, int yDest, int cxDest, int cyDes
 			UT_Byte r = 0, g = 0, b = 0, a = 255;
 			if (bitCount == 24)
 			{
-				const int o = row * stride + sx * 3;
-				if (o + 2 >= static_cast<int>(cbBits))
+				const size_t o = static_cast<size_t>(row) * stride + static_cast<size_t>(sx) * 3u;
+				if (o + 2u >= cbBits)
 					continue;
 				b = bits[o]; g = bits[o + 1]; r = bits[o + 2];
 			}
 			else if (bitCount == 32)
 			{
-				const int o = row * stride + sx * 4;
-				if (o + 3 >= static_cast<int>(cbBits))
+				const size_t o = static_cast<size_t>(row) * stride + static_cast<size_t>(sx) * 4u;
+				if (o + 3u >= cbBits)
 					continue;
 				b = bits[o]; g = bits[o + 1]; r = bits[o + 2]; a = bits[o + 3] ? bits[o + 3] : 255;
 			}
 			else if (bitCount == 8)
 			{
-				const int o = row * stride + sx;
-				if (o >= static_cast<int>(cbBits))
+				const size_t o = static_cast<size_t>(row) * stride + static_cast<size_t>(sx);
+				if (o >= cbBits)
 					continue;
 				const UT_Byte idx = bits[o];
 				UT_uint32 colors = abi_u32(bmi, 32);
@@ -727,8 +730,8 @@ void MetafileRasterizer::blitDibBits(int xDest, int yDest, int cxDest, int cyDes
 			}
 			else
 			{
-				const int o = row * stride + (sx / 8);
-				if (o >= static_cast<int>(cbBits))
+				const size_t o = static_cast<size_t>(row) * stride + static_cast<size_t>(sx / 8);
+				if (o >= cbBits)
 					continue;
 				const bool on = (bits[o] & (0x80 >> (sx % 8))) != 0;
 				r = g = b = on ? 255 : 0;
