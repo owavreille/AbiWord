@@ -149,7 +149,24 @@ EnchantChecker::EnchantChecker()
 			{
 				gchar * prefix = g_build_filename(lib, "enchant-root", nullptr);
 				gchar * modules = g_build_filename(prefix, "lib", "enchant-2", nullptr);
-				if (g_file_test(modules, G_FILE_TEST_IS_DIR))
+				/* An empty enchant-2 directory still exists in a incomplete
+				 * bundle. Pointing Enchant at it hides AppleSpell and leaves
+				 * the spell checker with no dictionary. */
+				bool hasProvider = false;
+				if (GDir * dir = g_dir_open(modules, 0, nullptr))
+				{
+					const gchar * name = nullptr;
+					while ((name = g_dir_read_name(dir)) != nullptr)
+					{
+						if (g_str_has_suffix(name, ".so") || g_str_has_suffix(name, ".dylib"))
+						{
+							hasProvider = true;
+							break;
+						}
+					}
+					g_dir_close(dir);
+				}
+				if (hasProvider)
 					enchant_set_prefix_dir(prefix);
 				g_free(modules);
 				g_free(prefix);

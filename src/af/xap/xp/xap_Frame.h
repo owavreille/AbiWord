@@ -97,9 +97,9 @@ public:
 	virtual UT_Error			importDocument (const char * szFilename, int ieft, bool markClean = false) = 0;
 
 	// thin interface functions to facilities provided by the helper
-	bool close() { return m_pFrameImpl->_close(); }
-	bool raise() { return m_pFrameImpl->_raise(); }
-	bool show() { return m_pFrameImpl->_show(); }
+	bool close() { return m_pFrameImpl ? m_pFrameImpl->_close() : false; }
+	bool raise() { return m_pFrameImpl ? m_pFrameImpl->_raise() : false; }
+	bool show() { return m_pFrameImpl ? m_pFrameImpl->_show() : false; }
 	bool updateTitle() { return m_pFrameImpl->_updateTitle(); }
 	void setCursor(GR_Graphics::Cursor cursor) { m_pFrameImpl->_setCursor(cursor); }
 	virtual void queue_resize() { m_pFrameImpl->_queue_resize(); }

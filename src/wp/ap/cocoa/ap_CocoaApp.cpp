@@ -1211,6 +1211,13 @@ bool AP_CocoaApp::doWindowlessArgs(const AP_Args *Args, bool & bSuccess)
 {
 	bSuccess = true;
 
+	if (Args && Args->m_iToThumb > 0)
+	{
+		fprintf(stderr, "AbiWord: thumbnail export is not available in this macOS build.\n");
+		bSuccess = false;
+		return false;
+	}
+
 	return openCmdLinePlugins(Args, bSuccess);
 }
 

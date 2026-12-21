@@ -40,6 +40,7 @@ void objc_autoreleasePoolPop(void *pool);
 #include "xap_Frame.h"
 #include "xap_CocoaFrameImpl.h"
 #include "xap_CocoaAppController.h"
+#include "spell_manager.h"
 #include "tf_test.h"
 
 static AP_CocoaApp * app = nullptr;
@@ -163,6 +164,19 @@ TFTEST_MAIN("The Cocoa factory builds the dialogs shared with the other ports")
 		if (dialog)
 			factory->releaseDialog(dialog);
 	}
+}
+
+TFTEST_MAIN("Cocoa spell checking loads French and English dictionaries")
+{
+#ifdef ENABLE_SPELL
+	SpellChecker * french = SpellManager::instance().requestDictionary("fr-FR");
+	SpellChecker * english = SpellManager::instance().requestDictionary("en-US");
+	TFPASS(french != nullptr);
+	TFPASS(english != nullptr);
+	TFPASS(SpellManager::instance().numLoadedDicts() >= 1);
+#else
+	TFPASS(false);
+#endif
 }
 
 TFTEST_MAIN("The Cocoa RDF factory creates semantic items")

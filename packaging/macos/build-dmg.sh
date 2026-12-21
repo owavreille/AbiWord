@@ -63,17 +63,24 @@ fi
 find "$APP" -name '*.la' -delete
 
 # Enchant charge ses greffons par dlopen. otool ne les voit pas, donc la
-# recopie des dylibs liées les laisse dehors du bundle.
+# recopie des dylibs liées les laisse dehors du bundle. Un répertoire
+# enchant-2 vide redirige Enchant vers le bundle et coupe AppleSpell.
 if command -v brew >/dev/null 2>&1 && [[ -d "$(brew --prefix)/lib/enchant-2" ]]; then
-	ENCHANT_MODULES="$(brew --prefix)/lib/enchant-2"
+	# Homebrew installe lib/enchant-2 comme lien vers Cellar. find ne suit
+	# pas ce lien : sans pwd -P le bundle reçoit un répertoire vide.
+	ENCHANT_MODULES="$(cd "$(brew --prefix)/lib/enchant-2" && pwd -P)"
 	mkdir -p "$RES/enchant-root/lib/enchant-2"
 	while IFS= read -r -d '' item; do
 		cp -L "$item" "$RES/enchant-root/lib/enchant-2/$(basename "$item")"
-	done < <(find "$ENCHANT_MODULES" -mindepth 1 -maxdepth 1 -print0)
+	done < <(find "$ENCHANT_MODULES" -mindepth 1 -maxdepth 1 \( -name '*.so' -o -name '*.dylib' \) -print0)
 	HUNSPELL="$(brew --prefix)/share/hunspell"
 	if [[ -d "$HUNSPELL" ]]; then
 		mkdir -p "$RES/enchant-root/share/hunspell"
 		cp -R "$HUNSPELL"/. "$RES/enchant-root/share/hunspell/"
+	fi
+	if [[ -z "$(find "$RES/enchant-root/lib/enchant-2" -name '*.so' -print -quit)" ]]; then
+		echo "Aucun module Enchant copié dans le bundle." >&2
+		exit 1
 	fi
 fi
 

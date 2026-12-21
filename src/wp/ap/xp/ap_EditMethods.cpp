@@ -1867,12 +1867,16 @@ static void s_StartStopLoadingCursor( bool bStartStop, XAP_Frame * pFrame)
 			s_pToUpdateCursor = nullptr;
 			if(s_pLoadingFrame != nullptr)
 			{
-				s_pLoadingFrame->setCursor(GR_Graphics::GR_CURSOR_DEFAULT);
-				FV_View * pView = static_cast<FV_View *>(s_pLoadingFrame->getCurrentView());
-				if(pView)
+				XAP_App * pApp = XAP_App::getApp();
+				if (pApp && pApp->findFrame(s_pLoadingFrame) >= 0)
 				{
-					pView->setCursorToContext();
-					pView->focusChange(AV_FOCUS_HERE);
+					s_pLoadingFrame->setCursor(GR_Graphics::GR_CURSOR_DEFAULT);
+					FV_View * pView = static_cast<FV_View *>(s_pLoadingFrame->getCurrentView());
+					if(pView)
+					{
+						pView->setCursorToContext();
+						pView->focusChange(AV_FOCUS_HERE);
+					}
 				}
 			}
 			s_pLoadingFrame = nullptr;
@@ -2499,13 +2503,16 @@ UT_Error fileOpen(XAP_Frame * pFrame, const char * pNewFile, IEFileType ieft)
 		{
 			s_CouldNotLoadFileMessage(pNewFrame, pNewFile, errorCode);
 		}
+		/* Stop the loading cursor while the frame is still alive.
+		 * Closing it first leaves s_pLoadingFrame dangling. */
+		s_StartStopLoadingCursor( false,nullptr);
 		if (!UT_IS_IE_SUCCESS(errorCode))
 		{
 			pApp->forgetFrame(pNewFrame);
-			pNewFrame->close();
+			if (pNewFrame->getFrameImpl())
+				pNewFrame->close();
 			delete pNewFrame;
 		}
-		s_StartStopLoadingCursor( false,nullptr);
 		return errorCode;
 	}
 

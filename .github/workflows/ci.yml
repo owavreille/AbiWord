@@ -997,6 +997,7 @@ jobs:
           test "$attached" -eq 1
           abi="$mnt/AbiWord.app/Contents/MacOS/AbiWord"
           test -x "$abi"
+          test -n "$(find "$mnt/AbiWord.app/Contents/Resources/enchant-root/lib/enchant-2" -name '*.so' -print -quit)"
           cat > "$work/sample.abw" <<'EOF'
           <?xml version="1.0" encoding="UTF-8"?>
           <abiword template="false" styles="unlocked" fileformat="1.1" version="3.1.90" xml:space="preserve">

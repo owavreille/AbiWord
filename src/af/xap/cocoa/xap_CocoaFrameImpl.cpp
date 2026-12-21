@@ -352,6 +352,8 @@ bool XAP_CocoaFrameImpl::_close()
 bool XAP_CocoaFrameImpl::_raise()
 {
 	UT_DEBUGMSG (("XAP_CocoaFrame::raise()\n"));
+	if (!m_frameController)
+		return false;
 	[[m_frameController window] makeKeyAndOrderFront:m_frameController];
 	[NSApp activate];
 	[[NSNotificationCenter defaultCenter] postNotificationName:XAP_FrameNeedToolbar object:m_frameController];
@@ -361,6 +363,8 @@ bool XAP_CocoaFrameImpl::_raise()
 bool XAP_CocoaFrameImpl::_show()
 {
 	UT_DEBUGMSG (("XAP_CocoaFrame::show()\n"));
+	if (!m_frameController)
+		return false;
 	[[m_frameController window] makeKeyAndOrderFront:m_frameController];
 	[NSApp activate];
 	[[NSNotificationCenter defaultCenter] postNotificationName:XAP_FrameNeedToolbar object:m_frameController];
