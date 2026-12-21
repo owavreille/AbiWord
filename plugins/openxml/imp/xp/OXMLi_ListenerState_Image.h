@@ -26,6 +26,7 @@
 // Internal includes
 #include <OXMLi_ListenerState.h>
 #include <OXMLi_Types.h>
+#include <OXMLi_VmlStyle.h>
 #include <OXML_Types.h>
 #include <OXML_Element_Image.h>
 
@@ -43,29 +44,6 @@ public:
 	virtual void endElement (OXMLi_EndElementRequest * rqst) override;
 	virtual void charData (OXMLi_CharDataRequest * rqst) override;
 
-	struct VmlGroup
-	{
-		double widthIn;
-		double heightIn;
-		double coordW;
-		double coordH;
-		double marginLeftIn;
-		double marginTopIn;
-		bool hasWidth;
-		bool hasHeight;
-		bool hasMarginLeft;
-		bool hasMarginTop;
-		std::string style;
-		std::string wrapMode;
-		VmlGroup()
-			: widthIn(0.0), heightIn(0.0), coordW(1000.0), coordH(1000.0),
-			  marginLeftIn(0.0), marginTopIn(0.0),
-			  hasWidth(false), hasHeight(false),
-			  hasMarginLeft(false), hasMarginTop(false)
-		{
-		}
-	};
-
 private:
 	bool addImage(const std::string & rawId, const std::string & storedId);
 	void placeAnchoredImage(OXML_SharedElement img);
@@ -81,6 +59,9 @@ private:
 	OXML_SharedElement m_activePicElem;
 	double m_hOffsetIn;
 	double m_vOffsetIn;
+	double m_picChildXIn;
+	double m_picChildYIn;
+	bool m_havePicChild;
 	double m_picLnWidthPt;
 	bool m_inPicLn;
 	bool m_picLnNoFill;
@@ -97,7 +78,7 @@ private:
 	bool m_vmlFillPushed;
 	bool m_vmlImagePushed;
 	std::string m_vmlWrapMode;
-	std::vector<VmlGroup> m_vmlGroups;
+	std::vector<OXMLi_VmlGroup> m_vmlGroups;
 };
 
 #endif //_OXMLI_LISTENERSTATE_IMAGE_H_

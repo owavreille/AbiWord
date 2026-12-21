@@ -26,8 +26,12 @@
 // Internal includes
 #include <OXMLi_ListenerState.h>
 #include <OXMLi_Types.h>
+#include <OXMLi_VmlStyle.h>
 #include <OXML_Types.h>
 #include <OXML_Element_TextBox.h>
+
+#include <string>
+#include <vector>
 
 /* \class OXMLi_ListenerState_Textbox
  * \brief This ListenerState parses the Textboxes
@@ -40,8 +44,11 @@ public:
 	virtual void endElement (OXMLi_EndElementRequest * rqst) override;
 	virtual void charData (OXMLi_CharDataRequest * rqst) override;
 private:
+	bool isVmlShape(const std::string & name);
 	std::string m_style;
+	std::string m_wrapMode;
+	std::vector<OXMLi_VmlGroup> m_vmlGroups;
+	bool m_wpsTextBoxStarted;
 };
 
 #endif //_OXMLI_LISTENERSTATE_TEXTBOX_H_
-

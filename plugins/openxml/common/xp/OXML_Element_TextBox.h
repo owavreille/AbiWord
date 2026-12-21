@@ -40,11 +40,27 @@ public:
 	OXML_Element_TextBox(const std::string & id);
 	virtual ~OXML_Element_TextBox();
 
+	void setAnchorLayout(const std::string& hFrom, const std::string& vFrom,
+						 const std::string& hAlign, const std::string& vAlign,
+						 bool hasHOffset, double hOffsetIn,
+						 bool hasVOffset, double vOffsetIn);
+
 	virtual UT_Error serialize(IE_Exp_OpenXML* exporter) override;
 	virtual UT_Error addToPT(PD_Document * pDocument) override;
 
 private:
 	virtual UT_Error serializeProperties(IE_Exp_OpenXML* exporter);
+	void _resolveAnchorGeometry();
+
+	bool m_hasAnchorLayout;
+	std::string m_hFrom;
+	std::string m_vFrom;
+	std::string m_hAlign;
+	std::string m_vAlign;
+	bool m_hasHOffset;
+	double m_hOffsetIn;
+	bool m_hasVOffset;
+	double m_vOffsetIn;
 };
 
 #endif //_OXML_ELEMENT_TEXTBOX_H_

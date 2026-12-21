@@ -802,6 +802,29 @@ bool fp_Page::overlapsWrappedFrame(const fp_Line* pLine) const
 		fp_FrameContainer * pFC = getNthAboveFrameContainer(i);
 		if (!pFC->isWrappingSet())
 			continue;
+		if (pBL)
+		{
+			const fl_FrameLayout * pOwn = static_cast<const fl_FrameLayout *>(pFC->getSectionLayout());
+			auto optOwn = pFC->getScreenRect();
+			if (pOwn && optOwn.has_value() &&
+				pOwn->getFramePositionTo() == FL_FRAME_POSITIONED_TO_BLOCK &&
+				pOwn->getFrameYpos() > 0)
+			{
+				bool bOwned = false;
+				for (UT_sint32 j = 0; j < pBL->getNumFrames(); ++j)
+				{
+					if (pBL->getNthFrameLayout(j) == pOwn)
+					{
+						bOwned = true;
+						break;
+					}
+				}
+				fp_Container * pFirst = pBL->getFirstContainer();
+				const bool bAnchorLine = pFirst && pLine == static_cast<fp_Line *>(pFirst);
+				if (bOwned && (bAnchorLine || rec.top + rec.height <= optOwn->top))
+					continue;
+			}
+		}
 		if (pFC->isTopBot())
 		{
 			auto optFRec = pFC->getScreenRect();

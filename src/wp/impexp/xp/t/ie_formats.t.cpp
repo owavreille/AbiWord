@@ -3520,7 +3520,7 @@ TFTEST_MAIN("DOCX import renders anchored and VML header images inline without r
 	}
 }
 
-TFTEST_MAIN("DOCX import keeps the displayed size of a VML grouped image")
+TFTEST_MAIN("DOCX import keeps the displayed size of a grouped image")
 {
 	ensure_plugin(".docx", "openxml");
 	if (!TFPASS(exporter_known(".docx")))
@@ -3588,11 +3588,17 @@ TFTEST_MAIN("DOCX import keeps the displayed size of a VML grouped image")
 		"<w:body><w:p><w:r>"
 		"<mc:AlternateContent>"
 		"<mc:Choice Requires=\"wpg\"><w:drawing>"
-		"<wp:inline><wp:extent cx=\"914400\" cy=\"914400\"/>"
+		"<wp:anchor>"
+		"<wp:positionH relativeFrom=\"margin\"><wp:posOffset>3289935</wp:posOffset></wp:positionH>"
+		"<wp:positionV relativeFrom=\"line\"><wp:posOffset>163830</wp:posOffset></wp:positionV>"
+		"<wp:extent cx=\"2794000\" cy=\"2082666\"/>"
+		"<wp:wrapSquare wrapText=\"bothSides\" distL=\"152400\" distR=\"152400\" distT=\"152400\" distB=\"152400\"/>"
 		"<a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\">"
-		"<wpg:wgp><pic:pic><pic:blipFill><a:blip r:embed=\"rId1\"/></pic:blipFill>"
-		"<pic:spPr><a:xfrm><a:ext cx=\"914400\" cy=\"914400\"/></a:xfrm></pic:spPr></pic:pic>"
-		"</wpg:wgp></a:graphicData></a:graphic></wp:inline>"
+		"<wpg:wgp><wpg:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"2794000\" cy=\"2082666\"/>"
+		"<a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"2794000\" cy=\"2082666\"/></a:xfrm></wpg:grpSpPr>"
+		"<pic:pic><pic:blipFill><a:blip r:embed=\"rId1\"/></pic:blipFill>"
+		"<pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"2794000\" cy=\"1667986\"/></a:xfrm></pic:spPr></pic:pic>"
+		"</wpg:wgp></a:graphicData></a:graphic></wp:anchor>"
 		"</w:drawing></mc:Choice>"
 		"<mc:Fallback><w:pict>"
 		"<v:group style=\"position:absolute;margin-left:259.0pt;margin-top:12.9pt;width:220.0pt;height:164.0pt;mso-position-horizontal-relative:margin;mso-position-vertical-relative:line;mso-wrap-distance-left:12.0pt;mso-wrap-distance-right:12.0pt;mso-wrap-distance-top:12.0pt;mso-wrap-distance-bottom:12.0pt\" coordsize=\"2794000,2082666\">"
@@ -3701,10 +3707,10 @@ TFTEST_MAIN("DOCX import keeps the displayed size of a VML grouped image")
 	const double heightIn = height ? UT_convertToInches(height) : 0.0;
 	const double xposIn = xpos ? UT_convertToInches(xpos) : -1.0;
 	const double yposIn = ypos ? UT_convertToInches(ypos) : -1.0;
-	const double expectW = 220.0 / 72.0;
-	const double expectH = (164.0 / 72.0) * (1667986.0 / 2082666.0);
-	const double expectX = 259.0 / 72.0;
-	const double expectY = 12.9 / 72.0;
+	const double expectW = 2794000.0 / 914400.0;
+	const double expectH = 1667986.0 / 914400.0;
+	const double expectX = 3289935.0 / 914400.0;
+	const double expectY = 163830.0 / 914400.0;
 	loaded->unref();
 
 	TFPASS(inlineImages == 0);
@@ -3714,4 +3720,272 @@ TFTEST_MAIN("DOCX import keeps the displayed size of a VML grouped image")
 	TFPASS(xposIn > expectX - 0.01 && xposIn < expectX + 0.01);
 	TFPASS(yposIn > expectY - 0.01 && yposIn < expectY + 0.01);
 	TFPASS(wrap == "wrapped-both");
+}
+
+TFTEST_MAIN("DOCX import places VML textboxes from margin offsets and group coordinates")
+{
+	ensure_plugin(".docx", "openxml");
+	if (!TFPASS(exporter_known(".docx")))
+		return;
+
+	const UT_ConstByteBufPtr png = tiny_png();
+	if (!TFPASS(png && png->getLength() > 0))
+		return;
+	const std::string pngBytes(reinterpret_cast<const char *>(png->getPointer(0)), png->getLength());
+
+	const std::string path = UT_createTmpFile("fmtvmltbx", ".docx");
+	if (!TFPASS(!path.empty()))
+		return;
+
+	GError * error = nullptr;
+	GsfOutput * sink = gsf_output_stdio_new(path.c_str(), &error);
+	if (error)
+	{
+		g_error_free(error);
+		error = nullptr;
+	}
+	GsfOutfile * zip = sink ? gsf_outfile_zip_new(sink, &error) : nullptr;
+	if (error)
+	{
+		g_error_free(error);
+		error = nullptr;
+	}
+	if (!TFPASS(zip != nullptr))
+	{
+		if (sink)
+			g_object_unref(sink);
+		std::remove(path.c_str());
+		return;
+	}
+
+	const std::string contentTypes =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+		"<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
+		"<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+		"<Default Extension=\"png\" ContentType=\"image/png\"/>"
+		"<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>"
+		"</Types>";
+	const std::string rootRels =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+		"<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/>"
+		"</Relationships>";
+	const std::string docRels =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+		"<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/image1.png\"/>"
+		"</Relationships>";
+	const std::string documentXml =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+		"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" "
+		"xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" "
+		"xmlns:v=\"urn:schemas-microsoft-com:vml\" "
+		"xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" "
+		"xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" "
+		"xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" "
+		"xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" "
+		"xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\" "
+		"xmlns:w10=\"urn:schemas-microsoft-com:office:word\">"
+		"<w:body>"
+		"<w:p><w:r>"
+		"<mc:AlternateContent>"
+		"<mc:Choice Requires=\"wps\"><w:drawing><wp:anchor>"
+		"<wp:positionH relativeFrom=\"column\"><wp:posOffset>5414645</wp:posOffset></wp:positionH>"
+		"<wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>0</wp:posOffset></wp:positionV>"
+		"<wp:extent cx=\"1346835\" cy=\"427990\"/><wp:wrapSquare wrapText=\"bothSides\"/>"
+		"<a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\">"
+		"<wps:wsp><wps:txbx><w:txbxContent><w:p><w:r><w:t>Choice</w:t></w:r></w:p></w:txbxContent></wps:txbx></wps:wsp>"
+		"</a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice>"
+		"<mc:Fallback><w:pict>"
+		"<v:shape style=\"position:absolute;margin-left:426.35pt;margin-top:0;width:106.05pt;height:33.7pt;"
+		"mso-position-horizontal:absolute;mso-position-horizontal-relative:text;"
+		"mso-position-vertical:absolute;mso-position-vertical-relative:text\">"
+		"<v:textbox><w:txbxContent><w:p><w:r><w:t>1ere demande</w:t></w:r></w:p></w:txbxContent></v:textbox>"
+		"<w10:wrap type=\"square\"/>"
+		"</v:shape></w:pict></mc:Fallback>"
+		"</mc:AlternateContent>"
+		"</w:r></w:p>"
+		"<w:p><w:r>"
+		"<mc:AlternateContent>"
+		"<mc:Choice Requires=\"wpg\"><w:drawing><wp:anchor>"
+		"<wp:positionH relativeFrom=\"margin\"><wp:posOffset>3289935</wp:posOffset></wp:positionH>"
+		"<wp:positionV relativeFrom=\"line\"><wp:posOffset>163830</wp:posOffset></wp:positionV>"
+		"<wp:extent cx=\"2794000\" cy=\"2082666\"/>"
+		"<wp:wrapSquare wrapText=\"bothSides\" distL=\"152400\" distR=\"152400\" distT=\"152400\" distB=\"152400\"/>"
+		"<a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\">"
+		"<wpg:wgp><wpg:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"2794000\" cy=\"2082666\"/>"
+		"<a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"2794000\" cy=\"2082666\"/></a:xfrm></wpg:grpSpPr>"
+		"<pic:pic xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">"
+		"<pic:blipFill><a:blip r:embed=\"rId1\"/></pic:blipFill>"
+		"<pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"2794000\" cy=\"1667986\"/></a:xfrm></pic:spPr></pic:pic>"
+		"<wps:wsp><wps:spPr><a:xfrm><a:off x=\"0\" y=\"1744186\"/><a:ext cx=\"2794000\" cy=\"338479\"/></a:xfrm>"
+		"<a:noFill/><a:ln><a:noFill/></a:ln></wps:spPr>"
+		"<wps:txbx><w:txbxContent><w:p><w:r><w:t>Fig. 2a</w:t></w:r></w:p></w:txbxContent></wps:txbx></wps:wsp>"
+		"</wpg:wgp></a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice>"
+		"<mc:Fallback><w:pict>"
+		"<v:group style=\"position:absolute;margin-left:259.0pt;margin-top:12.9pt;width:220.0pt;height:164.0pt;"
+		"mso-position-horizontal-relative:margin;mso-position-vertical-relative:line;"
+		"mso-wrap-distance-left:12.0pt;mso-wrap-distance-right:12.0pt;"
+		"mso-wrap-distance-top:12.0pt;mso-wrap-distance-bottom:12.0pt\" coordsize=\"2794000,2082666\">"
+		"<w10:wrap type=\"square\" side=\"bothSides\" anchorx=\"margin\"/>"
+		"<v:shape style=\"position:absolute;left:0;top:0;width:2794000;height:1667986;\">"
+		"<v:imagedata r:id=\"rId1\"/>"
+		"</v:shape>"
+		"<v:rect style=\"position:absolute;left:0;top:1744186;width:2794000;height:338479;\">"
+		"<v:textbox><w:txbxContent><w:p><w:r><w:t>Fig. 2a</w:t></w:r></w:p></w:txbxContent></v:textbox>"
+		"</v:rect></v:group>"
+		"</w:pict></mc:Fallback>"
+		"</mc:AlternateContent>"
+		"</w:r></w:p>"
+		"</w:body></w:document>";
+
+	bool ok = zip_store(zip, "[Content_Types].xml", contentTypes);
+	if (GsfOutfile * reldir = ok ? zip_dir(zip, "_rels") : nullptr)
+	{
+		ok = zip_store(reldir, ".rels", rootRels) && ok;
+		ok = gsf_output_close(GSF_OUTPUT(reldir)) && ok;
+		g_object_unref(reldir);
+	}
+	else
+		ok = false;
+
+	if (GsfOutfile * word = ok ? zip_dir(zip, "word") : nullptr)
+	{
+		ok = zip_store(word, "document.xml", documentXml) && ok;
+		if (GsfOutfile * wreldir = ok ? zip_dir(word, "_rels") : nullptr)
+		{
+			ok = zip_store(wreldir, "document.xml.rels", docRels) && ok;
+			ok = gsf_output_close(GSF_OUTPUT(wreldir)) && ok;
+			g_object_unref(wreldir);
+		}
+		else
+			ok = false;
+		if (GsfOutfile * media = ok ? zip_dir(word, "media") : nullptr)
+		{
+			ok = zip_store(media, "image1.png", pngBytes) && ok;
+			ok = gsf_output_close(GSF_OUTPUT(media)) && ok;
+			g_object_unref(media);
+		}
+		else
+			ok = false;
+		ok = gsf_output_close(GSF_OUTPUT(word)) && ok;
+		g_object_unref(word);
+	}
+	else
+		ok = false;
+
+	ok = gsf_output_close(GSF_OUTPUT(zip)) && ok;
+	g_object_unref(zip);
+	g_object_unref(sink);
+	if (!TFPASS(ok))
+	{
+		std::remove(path.c_str());
+		return;
+	}
+
+	PD_Document * loaded = new PD_Document();
+	const UT_Error loadErr = loaded->readFromFile(path.c_str(), IEFT_Unknown);
+	std::remove(path.c_str());
+	if (!TFPASS(loadErr == UT_OK))
+	{
+		loaded->unref();
+		return;
+	}
+
+	int imageFrames = 0;
+	int textboxes = 0;
+	int frameDepth = 0;
+	int nestedFrames = 0;
+	double boxX = -1.0;
+	double boxW = 0.0;
+	double captionX = -1.0;
+	double captionY = -1.0;
+	double captionW = 0.0;
+	double captionH = 0.0;
+	double imageWrap = -1.0;
+	double captionWrap = -1.0;
+	pt_PieceTable * table = loaded->getPieceTable();
+	for (pf_Frag * frag = table ? table->getFragments().getFirst() : nullptr; frag; frag = frag->getNext())
+	{
+		if (frag->getType() != pf_Frag::PFT_Strux)
+			continue;
+		pf_Frag_Strux * sx = static_cast<pf_Frag_Strux *>(frag);
+		if (sx->getStruxType() == PTX_EndFrame)
+		{
+			if (frameDepth > 0)
+				--frameDepth;
+			continue;
+		}
+		if (sx->getStruxType() != PTX_SectionFrame)
+			continue;
+		if (frameDepth > 0)
+			++nestedFrames;
+		++frameDepth;
+		const PP_AttrProp * ap = nullptr;
+		if (!loaded->getAttrProp(sx->getIndexAP(), &ap) || !ap)
+			continue;
+		const gchar * frameType = nullptr;
+		ap->getProperty("frame-type", frameType);
+		const gchar * width = nullptr;
+		const gchar * height = nullptr;
+		const gchar * xpos = nullptr;
+		const gchar * ypos = nullptr;
+		ap->getProperty("frame-width", width);
+		ap->getProperty("frame-height", height);
+		ap->getProperty("xpos", xpos);
+		ap->getProperty("ypos", ypos);
+		const gchar * bounding = nullptr;
+		ap->getProperty("bounding-space", bounding);
+		if (frameType && !strcmp(frameType, "image"))
+		{
+			++imageFrames;
+			if (bounding)
+				imageWrap = UT_convertToInches(bounding);
+		}
+		else if (frameType && !strcmp(frameType, "textbox"))
+		{
+			++textboxes;
+			const double x = xpos ? UT_convertToInches(xpos) : -1.0;
+			const double y = ypos ? UT_convertToInches(ypos) : -1.0;
+			const double w = width ? UT_convertToInches(width) : 0.0;
+			const double h = height ? UT_convertToInches(height) : 0.0;
+			if (w > 2.0)
+			{
+				captionX = x;
+				captionY = y;
+				captionW = w;
+				captionH = h;
+				if (bounding)
+					captionWrap = UT_convertToInches(bounding);
+			}
+			else
+			{
+				boxX = x;
+				boxW = w;
+			}
+		}
+	}
+	const std::string importedText = document_text(loaded);
+	loaded->unref();
+
+	const double expectBoxX = 5414645.0 / 914400.0;
+	const double expectBoxW = 1346835.0 / 914400.0;
+	const double expectCaptionX = 3289935.0 / 914400.0;
+	const double expectCaptionY = 163830.0 / 914400.0 + 1744186.0 / 914400.0;
+	const double expectCaptionW = 2794000.0 / 914400.0;
+	const double expectCaptionH = 338479.0 / 914400.0;
+
+	TFPASS(imageFrames == 1);
+	TFPASS(textboxes == 2);
+	TFPASS(nestedFrames == 0);
+	TFPASS(importedText.find("Fig. 2a") != std::string::npos);
+	TFPASS(boxX > expectBoxX - 0.02 && boxX < expectBoxX + 0.02);
+	TFPASS(boxW > expectBoxW - 0.02 && boxW < expectBoxW + 0.02);
+	TFPASS(captionX > expectCaptionX - 0.02 && captionX < expectCaptionX + 0.02);
+	TFPASS(captionY > expectCaptionY - 0.02 && captionY < expectCaptionY + 0.02);
+	TFPASS(captionW > expectCaptionW - 0.02 && captionW < expectCaptionW + 0.02);
+	TFPASS(captionH > expectCaptionH - 0.02 && captionH < expectCaptionH + 0.02);
+	TFPASS(imageWrap > 12.0 / 72.0 - 0.01 && imageWrap < 12.0 / 72.0 + 0.01);
+	TFPASS(captionWrap > 12.0 / 72.0 - 0.01 && captionWrap < 12.0 / 72.0 + 0.01);
 }

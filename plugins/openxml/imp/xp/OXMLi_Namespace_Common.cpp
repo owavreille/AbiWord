@@ -118,9 +118,9 @@ bool OXMLi_Namespace_Common::isPrefixSupported(const std::string& prefix) const
 	auto it = m_nsToKey.find(prefix);
 	if (it == m_nsToKey.end())
 		return false;
-	// wps/wpg are mapped so their text boxes can be read, but Word AlternateContent
-	// still needs the VML Fallback until those drawings are fully imported.
-	return it->second != NS_WPS_KEY && it->second != NS_WPG_KEY;
+	// ECMA-376 Part 3: a Choice is used when every Requires prefix is understood.
+	// wps and wpg are mapped, and their pictures, groups and text boxes are imported.
+	return true;
 }
 
 std::string OXMLi_Namespace_Common::processName(const char* name)

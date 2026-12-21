@@ -24,6 +24,7 @@
 #include "OXML_Element_Paragraph.h"
 #include "OXML_Element_Image.h"
 #include "OXML_Document.h"
+#include "OXML_Types.h"
 
 // AbiWord includes
 #include "ut_types.h"
@@ -327,6 +328,11 @@ UT_Error OXML_Element_Paragraph::addToPT(PD_Document * pDocument)
 	{
 		if (!child)
 			continue;
+		if (child->getTag() == TXTBX_TAG)
+		{
+			deferredFrames.push_back(child);
+			continue;
+		}
 		if (child->getTag() == IMG_TAG)
 		{
 			OXML_Element_Image* img = dynamic_cast<OXML_Element_Image*>(child.get());
@@ -357,7 +363,11 @@ UT_Error OXML_Element_Paragraph::addToPT(PD_Document * pDocument)
 			for (const OXML_SharedElement& rc : runChildren)
 			{
 				if (!rc) continue;
-				if (rc->getTag() == IMG_TAG)
+				if (rc->getTag() == TXTBX_TAG)
+				{
+					hasAnchored = true;
+				}
+				else if (rc->getTag() == IMG_TAG)
 				{
 					OXML_Element_Image* img = dynamic_cast<OXML_Element_Image*>(rc.get());
 					if (img && img->isAnchoredFrame())
@@ -386,19 +396,22 @@ UT_Error OXML_Element_Paragraph::addToPT(PD_Document * pDocument)
 			}
 			if (hasAnchored || hasRightHdrImg)
 			{
-				if (!hasOther)
+				for (const OXML_SharedElement& rc : runChildren)
 				{
-					for (const OXML_SharedElement& rc : runChildren)
+					if (!rc) continue;
+					if (rc->getTag() == TXTBX_TAG)
+						deferredFrames.push_back(rc);
+					else
 					{
-						if (!rc) continue;
 						OXML_Element_Image* img = dynamic_cast<OXML_Element_Image*>(rc.get());
 						if (img && img->isAnchoredFrame())
 							deferredFrames.push_back(rc);
 						else if (img && img->isForceInline() && img->getHAlign() == "right")
 							rightAlignedHdrImages.push_back(rc);
 					}
-					continue;
 				}
+				if (!hasOther)
+					continue;
 			}
 			inlineChildren.push_back(child);
 			continue;

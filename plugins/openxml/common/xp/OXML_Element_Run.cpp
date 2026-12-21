@@ -22,6 +22,8 @@
 
 // Class definition include
 #include "OXML_Element_Run.h"
+#include "OXML_Element_Image.h"
+#include "OXML_Types.h"
 
 // AbiWord includes
 #include "ut_types.h"
@@ -257,7 +259,23 @@ UT_Error OXML_Element_Run::addToPT(PD_Document * pDocument)
 		}
 	}
 
-	ret = addChildrenToPT(pDocument);
+	const OXML_ElementVector& children = getChildren();
+	for (const OXML_SharedElement& child : children)
+	{
+		if (!child)
+			continue;
+		if (child->getTag() == TXTBX_TAG)
+			continue;
+		if (child->getTag() == IMG_TAG)
+		{
+			OXML_Element_Image* img = dynamic_cast<OXML_Element_Image*>(child.get());
+			if (img && img->isAnchoredFrame())
+				continue;
+		}
+		UT_Error temp = child->addToPT(pDocument);
+		if (temp != UT_OK)
+			ret = temp;
+	}
 	if(ret != UT_OK)
 	{
 		UT_ASSERT_HARMLESS(ret == UT_OK);

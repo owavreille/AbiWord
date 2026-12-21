@@ -2549,9 +2549,32 @@ bool fl_BlockLayout::setFramesOnPage(fp_Line * pLastLine)
 			UT_DEBUGMSG(("xLineOff %d yLineOff %d in block \n",xLineOff,yLineOff));
 			xFpos += xLineOff - Xref; // Never use the x-position 
                                               // of the Line!!!
-			yFpos += yLineOff - yoff;
-
-			// OK, we have the X and Y positions of the frame relative to
+			// ypos is measured from the first line of the anchor block.
+			// The walk stops at the last line of that block, and it also skips
+			// the height correction when that line is pLastLine. Either case
+			// subtracts a partial yoff and lifts the frame into the content above.
+			bool bPlacedFromAnchor = false;
+			if (pFirstLine->getPage() == pPage && pFirstLine->getY() > -9999999)
+			{
+				fp_VerticalContainer * pFirstV = static_cast<fp_VerticalContainer *>(pFirstLine->getContainer());
+				if (pFirstV)
+				{
+					UT_sint32 xFirst = 0;
+					UT_sint32 yFirst = 0;
+					pFirstV->getOffsets(pFirstLine, xFirst, yFirst);
+					yFpos = yFirst + pFrame->getFrameYpos();
+					bPlacedFromAnchor = true;
+				}
+			}
+			if (!bPlacedFromAnchor)
+				yFpos += yLineOff - yoff;
+			if (yFpos >= pPage->getHeight())
+			{
+				// The anchor line is already below this page. Leave the frame
+				// unplaced so the next layout pass can put it on the following page.
+				return false;
+			}
+					// OK, we have the X and Y positions of the frame relative to
 			// the page.
 			
 			fp_FrameContainer * pFrameCon = getNthFrameContainer(i);
@@ -2964,6 +2987,37 @@ UT_sint32 fl_BlockLayout::getMinWrapWidth(void) const
 	return 4*20*4;
 }
 
+// wrapSquare can leave a gap narrower than a line. Advance to the bottom of
+// every wrapping frame that covers this line so the text resumes below them.
+static UT_sint32 abi_clearanceBelowWrappedFrames(fp_Page * pPage,
+												 UT_sint32 lineTop,
+												 UT_sint32 lineHeight)
+{
+	UT_sint32 iSkip = lineHeight;
+	if (!pPage || lineHeight <= 0)
+		return iSkip;
+	for (UT_sint32 i = 0; i < static_cast<UT_sint32>(pPage->countAboveFrameContainers()); ++i)
+	{
+		fp_FrameContainer * pFC = pPage->getNthAboveFrameContainer(i);
+		if (!pFC || !pFC->isWrappingSet())
+			continue;
+		auto optRect = pFC->getScreenRect();
+		if (!optRect.has_value())
+			continue;
+		const fl_FrameLayout * pFL = static_cast<const fl_FrameLayout *>(pFC->getSectionLayout());
+		UT_sint32 iExpand = pFL ? (pFL->getBoundingSpace() + 2) : 0;
+		UT_sint32 fTop = optRect->top - iExpand;
+		UT_sint32 fBot = optRect->top + optRect->height + iExpand;
+		if (lineTop < fBot && lineTop + lineHeight > fTop)
+		{
+			UT_sint32 iNeed = fBot - lineTop;
+			if (iNeed > iSkip)
+				iSkip = iNeed;
+		}
+	}
+	return iSkip;
+}
+
 /*!
  * Reformat a block from the line given.
  */
@@ -3084,8 +3138,9 @@ void fl_BlockLayout::formatWrappedFromHere(fp_Line * pLine, fp_Page * pPage)
 		// Can't fit on this line.
 		// transfer to new wrapped line and delete the old one
 		//
-		m_iAccumulatedHeight += iHeight;
-		m_iAdditionalMarginAfter += iHeight;
+		UT_sint32 iSkip = abi_clearanceBelowWrappedFrames(pPage, m_iAccumulatedHeight, iHeight);
+		m_iAccumulatedHeight += iSkip;
+		m_iAdditionalMarginAfter += iSkip;
 		iX = getLeftMargin();
 		bool bFirst = false;
 		if(pLine == static_cast<fp_Line *>(getFirstContainer()))
@@ -3142,7 +3197,8 @@ void fl_BlockLayout::formatWrappedFromHere(fp_Line * pLine, fp_Page * pPage)
 		getLeftRightForWrapping(iX, rec.height,iMinLeft,iMinRight,iMinWidth);
 		iX = iMinLeft - xoff;
 		pLine->setX(iX);
-		if(iMinWidth < getMinWrapWidth())
+		if(iMinWidth < getMinWrapWidth()
+		   && !(pLine == static_cast<fp_Line *>(getFirstContainer()) && getNumFrames() > 0))
 		{
 			//
 			// Can't fit on this line.
@@ -3160,8 +3216,9 @@ void fl_BlockLayout::formatWrappedFromHere(fp_Line * pLine, fp_Page * pPage)
 					iX += getTextIndent();
 				}
 			}
-			m_iAccumulatedHeight += iHeight;
-			m_iAdditionalMarginAfter += iHeight;
+			UT_sint32 iSkip = abi_clearanceBelowWrappedFrames(pPage, m_iAccumulatedHeight, iHeight);
+			m_iAccumulatedHeight += iSkip;
+			m_iAdditionalMarginAfter += iSkip;
 			m_bSameYAsPrevious = false;
 			fp_Line * pNew = nullptr;
 			if(m_iAccumulatedHeight <= iYBotScreen)
@@ -3204,6 +3261,8 @@ void fl_BlockLayout::formatWrappedFromHere(fp_Line * pLine, fp_Page * pPage)
 		{
 			m_bSameYAsPrevious = true;
 			UT_DEBUGMSG(("Max width 1 set to %d \n",iMinWidth));
+			if (iMinWidth < getMinWrapWidth())
+				iMinWidth = iMaxW;
 			pLine->setMaxWidth(iMinWidth);
 		}
 	}
@@ -3255,6 +3314,47 @@ void fl_BlockLayout::formatWrappedFromHere(fp_Line * pLine, fp_Page * pPage)
  * (output) iMinLeft is the left-most edge of the line that fits
  * (output) iMinRight is the right-most edge of the line that fits
  */
+// A block-anchored frame is placed from its anchor line. Wrap padding above
+// that frame must not push the anchor line down, or the frame follows the line
+// and walks off the page.
+static bool abi_lineIsAboveOwnBlockFrame(const fl_BlockLayout * pBL,
+										 const fp_FrameContainer * pFC,
+										 UT_sint32 lineTop,
+										 UT_sint32 lineHeight)
+{
+	if (!pBL || !pFC)
+		return false;
+	const fl_FrameLayout * pFL = static_cast<const fl_FrameLayout *>(pFC->getSectionLayout());
+	if (!pFL || pFL->getFramePositionTo() != FL_FRAME_POSITIONED_TO_BLOCK || pFL->getFrameYpos() <= 0)
+		return false;
+	auto optRect = pFC->getScreenRect();
+	if (!optRect.has_value())
+		return false;
+	bool bOwned = false;
+	for (UT_sint32 j = 0; j < pBL->getNumFrames(); ++j)
+	{
+		if (pBL->getNthFrameLayout(j) == pFL)
+		{
+			bOwned = true;
+			break;
+		}
+	}
+	if (!bOwned)
+		return false;
+	// The first line is the positioning reference for the frame. Wrapping
+	// that line around its own frame moves the line, and the frame follows.
+	fp_Line * pFirst = static_cast<fp_Line *>(pBL->getFirstContainer());
+	if (pFirst)
+	{
+		auto optFirst = pFirst->getScreenRect();
+		if (optFirst.has_value() && lineTop <= optFirst->top + 1)
+			return true;
+	}
+	if (lineTop + lineHeight > optRect->top)
+		return false;
+	return true;
+}
+
 void fl_BlockLayout::getLeftRightForWrapping(UT_sint32 iX, UT_sint32 iHeight,
 											  UT_sint32 & iMinLeft,
 											  UT_sint32 & iMinRight,
@@ -3306,6 +3406,10 @@ void fl_BlockLayout::getLeftRightForWrapping(UT_sint32 iX, UT_sint32 iHeight,
 		projRec.top = m_iAccumulatedHeight;
 		pFC = pPage->getNthAboveFrameContainer(i);
 		if(!pFC->isWrappingSet())
+		{
+			continue;
+		}
+		if (abi_lineIsAboveOwnBlockFrame(this, pFC, projRec.top, projRec.height))
 		{
 			continue;
 		}
@@ -3423,6 +3527,10 @@ void fl_BlockLayout::getLeftRightForWrapping(UT_sint32 iX, UT_sint32 iHeight,
 				{
 					continue;
 				}
+				if (abi_lineIsAboveOwnBlockFrame(this, pFC, projRec.top, projRec.height))
+				{
+					continue;
+				}
 				bIsTight = pFC->isTightWrapped();
 				UT_Rect pRec = pFC->getScreenRect().value();
 				auto pFL = static_cast<const fl_FrameLayout *>(pFC->getSectionLayout());
@@ -3525,7 +3633,8 @@ fp_Line *  fl_BlockLayout::getNextWrappedLine(UT_sint32 iX,
 	else
 	{
 		getLeftRightForWrapping(iX, iHeight,iMinLeft,iMinRight,iMinWidth);
-		if(iMinWidth <  getMinWrapWidth())
+		if(iMinWidth <  getMinWrapWidth()
+		   && !(getFirstContainer() == nullptr && getNumFrames() > 0))
 		{
 			iX = getLeftMargin();
 			if (getFirstContainer() == nullptr)
@@ -3609,8 +3718,14 @@ fp_Line *  fl_BlockLayout::getNextWrappedLine(UT_sint32 iX,
 		}
 		getLeftRightForWrapping(iX, iHeight,iMinLeft,iMinRight,iMinWidth);
 		fp_Line* pOldLastLine = static_cast<fp_Line *>(getLastContainer());
-		if(iMinWidth >  getMinWrapWidth())
+		if(iMinWidth >  getMinWrapWidth()
+		   || (getFirstContainer() == nullptr && getNumFrames() > 0))
 		{
+			if (iMinWidth < getMinWrapWidth())
+			{
+				iMinLeft = iX + xoff;
+				iMinWidth = iMaxW;
+			}
 			fp_Line* pLine2 = new fp_Line(getSectionLayout());
 			if(pOldLastLine == nullptr)
 			{
