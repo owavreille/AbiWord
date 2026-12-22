@@ -35,7 +35,7 @@ int UT_UNIXTimer::s_lastTimerId = 1;
 /*!
 	Check that the NSLock exists, initialized once safely.
  */
-static void _checkLock(void)
+void _checkLock(void)
 {
 	static dispatch_once_t onceToken;
 	dispatch_once(&onceToken, ^{
