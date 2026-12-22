@@ -22,8 +22,6 @@
 #include "xap_Win32FrameImpl.h"
 #include "ut_debugmsg.h"
 
-#include <cstring>
-
 #include "gr_Win32Graphics.h"
 #include "xad_Document.h"
 #include "xav_View.h"
@@ -101,32 +99,6 @@ void AP_Win32Frame::toggleStatusBar(bool bStatusBarOn)
 	}
 
 	getAPWin32FrameImpl()->_updateContainerWindow();
-}
-
-UT_Error AP_Win32Frame::_showDocument(UT_uint32 iZoom)
-{
-	HWND hwnd = getTopLevelWindow();
-	WINDOWPLACEMENT before;
-	memset(&before, 0, sizeof(before));
-	before.length = sizeof(before);
-	const bool keepPlacement = hwnd && IsWindowVisible(hwnd) && GetWindowPlacement(hwnd, &before);
-
-	const UT_Error error = AP_Frame::_showDocument(iZoom);
-
-	if (keepPlacement)
-	{
-		WINDOWPLACEMENT after;
-		memset(&after, 0, sizeof(after));
-		after.length = sizeof(after);
-		if (GetWindowPlacement(hwnd, &after)
-			&& (after.showCmd != before.showCmd
-				|| !EqualRect(&after.rcNormalPosition, &before.rcNormalPosition)))
-		{
-			SetWindowPlacement(hwnd, &before);
-		}
-	}
-
-	return error;
 }
 
 

@@ -1579,8 +1579,6 @@ try
 			UT_continue_if_fail(curFrame);
 		
 			HWND hwnd = curFrame->getTopLevelWindow();
-			// DDE can already have shown the frame while opening the file.
-			// Showing it again, especially restored then maximized, moves it.
 			if (!IsWindowVisible(hwnd))
 				ShowWindow(hwnd, iCmdShow);
 			else if (iCmdShow == SW_SHOWMAXIMIZED && !IsZoomed(hwnd))

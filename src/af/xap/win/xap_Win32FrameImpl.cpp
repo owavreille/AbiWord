@@ -658,24 +658,10 @@ bool XAP_Win32FrameImpl::_show(void)
 {
 	UT_return_val_if_fail(m_hwndFrame, false);
 
-	// File Open and DDE already have a frame. A second ShowWindow would
-	// restack it; showing restored and then maximized is the visible jump.
+	// File Open calls show() on a frame that is already visible.
+	// ShowWindow(SW_SHOW) would restack it and can move the window.
 	if (!IsWindowVisible(m_hwndFrame))
-	{
-		int cmd = SW_SHOW;
-		UT_sint32 x = 0;
-		UT_sint32 y = 0;
-		UT_uint32 w = 0;
-		UT_uint32 h = 0;
-		UT_uint32 flags = 0;
-		if (XAP_App::getApp()
-			&& XAP_App::getApp()->getGeometry(&x, &y, &w, &h, &flags)
-			&& (flags & PREF_FLAG_GEOMETRY_MAXIMIZED))
-		{
-			cmd = SW_SHOWMAXIMIZED;
-		}
-		ShowWindow(m_hwndFrame, cmd);
-	}
+		ShowWindow(m_hwndFrame, SW_SHOW);
 	else if (IsIconic(m_hwndFrame))
 		ShowWindow(m_hwndFrame, SW_RESTORE);
 	UpdateWindow(m_hwndFrame);
