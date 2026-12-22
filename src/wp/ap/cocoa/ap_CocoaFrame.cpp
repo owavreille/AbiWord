@@ -228,7 +228,10 @@ void AP_CocoaFrame::translateDocumentToScreen(UT_sint32 & x, UT_sint32 & y)
 	NSView * view = impl ? impl->_getDocAreaGRView() : nil;
 	if (!view || ![view window])
 		return;
-	const NSPoint screen = [[view window] convertPointToScreen:[view convertPoint:NSMakePoint(x, y) toView:nil]];
+	CGFloat viewY = static_cast<CGFloat>(y);
+	if (![view isFlipped])
+		viewY = [view bounds].size.height - viewY;
+	const NSPoint screen = [[view window] convertPointToScreen:[view convertPoint:NSMakePoint(x, viewY) toView:nil]];
 	x = static_cast<UT_sint32>(lrint(screen.x));
 	y = static_cast<UT_sint32>(lrint(screen.y));
 }
@@ -290,6 +293,7 @@ void AP_CocoaFrame::toggleLeftRuler(bool bRulerOn)
 	UT_DEBUGMSG(("AP_CocoaFrame::toggleLeftRuler %d, %p\n", bRulerOn, (void*)pFrameData->m_pLeftRuler));
 	
 	if (bRulerOn) {
+		DELETEP(pFrameData->m_pLeftRuler);
 		AP_CocoaLeftRuler* pCocoaLeftRuler;
 		FV_View * pView = static_cast<FV_View *>(m_pView);		
 		UT_uint32 iZoom = pView->getGraphics()->getZoomPercentage();

@@ -297,6 +297,86 @@ test_bte_empty_list (void)
     assert (wvGetBTE_FromFC (&bte, 100, NULL, NULL, 0) == 1);
 }
 
+static void
+test_fopt_bounds_and_odd_length (void)
+{
+    U8 *buf = (U8 *) calloc (1, 32);
+    wvStream *s = NULL;
+    FOPTE *fopte = NULL;
+    MSOFBH hdr = { 0, 1, msofbtOPT, 13 }; /* cbLength non multiple de 6 */
+    U32 consumed;
+
+    assert (buf != NULL);
+    /* Une entrée fComplex=1 avec op=0x7FFFFFFF (dépassant cbLength) */
+    write_le16 (buf + 0, 0x8001); /* pid=1, fComplex=1 */
+    write_le32 (buf + 2, 0x7FFFFFFFu);
+
+    wvStream_memory_create (&s, (char *) buf, 32);
+    consumed = wvGetFOPTEArray (&fopte, &hdr, s);
+    assert (consumed <= hdr.cbLength);
+    wvReleaseFOPTEArray (&fopte);
+    wvStream_close (s);
+}
+
+static void
+test_dg_container_init (void)
+{
+    DgContainer dg;
+
+    memset (&dg, 0xA5, sizeof (dg));
+    wvInitDgContainer (&dg);
+    assert (dg.no_spgrcontainer == 0);
+    assert (dg.spgrcontainer == NULL);
+    assert (dg.no_spcontainer == 0);
+    assert (dg.spcontainer == NULL);
+    wvReleaseDgContainer (&dg);
+}
+
+static void
+test_xst_null_pointer (void)
+{
+    U8 *buf = (U8 *) calloc (1, 16);
+    wvStream *s = NULL;
+
+    assert (buf != NULL);
+    wvStream_memory_create (&s, (char *) buf, 16);
+    wvGetXst (NULL, 0, 16, s);
+    wvStream_close (s);
+}
+
+static void
+test_fmtmsg_long_string (void)
+{
+    char big[2048];
+    char *msg;
+
+    memset (big, 'A', sizeof (big) - 1);
+    big[sizeof (big) - 1] = '\0';
+    msg = wvFmtMsg ("%s", big);
+    assert (msg != NULL);
+    assert (strlen (msg) < 1024);
+}
+
+static void
+test_clx_bounds (void)
+{
+    U8 *buf = (U8 *) calloc (1, 32);
+    wvStream *s = NULL;
+    CLX clx;
+
+    assert (buf != NULL);
+    /* clxt = 1 (grpprl) avec cb = 0xFFFF dépassant la longueur lcb=16 */
+    buf[0] = 1;
+    write_le16 (buf + 1, 0xFFFF);
+
+    wvStream_memory_create (&s, (char *) buf, 32);
+    wvInitCLX (&clx);
+    wvGetCLX (WORD8, &clx, 0, 16, 0, s);
+    assert (clx.grpprl_count == 0);
+    wvReleaseCLX (&clx);
+    wvStream_close (s);
+}
+
 int
 main (void)
 {
@@ -310,5 +390,10 @@ main (void)
     test_std_unterminated_8bit_name ();
     test_sttbf_oom_cap ();
     test_bte_empty_list ();
+    test_fopt_bounds_and_odd_length ();
+    test_dg_container_init ();
+    test_xst_null_pointer ();
+    test_fmtmsg_long_string ();
+    test_clx_bounds ();
     return 0;
 }

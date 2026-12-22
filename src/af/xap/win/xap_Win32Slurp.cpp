@@ -114,7 +114,8 @@ HDDEDATA CALLBACK XAP_Win32Slurp::doCallback(UINT uType, UINT /*uFmt*/, HCONV /*
 	case XTYP_CONNECT:
 		{
 			// grant connection request iff it matches my [ServerName,Topic]
-			bool bAccept = ( (hsz2==m_hszServerName) && (hsz1==m_hszTopic) );
+			bool bAccept = (DdeCmpStringHandles(hsz2, m_hszServerName) == 0 &&
+			                DdeCmpStringHandles(hsz1, m_hszTopic) == 0);
 			UT_DEBUGMSG(("DDEML connect [accepted %d]\n",bAccept));
 			return (HDDEDATA)bAccept;
 		}
@@ -471,6 +472,7 @@ void XAP_Win32Slurp::stuffRegistry(const char * szSuffix,
 #define xxw(s)					((LPBYTE)(s)),((lstrlenW(s)+1)<<1)
 	
 	char buf[1024];
+	WCHAR wbuf[2048];
 	char bufOurFoo[1024];
 	WCHAR bufOurFooValue[1024];
 	WCHAR bufDefaultIconValue[1024];
@@ -480,6 +482,7 @@ void XAP_Win32Slurp::stuffRegistry(const char * szSuffix,
 	bool bUpdateContentType;
 	bool bCreateOrOverwrite = false;
 
+	HKEY hKeyClassesRoot = nullptr;
 	HKEY hKeyFoo = nullptr;
 	HKEY hKeySuffix = nullptr;
 	HKEY hKeyShell = nullptr;
@@ -495,6 +498,10 @@ void XAP_Win32Slurp::stuffRegistry(const char * szSuffix,
 
 	if (!szApplicationName)
 		goto CleanupMess;
+	// Write per-user file associations under HKCU\Software\Classes so
+	// registration succeeds without UAC elevation (merged into HKCR).
+	if (_fetchKey(HKEY_CURRENT_USER, "Software\\Classes", &hKeyClassesRoot) == X_Error)
+		goto CleanupMess;
 	written = snprintf(bufOurFoo, sizeof(bufOurFoo), "AbiSuite.%s", szApplicationName);
 	if (written < 0 || static_cast<size_t>(written) >= sizeof(bufOurFoo))
 		goto CleanupMess;
@@ -509,10 +516,10 @@ void XAP_Win32Slurp::stuffRegistry(const char * szSuffix,
 	
 	///////////////////////////////////////////////////////////////////
 	// See if someone has claimed this suffix.
-	// HKEY_CLASSES_ROOT\<suffix> = <foo>
+	// HKCU\Software\Classes\<suffix> = <foo>
 	///////////////////////////////////////////////////////////////////
 
-	switch ( _fetchKey(HKEY_CLASSES_ROOT,szSuffix,&hKeySuffix) )
+	switch ( _fetchKey(hKeyClassesRoot,szSuffix,&hKeySuffix) )
 	{
 	case X_Error:
 		goto CleanupMess;
@@ -524,7 +531,7 @@ void XAP_Win32Slurp::stuffRegistry(const char * szSuffix,
 	case X_ExistingKey:					// see what's already there 
 		{
 			///////////////////////////////////////////////////////////////////
-			// HKEY_CLASSES_ROOT\<suffix> = <foo>
+			// HKCU\Software\Classes\<suffix> = <foo>
 			// was already present.  Verify the value.
 			///////////////////////////////////////////////////////////////////
 
@@ -533,9 +540,12 @@ void XAP_Win32Slurp::stuffRegistry(const char * szSuffix,
 
 			if ((eResult != ERROR_SUCCESS) || (dType != REG_SZ) || (len==0)
 			    || !_terminateRegSzA(buf, sizeof(buf), len))
+			{
+				bCreateOrOverwrite = true;
 				break;					// bogus data, overwrite it.
+			}
 			
-			UT_DEBUGMSG(("Registry: suffix [HKEY_CLASSES_ROOT\\%s] --> [%s]\n",
+			UT_DEBUGMSG(("Registry: suffix [HKCU\\Software\\Classes\\%s] --> [%s]\n",
 						 szSuffix,buf));
 
 			if (g_ascii_strcasecmp(buf,bufOurFoo) != 0)	// we didn't create this so ask first.
@@ -553,13 +563,13 @@ void XAP_Win32Slurp::stuffRegistry(const char * szSuffix,
 	{
 		///////////////////////////////////////////////////////////////////
 		// Set the value <foo> in 
-		// HKEY_CLASSES_ROOT\<suffix> = <foo>
+		// HKCU\Software\Classes\<suffix> = <foo>
 		///////////////////////////////////////////////////////////////////
 
 		UT_ASSERT(hKeySuffix);
 		eResult = RegSetValueExA(hKeySuffix,nullptr,0,REG_SZ,xx(bufOurFoo));
 
-		UT_DEBUGMSG(("Register: HKEY_CLASSES_ROOT\\%s <-- %s [error %d]\n",
+		UT_DEBUGMSG(("Register: HKCU\\Software\\Classes\\%s <-- %s [error %ld]\n",
 					 szSuffix,bufOurFoo,eResult));
 
 		if (eResult != ERROR_SUCCESS)
@@ -567,7 +577,7 @@ void XAP_Win32Slurp::stuffRegistry(const char * szSuffix,
 	}
 
 	///////////////////////////////////////////////////////////////////
-	// See if "HKEY_CLASSES_ROOT\<suffix>\Content Type" is present
+	// See if "HKCU\Software\Classes\<suffix>\Content Type" is present
 	// as a value under the current key.
 	///////////////////////////////////////////////////////////////////
 
@@ -587,13 +597,13 @@ void XAP_Win32Slurp::stuffRegistry(const char * szSuffix,
 	{
 		///////////////////////////////////////////////////////////////////
 		// Set the value <content_type> in 
-		// HKEY_CLASSES_ROOT\<suffix>\Content Type = <content_type>
+		// HKCU\Software\Classes\<suffix>\Content Type = <content_type>
 		///////////////////////////////////////////////////////////////////
 
 		UT_ASSERT(hKeySuffix);
 		eResult = RegSetValueExA(hKeySuffix,CONTENT_TYPE_KEY,0,REG_SZ,xx(szContentType));
 
-		UT_DEBUGMSG(("Register: HKEY_CLASSES_ROOT\\%s\\Content Type <-- %s [error %d]\n",
+		UT_DEBUGMSG(("Register: HKCU\\Software\\Classes\\%s\\Content Type <-- %s [error %ld]\n",
 					 szSuffix,szContentType,eResult));
 
 		// content-type is not a critical field, so if it fails we just go on.
@@ -602,19 +612,19 @@ void XAP_Win32Slurp::stuffRegistry(const char * szSuffix,
 	
 	///////////////////////////////////////////////////////////////////
 	// Verify that the suffix indirection is defined.
-	// HKEY_CLASSES_ROOT\<foo> = ...
+	// HKCU\Software\Classes\<foo> = ...
 	///////////////////////////////////////////////////////////////////
 
-	switch ( _fetchKey(HKEY_CLASSES_ROOT,bufOurFoo,&hKeyFoo) )
+	switch ( _fetchKey(hKeyClassesRoot,bufOurFoo,&hKeyFoo) )
 	{
 	case X_Error:
 		goto CleanupMess;
 
 	case X_ExistingKey:
 		UT_ASSERT(hKeyFoo);
-		len = sizeof(buf);
-		eResult = RegQueryValueExW(hKeyFoo, nullptr, nullptr, &dType, (LPBYTE)buf, &len);
-		if ((eResult==ERROR_SUCCESS) && (dType==REG_SZ) && _terminateRegSzW(buf, sizeof(buf), len) && (lstrcmpiW((LPCWSTR)buf,bufOurFooValue)==0))
+		len = sizeof(wbuf);
+		eResult = RegQueryValueExW(hKeyFoo, nullptr, nullptr, &dType, reinterpret_cast<LPBYTE>(wbuf), &len);
+		if ((eResult==ERROR_SUCCESS) && (dType==REG_SZ) && _terminateRegSzW(wbuf, sizeof(wbuf), len) && (lstrcmpiW(wbuf,bufOurFooValue)==0))
 			break;					// already has correct value, no need to overwrite.
 
 		/* otherwise, replace the value */
@@ -630,7 +640,7 @@ void XAP_Win32Slurp::stuffRegistry(const char * szSuffix,
 		
 	///////////////////////////////////////////////////////////////////
 	// Inspect the command path
-	// HKEY_CLASSES_ROOT\<foo>\shell\open\command = <exe_pathname>
+	// HKCU\Software\Classes\<foo>\shell\open\command = <exe_pathname>
 	///////////////////////////////////////////////////////////////////
 	WCHAR commandPathWithParam[2048];
 	if (static_cast<size_t>(lstrlenW(szExePathname)) + 8 >= G_N_ELEMENTS(commandPathWithParam))
@@ -649,15 +659,15 @@ void XAP_Win32Slurp::stuffRegistry(const char * szSuffix,
 
 	case X_ExistingKey:	
 		UT_ASSERT(hKeyCommand);
-		len = sizeof(buf);
-		eResult = RegQueryValueExW(hKeyCommand, nullptr, nullptr, &dType, (LPBYTE)buf, &len);
-		if ((eResult==ERROR_SUCCESS) && (dType==REG_SZ) && _terminateRegSzW(buf, sizeof(buf), len))
+		len = sizeof(wbuf);
+		eResult = RegQueryValueExW(hKeyCommand, nullptr, nullptr, &dType, reinterpret_cast<LPBYTE>(wbuf), &len);
+		if ((eResult==ERROR_SUCCESS) && (dType==REG_SZ) && _terminateRegSzW(wbuf, sizeof(wbuf), len))
 		{
-			if (lstrcmpiW((LPCWSTR)buf,commandPathWithParam) == 0)
+			if (lstrcmpiW(wbuf,commandPathWithParam) == 0)
 				break;					// already has correct value, no need to overwrite.
 			
 			const size_t cmdBytes = static_cast<size_t>(lstrlenW(commandPathWithParam)) * sizeof(WCHAR);
-			if (cmdBytes <= sizeof(buf) && memcmp(buf, commandPathWithParam, cmdBytes) == 0)
+			if (cmdBytes <= sizeof(wbuf) && memcmp(wbuf, commandPathWithParam, cmdBytes) == 0)
 			{
 				// Path name is the same but has extra at the end.
 				// Probably "%1"
@@ -685,7 +695,7 @@ void XAP_Win32Slurp::stuffRegistry(const char * szSuffix,
 
 	///////////////////////////////////////////////////////////////////
 	// Inspect the ddeexec key
-	// HKEY_CLASSES_ROOT\<foo>\shell\open\ddeexec = [Open(%1)]
+	// HKCU\Software\Classes\<foo>\shell\open\ddeexec = [Open(%1)]
 	///////////////////////////////////////////////////////////////////
 
 	switch ( _fetchKey(hKeyOpen,"ddeexec",&hKeyDdeExec) )
@@ -713,7 +723,7 @@ void XAP_Win32Slurp::stuffRegistry(const char * szSuffix,
 
 	///////////////////////////////////////////////////////////////////
 	// Inspect the application key
-	// HKEY_CLASSES_ROOT\<foo>\shell\open\ddeexec\application = <application_name>
+	// HKCU\Software\Classes\<foo>\shell\open\ddeexec\application = <application_name>
 	///////////////////////////////////////////////////////////////////
 
 	switch ( _fetchKey(hKeyDdeExec,"application",&hKeyApplication) )
@@ -741,7 +751,7 @@ void XAP_Win32Slurp::stuffRegistry(const char * szSuffix,
 
 	///////////////////////////////////////////////////////////////////
 	// Inspect the topic key
-	// HKEY_CLASSES_ROOT\<foo>\shell\open\ddeexec\topic = System
+	// HKCU\Software\Classes\<foo>\shell\open\ddeexec\topic = System
 	///////////////////////////////////////////////////////////////////
 
 	switch ( _fetchKey(hKeyDdeExec,"topic",&hKeyTopic) )
@@ -751,9 +761,9 @@ void XAP_Win32Slurp::stuffRegistry(const char * szSuffix,
 
 	case X_ExistingKey:	
 		UT_ASSERT(hKeyTopic);
-		len = sizeof(buf);
-		eResult = RegQueryValueExW(hKeyTopic, nullptr, nullptr, &dType, (LPBYTE)buf, &len);
-		if ((eResult==ERROR_SUCCESS) && (dType==REG_SZ) && _terminateRegSzW(buf, sizeof(buf), len) && (wcsicmp((LPWSTR)buf,MY_DDE_TOPICNAME)==0))
+		len = sizeof(wbuf);
+		eResult = RegQueryValueExW(hKeyTopic, nullptr, nullptr, &dType, reinterpret_cast<LPBYTE>(wbuf), &len);
+		if ((eResult==ERROR_SUCCESS) && (dType==REG_SZ) && _terminateRegSzW(wbuf, sizeof(wbuf), len) && (wcsicmp(wbuf,MY_DDE_TOPICNAME)==0))
 			break;						// already has correct value, no need to overwrite.
 
 		/* otherwise, replace the value */
@@ -769,7 +779,7 @@ void XAP_Win32Slurp::stuffRegistry(const char * szSuffix,
 
 	///////////////////////////////////////////////////////////////////
 	// Set the default icon for the suffix (this is for Explorer et al.
-	// HKEY_CLASSES_ROOT\<foo>\DefaultIcon = <exe_pathname,2>
+	// HKCU\Software\Classes\<foo>\DefaultIcon = <exe_pathname,2>
 	///////////////////////////////////////////////////////////////////
 
 	if (static_cast<size_t>(lstrlenW(szExePathname)) + 16 >= G_N_ELEMENTS(bufDefaultIconValue))
@@ -782,9 +792,9 @@ void XAP_Win32Slurp::stuffRegistry(const char * szSuffix,
 
 	case X_ExistingKey:	
 		UT_ASSERT(hKeyDefaultIcon);
-		len = sizeof(buf);
-		eResult = RegQueryValueExW(hKeyDefaultIcon, nullptr, nullptr, &dType, (LPBYTE)buf, &len);
-		if ((eResult==ERROR_SUCCESS) && (dType==REG_SZ) && _terminateRegSzW(buf, sizeof(buf), len) && (lstrcmpiW((LPWSTR)buf,bufDefaultIconValue)==0))
+		len = sizeof(wbuf);
+		eResult = RegQueryValueExW(hKeyDefaultIcon, nullptr, nullptr, &dType, reinterpret_cast<LPBYTE>(wbuf), &len);
+		if ((eResult==ERROR_SUCCESS) && (dType==REG_SZ) && _terminateRegSzW(wbuf, sizeof(wbuf), len) && (lstrcmpiW(wbuf,bufDefaultIconValue)==0))
 			break;						// already has correct value, no need to overwrite.
 
 		/* otherwise, replace the value */
@@ -817,6 +827,7 @@ CleanupMess:
 	KILLKEY(hKeyApplication);
 	KILLKEY(hKeyTopic);
 	KILLKEY(hKeyDefaultIcon);
+	KILLKEY(hKeyClassesRoot);
 
 	return;
 }

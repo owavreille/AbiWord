@@ -8181,6 +8181,7 @@ void FV_View::insertSymbol(UT_UCS4Char c, const gchar * symfont)
 		fp_Run * pRun;
 		if(pBL == nullptr)
 		{
+			m_pDoc->endUserAtomicGlob();
 			return;
 		}
 		pRun = pBL->findPointCoords(getPoint(), false, xPoint,

@@ -867,7 +867,8 @@ bool FL_DocLayout::loadPendingObjects(void)
 			"props", allProps.utf8_str()
 		};
 		pf_Frag_Strux * pfFrame = nullptr;
-		pDoc->insertStrux(pos, PTX_SectionFrame, attributes, PP_NOPROPS, &pfFrame);
+		if (!pDoc->insertStrux(pos, PTX_SectionFrame, attributes, PP_NOPROPS, &pfFrame) || !pfFrame)
+			continue;
 		PT_DocPosition posFrame = pfFrame->getPos();
 		pDoc->insertStrux(posFrame+1,PTX_EndFrame);
 		pView->insertParaBreakIfNeededAtPos(posFrame+2);
@@ -912,7 +913,8 @@ bool FL_DocLayout::loadPendingObjects(void)
 			"props", allProps.utf8_str()
 		};
 	    pf_Frag_Strux * pfFrame = nullptr;
-	    pDoc->insertStrux(pos, PTX_SectionFrame, attributes, PP_NOPROPS, &pfFrame);
+	    if (!pDoc->insertStrux(pos, PTX_SectionFrame, attributes, PP_NOPROPS, &pfFrame) || !pfFrame)
+	        continue;
 	    PT_DocPosition posFrame = pfFrame->getPos();
 	    pDoc->insertStrux(posFrame+1,PTX_EndFrame);
 	    pDoc->insertStrux(posFrame+1,PTX_Block);
@@ -952,10 +954,17 @@ bool FL_DocLayout::loadPendingObjects(void)
 bool FL_DocLayout::AnchoredObjectHelper(double x, double y, UT_sint32 iPage, UT_UTF8String & allProps, PT_DocPosition & pos, fp_Page *& pPage)
 {
 	UT_UTF8String sVal,sProp;
-	iPage = iPage -1; // Start from page 1
-	if(iPage>=m_vecPages.getItemCount())
-	    iPage = m_vecPages.getItemCount()-1;
+	const UT_sint32 pageCount = m_vecPages.getItemCount();
+	if (pageCount <= 0)
+		return false;
+	iPage = iPage - 1; // Start from page 1
+	if (iPage < 0)
+		iPage = 0;
+	if (iPage >= pageCount)
+		iPage = pageCount - 1;
 	pPage = m_vecPages.getNthItem(iPage);
+	if (!pPage)
+		return false;
 	UT_sint32 xPos = UT_LAYOUT_RESOLUTION*x;
 	UT_sint32 yPos = UT_LAYOUT_RESOLUTION*y;
 	bool bBOL,bEOL,isTOC;
@@ -2430,7 +2439,7 @@ UT_sint32 FL_DocLayout::findPage(const fp_Page * pPage) const
 fp_Page* FL_DocLayout::getNthPage(int n) const
 {
 	UT_ASSERT(m_vecPages.getItemCount() > 0);
-	if(n >= m_vecPages.getItemCount())
+	if (n < 0 || n >= m_vecPages.getItemCount())
 	  return nullptr;
 	return m_vecPages.getNthItem(n);
 }
@@ -2583,7 +2592,7 @@ fl_BlockLayout* FL_DocLayout::findBlockAtPosition(PT_DocPosition pos, bool bLook
 			xxx_UT_DEBUGMSG(("Start footnote found at %d \n",pos));
 			pos+=2;
 		}
-		if(m_pDoc->isFootnoteAtPos(pos-1))
+		if (pos > 0 && m_pDoc->isFootnoteAtPos(pos - 1))
 		{
 			xxx_UT_DEBUGMSG(("Start footnote found at %d \n",pos));
 			pos+=1;

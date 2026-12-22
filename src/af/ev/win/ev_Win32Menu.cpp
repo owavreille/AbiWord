@@ -1061,7 +1061,22 @@ bool EV_Win32Menu::_setBitmapforID (HMENU hMenu, XAP_Menu_Id id, UINT_PTR cmd)
 		info.cbSize = sizeof(info);
 		info.fMask = MIIM_BITMAP;
 		info.hbmpItem = hBitmap;
-		SetMenuItemInfoW(hMenu, cmd, FALSE, &info);
+		// SetMenuItemInfoW takes a 32-bit UINT identifier, which would truncate
+		// a 64-bit HMENU handle for submenus. Match submenus by position first.
+		bool bApplied = false;
+		const int itemCount = GetMenuItemCount(hMenu);
+		for (int pos = 0; pos < itemCount; ++pos)
+		{
+			HMENU hSub = GetSubMenu(hMenu, pos);
+			if (hSub && reinterpret_cast<UINT_PTR>(hSub) == cmd)
+			{
+				SetMenuItemInfoW(hMenu, static_cast<UINT>(pos), TRUE, &info);
+				bApplied = true;
+				break;
+			}
+		}
+		if (!bApplied)
+			SetMenuItemInfoW(hMenu, static_cast<UINT>(cmd), FALSE, &info);
 		bool known = false;
 		for (std::vector<BitmapSite>::const_iterator site = m_bitmapSites.begin();
 			 site != m_bitmapSites.end(); ++site)

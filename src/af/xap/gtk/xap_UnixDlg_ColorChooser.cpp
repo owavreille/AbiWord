@@ -26,6 +26,7 @@ struct AbiColorDialogState
 	GMainLoop * loop;
 	GdkRGBA result;
 	bool accepted;
+	bool done;
 };
 
 static void s_abi_color_dialog_done(GObject * source, GAsyncResult * res, gpointer user_data)
@@ -38,6 +39,7 @@ static void s_abi_color_dialog_done(GObject * source, GAsyncResult * res, gpoint
 		state->accepted = true;
 		gdk_rgba_free(chosen);
 	}
+	state->done = true;
 	if (state->loop && g_main_loop_is_running(state->loop))
 		g_main_loop_quit(state->loop);
 }
@@ -49,10 +51,11 @@ std::unique_ptr<UT_RGBColor> XAP_UnixDlg_RunColorChooser(GtkWindow* parent,
 	abi_gtk_color_button_get_rgba(colorbtn, &initialColor);
 
 	GtkColorDialog * dialog = gtk_color_dialog_new();
-	AbiColorDialogState state = { g_main_loop_new(nullptr, FALSE), initialColor, false };
+	AbiColorDialogState state = { g_main_loop_new(nullptr, FALSE), initialColor, false, false };
 	gtk_color_dialog_choose_rgba(dialog, parent, &initialColor, nullptr,
 	                             s_abi_color_dialog_done, &state);
-	g_main_loop_run(state.loop);
+	if (!state.done)
+		g_main_loop_run(state.loop);
 	g_main_loop_unref(state.loop);
 	g_object_unref(dialog);
 

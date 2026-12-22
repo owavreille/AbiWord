@@ -107,8 +107,10 @@ bool XAP_ModuleManager::isGuiOnlyPlugin (const char * szFilename)
 		return false;
 	return g_ascii_strcasecmp(base, "collab.so") == 0
 		|| g_ascii_strcasecmp(base, "collab.dll") == 0
+		|| g_ascii_strcasecmp(base, "collab.dylib") == 0
 		|| g_ascii_strcasecmp(base, "llm.so") == 0
-		|| g_ascii_strcasecmp(base, "llm.dll") == 0;
+		|| g_ascii_strcasecmp(base, "llm.dll") == 0
+		|| g_ascii_strcasecmp(base, "llm.dylib") == 0;
 }
 
 bool XAP_ModuleManager::isFormatPlugin (const char * szFilename)
@@ -120,10 +122,13 @@ bool XAP_ModuleManager::isFormatPlugin (const char * szFilename)
 		return false;
 	return g_ascii_strcasecmp(base, "openxml.so") == 0
 		|| g_ascii_strcasecmp(base, "openxml.dll") == 0
+		|| g_ascii_strcasecmp(base, "openxml.dylib") == 0
 		|| g_ascii_strcasecmp(base, "opendocument.so") == 0
 		|| g_ascii_strcasecmp(base, "opendocument.dll") == 0
+		|| g_ascii_strcasecmp(base, "opendocument.dylib") == 0
 		|| g_ascii_strcasecmp(base, "epub.so") == 0
-		|| g_ascii_strcasecmp(base, "epub.dll") == 0;
+		|| g_ascii_strcasecmp(base, "epub.dll") == 0
+		|| g_ascii_strcasecmp(base, "epub.dylib") == 0;
 }
 
 void XAP_ModuleManager::s_deferredTimerCb (UT_Worker * pWorker)

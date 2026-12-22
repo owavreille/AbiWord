@@ -350,6 +350,7 @@ s_gtk4_drop(GtkDropTarget *, const GValue *value, double x, double y, gpointer d
 			g_free(uri);
 			any = true;
 		}
+		g_slist_free(files);
 		return any ? TRUE : FALSE;
 	}
 
@@ -384,8 +385,28 @@ s_gtk4_drop(GtkDropTarget *, const GValue *value, double x, double y, gpointer d
 		const char *text = g_value_get_string(value);
 		if (!text || !*text)
 			return FALSE;
-		if (g_str_has_prefix(text, "file:") || g_str_has_prefix(text, "http:")
-			|| g_str_has_prefix(text, "https:") || strchr(text, '\n'))
+		bool allUris = true;
+		bool hasUri = false;
+		const char *p = text;
+		while (*p) {
+			while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n')
+				++p;
+			if (!*p)
+				break;
+			const char *lineEnd = p;
+			while (*lineEnd && *lineEnd != '\r' && *lineEnd != '\n')
+				++lineEnd;
+			if (*p != '#') {
+				if (g_str_has_prefix(p, "file:") || g_str_has_prefix(p, "http:") || g_str_has_prefix(p, "https:")) {
+					hasUri = true;
+				} else {
+					allUris = false;
+					break;
+				}
+			}
+			p = lineEnd;
+		}
+		if (hasUri && allUris)
 			s_loadUriList(frame, text, ix, iy);
 		else
 			s_pasteText(frame, "text/plain",
@@ -432,6 +453,8 @@ XAP_UnixFrameImpl::XAP_UnixFrameImpl(XAP_Frame *pFrame) :
 	m_iNewHeight(0),
 	m_iZoomUpdateID(0),
 	m_iAbiRepaintID(0),
+	m_iVScrollIdleID(0),
+	m_iPendingVScroll(0),
 	m_pUnixPopup(nullptr),
 	m_dialogFactory(XAP_App::getApp(), pFrame),
 	m_iPreeditLen (0),
@@ -441,21 +464,33 @@ XAP_UnixFrameImpl::XAP_UnixFrameImpl(XAP_Frame *pFrame) :
 
 XAP_UnixFrameImpl::~XAP_UnixFrameImpl()
 {
-	if(m_bDoZoomUpdate) {
+	if (m_iZoomUpdateID) {
 		g_source_remove(m_iZoomUpdateID);
+		m_iZoomUpdateID = 0;
 	}
 
 	// only delete the things we created...
-	if(m_iAbiRepaintID)
+	if (m_iAbiRepaintID)
 	{
 		g_source_remove(m_iAbiRepaintID);
+		m_iAbiRepaintID = 0;
+	}
+
+	if (m_iVScrollIdleID)
+	{
+		g_source_remove(m_iVScrollIdleID);
+		m_iVScrollIdleID = 0;
 	}
 
 	DELETEP(m_pUnixMenu);
 	DELETEP(m_pUnixPopup);
 
-	// unref the input method context
-	g_object_unref (G_OBJECT (m_imContext));
+	// detach and unref the input method context
+	if (m_imContext) {
+		g_signal_handlers_disconnect_by_data(m_imContext, this);
+		gtk_im_context_set_client_widget(m_imContext, nullptr);
+		g_clear_object(&m_imContext);
+	}
 }
 
 
@@ -668,7 +703,11 @@ gint XAP_UnixFrameImpl::_fe::do_ZoomUpdate(gpointer /* XAP_UnixFrameImpl * */ p)
 
 		// oops, we're not ready yet.
 		if (pView->isLayoutFilling())
+		{
+			pUnixFrameImpl->m_iZoomUpdateID = 0;
+			pUnixFrameImpl->m_bDoZoomUpdate = false;
 			return FALSE;
+		}
 
 		iNewWidth = pUnixFrameImpl->m_iNewWidth;
 		iNewHeight = pUnixFrameImpl->m_iNewHeight;
@@ -684,7 +723,9 @@ gint XAP_UnixFrameImpl::_fe::do_ZoomUpdate(gpointer /* XAP_UnixFrameImpl * */ p)
 			//
 			// We're done. No more calls needed
 			//
-			return TRUE;
+			pUnixFrameImpl->m_iZoomUpdateID = 0;
+			pUnixFrameImpl->m_bDoZoomUpdate = false;
+			return FALSE;
 		}
 		//
 		// If we are here in view_web we just return
@@ -692,7 +733,9 @@ gint XAP_UnixFrameImpl::_fe::do_ZoomUpdate(gpointer /* XAP_UnixFrameImpl * */ p)
 		pView->setWindowSize(iNewWidth, iNewHeight);
 		if(pView->getViewMode() == VIEW_WEB)
 		{
-			return TRUE;
+			pUnixFrameImpl->m_iZoomUpdateID = 0;
+			pUnixFrameImpl->m_bDoZoomUpdate = false;
+			return FALSE;
 		}
 		pFrame->quickZoom(); // was update zoom
 		iLoop++;
@@ -794,6 +837,27 @@ gboolean XAP_UnixFrameImpl::_fe::key_pressed(GtkEventControllerKey * ctrl, guint
 	XAP_UnixFrameImpl * pUnixFrameImpl = static_cast<XAP_UnixFrameImpl *>(g_object_get_data(G_OBJECT(w), "user_data"));
 	UT_return_val_if_fail(pUnixFrameImpl, FALSE);
 
+	if (pUnixFrameImpl->getIMContext()) {
+		if (XAP_Frame * pF = pUnixFrameImpl->getFrame()) {
+			if (FV_View * pV = static_cast<FV_View *>(pF->getCurrentView())) {
+				if (GR_Graphics * pG = pV->getGraphics()) {
+					if (GR_Caret * pCaret = pG->getNthCaret(0)) {
+						UT_sint32 cx = 0, cy = 0;
+						if (pCaret->getCoords(cx, cy)) {
+							GdkRectangle area = {
+								static_cast<int>(pG->tdu(cx)),
+								static_cast<int>(pG->tdu(cy)),
+								1,
+								20
+							};
+							gtk_im_context_set_cursor_location(pUnixFrameImpl->getIMContext(), &area);
+						}
+					}
+				}
+			}
+		}
+	}
+
 	GdkEvent * ev = gtk_event_controller_get_current_event(GTK_EVENT_CONTROLLER(ctrl));
 	if (ev && gtk_im_context_filter_keypress(pUnixFrameImpl->getIMContext(), ev)) {
 		pUnixFrameImpl->queueIMReset();
@@ -893,44 +957,23 @@ void XAP_UnixFrameImpl::_fe::draw_func(GtkDrawingArea * area, cairo_t * cr, int 
 	}
 }
 
-static bool bScrollWait = false;
-
-class _ViewScroll
-{
-public:
-	_ViewScroll(AV_View * pView, UT_sint32 amount):
-		m_pView(pView),m_amount(amount)
-	{
-	}
-	AV_View * m_pView;
-	UT_sint32 m_amount;
-};
-
-static gboolean _actualScroll(gpointer data)
-{
-	_ViewScroll * pVS = reinterpret_cast<_ViewScroll *>(data);
-	AV_View * pView = pVS->m_pView;
-	xxx_UT_DEBUGMSG(("vScrollSchanged callback\n"));
-	if (pView)
-		pView->sendVerticalScrollEvent(pVS->m_amount);
-	bScrollWait = false;
-	delete pVS;
-	return FALSE;
-}
-
 void XAP_UnixFrameImpl::_fe::vScrollChanged(GtkAdjustment * w, gpointer /*data*/)
 {
 	XAP_UnixFrameImpl * pUnixFrameImpl = static_cast<XAP_UnixFrameImpl *>(g_object_get_data(G_OBJECT(w), "user_data"));
-	if(bScrollWait)
-	{
-		xxx_UT_DEBUGMSG(("VScroll dropped!!! \n"));
+	UT_return_if_fail(pUnixFrameImpl);
+	pUnixFrameImpl->m_iPendingVScroll = static_cast<UT_sint32>(gtk_adjustment_get_value(w));
+	if (pUnixFrameImpl->m_iVScrollIdleID != 0)
 		return;
-	}
-	XAP_Frame* pFrame = pUnixFrameImpl->getFrame();
-	AV_View * pView = pFrame->getCurrentView();
-	_ViewScroll * pVS = new  _ViewScroll(pView,static_cast<UT_sint32>(gtk_adjustment_get_value(w)));
-	bScrollWait = true;
-	g_idle_add(_actualScroll, (gpointer) pVS);
+	auto actualScroll = +[](gpointer data) -> gboolean {
+		auto * pImpl = static_cast<XAP_UnixFrameImpl *>(data);
+		pImpl->m_iVScrollIdleID = 0;
+		if (XAP_Frame * pFrame = pImpl->getFrame()) {
+			if (AV_View * pView = pFrame->getCurrentView())
+				pView->sendVerticalScrollEvent(pImpl->m_iPendingVScroll);
+		}
+		return G_SOURCE_REMOVE;
+	};
+	pUnixFrameImpl->m_iVScrollIdleID = g_idle_add(actualScroll, pUnixFrameImpl);
 }
 
 void XAP_UnixFrameImpl::_fe::hScrollChanged(GtkAdjustment * w, gpointer /*data*/)
@@ -1108,6 +1151,9 @@ void XAP_UnixFrameImpl::_createTopLevelWindow(void)
 	abi_gtk_box_append(GTK_BOX(m_wVBox), m_wSunkenBox, TRUE, TRUE);
 	gtk_widget_set_visible(m_wSunkenBox, TRUE);
 
+	if (m_imContext && getViewWidget())
+		gtk_im_context_set_client_widget(m_imContext, getViewWidget());
+
 	// Create statusLet the app-specific frame code create the status bar
 	// if it wants to.  we will put it below the document
 	// window (a peer with toolbars and the overall sunkenbox)
@@ -1136,7 +1182,7 @@ void XAP_UnixFrameImpl::_createIMContext(GtkWidget *w)
 {
 	m_imContext = gtk_im_multicontext_new();
 
-	gtk_im_context_set_use_preedit (m_imContext, FALSE);
+	gtk_im_context_set_use_preedit (m_imContext, TRUE);
 
 	gtk_im_context_set_client_widget(m_imContext, w);
 
@@ -1158,8 +1204,12 @@ void XAP_UnixFrameImpl::_imPreeditStart_cb (GtkIMContext * /*context*/,
 											gpointer data)
 {
 	XAP_UnixFrameImpl * pImpl = static_cast<XAP_UnixFrameImpl*>(data);
+	if (!pImpl || !pImpl->getFrame())
+		return;
 	FV_View * pView =
 		static_cast<FV_View*>(pImpl->getFrame()->getCurrentView ());
+	if (!pView)
+		return;
 
 	pImpl->m_iPreeditStart = pView->getInsPoint ();
 	pImpl->m_iPreeditLen = 0;
@@ -1171,12 +1221,14 @@ void XAP_UnixFrameImpl::_imPreeditEnd_cb (GtkIMContext * /*context*/,
 										  gpointer data)
 {
 	XAP_UnixFrameImpl * pImpl = static_cast<XAP_UnixFrameImpl*>(data);
+	if (!pImpl || !pImpl->getFrame())
+		return;
 	FV_View * pView =
 		static_cast<FV_View*>(pImpl->getFrame()->getCurrentView ());
 
 	UT_DEBUGMSG(("@@@@ Preedit Ended\n"));
 
-	if (pImpl->m_iPreeditLen)
+	if (pView && pImpl->m_iPreeditLen)
 		{
 			// Anything that might have been entered as part of pre-edit
 			// needs to be nuked.
@@ -1186,6 +1238,10 @@ void XAP_UnixFrameImpl::_imPreeditEnd_cb (GtkIMContext * /*context*/,
 			pView->moveInsPtTo (pImpl->m_iPreeditStart);
 			pView->cmdCharDelete (true, pImpl->m_iPreeditLen);
 
+			pImpl->m_iPreeditLen = 0;
+		}
+	else if (!pView)
+		{
 			pImpl->m_iPreeditLen = 0;
 		}
 
@@ -1200,10 +1256,16 @@ void XAP_UnixFrameImpl::_imPreeditChanged_cb (GtkIMContext *context,
 	gint   pos;
 
 	XAP_UnixFrameImpl * pImpl = static_cast<XAP_UnixFrameImpl*>(data);
+	if (!pImpl)
+		return;
 	XAP_Frame* pFrame = pImpl->getFrame();
+	if (!pFrame)
+		return;
 	FV_View * pView = static_cast<FV_View*>(pFrame->getCurrentView ());
 	ev_UnixKeyboard * pUnixKeyboard =
 		static_cast<ev_UnixKeyboard *>(pFrame->getKeyboard());
+	if (!pView || !pUnixKeyboard)
+		return;
 
 	// delete previous pre-edit, if there is one
 	if (pImpl->m_iPreeditLen)
@@ -1241,8 +1303,12 @@ gint XAP_UnixFrameImpl::_imRetrieveSurrounding_cb (GtkIMContext *context,
 												   gpointer data)
 {
 	XAP_UnixFrameImpl * pImpl = static_cast<XAP_UnixFrameImpl*>(data);
+	if (!pImpl || !pImpl->getFrame())
+		return FALSE;
 	FV_View * pView =
 		static_cast<FV_View*>(pImpl->getFrame()->getCurrentView ());
+	if (!pView)
+		return FALSE;
 
 	PT_DocPosition begin_p, end_p, here;
 
@@ -1266,10 +1332,14 @@ gint XAP_UnixFrameImpl::_imRetrieveSurrounding_cb (GtkIMContext *context,
 	UT_UTF8String utf (text);
 	DELETEPV(text);
 
+	const char * raw = utf.utf8_str();
+	const glong utfChars = g_utf8_strlen(raw, static_cast<gssize>(utf.byteLength()));
+	const glong rawOffset = static_cast<glong>(here - begin_p);
+	const glong clampedOffset = (rawOffset < 0) ? 0 : (rawOffset > utfChars ? utfChars : rawOffset);
 	const gint cursorIndex = static_cast<gint>(
-		g_utf8_offset_to_pointer(utf.utf8_str(), here - begin_p) - utf.utf8_str());
+		g_utf8_offset_to_pointer(raw, clampedOffset) - raw);
 	gtk_im_context_set_surrounding_with_selection (context,
-												   utf.utf8_str(),
+												   raw,
 												   utf.byteLength (),
 												   cursorIndex,
 												   cursorIndex);
@@ -1283,15 +1353,19 @@ gint XAP_UnixFrameImpl::_imDeleteSurrounding_cb (GtkIMContext * /*slave*/,
 {
 	xxx_UT_DEBUGMSG(("Delete Surrounding\n"));
 	XAP_UnixFrameImpl * pImpl = static_cast<XAP_UnixFrameImpl*>(data);
+	if (!pImpl || !pImpl->getFrame())
+		return FALSE;
 	FV_View * pView =
 		static_cast<FV_View*>(pImpl->getFrame()->getCurrentView ());
+	if (!pView || n_chars <= 0)
+		return FALSE;
 
 	PT_DocPosition insPt = pView->getInsPoint ();
-	if ((gint) insPt + offset < 0)
+	if (static_cast<gint64>(insPt) + static_cast<gint64>(offset) < 0)
 		return TRUE;
 
-	pView->moveInsPtTo (insPt + offset);
-	pView->cmdCharDelete (true, n_chars);
+	pView->moveInsPtTo (static_cast<PT_DocPosition>(static_cast<gint64>(insPt) + static_cast<gint64>(offset)));
+	pView->cmdCharDelete (true, static_cast<UT_uint32>(n_chars));
 
 	return TRUE;
 }
@@ -1301,16 +1375,21 @@ void XAP_UnixFrameImpl::_imCommit_cb(GtkIMContext *imc,
 									 const gchar *text, gpointer data)
 {
 	XAP_UnixFrameImpl * impl = static_cast<XAP_UnixFrameImpl*>(data);
-	impl->_imCommit (imc, text);
+	if (impl)
+		impl->_imCommit (imc, text);
 }
 
 // Actual keyboard commit should be done here.
 void XAP_UnixFrameImpl::_imCommit(GtkIMContext * /*imc*/, const gchar * text)
 {
 	XAP_Frame* pFrame = getFrame();
-	FV_View * pView = static_cast<FV_View*>(getFrame()->getCurrentView ());
+	if (!pFrame || !text)
+		return;
+	FV_View * pView = static_cast<FV_View*>(pFrame->getCurrentView ());
 	ev_UnixKeyboard * pUnixKeyboard =
 		static_cast<ev_UnixKeyboard *>(pFrame->getKeyboard());
+	if (!pView || !pUnixKeyboard)
+		return;
 
 	if (m_iPreeditLen)
 		{
@@ -1614,18 +1693,30 @@ bool XAP_UnixFrameImpl::_runModalContextMenu(AV_View * pView, const char * szMen
 			gtk_popover_set_has_arrow(GTK_POPOVER(popover), FALSE);
 			gtk_popover_set_position(GTK_POPOVER(popover), GTK_POS_BOTTOM);
 
-			GMainLoop * loop = g_main_loop_new(nullptr, FALSE);
-			auto on_closed = +[](GtkPopover *, gpointer user_data) {
-				auto * l = static_cast<GMainLoop *>(user_data);
-				if (g_main_loop_is_running(l))
-					g_main_loop_quit(l);
+			struct PopupLoopState {
+				GMainLoop * loop;
+				gboolean done;
+			} state = { g_main_loop_new(nullptr, FALSE), FALSE };
+			auto on_closed = +[](GtkWidget *, gpointer user_data) {
+				auto * st = static_cast<PopupLoopState *>(user_data);
+				st->done = TRUE;
+				if (g_main_loop_is_running(st->loop))
+					g_main_loop_quit(st->loop);
 			};
-			gulong sigId = g_signal_connect(popover, "closed", G_CALLBACK(on_closed), loop);
+			g_object_ref(popover);
+			gulong sigClosed = g_signal_connect(popover, "closed", G_CALLBACK(on_closed), &state);
+			gulong sigDestroy = g_signal_connect(popover, "destroy", G_CALLBACK(on_closed), &state);
 			gtk_popover_popup(GTK_POPOVER(popover));
-			g_main_loop_run(loop);
-			g_signal_handler_disconnect(popover, sigId);
-			g_main_loop_unref(loop);
-			gtk_widget_unparent(popover);
+			if (!state.done)
+				g_main_loop_run(state.loop);
+			if (g_signal_handler_is_connected(popover, sigClosed))
+				g_signal_handler_disconnect(popover, sigClosed);
+			if (g_signal_handler_is_connected(popover, sigDestroy))
+				g_signal_handler_disconnect(popover, sigDestroy);
+			g_main_loop_unref(state.loop);
+			if (gtk_widget_get_parent(popover))
+				gtk_widget_unparent(popover);
+			g_object_unref(popover);
 		}
 	}
 

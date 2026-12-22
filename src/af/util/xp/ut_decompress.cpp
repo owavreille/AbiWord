@@ -110,6 +110,7 @@ UT_untgz(const char *szFName, const char *szWantedFile, const char *szDestPath, 
 	char   fname[TGZ_BLOCKSIZE];
 	FILE   *outfile = nullptr;
 	int    fileSize = 0;
+	std::string outfilename;
 	
 	if (retBuf)
 		FREEP(*retBuf);
@@ -128,6 +129,7 @@ UT_untgz(const char *szFName, const char *szWantedFile, const char *szDestPath, 
 		{
 			// error (gzerror(in, &err));
 			UT_DEBUGMSG(("untgz: gzread failed to read in complete block"));
+			if (outfile != nullptr) fclose(outfile);
 			gzclose(tarball);
 			return 1;
 		}
@@ -149,15 +151,23 @@ UT_untgz(const char *szFName, const char *szWantedFile, const char *szDestPath, 
 			}
 
 			// tartime = static_cast<time_t>(getoct(buffer.header.mtime,12));
-			g_strlcpy(fname, buffer.header.name, sizeof(fname));
+			const size_t nameLen = strnlen(buffer.header.name, sizeof(buffer.header.name));
+			const size_t copyLen = (nameLen < sizeof(fname) - 1) ? nameLen : (sizeof(fname) - 1);
+			memcpy(fname, buffer.header.name, copyLen);
+			fname[copyLen] = '\0';
 			strippath(fname);
 	  
 			if ((buffer.header.typeflag == '\0')	||	// [A]REGTYPE, ie regular files
 				(buffer.header.typeflag == '0') )
 			{
 				remaining = getoct(buffer.header.size, 12);
+				if (remaining < 0 || remaining > 256 * 1024 * 1024)
+				{
+					done = true;
+					continue;
+				}
 
-				if ((remaining) && (g_ascii_strcasecmp(fname, szWantedFile) == 0))
+				if ((remaining > 0) && (g_ascii_strcasecmp(fname, szWantedFile) == 0))
 				{
 					fileSize = remaining;
 					
@@ -171,7 +181,7 @@ UT_untgz(const char *szFName, const char *szWantedFile, const char *szDestPath, 
 						*retFileSize = fileSize;
 					
 					if (szDestPath) {
-						std::string outfilename(szDestPath);
+						outfilename = szDestPath;
 						outfilename += "/";
 						outfilename += fname;
 						if ((outfile = fopen(outfilename.c_str(), "wb")) == nullptr) {
@@ -179,24 +189,35 @@ UT_untgz(const char *szFName, const char *szWantedFile, const char *szDestPath, 
 							}
 					}
 					else
+					{
+						outfilename.clear();
 						outfile = nullptr;
+					}
 				}
 				else
+				{
+					outfilename.clear();
 					outfile = nullptr;
+				}
 
 				/*
 				 * could have no contents
 				 */
-				getheader = (remaining) ? 0 : 1;
+				getheader = (remaining > 0) ? 0 : 1;
 			}
 		}
 		else // if (getheader != 1)
 		{
-			unsigned int bytes = (remaining > TGZ_BLOCKSIZE) ? TGZ_BLOCKSIZE : remaining;
-			
-			if (retBuf && *retBuf)
+			if (remaining <= 0)
 			{
-				memcpy(retBuf[fileSize - remaining], buffer.buffer, bytes);
+				getheader = 1;
+				continue;
+			}
+			unsigned int bytes = (remaining > TGZ_BLOCKSIZE) ? TGZ_BLOCKSIZE : static_cast<unsigned int>(remaining);
+			
+			if (retBuf && *retBuf && fileSize >= remaining && static_cast<unsigned int>(fileSize - remaining) + bytes <= static_cast<unsigned int>(fileSize))
+			{
+				memcpy((*retBuf) + (fileSize - remaining), buffer.buffer, bytes);
 			}
 			
 			if (outfile != nullptr)
@@ -205,11 +226,13 @@ UT_untgz(const char *szFName, const char *szWantedFile, const char *szDestPath, 
 				{
 					UT_DEBUGMSG(("untgz: error writing, skipping %s", fname));
 					fclose(outfile);
-					g_unlink(fname);
+					outfile = nullptr;
+					if (!outfilename.empty())
+						g_unlink(outfilename.c_str());
 				}
 			}
 			
-			remaining -= bytes;
+			remaining -= static_cast<int>(bytes);
 			if (remaining == 0)
 			{
 				getheader = 1;
@@ -223,6 +246,7 @@ UT_untgz(const char *szFName, const char *szWantedFile, const char *szDestPath, 
 		} // if (getheader == 1) else end
 	}
 
+	if (outfile != nullptr) fclose(outfile);
 	if (tarball != nullptr) gzclose(tarball);
 	return 0;
 }

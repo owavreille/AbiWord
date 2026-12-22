@@ -560,8 +560,7 @@ void GR_CocoaGraphics::setLineProperties(double inWidth,
     m_capStyle = inCapStyle;
     m_lineStyle = inLineStyle;
 
-    if (m_view.in_draw_rect) {
-        _ASSERT_CG_CONTEXT;
+    if (m_CGContext) {
         ::CGContextSetLineWidth(m_CGContext, m_fLineWidth);
         _setCapStyle(m_capStyle);
         _setJoinStyle(m_joinStyle);
@@ -677,6 +676,13 @@ void GR_CocoaGraphics::_drawSpacedTextLine(CTLineRef ctLine,
         if (i + static_cast<int>(runGlyphCount) > length)
             break;
 
+        CFDictionaryRef runAttrs = ::CTRunGetAttributes(currentRun);
+        CTFontRef runFont = runAttrs
+            ? (CTFontRef)::CFDictionaryGetValue(runAttrs, kCTFontAttributeName)
+            : nullptr;
+        if (!runFont)
+            runFont = (__bridge CTFontRef)m_fontForGraphics;
+
         const CGGlyph* glyphs = ::CTRunGetGlyphsPtr(currentRun);
         CGGlyph stackGlyphs[128];
         std::unique_ptr<CGGlyph[]> ownedGlyphs;
@@ -708,10 +714,10 @@ void GR_CocoaGraphics::_drawSpacedTextLine(CTLineRef ctLine,
                 ::CGContextTranslateCTM(m_CGContext, points[inRun].x, 0);
                 ::CGContextScaleCTM(m_CGContext, s, 1.0);
                 ::CGContextTranslateCTM(m_CGContext, -points[inRun].x, 0);
-                ::CTFontDrawGlyphs((CTFontRef)m_fontForGraphics, glyphs + inRun, points + inRun, 1, m_CGContext);
+                ::CTFontDrawGlyphs(runFont, glyphs + inRun, points + inRun, 1, m_CGContext);
             }
         } else {
-            ::CTFontDrawGlyphs((CTFontRef)m_fontForGraphics, glyphs, points, runGlyphCount, m_CGContext);
+            ::CTFontDrawGlyphs(runFont, glyphs, points, runGlyphCount, m_CGContext);
         }
         i += static_cast<int>(runGlyphCount);
     }
@@ -990,9 +996,13 @@ UT_sint32 GR_CocoaGraphics::measureUnRemappedChar(const UT_UCS4Char c, UT_uint32
         }
         UniChar ch = static_cast<UniChar>(c);
         CGGlyph glyph = 0;
-        ::CTFontGetGlyphsForCharacters((CTFontRef)font, &ch, &glyph, 1);
-        CGSize size;
-        double advance = ::CTFontGetAdvancesForGlyphs((CTFontRef)font, kCTFontOrientationDefault, &glyph, &size, 1);
+        double advance = 0.0;
+        if (::CTFontGetGlyphsForCharacters((CTFontRef)font, &ch, &glyph, 1) && glyph != 0) {
+            CGSize size;
+            advance = ::CTFontGetAdvancesForGlyphs((CTFontRef)font, kCTFontOrientationDefault, &glyph, &size, 1);
+        } else {
+            advance = m_pFont->advanceOfCharacter(c);
+        }
         if (advance >= 0.0) {
             m_pFont->setCachedLatin1Advance(c, advance);
         }
@@ -1018,9 +1028,13 @@ UT_sint32 GR_CocoaGraphics::measureUnRemappedChar(const UT_UCS4Char c, UT_uint32
     for (int i = 0; i < count; ++i)
         chars[i] = static_cast<UniChar>(units[i]);
     CGGlyph glyphs[2] = { 0, 0 };
-    ::CTFontGetGlyphsForCharacters((CTFontRef)font, chars, glyphs, count);
-    CGSize size;
-    double advance = ::CTFontGetAdvancesForGlyphs((CTFontRef)font, kCTFontOrientationDefault, glyphs, &size, 1);
+    double advance = 0.0;
+    if (::CTFontGetGlyphsForCharacters((CTFontRef)font, chars, glyphs, count) && glyphs[0] != 0) {
+        CGSize size;
+        advance = ::CTFontGetAdvancesForGlyphs((CTFontRef)font, kCTFontOrientationDefault, glyphs, &size, 1);
+    } else {
+        advance = m_pFont->advanceOfCharacter(c);
+    }
 
     {
         UT_sint32 iWidth = static_cast<UT_sint32>(lrint(ftluD(advance)));
@@ -1065,8 +1079,7 @@ void GR_CocoaGraphics::setColor(const UT_RGBColor& clr)
 {
     UT_DEBUGMSG(("GR_CocoaGraphics::setColor(const UT_RGBColor&): setting color %d, %d, %d\n", clr.m_red, clr.m_grn, clr.m_blu));
     if (m_bHasCurrentRGB && m_currentRGB == clr && m_currentCGColor) {
-        if (m_view.in_draw_rect) {
-            _ASSERT_CG_CONTEXT;
+        if (m_CGContext) {
             ::CGContextSetStrokeColorWithColor(m_CGContext, m_currentCGColor);
             ::CGContextSetFillColorWithColor(m_CGContext, m_currentCGColor);
         }
@@ -1097,8 +1110,7 @@ void GR_CocoaGraphics::_setColor(NSColor* c)
         m_currentCGColor = ::CGColorRetain(m_currentColor.CGColor);
     }
 
-    if (m_view.in_draw_rect && m_currentCGColor) {
-        _ASSERT_CG_CONTEXT;
+    if (m_CGContext && m_currentCGColor) {
         ::CGContextSetStrokeColorWithColor(m_CGContext, m_currentCGColor);
         ::CGContextSetFillColorWithColor(m_CGContext, m_currentCGColor);
     }
@@ -1315,8 +1327,15 @@ void GR_CocoaGraphics::invertRect(const UT_Rect* pRect)
 {
     UT_DEBUGMSG(("GR_CocoaGraphics::invertRect()\n"));
     UT_ASSERT(pRect);
+    if (!pRect)
+        return;
 
-    // TODO handle invert. this is highlight.
+    if (m_CGContext) {
+        GR_CGStateSave state(m_CGContext);
+        ::CGContextSetFillColorWithColor(m_CGContext, [NSColor selectedContentBackgroundColor].CGColor);
+        ::CGContextFillRect(m_CGContext, ::CGRectMake(TDUX(pRect->left), _tduY(pRect->top), _tduR(pRect->width), _tduR(pRect->height)));
+        return;
+    }
 
     NSRect inverted = NSMakeRect(TDUX(pRect->left), _tduY(pRect->top), _tduR(pRect->width), _tduR(pRect->height));
     [[NSColor selectedContentBackgroundColor] set];
@@ -1503,7 +1522,7 @@ bool GR_CocoaGraphics::startPrint(void)
 }
 
 bool GR_CocoaGraphics::startPage(const char* /*szPageLabel*/, UT_uint32 /*pageNumber*/,
-    bool /*bPortrait*/, UT_uint32 /*iWidth*/, UT_uint32 /*iHeight*/)
+    bool /*bPortrait*/, UT_uint32 iWidth, UT_uint32 iHeight)
 {
     if (m_pdfContext) {
         if (m_pdfGStateSaved) {
@@ -1514,7 +1533,22 @@ bool GR_CocoaGraphics::startPage(const char* /*szPageLabel*/, UT_uint32 /*pageNu
             ::CGPDFContextEndPage(m_pdfContext);
             m_pdfPageOpen = false;
         }
-        ::CGPDFContextBeginPage(m_pdfContext, nullptr);
+        CFDictionaryRef pageInfo = nullptr;
+        if (iWidth > 0 && iHeight > 0) {
+            const CGRect mediaBox = ::CGRectMake(0, 0, tduD(iWidth), tduD(iHeight));
+            CFDataRef boxData = ::CFDataCreate(kCFAllocatorDefault,
+                reinterpret_cast<const UInt8*>(&mediaBox), sizeof(mediaBox));
+            if (boxData) {
+                const void* keys[] = { kCGPDFContextMediaBox };
+                const void* values[] = { boxData };
+                pageInfo = ::CFDictionaryCreate(kCFAllocatorDefault, keys, values, 1,
+                    &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+                ::CFRelease(boxData);
+            }
+        }
+        ::CGPDFContextBeginPage(m_pdfContext, pageInfo);
+        if (pageInfo)
+            ::CFRelease(pageInfo);
         m_pdfPageOpen = true;
         m_CGContext = nullptr;
         return true;
@@ -1659,15 +1693,27 @@ void GR_CocoaGraphics::drawImage(GR_Image* pImg, UT_sint32 xDest, UT_sint32 yDes
     if (destW < 1.0 || destH < 1.0)
         return;
 
-    const CGFloat scale = s_cocoaBackingScale(m_view, isPrinting());
-    const UT_sint32 cacheW = static_cast<UT_sint32>(lrint(destW));
-    const UT_sint32 cacheH = static_cast<UT_sint32>(lrint(destH));
-    CGImageRef cgImage = pCocoaImage->copyCachedDrawImage(cacheW, cacheH, scale);
-    if (!cgImage) {
-        cgImage = s_rasterizeNSImage(image, NSMakeRect(0, 0, size.width, size.height), destW, destH, scale);
+    CGImageRef cgImage = nullptr;
+    if (isPrinting() || m_pdfContext) {
+        CGImageRef nativeImg = [image CGImageForProposedRect:nullptr context:nil hints:nil];
+        if (nativeImg) {
+            cgImage = ::CGImageRetain(nativeImg);
+        } else {
+            cgImage = s_rasterizeNSImage(image, NSMakeRect(0, 0, size.width, size.height), destW, destH, 4.0);
+        }
         if (!cgImage)
             return;
-        pCocoaImage->storeCachedDrawImage(cgImage, cacheW, cacheH, scale);
+    } else {
+        const CGFloat scale = s_cocoaBackingScale(m_view, false);
+        const UT_sint32 cacheW = static_cast<UT_sint32>(lrint(destW));
+        const UT_sint32 cacheH = static_cast<UT_sint32>(lrint(destH));
+        cgImage = pCocoaImage->copyCachedDrawImage(cacheW, cacheH, scale);
+        if (!cgImage) {
+            cgImage = s_rasterizeNSImage(image, NSMakeRect(0, 0, size.width, size.height), destW, destH, scale);
+            if (!cgImage)
+                return;
+            pCocoaImage->storeCachedDrawImage(cgImage, cacheW, cacheH, scale);
+        }
     }
 
     GR_CGStateSave state(m_CGContext);
@@ -1721,7 +1767,7 @@ void GR_CocoaGraphics::drawImage(GR_Image* pImg, UT_sint32 xDest, UT_sint32 yDes
     CGFloat drawW = swapDims ? destH : destW;
     CGFloat drawH = swapDims ? destW : destH;
 
-    const CGFloat scale = s_cocoaBackingScale(m_view, isPrinting());
+    const CGFloat scale = (isPrinting() || m_pdfContext) ? 4.0 : s_cocoaBackingScale(m_view, false);
     size_t pw = (size_t)ceil(drawW * scale);
     size_t ph = (size_t)ceil(drawH * scale);
     if (pw < 1) pw = 1;
@@ -1778,7 +1824,7 @@ void GR_CocoaGraphics::drawImage(GR_Image* pImg, UT_sint32 xDest, UT_sint32 yDes
     else if (opacity > 100) opacity = 100;
 
     GR_CGStateSave state(m_CGContext);
-    ::CGContextClipToRect(m_CGContext, CGRectMake(destX, destY, destW, destH));
+    s_clipRect(m_CGContext, CGRectMake(destX, destY, destW, destH));
     if (opacity < 100) {
         ::CGContextSetAlpha(m_CGContext, (CGFloat)opacity / 100.0);
     }
@@ -2239,7 +2285,8 @@ void GR_CocoaGraphics::restoreRectangle(UT_uint32 iIndx)
     if (!cacheRect || !cache)
         return;
     NSPoint pt = cacheRect->origin;
-    pt.y += cacheRect->size.height;
+    if (m_view && [m_view isFlipped])
+        pt.y += cacheRect->size.height;
     [cache drawAtPoint:pt fromRect:NSZeroRect operation:NSCompositingOperationCopy fraction:1.0];
 }
 

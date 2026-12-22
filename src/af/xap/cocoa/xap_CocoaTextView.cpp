@@ -29,6 +29,7 @@
 #include "ev_EditMethod.h"
 #include "ev_NamedVirtualKey.h"
 
+#include "gr_Caret.h"
 #include "xap_App.h"
 #include "xap_CocoaDialog_Utilities.h"
 #include "xap_CocoaTextView.h"
@@ -562,6 +563,23 @@ static NSRect cocoa_view_rect_on_screen(NSView* view, NSRect rect)
 {
 	if (actualRange)
 		*actualRange = range;
+	if (m_pFrame) {
+		if (AV_View * pView = m_pFrame->getCurrentView()) {
+			if (GR_Graphics * pG = pView->getGraphics()) {
+				if (GR_Caret * pCaret = pG->getNthCaret(0)) {
+					UT_sint32 cx = 0, cy = 0;
+					if (pCaret->getCoords(cx, cy)) {
+						CGFloat px = pG->tduD(cx);
+						CGFloat py = pG->tduD(cy);
+						CGFloat h = 16.0;
+						if (![self isFlipped])
+							py = [self bounds].size.height - (py + h);
+						return cocoa_view_rect_on_screen(self, NSMakeRect(px, py, 1.0, h));
+					}
+				}
+			}
+		}
+	}
 	return cocoa_view_rect_on_screen(self, [self visibleRect]);
 }
 
@@ -600,6 +618,7 @@ static NSRect cocoa_view_rect_on_screen(NSView* view, NSRect rect)
 	[XAP_CocoaToolPalette setPreviewText:@""];
 
 	m_selectedRange = NSMakeRange(NSNotFound, 0);
+	m_markedRange = NSMakeRange(NSNotFound, 0);
 	m_hasMarkedText = NO;
 }
 
@@ -608,7 +627,7 @@ static NSRect cocoa_view_rect_on_screen(NSView* view, NSRect rect)
 {
 	if (!m_hasMarkedText)
 		return NSMakeRange(NSNotFound, 0);
-	return m_selectedRange;
+	return m_markedRange;
 }
 
 - (NSRange)selectedRange
@@ -628,12 +647,22 @@ static NSRect cocoa_view_rect_on_screen(NSView* view, NSRect rect)
 	else if ([aString isKindOfClass:[NSAttributedString class]])
 		incoming = [(NSAttributedString *) aString string];
 	if (!incoming || [incoming length] == 0) {
-		[self unmarkText];
+		if (m_hasMarkedText && m_pFrame) {
+			if (FV_View * pView = static_cast<FV_View *>(m_pFrame->getCurrentView())) {
+				if (!pView->isSelectionEmpty())
+					pView->cmdCharDelete(true, 1);
+			}
+		}
+		[XAP_CocoaToolPalette setPreviewText:@""];
+		m_selectedRange = NSMakeRange(NSNotFound, 0);
+		m_markedRange = NSMakeRange(NSNotFound, 0);
+		m_hasMarkedText = NO;
 		return;
 	}
 	[XAP_CocoaToolPalette setPreviewText:aString];
 
 	m_selectedRange = selRange;
+	m_markedRange = NSMakeRange(0, [incoming length]);
 	m_hasMarkedText = NO;
 
 	UT_DEBUGMSG(("range=(location=%lu,length=%lu) [aString length]=%lu\n",
@@ -647,48 +676,42 @@ static NSRect cocoa_view_rect_on_screen(NSView* view, NSRect rect)
 
 	if (m_pFrame) {
 	if (FV_View * pView = static_cast<FV_View *>(m_pFrame->getCurrentView())) {
-		NSString * str = nil;
+		PT_DocPosition oldPos = pView->getPoint();
 
-		if ([aString isKindOfClass:[NSString class]]) {
-			str = (NSString *) aString;
+		if (!pView->isSelectionEmpty()) {
+			PT_DocPosition anchor = pView->getSelectionAnchor();
+			if (anchor < oldPos)
+				oldPos = anchor;
 		}
-		else if ([aString isKindOfClass:[NSAttributedString class]]) {
-			NSAttributedString * attr_str = (NSAttributedString *) aString;
-			str = [attr_str string];
-		}
-		if (str) {
-			if ([str length]) {
-				UT_UCS4String ucs4([str UTF8String], [str length]);
 
-				PT_DocPosition oldPos = pView->getPoint();
+		ev_CocoaKeyboard * pCocoaKeyboard = static_cast<ev_CocoaKeyboard *>(m_pFrame->getKeyboard());
+		if (pCocoaKeyboard)
+			pCocoaKeyboard->insertTextEvent(pView, incoming);
 
-				if (!pView->isSelectionEmpty())
-					oldPos = pView->getSelectionAnchor();
-
-				ev_CocoaKeyboard * pCocoaKeyboard = static_cast<ev_CocoaKeyboard *>(m_pFrame->getKeyboard());
-				if (pCocoaKeyboard)
-					pCocoaKeyboard->insertTextEvent(pView, str);
-
-			//	pView->cmdCharInsert(ucs4.ucs4_str(), ucs4.length());
-				pView->cmdSelect(oldPos, pView->getPoint());
-				m_hasMarkedText = YES;
-			}
-		}
+		pView->cmdSelect(oldPos, pView->getPoint());
+		m_hasMarkedText = YES;
 	}
 	}
 }
 
 - (void)unmarkText
 {
-	/* The provisional composition was inserted and left selected. */
+	/* AppKit calls unmarkText to accept/commit the current marked composition,
+	 * NOT to delete it: collapse selection to end of the composed text. */
 	if (m_hasMarkedText && m_pFrame) {
 		if (FV_View * pView = static_cast<FV_View *>(m_pFrame->getCurrentView())) {
-			if (!pView->isSelectionEmpty())
-				pView->cmdCharDelete(true, 1);
+			if (!pView->isSelectionEmpty()) {
+				PT_DocPosition endPos = pView->getPoint();
+				PT_DocPosition anchor = pView->getSelectionAnchor();
+				if (anchor > endPos)
+					endPos = anchor;
+				pView->moveInsPtTo(endPos);
+			}
 		}
 	}
 	[XAP_CocoaToolPalette setPreviewText:@""];
 	m_selectedRange = NSMakeRange(NSNotFound, 0);
+	m_markedRange = NSMakeRange(NSNotFound, 0);
 	m_hasMarkedText = NO;
 }
 

@@ -238,29 +238,16 @@ abi_stock_from_toolbar_id (const gchar *toolbar_id)
 	gchar		**iter;
 	gchar 		 *tmp1;
 	const gchar	 *tmp2;
-	gint	  	  off;
+
+	if (!toolbar_id)
+		return stock_id;
 
 	tmp1 = g_ascii_strdown (toolbar_id, -1);
 
-	static size_t underscorelen = 0;
-	size_t tmp1len = strlen(tmp1);
-
-	if (underscorelen == 0) {
-
-		gchar *lastunderscore = g_strrstr_len(tmp1, tmp1len, "_");
-
-		if (lastunderscore && *lastunderscore) {
-			underscorelen = strlen(lastunderscore);
-		} else {
-			UT_ASSERT_HARMLESS(UT_SHOULD_NOT_HAPPEN);
-			// We'll use six as the fail-safe, but some language codes like ast-ES
-			// and be@latin need more of the string chopped off (Bug 11810)
-			underscorelen = 6;
-		}
+	gchar *lastunderscore = g_strrstr (tmp1, "_");
+	if (lastunderscore && lastunderscore > tmp1) {
+		*lastunderscore = '\0';
 	}
-
-	off = tmp1len - underscorelen;
-	tmp1[off] = '\0';
 	tokens = g_strsplit (tmp1, "_", 0);
 	g_free (tmp1);
 

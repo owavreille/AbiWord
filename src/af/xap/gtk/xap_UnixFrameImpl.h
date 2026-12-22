@@ -165,6 +165,8 @@ protected:
 	UT_sint32                   m_iNewHeight;
 	guint                       m_iZoomUpdateID;
 	guint                       m_iAbiRepaintID;
+	guint                       m_iVScrollIdleID;
+	UT_sint32                   m_iPendingVScroll;
 
 
 	EV_UnixMenuPopup *			m_pUnixPopup; /* only valid while a context popup is up */

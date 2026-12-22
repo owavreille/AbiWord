@@ -379,14 +379,12 @@ bool XAP_CocoaFrameImpl::_show()
 
 UT_RGBColor XAP_CocoaFrameImpl::getColorSelBackground () const
 {
-	/* this code is disabled as the NSColor returned is not RGB compatible. */
-	static UT_RGBColor * c = nullptr;
-	if (c == nullptr) {
-		c = new UT_RGBColor();
-		GR_CocoaGraphics::_utNSColorToRGBColor ([[NSColor selectedTextBackgroundColor] 
-					colorUsingColorSpace:[NSColorSpace sRGBColorSpace]], *c);
-	}
-	return *c;
+	UT_RGBColor c;
+	NSColor * converted = [[NSColor selectedTextBackgroundColor]
+		colorUsingColorSpace:[NSColorSpace sRGBColorSpace]];
+	if (converted)
+		GR_CocoaGraphics::_utNSColorToRGBColor(converted, c);
+	return c;
 }
 
 

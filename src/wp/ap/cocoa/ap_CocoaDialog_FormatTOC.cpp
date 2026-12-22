@@ -43,6 +43,20 @@
 #include "ap_Dialog_FormatTOC.h"
 #include "ap_CocoaDialog_FormatTOC.h"
 
+/* La liste des types de notes est un tableau C terminé par _FOOTNOTE_TYPE_INVALID. */
+static const char * s_footnotePropAt(NSInteger index)
+{
+	if (index < 0)
+		return nullptr;
+	const FootnoteTypeDesc * list = AP_Dialog_FormatFootnotes::getFootnoteTypeLabelList();
+	for (NSInteger i = 0; list[i].n != _FOOTNOTE_TYPE_INVALID; ++i)
+	{
+		if (i == index)
+			return list[i].prop;
+	}
+	return nullptr;
+}
+
 /*****************************************************************/
 
 XAP_Dialog * AP_CocoaDialog_FormatTOC::static_constructor(XAP_DialogFactory * pFactory,
@@ -448,8 +462,6 @@ void AP_CocoaDialog_FormatTOC::_populateWindowData(void)
 - (void)saveDetailLevelSettings
 {
 	if (_xap) {
-		const FootnoteTypeDesc * vecPropList = AP_Dialog_FormatFootnotes::getFootnoteTypeLabelList();
-
 		std::string sLevelNo = UT_std_string_sprintf("%d", _xap->getDetailsLevel());
 		std::string sTOCProp;
 		std::string sVal;
@@ -466,8 +478,9 @@ void AP_CocoaDialog_FormatTOC::_populateWindowData(void)
 
 		sTOCProp  = "toc-label-type";
 		sTOCProp += sLevelNo;
-		sVal = vecPropList[ [_numberingTypeData indexOfSelectedItem] ].prop;
-		_xap->setTOCProperty(sTOCProp, sVal);
+		if (const char * szType = s_footnotePropAt([_numberingTypeData indexOfSelectedItem])) {
+			_xap->setTOCProperty(sTOCProp, szType);
+		}
 
 		sTOCProp  = "toc-label-after";
 		sTOCProp += sLevelNo;
@@ -506,8 +519,9 @@ void AP_CocoaDialog_FormatTOC::_populateWindowData(void)
 
 		sTOCProp  = "toc-page-type";
 		sTOCProp += sLevelNo;
-		sVal = vecPropList[ [_pageNumberingData indexOfSelectedItem]].prop;
-		_xap->setTOCProperty(sTOCProp, sVal);
+		if (const char * szType = s_footnotePropAt([_pageNumberingData indexOfSelectedItem])) {
+			_xap->setTOCProperty(sTOCProp, szType);
+		}
 
 		// sTOCProp  = "toc-indent";
 		// sTOCProp += sLevelNo;

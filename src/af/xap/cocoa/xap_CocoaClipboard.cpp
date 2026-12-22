@@ -64,34 +64,35 @@ XAP_CocoaClipboard::~XAP_CocoaClipboard()
 void XAP_CocoaClipboard::prepareForText(void)
 {
 	NSPasteboard* pb = _getPasteboard();
-	[pb declareTypes:@[NSPasteboardTypeRTF,
-		NSPasteboardTypeHTML,
-		@(XAP_CLIPBOARD_ODT),
-		s_odtUTI,
-		NSPasteboardTypeString,
-		NSPasteboardTypePNG,
-		NSPasteboardTypeTIFF] owner:nil];
+	[pb clearContents];
 }
 
 bool XAP_CocoaClipboard::addData(const char* format, void* pData, UT_sint32 iNumBytes)
 {
+	if (!format || !pData || iNumBytes <= 0)
+		return false;
 	NSPasteboard* pb = _getPasteboard();
 	NSData* data = [[NSData alloc] initWithBytes:pData length:iNumBytes];
 	if (strcmp(format, XAP_CLIPBOARD_RTF) == 0) {
+		[pb addTypes:@[NSPasteboardTypeRTF] owner:nil];
 		[pb setData:data forType:NSPasteboardTypeRTF];
 	}
 	else if (strcmp(format, XAP_CLIPBOARD_TEXTPLAIN_8BIT) == 0
 			|| strcmp(format, XAP_CLIPBOARD_STRING) == 0) {
+		[pb addTypes:@[NSPasteboardTypeString] owner:nil];
 		[pb setData:data forType:NSPasteboardTypeString];
 	}
 	else if (strcmp(format, XAP_CLIPBOARD_HTML) == 0) {
+		[pb addTypes:@[NSPasteboardTypeHTML] owner:nil];
 		[pb setData:data forType:NSPasteboardTypeHTML];
 	}
 	else if (strcmp(format, XAP_CLIPBOARD_ODT) == 0) {
+		[pb addTypes:@[@(XAP_CLIPBOARD_ODT), s_odtUTI] owner:nil];
 		[pb setData:data forType:@(XAP_CLIPBOARD_ODT)];
 		[pb setData:data forType:s_odtUTI];
 	}
 	else if (strcmp(format, XAP_CLIPBOARD_IMAGE) == 0) {
+		[pb addTypes:@[NSPasteboardTypePNG, NSPasteboardTypeTIFF] owner:nil];
 		[pb setData:data forType:NSPasteboardTypePNG];
 		NSImage * image = [[NSImage alloc] initWithData:data];
 		NSData * tiff = [image TIFFRepresentation];
@@ -138,10 +139,8 @@ bool XAP_CocoaClipboard::getClipboardData(const char** formatAccepted, void ** p
 		}
 		else if (pbType) {
 			NSData* data = [pb dataForType:pbType];
-			if (data) {
+			if (data && [data length] > 0) {
 				*pLen = static_cast<UT_uint32>([data length]);
-				if (*pLen == 0)
-					return false;
 				*ppData = g_try_malloc(*pLen);
 				if (!*ppData)
 					return false;

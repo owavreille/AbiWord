@@ -449,19 +449,7 @@ void GR_Caret::_queueCaretRedraw()
 		}
 	}
 
-#if defined(TOOLKIT_GTK_ALL)
-	UT_sint32 x0 = m_pG->tdu(rLU.left);
-	UT_sint32 y0 = m_pG->tdu(rLU.top);
-	UT_sint32 x1 = m_pG->tdu(rLU.left + rLU.width) + 1;
-	UT_sint32 y1 = m_pG->tdu(rLU.top + rLU.height) + 1;
-	if (x0 < 0) x0 = 0;
-	if (y0 < 0) y0 = 0;
-	if (x1 > x0 && y1 > y0)
-	{
-		UT_Rect rPx(x0, y0, x1 - x0, y1 - y0);
-		m_pG->queueDraw(&rPx);
-	}
-#elif defined(TOOLKIT_COCOA)
+#if defined(TOOLKIT_GTK_ALL) || defined(TOOLKIT_COCOA)
 	if (rLU.left < 0) { rLU.width += rLU.left; rLU.left = 0; }
 	if (rLU.top < 0) { rLU.height += rLU.top; rLU.top = 0; }
 	if (rLU.width > 0 && rLU.height > 0)

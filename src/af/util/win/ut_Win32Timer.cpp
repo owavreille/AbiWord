@@ -124,6 +124,7 @@ void UT_Win32Timer::stop(void)
 	if (m_bStarted)
 	{
 		KillTimer(nullptr, m_win32ID);
+		m_win32ID = 0;
 		m_bStarted = false;
 	}
 }
@@ -140,13 +141,15 @@ void UT_Win32Timer::start(void)
 
 UT_Win32Timer* UT_Win32Timer::findWin32Timer(UINT_PTR win32ID)
 {
+	if (win32ID == 0)
+		return nullptr;
 	int count = _getVecTimers().getItemCount();
 	for (int i=0; i<count; i++)
 	{
 		UT_Win32Timer* pTimer = (UT_Win32Timer*) _getVecTimers().getNthItem(i);
 		UT_ASSERT(pTimer);
 		
-		if (pTimer->m_win32ID == win32ID)
+		if (pTimer->m_bStarted && pTimer->m_win32ID == win32ID)
 		{
 			return pTimer;
 		}

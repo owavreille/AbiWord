@@ -350,11 +350,11 @@ static unichar s_remap[224] = {
 	int columnIndex = [oSymbolTable clickedColumn];
 	int    rowIndex = [oSymbolTable clickedRow   ];
 
-	if (columnIndex == 0)
+	if (columnIndex <= 0 || rowIndex < 0)
 		return;
 
 	int index = rowIndex * 16 + (columnIndex - 1);
-	if (m_SymbolWidth[index] == 0)
+	if (index < 0 || index >= 256 || m_SymbolWidth[index] == 0)
 		return;
 
 	if (m_bRemapGlyphs)
@@ -376,11 +376,11 @@ static unichar s_remap[224] = {
 	int columnIndex = [oSymbolTable clickedColumn];
 	int    rowIndex = [oSymbolTable clickedRow   ];
 
-	if (columnIndex == 0)
+	if (columnIndex <= 0 || rowIndex < 0)
 		return;
 
 	int index = rowIndex * 16 + (columnIndex - 1);
-	if (m_SymbolWidth[index] == 0)
+	if (index < 0 || index >= 256 || m_SymbolWidth[index] == 0)
 		return;
 
 	if (m_bRemapGlyphs)

@@ -248,8 +248,7 @@ restart_widget (AbiTable *table)
 	table->selected_rows = init_rows;
 	table->total_cols = my_max(init_cols + 1, 5);
 	table->total_rows = my_max(init_rows + 1, 6);
-	g_signal_emit_by_name(table, "released");
-	gtk_widget_set_visible(GTK_WIDGET(table->window), FALSE);
+	gtk_popover_popdown(GTK_POPOVER(table->window));
 }
 
 /*
@@ -258,7 +257,7 @@ restart_widget (AbiTable *table)
 static void
 emit_selected (AbiTable *table)
 {
-	gtk_widget_set_visible(GTK_WIDGET(table->window), FALSE);
+	gtk_popover_popdown(GTK_POPOVER(table->window));
 
 	while (g_main_context_pending(nullptr)) {
 		g_main_context_iteration(nullptr, false);
@@ -383,11 +382,23 @@ void abi_table_set_icon(AbiTable* abi_table,GtkWidget * gtkImageIcon)
 /* ------------------- and now the GObject part ---------------------- */
 
 static void
+abi_table_size_allocate (GtkWidget *widget, int width, int height, int baseline)
+{
+	AbiTable *self = ABITABLE_WIDGET(widget);
+	abi_table_parent_class->size_allocate(widget, width, height, baseline);
+	if (self->window && GTK_IS_POPOVER(self->window))
+		gtk_popover_present(GTK_POPOVER(self->window));
+}
+
+static void
 abi_table_dispose (GObject *instance)
 {
 	AbiTable* self = ABITABLE_WIDGET(instance);
 
-// For some reason I get an alert
+	if (self->window) {
+		g_clear_pointer(&self->window, gtk_widget_unparent);
+	}
+
 	if(self->szTable) {
 		g_free(self->szTable);
 		self->szTable = nullptr;
@@ -407,6 +418,7 @@ abi_table_class_init (AbiTableClass *klass, gpointer)
 	GtkWidgetClass *object_class = reinterpret_cast<GtkWidgetClass*>(klass);
 
 	G_OBJECT_CLASS(object_class)->dispose = abi_table_dispose;
+	object_class->size_allocate = abi_table_size_allocate;
 
 	abi_table_parent_class = static_cast<GtkWidgetClass *>(g_type_class_peek (GTK_TYPE_BUTTON));
 	abi_table_signals [SELECTED] =

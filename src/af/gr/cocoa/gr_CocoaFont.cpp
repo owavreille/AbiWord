@@ -216,9 +216,7 @@ bool GR_CocoaFont::glyphBox(UT_UCS4Char g, UT_Rect& rec, GR_Graphics* pG)
     }
     CGGlyph glyphs[2] = { 0, 0 };
     if (!CTFontGetGlyphsForCharacters((CTFontRef)m_font, chars, glyphs, count) || glyphs[0] == 0) {
-        /* The cmap maps one UTF-16 unit. A supplementary character needs the shaped line. */
-        if (count < 2)
-            return false;
+        /* Fallback via CoreText shaped line for characters missing from m_font (both BMP and supplementary). */
         CTLineRef line = s_lineForCharacter(m_font, g);
         if (!line)
             return false;

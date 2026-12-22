@@ -45,10 +45,25 @@ XAP_UnixFontPreview::XAP_UnixFontPreview(XAP_Frame * pFrame, UT_sint32 left, UT_
 	m_gc = (GR_CairoGraphics*) pApp->newGraphics(ai);
 
 	_createFontPreviewFromGC(m_gc, m_width, m_height);
+
+	gtk_drawing_area_set_draw_func(
+		GTK_DRAWING_AREA(m_pDrawingArea),
+		+[](GtkDrawingArea *, cairo_t * cr, int /*width*/, int /*height*/, gpointer data) {
+			auto * self = static_cast<XAP_UnixFontPreview *>(data);
+			if (!self || !self->m_gc)
+				return;
+			self->m_gc->setCairo(cr);
+			self->draw();
+			self->m_gc->setCairo(nullptr);
+		},
+		this,
+		nullptr);
 }
 
 XAP_UnixFontPreview::~XAP_UnixFontPreview(void)
 {
+	if (m_pDrawingArea && GTK_IS_DRAWING_AREA(m_pDrawingArea))
+		gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(m_pDrawingArea), nullptr, nullptr, nullptr);
 	DELETEP(m_gc);
 	abi_gtk_widget_destroy(m_pPreviewWindow); // TOPLEVEL
 }

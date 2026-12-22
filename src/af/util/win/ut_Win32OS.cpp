@@ -18,6 +18,7 @@
  */
  
 #include <windows.h>
+#include <map>
 #include <stdio.h>
 #include <stdarg.h>
 #include <string.h>
@@ -845,27 +846,23 @@ bool UT_Win32GetNonClientMetrics(NONCLIENTMETRICSW * metrics, int dpi)
 	return true;
 }
 
-static void s_retireFont(HFONT & current, HFONT & retired, HFONT created)
-{
-	const HFONT stock = static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
-	if (retired && retired != stock)
-		DeleteObject(retired);
-	retired = (current && current != stock) ? current : nullptr;
-	current = created ? created : stock;
-}
-
 void UT_Win32RefreshStatusFont(HWND bar)
 {
 	if (!bar)
 		return;
 
-	static HFONT font = nullptr;
-	static HFONT retired = nullptr;
-	static int dpi = -1;
+	static std::map<int, HFONT> s_dpiFonts;
 	int now = UT_Win32WindowDpi(bar);
 	if (now < 96)
 		now = 96;
-	if (!font || dpi != now)
+
+	HFONT font = nullptr;
+	auto it = s_dpiFonts.find(now);
+	if (it != s_dpiFonts.end())
+	{
+		font = it->second;
+	}
+	else
 	{
 		NONCLIENTMETRICSW metrics;
 		HFONT created = nullptr;
@@ -878,13 +875,10 @@ void UT_Win32RefreshStatusFont(HWND bar)
 				DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
 				CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
 		}
-		if (created)
-		{
-			// The font that was current is still selected in this bar until
-			// WM_SETFONT below. Delete only the one retired on the last change.
-			s_retireFont(font, retired, created);
-			dpi = now;
-		}
+		if (!created)
+			created = static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
+		s_dpiFonts[now] = created;
+		font = created;
 	}
 	if (font)
 		SendMessageW(bar, WM_SETFONT, (WPARAM)font, TRUE);

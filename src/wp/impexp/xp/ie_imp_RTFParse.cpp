@@ -99,6 +99,12 @@ void IE_Imp_RTF::_initialKeywordSort(void)
 bool IE_Imp_RTF::PushRTFState(void)
 {
 	xxx_UT_DEBUGMSG(("Push RTF state \n"));
+	static const size_t kMaxRTFNestingDepth = 1024;
+	if (m_stateStack.size() >= kMaxRTFNestingDepth)
+	{
+		UT_DEBUGMSG(("PushRTFState(): nesting depth limit exceeded\n"));
+		return false;
+	}
 	// Create a new object to store the state in
 	RTFStateStore* pState = new RTFStateStore;
 	if (pState == nullptr)	{

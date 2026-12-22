@@ -85,9 +85,11 @@ wvHandleDateTimePicture (char *retstring, size_t max, char *token,
     char temp[64];
     timestr[0] = '\0';
 
-    if (!token)
+    if (!token || !mytime)
 	return (0);
     current = localtime (mytime);
+    if (!current)
+	return (0);
 
     /* the '11' is the max width of an integer (10 digits for '4 billion') + nul */
     while (*token && (consumed < (TIMESTR_SIZE - 11)))
@@ -153,7 +155,7 @@ wvHandleDateTimePicture (char *retstring, size_t max, char *token,
 	    case 'T':
 
 	        if(*token == 't' || *token == 'T')
-		    no = lookahead (token, 't', 't');
+		    no = lookahead (token, 't', 'T');
 	        else
 		    no = lookahead (token, 'd', 'D');
 		token += (no - 1);

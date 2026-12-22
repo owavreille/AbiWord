@@ -62,11 +62,18 @@ AP_CocoaTopRuler::AP_CocoaTopRuler(XAP_Frame * pFrame)
 
 AP_CocoaTopRuler::~AP_CocoaTopRuler(void)
 {
-	static_cast<GR_CocoaGraphics *>(m_pG)->_setUpdateCallback (nullptr, nullptr);
-	DELETEP(m_pG);
-	if (m_delegate) {
-		[[NSNotificationCenter defaultCenter] removeObserver:m_delegate];
+	if (m_wTopRuler) {
+		m_wTopRuler.drawable = nullptr;
 		[m_wTopRuler setEventDelegate:nil];
+	}
+	if (m_pG) {
+		static_cast<GR_CocoaGraphics *>(m_pG)->_setUpdateCallback (nullptr, nullptr);
+		DELETEP(m_pG);
+	}
+	if (m_delegate) {
+		[m_delegate setXAPOwner:nullptr];
+		[[NSNotificationCenter defaultCenter] removeObserver:m_delegate];
+		m_delegate = nil;
 	}
 }
 

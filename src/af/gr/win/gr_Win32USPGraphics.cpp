@@ -23,6 +23,7 @@
 #include <limits>
 #include <new>
 #include <string.h>
+#include <vector>
 #include "xap_App.h"
 #include "xap_Prefs.h"
 #include "xap_Frame.h"
@@ -428,6 +429,13 @@ bool GR_Win32USPGraphics::_constructorCommonCode()
 
 GR_Win32USPGraphics::~GR_Win32USPGraphics()
 {
+	// Ensure no cached HFONT remains selected into any DC before deletion.
+	_releasePersistentBuffer();
+	if (m_hdc)
+		SelectObject(m_hdc, GetStockObject(SYSTEM_FONT));
+	if (m_printHDC && m_printHDC != m_hdc)
+		SelectObject(m_printHDC, GetStockObject(SYSTEM_FONT));
+
 	// have to delete all fonts before we unload usp10.dll
 	// ~GR_Win32Graphics() from deleting it
 	delete m_pFontGUI;
@@ -829,7 +837,7 @@ public:
 bool GR_Win32USPGraphics::itemize(UT_TextIterator & text, GR_Itemization & I)
 {
 	static WCHAR wcInChars[GRWIN32USP_CHARBUFF_SIZE];
-	static SCRIPT_ITEM Items[GRWIN32USP_ITEMBUFF_SIZE];
+	static SCRIPT_ITEM Items[GRWIN32USP_ITEMBUFF_SIZE + 1];
 
 	WCHAR *pInChars = &wcInChars[0];
 	SCRIPT_ITEM * pItems = &Items[0];
@@ -936,7 +944,7 @@ bool GR_Win32USPGraphics::itemize(UT_TextIterator & text, GR_Itemization & I)
 			if(bDeleteItems)
 				delete [] pItems;
 
-			pItems = new SCRIPT_ITEM[iItemBuffSize];
+			pItems = new SCRIPT_ITEM[iItemBuffSize + 1];
 			if (!pItems)
 			{
 				if (bDeleteChars)
@@ -1633,6 +1641,12 @@ void GR_Win32USPGraphics::renderChars(GR_RenderInfo & ri)
 	const bool bFontScale = (iFontScale != 100 && iFontScale > 0);
 	XFORM oldXform;
 	int oldGraphicsMode = 0;
+	const int * pOutAdvances = RI.s_pAdvances + iGlyphOffset;
+	const int * pOutJustify = pJustify;
+	int stackAdvances[128];
+	int stackJustify[128];
+	std::vector<int> heapAdvances;
+	std::vector<int> heapJustify;
 	if (bFontScale)
 	{
 		oldGraphicsMode = SetGraphicsMode(m_hdc, GM_ADVANCED);
@@ -1640,32 +1654,47 @@ void GR_Win32USPGraphics::renderChars(GR_RenderInfo & ri)
 		const FLOAT s = static_cast<FLOAT>(iFontScale) / 100.0f;
 		XFORM xf = { s, 0.0f, 0.0f, 1.0f, static_cast<FLOAT>(xoff) * (1.0f - s), 0.0f };
 		SetWorldTransform(m_hdc, &xf);
+		int * dstAdv = stackAdvances;
+		if (iGlyphCount > 128)
+		{
+			heapAdvances.resize(iGlyphCount);
+			dstAdv = heapAdvances.data();
+		}
+		int * dstJust = nullptr;
+		if (pJustify)
+		{
+			dstJust = stackJustify;
+			if (iGlyphCount > 128)
+			{
+				heapJustify.resize(iGlyphCount);
+				dstJust = heapJustify.data();
+			}
+		}
 		for (UT_uint32 i = 0; i < iGlyphCount; ++i)
 		{
-			RI.s_pAdvances[iGlyphOffset + i] = (RI.s_pAdvances[iGlyphOffset + i] * 100) / iFontScale;
-			if (pJustify)
-				pJustify[i] = (pJustify[i] * 100) / iFontScale;
+			dstAdv[i] = (RI.s_pAdvances[iGlyphOffset + i] * 100 + iFontScale / 2) / iFontScale;
+			if (dstJust)
+				dstJust[i] = (pJustify[i] * 100 + iFontScale / 2) / iFontScale;
 		}
+		pOutAdvances = dstAdv;
+		pOutJustify = dstJust;
 	}
 	
-	HRESULT hRes = fScriptTextOut(m_hdc, pFont->getScriptCache(), xoff, yoff,
+	SCRIPT_CACHE * pTextOutSc = m_bPrint
+		? pFont->getScriptCache()
+		: pFont->getScreenScriptCache(getZoomPercentage());
+	HRESULT hRes = fScriptTextOut(m_hdc, pTextOutSc, xoff, yoff,
 								  dFlags, /*option flags*/
 								  nullptr, /*not sure about this*/
 								  & pItem->m_si.a,
 								  nullptr, 0, /*reserved*/
 								  RI.m_pIndices  + iGlyphOffset,
 								  iGlyphCount,
-								  RI.s_pAdvances + iGlyphOffset,
-								  pJustify,
+								  pOutAdvances,
+								  pOutJustify,
 								  RI.s_pGoffsets + iGlyphOffset);
 	if (bFontScale)
 	{
-		for (UT_uint32 i = 0; i < iGlyphCount; ++i)
-		{
-			RI.s_pAdvances[iGlyphOffset + i] = (RI.s_pAdvances[iGlyphOffset + i] * iFontScale) / 100;
-			if (pJustify)
-				pJustify[i] = (pJustify[i] * iFontScale) / 100;
-		}
 		SetWorldTransform(m_hdc, &oldXform);
 		if (oldGraphicsMode)
 			SetGraphicsMode(m_hdc, oldGraphicsMode);

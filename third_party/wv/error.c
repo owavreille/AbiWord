@@ -47,13 +47,15 @@ char *
 wvFmtMsg (char *fmt, ...)
 {
   static char mybuf[1024];
-#if 0
-  mybuf[0] = 0;
-#endif  
-
   va_list argp;
+
+  mybuf[0] = '\0';
+  if (fmt == NULL)
+    return mybuf;
+
   va_start (argp, fmt);
-  vsprintf (mybuf, fmt, argp);
+  vsnprintf (mybuf, sizeof (mybuf), fmt, argp);
+  mybuf[sizeof (mybuf) - 1] = '\0';
   va_end (argp);
 
   return mybuf;

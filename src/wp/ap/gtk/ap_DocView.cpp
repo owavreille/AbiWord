@@ -140,8 +140,12 @@ abi_docview_extract_text(pt_PieceTable * piece)
 			started = true;
 		}
 	}
-	if (utf8.size() > kMaxAccessibleBytes)
-		utf8.resize(kMaxAccessibleBytes);
+	if (utf8.size() > kMaxAccessibleBytes) {
+		size_t cut = kMaxAccessibleBytes;
+		while (cut > 0 && (static_cast<unsigned char>(utf8[cut]) & 0xC0u) == 0x80u)
+			--cut;
+		utf8.resize(cut);
+	}
 	return utf8;
 }
 
@@ -374,24 +378,28 @@ ap_DocView_accessible_text_init(GtkAccessibleTextInterface * iface, gpointer)
 }
 
 static void
+ap_DocView_size_allocate(GtkWidget * widget, int width, int height, int baseline)
+{
+	GtkWidgetClass * parent_class = GTK_WIDGET_CLASS(g_type_class_peek_parent(G_OBJECT_GET_CLASS(widget)));
+	if (parent_class && parent_class->size_allocate)
+		parent_class->size_allocate(widget, width, height, baseline);
+	for (GtkWidget * child = gtk_widget_get_first_child(widget);
+	     child != nullptr;
+	     child = gtk_widget_get_next_sibling(child))
+	{
+		if (GTK_IS_POPOVER(child))
+			gtk_popover_present(GTK_POPOVER(child));
+	}
+}
+
+static void
 ap_DocView_class_init(GtkWidgetClass *widget_class, gpointer)
 {
-
 #ifdef LOGFILE
 	fprintf(getlogfile(),"ap_DocView class init \n");
 #endif
-
-	// set our parent class
-//	parent_class = (GtkLayoutClass *) g_type_class_peek_parent (widget_class);
-	
+	widget_class->size_allocate = ap_DocView_size_allocate;
 	gtk_widget_class_set_accessible_role(widget_class, GTK_ACCESSIBLE_ROLE_TEXT_BOX);
-#if 0
-	GType factory_type = AT_DocView_factory_get_type();
-	if (factory_type)	// will return nullptr if unable to find gail
-	{
-		atk_registry_set_factory_type(atk_get_default_registry(), ABI_TYPE_DOCVIEW, factory_type);
-	}
-#endif
 }
 
 static void

@@ -19,6 +19,7 @@
 
 #include <stdio.h>
 #include <windows.h>
+#include <string>
 #include <commdlg.h>
 #include <commctrl.h>
 
@@ -118,12 +119,14 @@ BOOL AP_Win32Dialog_InsertTable::_onInitDialog(HWND hWnd, WPARAM /*wParam*/, LPA
 	
 	// Set default values. The spin position starts at 0, so park it on
 	// the number shown or the first click replaces 5 and 2 with 1.
-	swprintf(szValue, L"%u", getNumCols());
+	_snwprintf(szValue, G_N_ELEMENTS(szValue), L"%u", getNumCols());
+	szValue[G_N_ELEMENTS(szValue) - 1] = L'\0';
 	SetDlgItemTextW(m_hDlg, AP_RID_DIALOG_INSERTTABLE_VAL_COLUMN, szValue);
 	SendMessageW(GetDlgItem(hWnd, AP_RID_DIALOG_INSERTTABLE_SPIN_COLUMN),
 		UDM_SETPOS, 0, MAKELPARAM(static_cast<WORD>(getNumCols()), 0));
 
-	swprintf(szValue, L"%u", getNumRows());
+	_snwprintf(szValue, G_N_ELEMENTS(szValue), L"%u", getNumRows());
+	szValue[G_N_ELEMENTS(szValue) - 1] = L'\0';
 	SetDlgItemTextW(m_hDlg, AP_RID_DIALOG_INSERTTABLE_VAL_ROW, szValue);
 	SendMessageW(GetDlgItem(hWnd, AP_RID_DIALOG_INSERTTABLE_SPIN_ROW),
 		UDM_SETPOS, 0, MAKELPARAM(static_cast<WORD>(getNumRows()), 0));
@@ -131,7 +134,8 @@ BOOL AP_Win32Dialog_InsertTable::_onInitDialog(HWND hWnd, WPARAM /*wParam*/, LPA
 	// m_columnWidth is already in the ruler unit shown beside the field.
 	// getColumnWidth() converts that to inches, so a metric ruler would
 	// display 0.70 next to "cm" and then save those 0.70 as centimetres.
-	swprintf(szValue, L"%02.2f", m_columnWidth);
+	_snwprintf(szValue, G_N_ELEMENTS(szValue), L"%02.2f", m_columnWidth);
+	szValue[G_N_ELEMENTS(szValue) - 1] = L'\0';
 	SetDlgItemTextW(m_hDlg, AP_RID_DIALOG_INSERTTABLE_VAL_SIZE, szValue);
 
 	/* Units name*/
@@ -148,9 +152,17 @@ BOOL AP_Win32Dialog_InsertTable::_onInitDialog(HWND hWnd, WPARAM /*wParam*/, LPA
 
 float atofw (const WCHAR *st)
 {
+	if (!st)
+		return 0.0f;
 	UT_Win32LocaleString str;
 	str.fromLocale (st);
-	return atof (str.utf8_str().utf8_str());
+	std::string ascii = str.utf8_str().utf8_str();
+	for (size_t i = 0; i < ascii.size(); ++i)
+	{
+		if (ascii[i] == ',')
+			ascii[i] = '.';
+	}
+	return static_cast<float>(g_ascii_strtod(ascii.c_str(), nullptr));
 }
 
 
@@ -205,7 +217,8 @@ BOOL AP_Win32Dialog_InsertTable::_onDeltaPos(NM_UPDOWN * pnmud)
 			next = minimum;
 		else if (next > maximum)
 			next = maximum;
-		swprintf(text, L"%d", next);
+		_snwprintf(text, G_N_ELEMENTS(text), L"%d", next);
+		text[G_N_ELEMENTS(text) - 1] = L'\0';
 		SetDlgItemTextW(m_hDlg, editId, text);
 		return TRUE;
 	}
@@ -226,7 +239,8 @@ BOOL AP_Win32Dialog_InsertTable::_onDeltaPos(NM_UPDOWN * pnmud)
 	// The up arrow reports a positive iDelta, the down arrow a negative one.
 	_doSpin(static_cast<UT_sint32>(pnmud->iDelta), dValue);
 	
-	swprintf (szBuff, L"%02.2f", dValue);
+	_snwprintf(szBuff, G_N_ELEMENTS(szBuff), L"%02.2f", dValue);
+	szBuff[G_N_ELEMENTS(szBuff) - 1] = L'\0';
 	SetWindowTextW (GetDlgItem(m_hDlg,AP_RID_DIALOG_INSERTTABLE_VAL_SIZE), szBuff);
 	
 	return TRUE;	

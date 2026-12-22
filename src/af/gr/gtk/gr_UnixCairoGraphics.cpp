@@ -495,11 +495,20 @@ void GR_UnixCairoGraphics::queueDraw(const UT_Rect* clip)
 	if (!clip) {
 		markDirtyAll();
 	} else if (!m_DirtyAll) {
-		if (!m_HasDirtyRect) {
-			m_DirtyRect = *clip;
-			m_HasDirtyRect = true;
-		} else {
-			m_DirtyRect.unionRect(clip);
+		UT_sint32 x0 = tdu(clip->left);
+		UT_sint32 y0 = tdu(clip->top);
+		UT_sint32 x1 = tdu(clip->left + clip->width) + 1;
+		UT_sint32 y1 = tdu(clip->top + clip->height) + 1;
+		if (x0 < 0) x0 = 0;
+		if (y0 < 0) y0 = 0;
+		if (x1 > x0 && y1 > y0) {
+			UT_Rect rPx(x0, y0, x1 - x0, y1 - y0);
+			if (!m_HasDirtyRect) {
+				m_DirtyRect = rPx;
+				m_HasDirtyRect = true;
+			} else {
+				m_DirtyRect.unionRect(&rPx);
+			}
 		}
 	}
 	gtk_widget_queue_draw(m_Widget);

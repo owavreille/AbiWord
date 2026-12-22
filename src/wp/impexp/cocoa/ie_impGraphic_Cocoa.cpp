@@ -22,6 +22,9 @@
  */
 
 #import <Cocoa/Cocoa.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#include <string>
+#include <vector>
 
 #include "ie_impGraphic_Cocoa.h"
 #include "ut_string.h"
@@ -32,24 +35,45 @@
 
 const IE_SuffixConfidence *IE_ImpGraphicCocoa_Sniffer::getSuffixConfidence()
 {
-    static IE_SuffixConfidence *suffixConfidence = nullptr;
-    int idx = 0;
-    NSArray *fileTypes = [NSImage imageTypes];
-
-    suffixConfidence = new IE_SuffixConfidence[[fileTypes count] + 1];
-
-	NSEnumerator* e = [fileTypes objectEnumerator];
-    while(NSString *aType = [e nextObject])
-    {
-        suffixConfidence[idx].suffix = [aType UTF8String];
-        suffixConfidence[idx].confidence = UT_CONFIDENCE_PERFECT;
-        idx++;
-    }
-
-    // NUL-terminator
-    suffixConfidence[idx].confidence = UT_CONFIDENCE_ZILCH;
-
-    return suffixConfidence;
+    static const std::vector<IE_SuffixConfidence> table = []() {
+        static std::vector<std::string> storage;
+        std::vector<IE_SuffixConfidence> entries;
+        @autoreleasepool {
+            NSArray<NSString *> *fileTypes = [NSImage imageTypes];
+            storage.reserve([fileTypes count]);
+            for (NSString *aType in fileTypes) {
+                UTType *ut = [UTType typeWithIdentifier:aType];
+                NSString *ext = ut ? ut.preferredFilenameExtension : nil;
+                if (!ext || [ext length] == 0)
+                    continue;
+                const char *utf8 = [ext UTF8String];
+                if (!utf8 || !*utf8)
+                    continue;
+                bool duplicate = false;
+                for (const auto &existing : storage) {
+                    if (existing == utf8) {
+                        duplicate = true;
+                        break;
+                    }
+                }
+                if (!duplicate)
+                    storage.emplace_back(utf8);
+            }
+        }
+        entries.reserve(storage.size() + 1);
+        for (const auto &s : storage) {
+            IE_SuffixConfidence entry;
+            entry.suffix = s.c_str();
+            entry.confidence = UT_CONFIDENCE_PERFECT;
+            entries.push_back(entry);
+        }
+        IE_SuffixConfidence sentinel;
+        sentinel.suffix = "";
+        sentinel.confidence = UT_CONFIDENCE_ZILCH;
+        entries.push_back(sentinel);
+        return entries;
+    }();
+    return table.data();
 }
 
 const IE_MimeConfidence * IE_ImpGraphicCocoa_Sniffer::getMimeConfidence()
@@ -118,7 +142,7 @@ UT_Error IE_ImpGraphic_Cocoa::importGraphic(const UT_ConstByteBufPtr & pBB,
 UT_Error IE_ImpGraphic_Cocoa::convertGraphic(const UT_ConstByteBufPtr & pBB,
 					   UT_ConstByteBufPtr & ppBB)
 {
-	if (!ppBB) {
+	if (!pBB) {
 		return UT_ERROR;
 	}
 

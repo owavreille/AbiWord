@@ -37,7 +37,7 @@ void GR_Win32CharWidths::setCharWidthsOfRange(HDC hdc, UT_UCS4Char c0, UT_UCS4Ch
 	}
 	
 	UINT k;
-	int w;
+	int w = 0;
 #ifdef DEBUG
 	DWORD iErrorCode = 0;
 #endif
@@ -93,10 +93,9 @@ void GR_Win32CharWidths::setCharWidthsOfRange(HDC hdc, UT_UCS4Char c0, UT_UCS4Ch
 				}
 				w = (k >= batchStart && k <= batchEnd) ? batchWidths[k - batchStart] : 0;
 #ifdef DEBUG
-				ABC abc;
-				memset(&abc, 0, sizeof(abc));
-				int iRes = GetCharABCWidthsW(hdc,k,k,&abc);
-				UT_UNUSED(iRes);
+				ABC abcDebug = {};
+				int iResDebug = GetCharABCWidthsW(hdc,k,k,&abcDebug);
+				UT_UNUSED(iResDebug);
 #endif
 				// handle overstriking chars here
 				UT_uint32 iOver = UT_isOverstrikingChar(k);
@@ -110,8 +109,7 @@ void GR_Win32CharWidths::setCharWidthsOfRange(HDC hdc, UT_UCS4Char c0, UT_UCS4Ch
 					}
 					else
 					{
-						ABC abc;
-						memset(&abc, 0, sizeof(abc));
+						ABC abc = {};
 						int iRes = GetCharABCWidthsW(hdc,k,k,&abc);
 						UT_ASSERT( iRes );
 

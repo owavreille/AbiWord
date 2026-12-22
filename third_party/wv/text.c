@@ -734,9 +734,11 @@ wvHandleCodePage (U16 eachchar, U16 lid)
 	  g_strlcpy (cached_codepage, codepage, sizeof (cached_codepage));
       }
 
+    buffer2[0] = 0;
+    buffer2[1] = 0;
     ibuflen = obuflen = 2;
 
-    if (g_iconv (g_iconv_handle, &ibuf, &ibuflen, &obuf, &obuflen) == (size_t) - 1 || obuflen == 2)
+    if (g_iconv (g_iconv_handle, &ibuf, &ibuflen, &obuf, &obuflen) == (size_t) -1 || obuflen == 2)
       {
 	  /* Reset shift state after a conversion failure on the cached descriptor. */
 	  g_iconv (g_iconv_handle, NULL, NULL, NULL, NULL);
@@ -788,7 +790,7 @@ wvOutputFromUnicode (U16 eachchar, char *outputtype)
 	    }
 
 	  /* safe to cache the output type here */
-	  strcpy (cached_outputtype, outputtype);
+	  g_strlcpy (cached_outputtype, outputtype, sizeof (cached_outputtype));
 
 	  /* Determining if unicode biteorder is swapped (glibc < 2.2) */
 	  need_swapping = 1;

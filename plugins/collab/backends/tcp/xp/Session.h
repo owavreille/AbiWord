@@ -88,7 +88,8 @@ public:
 			size_t queued = 0;
 			for (std::deque< std::pair<int, char*> >::const_iterator it = incoming.begin(); it != incoming.end(); ++it)
 				queued += static_cast<size_t>(it->first > 0 ? it->first : 0);
-			if (incoming.size() >= 32 || queued > MAX_PACKET_DATA_SIZE)
+			const size_t add = static_cast<size_t>(size > 0 ? size : 0);
+			if (incoming.size() >= 32 || add > MAX_PACKET_DATA_SIZE || queued > MAX_PACKET_DATA_SIZE - add)
 				overflow = true;
 			else
 				incoming.push_back( std::pair<int, char*>(size, data) );
@@ -128,7 +129,7 @@ public:
 
 	void asyncWrite(int size, const char* data)
 	{
-		if (size < 0 || (size > 0 && !data))
+		if (size < 0 || size > MAX_PACKET_DATA_SIZE || (size > 0 && !data))
 			return;
 		char* store_data = reinterpret_cast<char*>(g_try_malloc(size ? size : 1));
 		if (!store_data)
@@ -137,24 +138,45 @@ public:
 			memcpy(store_data, data, size);
 
 		bool start = false;
+		bool overflow = false;
 		{
 			abicollab::scoped_lock lock(queue_protector);
-			start = !write_active;
-			outgoing.push_back(std::pair<int, char*>(size, store_data));
-			if (start)
+			size_t queued = 0;
+			for (std::deque< std::pair<int, char*> >::const_iterator it = outgoing.begin(); it != outgoing.end(); ++it)
+				queued += static_cast<size_t>(it->first > 0 ? it->first : 0);
+			const size_t add = static_cast<size_t>(size);
+			if (outgoing.size() >= 64 || queued > MAX_PACKET_DATA_SIZE - add)
 			{
-				write_active = true;
-				packet_size_write = size;
-				packet_data_write = store_data;
+				overflow = true;
 			}
+			else
+			{
+				start = !write_active;
+				outgoing.push_back(std::pair<int, char*>(size, store_data));
+				if (start)
+				{
+					write_active = true;
+					packet_size_write = size;
+					packet_data_write = store_data;
+				}
+			}
+		}
+		if (overflow)
+		{
+			g_free(store_data);
+			disconnect();
+			return;
 		}
 		if (!start)
 			return;
 
-		UT_DEBUGMSG(("sending datablock of length: %d\n", size));
-		boost::asio::async_write(socket,
-			boost::asio::buffer(&packet_size_write, 4),
-			boost::bind(&Session::asyncWriteHeaderHandler, shared_from_this(), boost::asio::placeholders::error));
+		std::shared_ptr<Session> self = shared_from_this();
+		boost::asio::post(socket.get_executor(), [self]() {
+			UT_DEBUGMSG(("sending datablock of length: %d\n", self->packet_size_write));
+			boost::asio::async_write(self->socket,
+				boost::asio::buffer(&self->packet_size_write, 4),
+				boost::bind(&Session::asyncWriteHeaderHandler, self, boost::asio::placeholders::error));
+		});
 	}
 
 	/*
@@ -168,34 +190,37 @@ public:
 	void disconnect()
 	{
 		UT_DEBUGMSG(("Session::disconnect()\n"));
-		if (socket.is_open())
-		{
-			boost::system::error_code ecs;
-			socket.shutdown(boost::asio::ip::tcp::socket::shutdown_both, ecs);
-			if (ecs) {
-				UT_DEBUGMSG(("Error shutting down socket: %s\n", ecs.message().c_str()));
-			}
-			boost::system::error_code ecc;
-			socket.close(ecc);
-			if (ecc) {
-				UT_DEBUGMSG(("Error closing socket: %s\n", ecc.message().c_str()));
-			}
-		}
-		{
-			abicollab::scoped_lock lock(queue_protector);
-			for (std::deque< std::pair<int, char*> >::iterator it = incoming.begin(); it != incoming.end(); ++it)
-				g_free(it->second);
-			incoming.clear();
-			if (!write_active)
+		std::shared_ptr<Session> self = shared_from_this();
+		boost::asio::post(socket.get_executor(), [self]() {
+			if (self->socket.is_open())
 			{
-				for (std::deque< std::pair<int, char*> >::iterator it = outgoing.begin(); it != outgoing.end(); ++it)
-					g_free(it->second);
-				outgoing.clear();
-				packet_data_write = nullptr;
+				boost::system::error_code ecs;
+				self->socket.shutdown(boost::asio::ip::tcp::socket::shutdown_both, ecs);
+				if (ecs) {
+					UT_DEBUGMSG(("Error shutting down socket: %s\n", ecs.message().c_str()));
+				}
+				boost::system::error_code ecc;
+				self->socket.close(ecc);
+				if (ecc) {
+					UT_DEBUGMSG(("Error closing socket: %s\n", ecc.message().c_str()));
+				}
 			}
-		}
-		UT_DEBUGMSG(("Socket closed, signalling mainloop\n"));
-		signal();
+			{
+				abicollab::scoped_lock lock(self->queue_protector);
+				for (std::deque< std::pair<int, char*> >::iterator it = self->incoming.begin(); it != self->incoming.end(); ++it)
+					g_free(it->second);
+				self->incoming.clear();
+				if (!self->write_active)
+				{
+					for (std::deque< std::pair<int, char*> >::iterator it = self->outgoing.begin(); it != self->outgoing.end(); ++it)
+						g_free(it->second);
+					self->outgoing.clear();
+					self->packet_data_write = nullptr;
+				}
+			}
+			UT_DEBUGMSG(("Socket closed, signalling mainloop\n"));
+			self->signal();
+		});
 	}
 
 private:

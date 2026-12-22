@@ -3010,7 +3010,7 @@ that indicates their length.
 	U32 *pos;
 	U32 nopcd;
 
-	U16 grpprl_count;
+	U32 grpprl_count;
 	U16 *cbGrpprl;
 	U8 **grpprl;
     } CLX;

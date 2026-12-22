@@ -287,7 +287,19 @@ void XAP_Win32Dialog_About::runModal(XAP_Frame * pFrame)
 
 	const DWORD dwStyle = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU;
 	RECT rcAdjusted = { 0, 0, clientW, clientH };
-	AdjustWindowRectEx(&rcAdjusted, dwStyle, FALSE, 0);
+	typedef BOOL (WINAPI *AdjustWindowRectExForDpiFn)(LPRECT, DWORD, BOOL, DWORD, UINT);
+	static AdjustWindowRectExForDpiFn adjustForDpi = nullptr;
+	static bool adjustResolved = false;
+	if (!adjustResolved)
+	{
+		adjustResolved = true;
+		HMODULE user32 = GetModuleHandleW(L"user32.dll");
+		if (user32)
+			adjustForDpi = reinterpret_cast<AdjustWindowRectExForDpiFn>(
+				reinterpret_cast<void *>(GetProcAddress(user32, "AdjustWindowRectExForDpi")));
+	}
+	if (!adjustForDpi || !adjustForDpi(&rcAdjusted, dwStyle, FALSE, 0, static_cast<UINT>(scale)))
+		AdjustWindowRectEx(&rcAdjusted, dwStyle, FALSE, 0);
 	const int aboutW = rcAdjusted.right - rcAdjusted.left;
 	const int aboutH = rcAdjusted.bottom - rcAdjusted.top;
 

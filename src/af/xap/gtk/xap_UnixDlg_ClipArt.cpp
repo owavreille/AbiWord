@@ -334,7 +334,8 @@ gboolean XAP_UnixDialog_ClipArt::fillStore()
 	name = g_dir_read_name (dir);
 	while (name != nullptr) {
 
-		gchar *file_path, *display_name;
+		gchar *file_path = nullptr;
+		gchar *display_name = nullptr;
 
 		/* We ignore hidden files that start with a '.' */
 		if (name[0] == '.') {
@@ -349,38 +350,38 @@ gboolean XAP_UnixDialog_ClipArt::fillStore()
 		display_name = g_filename_to_utf8 (name, -1, nullptr, nullptr, nullptr);
 		error = nullptr;
 		pixbuf = gdk_pixbuf_new_from_file_at_size (file_path, 48, 48, &error);
-		if (error) {
-			g_warning ("%s", error->message);
-			g_error_free (error);
+		if (error || !pixbuf) {
+			if (error) {
+				g_warning ("%s", error->message);
+				g_error_free (error);
+			}
 			goto next;
 		}
 
 		{
-			AbiClipartRow *row = abi_clipart_row_new (file_path, display_name, pixbuf);
+			AbiClipartRow *row = abi_clipart_row_new (file_path, display_name ? display_name : name, pixbuf);
 			g_list_store_append (this->store, row);
 			g_object_unref (row);
 		}
-		g_free(file_path);
-		file_path = nullptr;
-		g_free(display_name);
-		display_name = nullptr;
 		g_object_unref(G_OBJECT (pixbuf));
 		pixbuf = nullptr;
 
-		if (clipartCount) {
-			gtk_progress_bar_set_fraction (GTK_PROGRESS_BAR (this->progress),
-										   _count / clipartCount * 100.);
+		_count++;
+		if (clipartCount > 0) {
+			double frac = static_cast<double>(_count) / static_cast<double>(clipartCount);
+			if (frac > 1.0)
+				frac = 1.0;
+			gtk_progress_bar_set_fraction (GTK_PROGRESS_BAR (this->progress), frac);
 		}
 		else {
 			gtk_progress_bar_pulse (GTK_PROGRESS_BAR (this->progress));
 		}
-		_count++;
-		if (_count % 10 == 0) {
-			g_main_context_iteration(nullptr, false);
-		}
 next:
+		g_free(file_path);
+		g_free(display_name);
 		name = g_dir_read_name (dir);
 	}
+	g_dir_close (dir);
 	clipartCount = _count;
 
 	gtk_widget_set_visible(this->progress, FALSE);
