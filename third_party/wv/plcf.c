@@ -43,30 +43,40 @@ int
 wvGetPLCF (void ** plcf, U32 offset, U32 len, wvStream * fd)
 {
     U32 i, i32, i8;
-	
-    if (len == 0)
-	{
-		*plcf = NULL;
-	}
-    else
-	{
-		*plcf = wvMalloc (len);
-		if (*plcf == NULL)
-	    {
-			wvError (("NO MEM 1, failed to alloc %d bytes\n",len));
-			return (1);
-	    }
-		
-		wvStream_goto (fd, offset);
-		
-		i32 = len / 4;
-		i8  = len % 4;
-		
-		for (i = 0; i < i32; i++)
-			((U32*)(*plcf))[i] = read_32ubit (fd);
+    size_t streamSize;
 
-		for (i = i32*4; i < i32*4 + i8; i++)
-			((U8*)(*plcf))[i] = read_8ubit (fd);
-	}
+    if (plcf == NULL)
+	return (1);
+    *plcf = NULL;
+
+    if (len == 0)
+	return (0);
+    /* PLCFs larger than 32 MiB are not real; the cap blocks a file-chosen allocation. */
+    if (!fd || len > 32u * 1024u * 1024u)
+	return (1);
+
+    streamSize = wvStream_size (fd);
+    if ((size_t) offset >= streamSize
+	|| (size_t) len > streamSize - (size_t) offset)
+	return (1);
+
+    *plcf = wvMalloc (len);
+    if (*plcf == NULL)
+      {
+	  wvError (("NO MEM 1, failed to alloc %d bytes\n", len));
+	  return (1);
+      }
+
+    wvStream_goto (fd, offset);
+
+    i32 = len / 4;
+    i8 = len % 4;
+
+    for (i = 0; i < i32; i++)
+	((U32 *) (*plcf))[i] = read_32ubit (fd);
+
+    for (i = i32 * 4; i < i32 * 4 + i8; i++)
+	((U8 *) (*plcf))[i] = read_8ubit (fd);
+
     return (0);
 }

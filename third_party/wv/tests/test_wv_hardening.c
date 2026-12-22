@@ -377,6 +377,38 @@ test_clx_bounds (void)
     wvStream_close (s);
 }
 
+static void
+test_plcf_bounds (void)
+{
+    U8 *buf = (U8 *) calloc (1, 16);
+    wvStream *s = NULL;
+    void *plcf = (void *) 0x1;
+    U32 i;
+
+    assert (buf != NULL);
+    for (i = 0; i < 16; i++)
+	buf[i] = (U8) (i + 1);
+
+    wvStream_memory_create (&s, (char *) buf, 16);
+
+    /* Longueur FIB corrompue : ne pas allouer des gigaoctets. */
+    assert (wvGetPLCF (&plcf, 0, 0x70303120u, s) == 1);
+    assert (plcf == NULL);
+
+    /* La plage doit tenir dans le flux. */
+    plcf = (void *) 0x1;
+    assert (wvGetPLCF (&plcf, 8, 16, s) == 1);
+    assert (plcf == NULL);
+
+    plcf = NULL;
+    assert (wvGetPLCF (&plcf, 0, 8, s) == 0);
+    assert (plcf != NULL);
+    assert (((U8 *) plcf)[0] == 1);
+    assert (((U8 *) plcf)[7] == 8);
+    wvFree (plcf);
+    wvStream_close (s);
+}
+
 int
 main (void)
 {
@@ -395,5 +427,6 @@ main (void)
     test_xst_null_pointer ();
     test_fmtmsg_long_string ();
     test_clx_bounds ();
+    test_plcf_bounds ();
     return 0;
 }
