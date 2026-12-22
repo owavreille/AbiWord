@@ -8073,11 +8073,6 @@ FV_View::findReplaceAll()
 
 	bool bDoneEntireDocument = false;
 
-	// find which part of the document is currently on screen -- we will only redraw and
-	// send messages to listerners within these part of the document
-	PT_DocPosition posVisibleStart = getDocPositionFromXY(0,0);
-	PT_DocPosition posVisibleEnd   = getDocPositionFromXY(getWindowWidth(),getWindowHeight());
-
 	// save point -- we will end where we started
 	PT_DocPosition iPoint = getPoint();
 
@@ -8097,13 +8092,12 @@ FV_View::findReplaceAll()
 	// replace-then-find.
 	_findNext(pPrefix, bDoneEntireDocument);
 
-	// Keep replacing until the end of the buffer is hit
+	// Keep replacing until the end of the buffer is hit. Suppress intermediate
+	// listener notifications and redraws; a single update runs after the loop.
+	m_bDontNotifyListeners = true;
 	while (!bDoneEntireDocument)
 	{
-		bool bDontUpdate = getPoint() < posVisibleStart || getPoint() > posVisibleEnd;
-		m_bDontNotifyListeners = bDontUpdate;
-		
-		_findReplace(pPrefix, bDoneEntireDocument, bDontUpdate);
+		_findReplace(pPrefix, bDoneEntireDocument, true);
 		iReplaced++;
 	}
 
@@ -13305,14 +13299,19 @@ bool FV_View::insertAnnotation(UT_sint32 iAnnotation,
 				pBMax = pB;
 			}
 		}
-		posAnnStart = pBMax->getPosition();
-		posAnnEnd = pBMax->getPosition(true) + pBMax->getLength();
-		if(posAnnStart < posStart)
-			posAnnStart = posStart;
-		if(posAnnEnd > posEnd)
-			posAnnEnd = posEnd;
-		posStart = posAnnStart;
-		posEnd = posAnnEnd;
+		if(!pBMax)
+			pBMax = vBlocks.getNthItem(0);
+		if(pBMax)
+		{
+			posAnnStart = pBMax->getPosition();
+			posAnnEnd = pBMax->getPosition(true) + pBMax->getLength();
+			if(posAnnStart < posStart)
+				posAnnStart = posStart;
+			if(posAnnEnd > posEnd)
+				posAnnEnd = posEnd;
+			posStart = posAnnStart;
+			posEnd = posAnnEnd;
+		}
 	}
 
 	// the selection has to be within a single block

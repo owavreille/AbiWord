@@ -10896,6 +10896,67 @@ fl_BlockLayout * fl_BlockLayout::getPreviousList(UT_uint32 id) const
 	// Find the most recent list item that matches the id given
 	//
 	UT_ASSERT(m_pAutoNum);
+
+	fl_AutoNumPtr pTarget = m_pDoc ? m_pDoc->getListByID(id) : fl_AutoNumPtr();
+	if (pTarget)
+	{
+		const UT_uint32 nItems = pTarget->getNumLabels();
+		if (nItems == 0)
+			return nullptr;
+
+		const PT_DocPosition thisPos = getPosition();
+		// Fast path for sequential document fill / append: check last item first.
+		pf_Frag_Strux * pLastStrux = pTarget->getNthBlock(nItems - 1);
+		if (pLastStrux && pLastStrux->getPos() < thisPos && m_pLayout &&
+			getSectionLayout() && getSectionLayout()->getType() == FL_SECTION_DOC)
+		{
+			fl_BlockLayout * pCand = m_pLayout->findBlockAtPosition(pLastStrux->getPos());
+			if (pCand && pCand != this && pCand->getStruxDocHandle() == pLastStrux &&
+				pCand->isListItem() && pCand->getAutoNum() != nullptr &&
+				(pCand->getAutoNum()->getID() == id || pCand->isFirstInList()))
+			{
+				return pCand;
+			}
+		}
+
+		// Binary search pTarget items (ordered by document position) for the last item < thisPos.
+		if (m_pLayout && getSectionLayout() && getSectionLayout()->getType() == FL_SECTION_DOC)
+		{
+			pf_Frag_Strux * pFirstStrux = pTarget->getNthBlock(0);
+			if (pFirstStrux && pLastStrux && pFirstStrux->getPos() <= pLastStrux->getPos())
+			{
+				if (pFirstStrux->getPos() >= thisPos)
+					return nullptr;
+
+				UT_uint32 lo = 0;
+				UT_uint32 hi = nItems;
+				while (lo < hi)
+				{
+					UT_uint32 mid = lo + (hi - lo) / 2;
+					pf_Frag_Strux * pMid = pTarget->getNthBlock(mid);
+					if (pMid && pMid->getPos() < thisPos)
+						lo = mid + 1;
+					else
+						hi = mid;
+				}
+				if (lo > 0)
+				{
+					pf_Frag_Strux * pPrevStrux = pTarget->getNthBlock(lo - 1);
+					if (pPrevStrux && pPrevStrux->getPos() < thisPos)
+					{
+						fl_BlockLayout * pCand = m_pLayout->findBlockAtPosition(pPrevStrux->getPos());
+						if (pCand && pCand != this && pCand->getStruxDocHandle() == pPrevStrux &&
+							pCand->isListItem() && pCand->getAutoNum() != nullptr &&
+							(pCand->getAutoNum()->getID() == id || pCand->isFirstInList()))
+						{
+							return pCand;
+						}
+					}
+				}
+			}
+		}
+	}
+
 	fl_BlockLayout * pPrev = getPrevBlockInDocument();
 	bool bmatchid =  false;
 	fl_AutoNumPtr pAutoNum;
@@ -10944,6 +11005,57 @@ fl_BlockLayout * fl_BlockLayout::getNextList(UT_uint32 id) const
 	//
 	// Find the next list  item that matches the id given
 	//
+	fl_AutoNumPtr pTarget = m_pDoc ? m_pDoc->getListByID(id) : fl_AutoNumPtr();
+	if (pTarget)
+	{
+		const UT_uint32 nItems = pTarget->getNumLabels();
+		if (nItems == 0)
+			return nullptr;
+
+		const PT_DocPosition thisPos = getPosition();
+		pf_Frag_Strux * pFirstStrux = pTarget->getNthBlock(0);
+		pf_Frag_Strux * pLastStrux = pTarget->getNthBlock(nItems - 1);
+		if (pFirstStrux && pLastStrux && pFirstStrux->getPos() <= pLastStrux->getPos() &&
+			getSectionLayout() && getSectionLayout()->getType() == FL_SECTION_DOC)
+		{
+			// During sequential load, all existing items are before thisPos.
+			if (pLastStrux->getPos() <= thisPos)
+				return nullptr;
+
+			if (m_pLayout)
+			{
+				UT_uint32 lo = 0;
+				UT_uint32 hi = nItems;
+				while (lo < hi)
+				{
+					UT_uint32 mid = lo + (hi - lo) / 2;
+					pf_Frag_Strux * pMid = pTarget->getNthBlock(mid);
+					if (pMid && pMid->getPos() <= thisPos)
+						lo = mid + 1;
+					else
+						hi = mid;
+				}
+				for (UT_uint32 idx = lo; idx < nItems; ++idx)
+				{
+					pf_Frag_Strux * pNextStrux = pTarget->getNthBlock(idx);
+					if (!pNextStrux || pNextStrux->getPos() <= thisPos)
+						continue;
+					fl_BlockLayout * pCand = m_pLayout->findBlockAtPosition(pNextStrux->getPos());
+					if (pCand && pCand != this && pCand->getStruxDocHandle() == pNextStrux &&
+						pCand->isListItem() && pCand->getAutoNum() != nullptr &&
+						pCand->getAutoNum()->getID() == id)
+					{
+						return pCand;
+					}
+					// If item is a parent-proxy (child list owns this strux), keep scanning;
+					// if findBlockAtPosition missed a non-body container, fall back below.
+					if (!pCand || pCand->getStruxDocHandle() != pNextStrux)
+						break;
+				}
+			}
+		}
+	}
+
 	fl_BlockLayout * pNext = getNextBlockInDocument();
 	bool bmatchLevel =	false;
 	if( pNext != nullptr && pNext->isListItem()&& (pNext->getAutoNum() != nullptr))

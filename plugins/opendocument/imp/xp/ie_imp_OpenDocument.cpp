@@ -422,18 +422,18 @@ UT_Error IE_Imp_OpenDocument::_handleContentStream ()
     //                                                           *m_pAbiData );
 
     
-    error = m_pStreamListener->setState("ContentStreamAnnotationMatcher");
-    if (error != UT_OK) {
-        return error;
-    }
-
     std::string content;
     error = _readNamedStream (m_pGsfInfile, "content.xml", content);
     if (error != UT_OK) {
         return error;
     }
 
-    {
+    if (content.find("annotation-end") != std::string::npos) {
+        error = m_pStreamListener->setState("ContentStreamAnnotationMatcher");
+        if (error != UT_OK) {
+            return error;
+        }
+
         UT_XML matcher;
         matcher.setListener ( m_pStreamListener );
         _parseBuffer (content, matcher);

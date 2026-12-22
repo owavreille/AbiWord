@@ -61,6 +61,17 @@ struct AbiDocViewA11y
 	guint sel_start;
 	guint sel_length;
 	gboolean has_sel;
+	guint sync_idle_id;
+	pt_PieceTable * last_piece;
+	UT_uint32 last_undo_pos;
+	UT_uint32 last_redo_pos;
+	UT_uint32 last_xid;
+	PT_DocPosition last_doc_end;
+	PT_DocPosition last_caret_pos;
+	PT_DocPosition last_sel_left;
+	PT_DocPosition last_sel_right;
+	gboolean last_has_sel;
+	gboolean synced_once;
 };
 
 static GQuark
@@ -78,6 +89,11 @@ abi_docview_a11y_free(gpointer data)
 	AbiDocViewA11y * state = static_cast<AbiDocViewA11y *>(data);
 	if (!state)
 		return;
+	if (state->sync_idle_id != 0)
+	{
+		g_source_remove(state->sync_idle_id);
+		state->sync_idle_id = 0;
+	}
 	g_free(state->text);
 	g_free(state);
 }
@@ -198,43 +214,59 @@ abi_docview_range_for_granularity(const char * utf8, guint offset,
 
 	guint from = offset;
 	guint to = offset;
+	if (!utf8 || nchars == 0)
+	{
+		if (start)
+			*start = 0;
+		if (end)
+			*end = 0;
+		return;
+	}
+
 	if (granularity == GTK_ACCESSIBLE_TEXT_GRANULARITY_CHARACTER)
 	{
 		to = (offset < nchars) ? offset + 1 : offset;
 	}
 	else if (granularity == GTK_ACCESSIBLE_TEXT_GRANULARITY_WORD)
 	{
+		const char * pAt = g_utf8_offset_to_pointer(utf8, static_cast<glong>(offset));
+		const char * pBack = pAt;
 		while (from > 0)
 		{
-			const char * prev = g_utf8_offset_to_pointer(utf8, static_cast<glong>(from - 1));
+			const char * prev = g_utf8_prev_char(pBack);
 			if (g_unichar_isspace(g_utf8_get_char(prev)))
 				break;
+			pBack = prev;
 			--from;
 		}
-		to = offset;
+		const char * pFwd = pAt;
 		while (to < nchars)
 		{
-			const char * cur = g_utf8_offset_to_pointer(utf8, static_cast<glong>(to));
-			if (g_unichar_isspace(g_utf8_get_char(cur)))
+			if (g_unichar_isspace(g_utf8_get_char(pFwd)))
 				break;
+			pFwd = g_utf8_next_char(pFwd);
 			++to;
 		}
 	}
 	else
 	{
+		const char * pAt = g_utf8_offset_to_pointer(utf8, static_cast<glong>(offset));
+		const char * pBack = pAt;
 		while (from > 0)
 		{
-			const char * prev = g_utf8_offset_to_pointer(utf8, static_cast<glong>(from - 1));
+			const char * prev = g_utf8_prev_char(pBack);
 			if (g_utf8_get_char(prev) == '\n')
 				break;
+			pBack = prev;
 			--from;
 		}
-		to = offset;
+		const char * pFwd = pAt;
 		while (to < nchars)
 		{
-			const char * cur = g_utf8_offset_to_pointer(utf8, static_cast<glong>(to));
+			const gunichar ch = g_utf8_get_char(pFwd);
+			pFwd = g_utf8_next_char(pFwd);
 			++to;
-			if (g_utf8_get_char(cur) == '\n')
+			if (ch == '\n')
 				break;
 		}
 	}
@@ -407,6 +439,124 @@ ap_DocView_new (void)
 	return widget;
 }
 
+static gboolean
+abi_docview_sync_accessibility_idle(gpointer data)
+{
+	GtkWidget * widget = GTK_WIDGET(data);
+	if (!widget || !GTK_IS_ACCESSIBLE_TEXT(widget))
+		return G_SOURCE_REMOVE;
+
+	AbiDocViewA11y * state = static_cast<AbiDocViewA11y *>(
+		g_object_get_qdata(G_OBJECT(widget), abi_docview_a11y_quark()));
+	if (!state)
+		return G_SOURCE_REMOVE;
+
+	state->sync_idle_id = 0;
+
+	FV_View * view = abi_docview_view(widget);
+	PD_Document * doc = view ? view->getDocument() : nullptr;
+	pt_PieceTable * piece = doc ? doc->getPieceTable() : nullptr;
+
+	UT_uint32 undo_pos = 0;
+	UT_uint32 redo_pos = 0;
+	UT_uint32 top_xid = 0;
+	PT_DocPosition doc_end = 0;
+	if (piece && doc)
+	{
+		undo_pos = doc->undoCount(true);
+		redo_pos = doc->undoCount(false);
+		top_xid = piece->getTopXID();
+		doc->getBounds(true, doc_end);
+	}
+
+	const PT_DocPosition caret_pos = view ? view->getPoint() : 0;
+	const gboolean cur_has_sel = (view && piece && !view->isSelectionEmpty()) ? TRUE : FALSE;
+	const PT_DocPosition sel_left = cur_has_sel ? view->getSelectionLeftAnchor() : 0;
+	const PT_DocPosition sel_right = cur_has_sel ? view->getSelectionRightAnchor() : 0;
+
+	const bool doc_changed = !state->synced_once ||
+		state->last_piece != piece ||
+		state->last_undo_pos != undo_pos ||
+		state->last_redo_pos != redo_pos ||
+		state->last_xid != top_xid ||
+		state->last_doc_end != doc_end;
+
+	const bool caret_changed = !state->synced_once ||
+		doc_changed ||
+		state->last_caret_pos != caret_pos;
+
+	const bool sel_changed = !state->synced_once ||
+		doc_changed ||
+		state->last_has_sel != cur_has_sel ||
+		state->last_sel_left != sel_left ||
+		state->last_sel_right != sel_right;
+
+	if (!doc_changed && !caret_changed && !sel_changed)
+		return G_SOURCE_REMOVE;
+
+	state->synced_once = TRUE;
+	state->last_piece = piece;
+	state->last_undo_pos = undo_pos;
+	state->last_redo_pos = redo_pos;
+	state->last_xid = top_xid;
+	state->last_doc_end = doc_end;
+	state->last_caret_pos = caret_pos;
+	state->last_has_sel = cur_has_sel;
+	state->last_sel_left = sel_left;
+	state->last_sel_right = sel_right;
+
+	if (doc_changed)
+	{
+		const std::string utf8 = abi_docview_extract_text(piece);
+		const guint old_len = state->text ? static_cast<guint>(g_utf8_strlen(state->text, -1)) : 0;
+		const guint new_len = static_cast<guint>(g_utf8_strlen(utf8.c_str(), -1));
+		const bool text_changed = !state->text || strcmp(state->text, utf8.c_str()) != 0;
+		if (text_changed)
+		{
+			if (old_len > 0)
+				gtk_accessible_text_update_contents(GTK_ACCESSIBLE_TEXT(widget),
+					GTK_ACCESSIBLE_TEXT_CONTENT_CHANGE_REMOVE, 0, old_len);
+			g_free(state->text);
+			state->text = g_strdup(utf8.c_str());
+			if (new_len > 0)
+				gtk_accessible_text_update_contents(GTK_ACCESSIBLE_TEXT(widget),
+					GTK_ACCESSIBLE_TEXT_CONTENT_CHANGE_INSERT, 0, new_len);
+		}
+	}
+
+	if (caret_changed)
+	{
+		const guint caret = (view && piece) ? abi_docview_offset_for_pos(piece, caret_pos) : 0;
+		if (state->caret != caret)
+		{
+			state->caret = caret;
+			gtk_accessible_text_update_caret_position(GTK_ACCESSIBLE_TEXT(widget));
+		}
+	}
+
+	if (sel_changed)
+	{
+		guint sel_start = 0;
+		guint sel_length = 0;
+		if (cur_has_sel)
+		{
+			const guint left = abi_docview_offset_for_pos(piece, sel_left);
+			const guint right = abi_docview_offset_for_pos(piece, sel_right);
+			sel_start = left;
+			sel_length = (right > left) ? (right - left) : 0;
+		}
+		if (state->has_sel != cur_has_sel || state->sel_start != sel_start || state->sel_length != sel_length)
+		{
+			state->has_sel = cur_has_sel;
+			state->sel_start = sel_start;
+			state->sel_length = sel_length;
+			gtk_accessible_text_update_selection_bound(GTK_ACCESSIBLE_TEXT(widget));
+		}
+	}
+
+	return G_SOURCE_REMOVE;
+}
+
 extern "C" void
 ap_DocView_sync_accessibility(GtkWidget * widget)
 {
@@ -418,47 +568,9 @@ ap_DocView_sync_accessibility(GtkWidget * widget)
 	if (!state)
 		return;
 
-	FV_View * view = abi_docview_view(widget);
-	pt_PieceTable * piece = abi_docview_piece_table(widget);
-	const std::string utf8 = abi_docview_extract_text(piece);
-	const guint caret = (view && piece) ? abi_docview_offset_for_pos(piece, view->getPoint()) : 0;
-	gboolean has_sel = FALSE;
-	guint sel_start = 0;
-	guint sel_length = 0;
-	if (view && piece && !view->isSelectionEmpty())
+	if (state->sync_idle_id == 0)
 	{
-		const guint left = abi_docview_offset_for_pos(piece, view->getSelectionLeftAnchor());
-		const guint right = abi_docview_offset_for_pos(piece, view->getSelectionRightAnchor());
-		has_sel = TRUE;
-		sel_start = left;
-		sel_length = (right > left) ? (right - left) : 0;
-	}
-
-	const guint old_len = state->text ? static_cast<guint>(g_utf8_strlen(state->text, -1)) : 0;
-	const guint new_len = static_cast<guint>(g_utf8_strlen(utf8.c_str(), -1));
-	const bool text_changed = !state->text || strcmp(state->text, utf8.c_str()) != 0;
-	if (text_changed)
-	{
-		if (old_len > 0)
-			gtk_accessible_text_update_contents(GTK_ACCESSIBLE_TEXT(widget),
-				GTK_ACCESSIBLE_TEXT_CONTENT_CHANGE_REMOVE, 0, old_len);
-		g_free(state->text);
-		state->text = g_strdup(utf8.c_str());
-		if (new_len > 0)
-			gtk_accessible_text_update_contents(GTK_ACCESSIBLE_TEXT(widget),
-				GTK_ACCESSIBLE_TEXT_CONTENT_CHANGE_INSERT, 0, new_len);
-	}
-
-	if (state->caret != caret)
-	{
-		state->caret = caret;
-		gtk_accessible_text_update_caret_position(GTK_ACCESSIBLE_TEXT(widget));
-	}
-	if (state->has_sel != has_sel || state->sel_start != sel_start || state->sel_length != sel_length)
-	{
-		state->has_sel = has_sel;
-		state->sel_start = sel_start;
-		state->sel_length = sel_length;
-		gtk_accessible_text_update_selection_bound(GTK_ACCESSIBLE_TEXT(widget));
+		state->sync_idle_id = g_idle_add_full(
+			G_PRIORITY_LOW, abi_docview_sync_accessibility_idle, widget, nullptr);
 	}
 }

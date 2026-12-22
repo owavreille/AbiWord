@@ -88,6 +88,19 @@ static void xap_drawQuietIcon(NSImage *image, NSRect dest, NSView *view)
 	if (width < 1 || height < 1)
 		return;
 
+	static NSCache<NSString *, NSImage *> *s_quietCache = nil;
+	if (!s_quietCache) {
+		s_quietCache = [[NSCache alloc] init];
+		[s_quietCache setCountLimit:128];
+	}
+	NSString *cacheKey = [NSString stringWithFormat:@"%p_%ldx%ld",
+		(const void *)image, (long)width, (long)height];
+	NSImage *cached = [s_quietCache objectForKey:cacheKey];
+	if (cached) {
+		xap_drawIconUpright(cached, dest, 1.0);
+		return;
+	}
+
 	NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:nullptr
 		pixelsWide:width pixelsHigh:height bitsPerSample:8 samplesPerPixel:4
 		hasAlpha:YES isPlanar:NO colorSpaceName:NSCalibratedRGBColorSpace
@@ -172,6 +185,7 @@ static void xap_drawQuietIcon(NSImage *image, NSRect dest, NSView *view)
 
 	NSImage *quiet = [[NSImage alloc] initWithSize:dest.size];
 	[quiet addRepresentation:rep];
+	[s_quietCache setObject:quiet forKey:cacheKey];
 	xap_drawIconUpright(quiet, dest, 1.0);
 }
 

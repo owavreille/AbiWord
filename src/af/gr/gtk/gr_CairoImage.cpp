@@ -109,13 +109,13 @@ bool GR_RSVGVectorImage::convertFromBuffer(const UT_ConstByteBufPtr & pBB,
 
 void GR_RSVGVectorImage::cairoSetSource(cairo_t *cr)
 {
-	createSurface(cr);
-	if (m_surface == nullptr)
+	createImageSurface();
+	if (m_image_surface == nullptr)
     {
 		return;
 	}
 
-	cairo_set_source_surface(cr, m_surface, 0, 0);
+	cairo_set_source_surface(cr, m_image_surface, 0, 0);
 }
 
 void GR_RSVGVectorImage::scaleImageTo(GR_Graphics * pG, const UT_Rect & rec)
@@ -151,6 +151,9 @@ void GR_RSVGVectorImage::reset()
 }
 
 void GR_RSVGVectorImage::setupScale(UT_sint32 w, UT_sint32 h) {
+	if (w == getDisplayWidth() && h == getDisplayHeight() && m_image_surface != nullptr && !m_needsNewSurface)
+		return;
+
 	setDisplaySize(w, h);
 	
 	m_scaleX = (m_size.width > 0) ? ((double)w / m_size.width) : 1.0;
@@ -190,7 +193,7 @@ void GR_RSVGVectorImage::renderToCairo(cairo_t* cr) {
 }
 
 void GR_RSVGVectorImage::createImageSurface() {
-	if (!m_needsNewSurface)
+	if (!m_needsNewSurface && m_image_surface != nullptr)
 		return;
 
 	if (m_image_surface != nullptr)
@@ -208,7 +211,7 @@ void GR_RSVGVectorImage::createImageSurface() {
 }
 
 void GR_RSVGVectorImage::createSurface(cairo_t* cairo) {
-	if (!m_needsNewSurface && cairo == m_graphics)
+	if (!m_needsNewSurface && m_surface != nullptr && cairo == m_graphics)
 		return; // already have a similar surface for this graphics at this size
 	
 	if (m_surface != nullptr) { // get rid of any previous surface
@@ -220,6 +223,7 @@ void GR_RSVGVectorImage::createSurface(cairo_t* cairo) {
 										   CAIRO_CONTENT_COLOR_ALPHA,
 										   getDisplayWidth(),
 										   getDisplayHeight());
+	m_graphics = cairo;
 	
 	// render to the similar surface once. blit subsequently.
 	renderToSurface(m_surface);

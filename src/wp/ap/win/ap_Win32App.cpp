@@ -1581,10 +1581,12 @@ try
 			HWND hwnd = curFrame->getTopLevelWindow();
 			ShowWindow(hwnd, iCmdShow);
 			abi_win32_note("show-back");
+#ifdef DEBUG
 			if (HeapValidate(GetProcessHeap(), 0, nullptr))
 				abi_win32_note("heap-ok");
 			else
 				abi_win32_note("heap-bad");
+#endif
 			UpdateWindow(hwnd);
 			abi_win32_note("update-back");
 		}	

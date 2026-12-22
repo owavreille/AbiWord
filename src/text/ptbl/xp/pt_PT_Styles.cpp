@@ -19,6 +19,7 @@
  * 02110-1301 USA.
  */
 
+#include <string>
 #include "ut_locale.h"
 #include "ut_types.h"
 #include "ut_misc.h"
@@ -175,10 +176,22 @@ bool pt_PieceTable::_loadBuiltinStyles(void)
 		s += pCountry;
 	}
 	
-	const char* pszFamily = XAP_App::findNearestFont("Times New Roman",
-													 "normal", "",
-													 "normal", "", "12pt",
-													 s.utf8_str());
+	static std::string s_cachedLang;
+	static std::string s_cachedSerif;
+	static std::string s_cachedSans;
+	if (s_cachedLang != s.utf8_str() || s_cachedSerif.empty() || s_cachedSans.empty())
+	{
+		const char * pSerif = XAP_App::findNearestFont("Times New Roman",
+													   "normal", "",
+													   "normal", "", "12pt",
+													   s.utf8_str());
+		const char * pSans = XAP_App::findNearestFont("Arial", "normal", "",
+													  "normal", "", "12pt", s.utf8_str());
+		s_cachedLang = s.utf8_str();
+		s_cachedSerif = pSerif ? pSerif : "Times New Roman";
+		s_cachedSans = pSans ? pSans : "Arial";
+	}
+	const char* pszFamily = s_cachedSerif.c_str();
 	
 	UT_String_sprintf(stTmp, "font-family:%s; font-size:12pt; font-weight:normal; "
 					  "font-style:normal; font-stretch:normal; font-variant:normal; "
@@ -187,8 +200,7 @@ bool pt_PieceTable::_loadBuiltinStyles(void)
 					  "text-indent:0in; text-position:normal; line-height:1.0; "
 					  "color:000000; bgcolor:transparent; widows:2", pszFamily);
 
-	pszFamily = XAP_App::findNearestFont("Arial", "normal", "",
-										 "normal", "", "12pt", s.utf8_str());
+	pszFamily = s_cachedSans.c_str();
 
 	// used to set the dom-dir of the style here, but we do not want to do that. The
 	// dom-dir property should be inherited from the section or document (the user can, of

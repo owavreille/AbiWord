@@ -51,6 +51,12 @@ void GR_Win32CharWidths::setCharWidthsOfRange(HDC hdc, UT_UCS4Char c0, UT_UCS4Ch
 	// Q145754 - PRB ExtTextOutW or TextOutW Unicode Text Output Is Blank
 	if (UT_IsWinNT())
 	{
+		// Prefetch contiguous BMP widths in batches to avoid one GDI syscall per glyph.
+		const UINT kBatchSize = 256;
+		int batchWidths[kBatchSize];
+		UINT batchStart = 1;
+		UINT batchEnd = 0;
+
 		for (k=c0; k<=c1; k++)
 		{
 			if(k == 0x200B || k == 0xFEFF || k == UCS_LIGATURE_PLACEHOLDER)
@@ -73,9 +79,19 @@ void GR_Win32CharWidths::setCharWidthsOfRange(HDC hdc, UT_UCS4Char c0, UT_UCS4Ch
 			}
 			else
 			{
-				w = 0;
-				if (!GetCharWidth32W(hdc,k,k,&w))
-					w = 0;
+				if (k < batchStart || k > batchEnd)
+				{
+					batchStart = k;
+					UINT maxBmp = (c1 > 0xFFFF) ? 0xFFFF : static_cast<UINT>(c1);
+					batchEnd = (batchStart + kBatchSize - 1 < maxBmp) ? (batchStart + kBatchSize - 1) : maxBmp;
+					memset(batchWidths, 0, sizeof(int) * (batchEnd - batchStart + 1));
+					if (!GetCharWidth32W(hdc, batchStart, batchEnd, batchWidths))
+					{
+						batchStart = 1;
+						batchEnd = 0;
+					}
+				}
+				w = (k >= batchStart && k <= batchEnd) ? batchWidths[k - batchStart] : 0;
 #ifdef DEBUG
 				ABC abcDebug = {};
 				int iResDebug = GetCharABCWidthsW(hdc,k,k,&abcDebug);

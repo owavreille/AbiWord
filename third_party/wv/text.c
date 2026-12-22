@@ -677,17 +677,14 @@ swap_iconv (U16 lid)
 U16
 wvHandleCodePage (U16 eachchar, U16 lid)
 {
-    char f_code[33];		/* From CCSID                           */
-    char t_code[33];		/* To CCSID                             */
+    static char cached_codepage[33];
+    static GIConv g_iconv_handle = (GIConv) - 1;
     const char *codepage;
-    GIConv g_iconv_handle;	/* Conversion Descriptor returned       */
-    /* from g_iconv_open() function           */
     size_t ibuflen;		/* Length of input buffer               */
     size_t obuflen;		/* Length of output buffer              */
 
     gchar *ibuf;
     gchar *obuf;			/* Buffer for converted characters      */
-    U8 *p;
     U8 buffer[2];
     U8 buffer2[2];
 
@@ -709,37 +706,42 @@ wvHandleCodePage (U16 eachchar, U16 lid)
 	  buffer[1] = 0;
       }
 
-    ibuf = buffer;
-    obuf = buffer2;
+    buffer2[0] = 0;
+    buffer2[1] = 0;
+    ibuf = (gchar *) buffer;
+    obuf = (gchar *) buffer2;
 
     codepage = wvLIDToCodePageConverter (lid);
+    if (!codepage)
+      return ('?');
 
-    /* All reserved positions of from code (last 12 characters) and to code   */
-    /* (last 19 characters) must be set to hexadecimal zeros.                 */
-
-    memset (f_code, '\0', 33);
-    memset (t_code, '\0', 33);
-
-    strcpy (f_code, codepage);
-    strcpy (t_code, "UCS-2");
-
-    g_iconv_handle = g_iconv_open (t_code, f_code);
-    if (g_iconv_handle == (GIConv) - 1)
+    if (g_iconv_handle == (GIConv) - 1 || strcmp (cached_codepage, codepage) != 0)
       {
-	  wvError (
-		   ("g_iconv_open fail: %d, cannot convert %s to unicode\n",
-		    errno, codepage));
-	  return ('?');
+	  if (g_iconv_handle != (GIConv) - 1)
+	    {
+	      g_iconv_close (g_iconv_handle);
+	      g_iconv_handle = (GIConv) - 1;
+	    }
+	  g_iconv_handle = g_iconv_open ("UCS-2", codepage);
+	  if (g_iconv_handle == (GIConv) - 1)
+	    {
+	      cached_codepage[0] = '\0';
+	      wvError (
+		       ("g_iconv_open fail: %d, cannot convert %s to unicode\n",
+			errno, codepage));
+	      return ('?');
+	    }
+	  g_strlcpy (cached_codepage, codepage, sizeof (cached_codepage));
       }
 
     buffer2[0] = 0;
     buffer2[1] = 0;
     ibuflen = obuflen = 2;
-    p = obuf;
 
     if (g_iconv (g_iconv_handle, &ibuf, &ibuflen, &obuf, &obuflen) == (size_t) -1 || obuflen == 2)
       {
-	  g_iconv_close (g_iconv_handle);
+	  /* Reset shift state after a conversion failure on the cached descriptor. */
+	  g_iconv (g_iconv_handle, NULL, NULL, NULL, NULL);
 	  return ('?');
       }
 
@@ -754,8 +756,6 @@ wvHandleCodePage (U16 eachchar, U16 lid)
       {
 	  rtn = *(U16 *) buffer2;
       }
-
-    g_iconv_close (g_iconv_handle);
 
     return (rtn);
 }

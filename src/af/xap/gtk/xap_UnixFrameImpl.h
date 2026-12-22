@@ -174,6 +174,7 @@ protected:
 
 	UT_uint32                   m_iPreeditLen;
 	UT_uint32                   m_iPreeditStart;
+	GR_Graphics::Cursor         m_cursor = GR_Graphics::GR_CURSOR_INVALID;
 };
 #endif /* XAP_UNIXFRAME_H */
 

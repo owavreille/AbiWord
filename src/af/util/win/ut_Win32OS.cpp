@@ -523,6 +523,11 @@ static bool s_highContrast(void)
 
 UT_Win32ThemeColors UT_Win32GetThemeColors()
 {
+	static UT_Win32ThemeColors s_cached = {};
+	static unsigned int s_cachedGen = ~0u;
+	if (s_cachedGen == s_themeGeneration)
+		return s_cached;
+
 	UT_Win32ThemeColors tc;
 	if (s_highContrast())
 	{
@@ -539,6 +544,8 @@ UT_Win32ThemeColors UT_Win32GetThemeColors()
 		tc.checkedBorder = GetSysColor(COLOR_HIGHLIGHTTEXT);
 		tc.dark = false;
 		tc.highContrast = true;
+		s_cached = tc;
+		s_cachedGen = s_themeGeneration;
 		return tc;
 	}
 	if (UT_Win32AppsUseDarkTheme())
@@ -556,6 +563,8 @@ UT_Win32ThemeColors UT_Win32GetThemeColors()
 		tc.checkedBorder = RGB(0x60, 0xCD, 0xFF);
 		tc.dark = true;
 		tc.highContrast = false;
+		s_cached = tc;
+		s_cachedGen = s_themeGeneration;
 		return tc;
 	}
 	tc.chromeBg = RGB(0xF3, 0xF3, 0xF3);
@@ -571,6 +580,8 @@ UT_Win32ThemeColors UT_Win32GetThemeColors()
 	tc.checkedBorder = RGB(0x00, 0x67, 0xC0);
 	tc.dark = false;
 	tc.highContrast = false;
+	s_cached = tc;
+	s_cachedGen = s_themeGeneration;
 	return tc;
 }
 
