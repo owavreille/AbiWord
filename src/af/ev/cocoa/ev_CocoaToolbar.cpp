@@ -74,14 +74,17 @@
 @end
 
 
+static __unsafe_unretained id s_colorPanelTarget = nil;
+
 @implementation EV_CocoaToolbarTarget
 
 - (void)dealloc
 {
 	[[NSNotificationCenter defaultCenter] removeObserver:self];
-	if ([NSColorPanel sharedColorPanelExists]) {
-		NSColorPanel * colorPanel = [NSColorPanel sharedColorPanel];
-		if ([colorPanel target] == self) {
+	if (s_colorPanelTarget == self) {
+		s_colorPanelTarget = nil;
+		if ([NSColorPanel sharedColorPanelExists]) {
+			NSColorPanel * colorPanel = [NSColorPanel sharedColorPanel];
 			[colorPanel setAction:nil];
 			[colorPanel setTarget:nil];
 		}
@@ -221,6 +224,7 @@
 				}
 				[colorPanel orderFront:self];
 				[colorPanel setTarget:self];
+				s_colorPanelTarget = self;
 			}
 			break;
 

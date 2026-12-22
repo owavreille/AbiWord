@@ -681,7 +681,7 @@ void GR_CocoaGraphics::_drawSpacedTextLine(CTLineRef ctLine,
             ? (CTFontRef)::CFDictionaryGetValue(runAttrs, kCTFontAttributeName)
             : nullptr;
         if (!runFont)
-            runFont = (CTFontRef)m_fontForGraphics;
+            runFont = (__bridge CTFontRef)m_fontForGraphics;
 
         const CGGlyph* glyphs = ::CTRunGetGlyphsPtr(currentRun);
         CGGlyph stackGlyphs[128];
