@@ -25,6 +25,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "wv.h"
+#include "wvinternal.h"
 
 void
 wvReleaseCLX (CLX * clx)
