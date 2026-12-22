@@ -3256,17 +3256,16 @@ void GR_Win32Graphics::polygon(const UT_RGBColor& c, const UT_Point *pts,UT_uint
 	const DWORD clr = RGB(c.m_red, c.m_grn, c.m_blu);
 	const int iLineWidth = (UT_sint32)((double)_tduR(m_iLineWidth) * m_fXYRatio);
 	HPEN hPen = _getOrCreatePen(PS_SOLID, iLineWidth, clr, bCachedPen);
-	HBRUSH hBrush = CreateSolidBrush(clr);
+	HBRUSH hBrush = static_cast<HBRUSH>(GetStockObject(DC_BRUSH));
 	if (!hPen || !hBrush)
 	{
 		if (hPen && !bCachedPen)
 			DeleteObject(hPen);
-		if (hBrush)
-			DeleteObject(hBrush);
 		return;
 	}
 	HPEN hOldPen = (HPEN)SelectObject(m_hdc,hPen);
 	HBRUSH hOldBrush = (HBRUSH)SelectObject(m_hdc, hBrush);
+	COLORREF prevBrushClr = SetDCBrushColor(m_hdc, clr);
 
 	POINT stackPoints[64];
 	POINT * points = (nPoints <= 64) ? stackPoints : new POINT[nPoints];
@@ -3280,9 +3279,10 @@ void GR_Win32Graphics::polygon(const UT_RGBColor& c, const UT_Point *pts,UT_uint
 
 	Polygon(m_hdc, points, nPoints);
 
+	if (prevBrushClr != CLR_INVALID)
+		SetDCBrushColor(m_hdc, prevBrushClr);
 	if (hOldBrush)
 		SelectObject(m_hdc, hOldBrush);
-	DeleteObject(hBrush);
 
 	if (hOldPen)
 		SelectObject(m_hdc, hOldPen);
@@ -3970,50 +3970,19 @@ DOCINFOW *GR_Win32Graphics::getDocInfo()
  */
 HDC GR_Win32Graphics::createbestmetafilehdc()
 {
-  // A zero-size EnumPrintersW call fails and reports the buffer size.
-  // Treating that failure as "no printer" returned a screen DC from GetDC
-  // that nothing released.
-  DWORD neededsize = 0;
-  DWORD noprinters = 0;
-  HDC besthdc = CreateDCW(L"DISPLAY", nullptr, nullptr, nullptr);
-  int bestres = 0;
-  if (besthdc)
-    bestres = GetDeviceCaps(besthdc, LOGPIXELSX) + GetDeviceCaps(besthdc, LOGPIXELSY);
-
-  EnumPrintersW(PRINTER_ENUM_CONNECTIONS | PRINTER_ENUM_LOCAL, nullptr, 5,
-		nullptr, 0, &neededsize, &noprinters);
-  if (neededsize == 0)
-    return besthdc;
-
-  LPPRINTER_INFO_5W printerinfo = static_cast<LPPRINTER_INFO_5W>(malloc(neededsize));
-  if (!printerinfo)
-    return besthdc;
-
-  if (EnumPrintersW(PRINTER_ENUM_CONNECTIONS | PRINTER_ENUM_LOCAL, nullptr, 5,
-		    reinterpret_cast<LPBYTE>(printerinfo), neededsize, &neededsize, &noprinters))
+  DWORD nameLen = 0;
+  GetDefaultPrinterW(nullptr, &nameLen);
+  if (nameLen > 1)
   {
-    for (DWORD i = 0; i < noprinters; i++)
+    std::wstring printerName(nameLen, L'\0');
+    if (GetDefaultPrinterW(&printerName[0], &nameLen))
     {
-      if (!printerinfo[i].pPrinterName)
-        continue;
-      HDC curhdc = CreateDCW(L"WINSPOOL", printerinfo[i].pPrinterName, nullptr, nullptr);
-      if (!curhdc)
-        continue;
-      int curres = GetDeviceCaps(curhdc, LOGPIXELSX) + GetDeviceCaps(curhdc, LOGPIXELSY);
-      if (curres > bestres)
-      {
-        if (besthdc)
-          DeleteDC(besthdc);
-        bestres = curres;
-        besthdc = curhdc;
-      }
-      else
-        DeleteDC(curhdc);
+      HDC printerIc = CreateICW(L"WINSPOOL", printerName.c_str(), nullptr, nullptr);
+      if (printerIc)
+        return printerIc;
     }
   }
-
-  free(printerinfo);
-  return besthdc;
+  return CreateICW(L"DISPLAY", nullptr, nullptr, nullptr);
 }
 
 void GR_Win32Graphics::getWidthAndHeightFromHWND(HWND h, int &width, int &height)

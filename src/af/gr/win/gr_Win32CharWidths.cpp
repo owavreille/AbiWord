@@ -51,6 +51,12 @@ void GR_Win32CharWidths::setCharWidthsOfRange(HDC hdc, UT_UCS4Char c0, UT_UCS4Ch
 	// Q145754 - PRB ExtTextOutW or TextOutW Unicode Text Output Is Blank
 	if (UT_IsWinNT())
 	{
+		// Prefetch contiguous BMP widths in batches to avoid one GDI syscall per glyph.
+		const UINT kBatchSize = 256;
+		int batchWidths[kBatchSize];
+		UINT batchStart = 1;
+		UINT batchEnd = 0;
+
 		for (k=c0; k<=c1; k++)
 		{
 			if(k == 0x200B || k == 0xFEFF || k == UCS_LIGATURE_PLACEHOLDER)
@@ -73,10 +79,24 @@ void GR_Win32CharWidths::setCharWidthsOfRange(HDC hdc, UT_UCS4Char c0, UT_UCS4Ch
 			}
 			else
 			{
-				GetCharWidth32W(hdc,k,k,&w);
+				if (k < batchStart || k > batchEnd)
+				{
+					batchStart = k;
+					UINT maxBmp = (c1 > 0xFFFF) ? 0xFFFF : static_cast<UINT>(c1);
+					batchEnd = (batchStart + kBatchSize - 1 < maxBmp) ? (batchStart + kBatchSize - 1) : maxBmp;
+					memset(batchWidths, 0, sizeof(int) * (batchEnd - batchStart + 1));
+					if (!GetCharWidth32W(hdc, batchStart, batchEnd, batchWidths))
+					{
+						batchStart = 1;
+						batchEnd = 0;
+					}
+				}
+				w = (k >= batchStart && k <= batchEnd) ? batchWidths[k - batchStart] : 0;
 #ifdef DEBUG
 				ABC abc;
+				memset(&abc, 0, sizeof(abc));
 				int iRes = GetCharABCWidthsW(hdc,k,k,&abc);
+				UT_UNUSED(iRes);
 #endif
 				// handle overstriking chars here
 				UT_uint32 iOver = UT_isOverstrikingChar(k);
@@ -91,11 +111,15 @@ void GR_Win32CharWidths::setCharWidthsOfRange(HDC hdc, UT_UCS4Char c0, UT_UCS4Ch
 					else
 					{
 						ABC abc;
-						UT_DebugOnly<int> iRes = GetCharABCWidthsW(hdc,k,k,&abc);
+						memset(&abc, 0, sizeof(abc));
+						int iRes = GetCharABCWidthsW(hdc,k,k,&abc);
 						UT_ASSERT( iRes );
-						
 
-						if(iOver == UT_OVERSTRIKING_LEFT)
+						if (!iRes)
+						{
+							w = 0;
+						}
+						else if(iOver == UT_OVERSTRIKING_LEFT)
 						{
 							UT_ASSERT( abc.abcB <  GR_OC_MAX_WIDTH);
 							w = abc.abcB | GR_OC_LEFT_FLUSHED;

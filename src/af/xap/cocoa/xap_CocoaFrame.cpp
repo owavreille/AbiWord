@@ -75,6 +75,10 @@ static void cocoa_set_zoom_percent(XAP_Frame * frame, UT_uint32 next)
 	m_drawable = nullptr;
 	m_layer = nullptr;
 	m_layer_needs_resize = false;
+	m_backingBitmap = nullptr;
+	m_backingW = 0;
+	m_backingH = 0;
+	m_backingScale = 0.0;
 	m_drawDepth = 0;
 	m_resizeDepth = 0;
 	_cursor = [NSCursor arrowCursor];
@@ -89,6 +93,10 @@ static void cocoa_set_zoom_percent(XAP_Frame * frame, UT_uint32 next)
 - (void)dealloc
 {
 	[[NSNotificationCenter defaultCenter] removeObserver:self];
+	if (m_backingBitmap) {
+		::CGContextRelease(m_backingBitmap);
+		m_backingBitmap = nullptr;
+	}
 	if (m_layer) {
 		::CGLayerRelease(m_layer);
 	}
@@ -225,22 +233,36 @@ static void cocoa_set_zoom_percent(XAP_Frame * frame, UT_uint32 next)
 	}
 
 	/* CoreGraphics fills issued on the view's own context never reach
-	 * the bitmap AppKit presents. Draw the page into a bitmap we own,
+	 * the bitmap AppKit presents. Reuse a persistent bitmap we own,
 	 * then hand that image to AppKit. */
 	CGFloat scale = self.window ? self.window.backingScaleFactor : 1.0;
 	if (scale < 1.0)
 		scale = 1.0;
 	size_t pw = (size_t)ceil(bounds.size.width * scale);
 	size_t ph = (size_t)ceil(bounds.size.height * scale);
-	CGColorSpaceRef cs = ::CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-	CGContextRef bitmap = ::CGBitmapContextCreate(nullptr, pw, ph, 8, 0, cs,
-			kCGImageAlphaPremultipliedLast);
-	::CGColorSpaceRelease(cs);
-	if (!bitmap) {
-		[self _finishDrawRect];
-		return;
+	if (!m_backingBitmap || m_backingW != pw || m_backingH != ph || m_backingScale != scale) {
+		if (m_backingBitmap) {
+			::CGContextRelease(m_backingBitmap);
+			m_backingBitmap = nullptr;
+		}
+		CGColorSpaceRef cs = ::CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+		m_backingBitmap = ::CGBitmapContextCreate(nullptr, pw, ph, 8, 0, cs,
+				kCGImageAlphaPremultipliedLast);
+		::CGColorSpaceRelease(cs);
+		if (!m_backingBitmap) {
+			m_backingW = 0;
+			m_backingH = 0;
+			m_backingScale = 0.0;
+			[self _finishDrawRect];
+			return;
+		}
+		::CGContextScaleCTM(m_backingBitmap, scale, scale);
+		m_backingW = pw;
+		m_backingH = ph;
+		m_backingScale = scale;
 	}
-	::CGContextScaleCTM(bitmap, scale, scale);
+	CGContextRef bitmap = m_backingBitmap;
+	::CGContextSaveGState(bitmap);
 	::CGContextSetRGBFillColor(bitmap, 1.0, 1.0, 1.0, 1.0);
 	::CGContextFillRect(bitmap, CGRectMake(0, 0, bounds.size.width, bounds.size.height));
 
@@ -267,9 +289,9 @@ static void cocoa_set_zoom_percent(XAP_Frame * frame, UT_uint32 next)
 		m_pGR->unbindBitmapForReenteredPaint(suspendedPaint);
 
 	[NSGraphicsContext setCurrentContext:saved];
+	::CGContextRestoreGState(bitmap);
 
 	CGImageRef page = ::CGBitmapContextCreateImage(bitmap);
-	::CGContextRelease(bitmap);
 	if (page) {
 		NSImage *image = [[NSImage alloc] initWithCGImage:page size:bounds.size];
 		::CGImageRelease(page);

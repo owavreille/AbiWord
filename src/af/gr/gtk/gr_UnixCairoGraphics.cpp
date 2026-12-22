@@ -513,7 +513,8 @@ void GR_UnixCairoGraphics::flush(void)
 	 * _endPaint, so it does not need a second request here. */
 	if (m_Widget && !m_Painting && !m_CairoCreated)
 	{
-		markDirtyAll();
+		if (!m_HasDirtyRect)
+			markDirtyAll();
 		gtk_widget_queue_draw(m_Widget);
 	}
 	

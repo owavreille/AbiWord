@@ -973,9 +973,8 @@ void XAP_UnixFrameImpl::_initialize()
 
 void XAP_UnixFrameImpl::_setCursor(GR_Graphics::Cursor c)
 {
-//	if (m_cursor == c)
-//		return;
-//	m_cursor = c;
+	if (m_cursor == c)
+		return;
 	FV_View * pView = static_cast<FV_View *>(getFrame()->getCurrentView());
 	if(pView)
 	{
@@ -986,6 +985,7 @@ void XAP_UnixFrameImpl::_setCursor(GR_Graphics::Cursor c)
 	if(getTopLevelWindow() == nullptr || (m_iFrameMode != XAP_NormalFrame))
 		return;
 
+	m_cursor = c;
 	const char* cursor_name = GR_UnixCairoGraphics::_getCursor(c);
 	xxx_UT_DEBUGMSG(("Set cursor number in Frame %d to %s\n", c, cursor_name));
 	gtk_widget_set_cursor_from_name(getTopLevelWindow(), cursor_name);
