@@ -21,6 +21,7 @@
 #include <commdlg.h>
 
 #include <vector>
+#include <string>
 
 #include "ut_assert.h"
 #include "ut_Win32LocaleString.h"
@@ -77,8 +78,7 @@ HWND parentWindow()
 
 std::string askVCardPath(bool save, const char* titleUtf8)
 {
-	wchar_t file[MAX_PATH];
-	file[0] = 0;
+	std::wstring file(32768, L'\0');
 	static const wchar_t filter[] = L"vCard (*.vcf)\0*.vcf;*.vcard\0";
 	UT_Win32LocaleString title;
 	if (titleUtf8)
@@ -87,8 +87,8 @@ std::string askVCardPath(bool save, const char* titleUtf8)
 	memset(&ofn, 0, sizeof(ofn));
 	ofn.lStructSize = sizeof(ofn);
 	ofn.hwndOwner = parentWindow();
-	ofn.lpstrFile = file;
-	ofn.nMaxFile = MAX_PATH;
+	ofn.lpstrFile = &file[0];
+	ofn.nMaxFile = static_cast<DWORD>(file.size());
 	ofn.lpstrFilter = filter;
 	ofn.nFilterIndex = 1;
 	ofn.Flags = OFN_NOCHANGEDIR | OFN_HIDEREADONLY | OFN_EXPLORER
@@ -100,7 +100,7 @@ std::string askVCardPath(bool save, const char* titleUtf8)
 	if (!ok)
 		return "";
 	UT_Win32LocaleString path;
-	path.fromLocale(file);
+	path.fromLocale(file.c_str());
 	return std::string(path.utf8_str().utf8_str());
 }
 

@@ -1686,23 +1686,25 @@ LRESULT CALLBACK AP_Win32FrameImpl::_DocumentWndProc(HWND hwnd, UINT iMsg, WPARA
 
 		case WM_KEYUP:
 		{
-			BYTE	keyboardState[256];
-
-			::GetKeyboardState(keyboardState);
-
-			/*
-				Win 9.x does not diferenciate between left and right keys, we have to
-				do it ourselfs. Win NT based system do.
-			*/
-			if (wParam == VK_CONTROL)
+			if (!UT_IsWinNT())
 			{
-				keyboardState[(lParam & 0x1000000) ? VK_RCONTROL : VK_LCONTROL] &= ~0x80;
-				SetKeyboardState (keyboardState);
-			}
-			else if (wParam == VK_MENU)
-			{						
-				keyboardState[(lParam & 0x1000000) ? VK_RMENU : VK_LMENU]  &= ~0x80;
-				SetKeyboardState (keyboardState);
+				BYTE keyboardState[256];
+				::GetKeyboardState(keyboardState);
+
+				/*
+					Win 9.x does not diferenciate between left and right keys, we have to
+					do it ourselfs. Win NT based system do.
+				*/
+				if (wParam == VK_CONTROL)
+				{
+					keyboardState[(lParam & 0x1000000) ? VK_RCONTROL : VK_LCONTROL] &= ~0x80;
+					SetKeyboardState(keyboardState);
+				}
+				else if (wParam == VK_MENU)
+				{
+					keyboardState[(lParam & 0x1000000) ? VK_RMENU : VK_LMENU] &= ~0x80;
+					SetKeyboardState(keyboardState);
+				}
 			}
 
 			break;
@@ -1714,8 +1716,9 @@ LRESULT CALLBACK AP_Win32FrameImpl::_DocumentWndProc(HWND hwnd, UINT iMsg, WPARA
 				return UT_DefWindowProc(hwnd, iMsg, wParam, lParam);
 			ev_Win32Keyboard *pWin32Keyboard = static_cast<ev_Win32Keyboard *>(fImpl->m_pKeyboard);
 
-				BYTE	keyboardState[256];
-
+			if (!UT_IsWinNT())
+			{
+				BYTE keyboardState[256];
 				::GetKeyboardState(keyboardState);
 
 				/*
@@ -1725,13 +1728,14 @@ LRESULT CALLBACK AP_Win32FrameImpl::_DocumentWndProc(HWND hwnd, UINT iMsg, WPARA
 				if (wParam == VK_CONTROL)
 				{
 					keyboardState[(lParam & 0x1000000) ? VK_RCONTROL : VK_LCONTROL] |= 0x80;
-					SetKeyboardState (keyboardState);
+					SetKeyboardState(keyboardState);
 				}
 				else if (wParam == VK_MENU)
-				{						
+				{
 					keyboardState[(lParam & 0x1000000) ? VK_RMENU : VK_LMENU] |= 0x80;
-					SetKeyboardState (keyboardState);
-				}				
+					SetKeyboardState(keyboardState);
+				}
+			}
 
 				/*
 				UT_DEBUGMSG(("ev_Win32Keyboard::_getModifierState VK_LCONTROL: %u, VK_RCONTROL %u, VK_RMENU %u, VK_LMENU %u, VK_CONTROL %u, VK_MENU %u\n",

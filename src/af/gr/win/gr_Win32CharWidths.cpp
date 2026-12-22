@@ -37,7 +37,7 @@ void GR_Win32CharWidths::setCharWidthsOfRange(HDC hdc, UT_UCS4Char c0, UT_UCS4Ch
 	}
 	
 	UINT k;
-	int w;
+	int w = 0;
 #ifdef DEBUG
 	DWORD iErrorCode = 0;
 #endif
@@ -73,10 +73,13 @@ void GR_Win32CharWidths::setCharWidthsOfRange(HDC hdc, UT_UCS4Char c0, UT_UCS4Ch
 			}
 			else
 			{
-				GetCharWidth32W(hdc,k,k,&w);
+				w = 0;
+				if (!GetCharWidth32W(hdc,k,k,&w))
+					w = 0;
 #ifdef DEBUG
-				ABC abc;
-				int iRes = GetCharABCWidthsW(hdc,k,k,&abc);
+				ABC abcDebug = {};
+				int iResDebug = GetCharABCWidthsW(hdc,k,k,&abcDebug);
+				UT_UNUSED(iResDebug);
 #endif
 				// handle overstriking chars here
 				UT_uint32 iOver = UT_isOverstrikingChar(k);
@@ -90,12 +93,15 @@ void GR_Win32CharWidths::setCharWidthsOfRange(HDC hdc, UT_UCS4Char c0, UT_UCS4Ch
 					}
 					else
 					{
-						ABC abc;
-						UT_DebugOnly<int> iRes = GetCharABCWidthsW(hdc,k,k,&abc);
+						ABC abc = {};
+						int iRes = GetCharABCWidthsW(hdc,k,k,&abc);
 						UT_ASSERT( iRes );
-						
 
-						if(iOver == UT_OVERSTRIKING_LEFT)
+						if (!iRes)
+						{
+							w = 0;
+						}
+						else if(iOver == UT_OVERSTRIKING_LEFT)
 						{
 							UT_ASSERT( abc.abcB <  GR_OC_MAX_WIDTH);
 							w = abc.abcB | GR_OC_LEFT_FLUSHED;

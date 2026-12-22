@@ -22,6 +22,7 @@
 #include "ut_assert.h"
 #include "ut_debugmsg.h"
 #include "ut_string_class.h"
+#include <string>
 #include <string.h>
 #include <sys/types.h>
 #include <sys/stat.h>
@@ -48,79 +49,98 @@ const char* UT_basename(const char* path)
 	return str;
 }
 
-static bool s_utf8ToWide(const char * src, WCHAR * dest, int destChars)
+static bool s_utf8ToWideString(const char * src, std::wstring & out)
 {
-	if (!src || !dest || destChars < 1)
+	out.clear();
+	if (!src || !*src)
 		return false;
-	dest[0] = 0;
-	const int written = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, src, -1, dest, destChars);
+	const int needed = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, src, -1, nullptr, 0);
+	if (needed <= 0)
+		return false;
+	out.resize(static_cast<size_t>(needed - 1));
+	const int written = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, src, -1, &out[0], needed);
 	return written > 0;
 }
 
 bool UT_directoryExists(const char* dir)
 {
-	struct _stat buf;
-
 #ifdef _WIN32
-	WCHAR wFilename[MAX_PATH];
-	if (!s_utf8ToWide(dir, wFilename, MAX_PATH))
+	std::wstring wFilename;
+	if (!s_utf8ToWideString(dir, wFilename))
 		return false;
-	if( _wstat( wFilename , &buf ) != -1 ) 
+	struct __stat64 buf;
+	if (_wstat64(wFilename.c_str(), &buf) != -1)
 #else
-	if( _stat( dir , &buf ) != -1 ) 
+	struct _stat buf;
+	if (_stat(dir, &buf) != -1)
 #endif
 	{
-		return ( buf.st_mode & _S_IFDIR ) != 0;
+		return (buf.st_mode & _S_IFDIR) != 0;
 	}
 	return false;
 }
 
 bool UT_isRegularFile(const char* filename)
 {
-	struct _stat buf;
-
 #ifdef _WIN32
-	WCHAR wFilename[MAX_PATH];
-	if (!s_utf8ToWide(filename, wFilename, MAX_PATH))
+	std::wstring wFilename;
+	if (!s_utf8ToWideString(filename, wFilename))
 		return false;
-	if( _wstat( wFilename , &buf ) != -1 ) 
+	struct __stat64 buf;
+	if (_wstat64(wFilename.c_str(), &buf) != -1)
 #else
-	if( _stat( filename , &buf ) != -1 ) 
+	struct _stat buf;
+	if (_stat(filename, &buf) != -1)
 #endif
 	{
-		UT_DEBUGMSG(("UT_isRegularFile(%s) { _stat(...) succeeded, returning ( st_mode<%X> & _S_IFREG<%X> )!= 0  <%X>\n", filename, buf.st_mode, _S_IFREG, (( buf.st_mode & _S_IFREG ) != 0) ));
-		return ( buf.st_mode & _S_IFREG ) != 0;
+		UT_DEBUGMSG(("UT_isRegularFile(%s) { _wstat64(...) succeeded, returning ( st_mode<%X> & _S_IFREG<%X> )!= 0  <%X>\n", filename, buf.st_mode, _S_IFREG, (( buf.st_mode & _S_IFREG ) != 0) ));
+		return (buf.st_mode & _S_IFREG) != 0;
 	}
-	UT_DEBUGMSG(("UT_isRegularFile(%s) { _stat(...) failed, returning false. }\n", filename));
+	UT_DEBUGMSG(("UT_isRegularFile(%s) { _wstat64(...) failed, returning false. }\n", filename));
 	return false;
 }
 
 size_t UT_fileSize(const char * filename)
 {
-	struct _stat buf;
-	UT_ASSERT(UT_SHOULD_NOT_HAPPEN);
-
-	if( _stat( filename , &buf ) != -1 ) 
+#ifdef _WIN32
+	std::wstring wFilename;
+	if (!s_utf8ToWideString(filename, wFilename))
+		return 0;
+	struct __stat64 buf;
+	if (_wstat64(wFilename.c_str(), &buf) != -1 && buf.st_size >= 0)
 	{
-		return buf.st_size;
+		return static_cast<size_t>(buf.st_size);
 	}
-
+#else
+	struct _stat buf;
+	if (_stat(filename, &buf) != -1 && buf.st_size >= 0)
+	{
+		return static_cast<size_t>(buf.st_size);
+	}
+#endif
 	return 0;
 }
 
 
 time_t UT_mTime(const char* path)
 {
+#ifdef _WIN32
+	std::wstring wFilename;
+	if (!s_utf8ToWideString(path, wFilename))
+		return static_cast<time_t>(-1);
+	struct __stat64 buf;
+	if (_wstat64(wFilename.c_str(), &buf) != -1)
+	{
+		return static_cast<time_t>(buf.st_mtime);
+	}
+#else
 	struct _stat buf;
-	UT_ASSERT(UT_SHOULD_NOT_HAPPEN);
-
-	if( _stat( path , &buf ) != -1 ) 
+	if (_stat(path, &buf) != -1)
 	{
 		return buf.st_mtime;
 	}
-
-	UT_ASSERT_HARMLESS(1);
-	return((time_t)-1);
+#endif
+	return static_cast<time_t>(-1);
 }
 
 /*!

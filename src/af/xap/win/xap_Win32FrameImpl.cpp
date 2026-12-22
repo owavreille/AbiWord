@@ -1219,13 +1219,6 @@ LRESULT CALLBACK XAP_Win32FrameImpl::_FrameWndProc(HWND hwnd, UINT iMsg, WPARAM 
 
 	case 0x02E0: // WM_DPICHANGED
 	{
-		if (pView)
-		{
-			GR_Win32Graphics * pG = static_cast<GR_Win32Graphics *>(pView->getGraphics());
-			if (pG)
-				pG->refreshDeviceScale();
-		}
-		fimpl->_refreshRulersForDpi();
 		const RECT * suggested = reinterpret_cast<const RECT *>(lParam);
 		if (suggested)
 		{
@@ -1234,6 +1227,13 @@ LRESULT CALLBACK XAP_Win32FrameImpl::_FrameWndProc(HWND hwnd, UINT iMsg, WPARAM 
 				suggested->bottom - suggested->top,
 				SWP_NOZORDER | SWP_NOACTIVATE);
 		}
+		if (pView)
+		{
+			GR_Win32Graphics * pG = static_cast<GR_Win32Graphics *>(pView->getGraphics());
+			if (pG)
+				pG->refreshDeviceScale();
+		}
+		fimpl->_refreshRulersForDpi();
 		fimpl->_refreshChrome();
 		return 0;
 	}

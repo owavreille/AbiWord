@@ -83,12 +83,11 @@ ev_Win32Keyboard::ev_Win32Keyboard(EV_EditEventMapper * pEEM)
 	  m_utf16Lead(0),
 	  m_bDeadKeyPending(false)
 {
-	HINSTANCE hInstUser = LoadLibraryW(L"USER32.DLL");
+	HMODULE hInstUser = GetModuleHandleW(L"USER32.DLL");
 	if (hInstUser)
 	{
-		m_pToUnicodeEx = reinterpret_cast<int (*)(UINT,UINT,CONST PBYTE,LPWSTR,int,UINT,HKL)>(
+		m_pToUnicodeEx = reinterpret_cast<int (WINAPI *)(UINT,UINT,CONST PBYTE,LPWSTR,int,UINT,HKL)>(
 			reinterpret_cast<void *>(GetProcAddress(hInstUser, "ToUnicodeEx")));
-		FreeLibrary(hInstUser);
 	}
 	
 	remapKeyboard(GetKeyboardLayout(0));

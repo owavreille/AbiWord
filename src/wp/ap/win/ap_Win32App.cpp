@@ -1618,14 +1618,14 @@ try
 		abi_win32_note("quit");
 	}
 	
-	releaseProcessRuntime();
-
 	// unload all loaded plugins (remove some of the memory leaks shown at shutdown :-)
 	XAP_ModuleManager::instance().unloadAllPlugins();
 	
 	// Step 4: Destroy the App.  It should take care of deleting all frames.
 	pMyWin32App->shutdown();
 	delete pMyWin32App;
+
+	releaseProcessRuntime();
 	
 	
 }// end of thes block is controlled by the Exception Handler
