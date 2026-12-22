@@ -173,12 +173,13 @@ int
 wvGetSTD (STD * item, U16 baselen, U16 fixedlen, wvStream * fd)
 {
     U16 temp16;
-    U16 len, i, j;
+    U16 len, j;
+    U32 i;
     int pos;
     int ret = 0;
     U16 count = 0;
     U32 allocName = 0;		/* length allocated for xstzName */
-    GIConv conv = NULL;
+    GIConv conv = (GIConv) -1;
 	U32 b = 0;
 
     wvInitSTD (item);		/* zero any new fields that might not exist in the file */
@@ -254,16 +255,17 @@ wvGetSTD (STD * item, U16 baselen, U16 fixedlen, wvStream * fd)
       }
 
     wvTrace (("doing a std, str len is %d\n", len + 1));
-    allocName = (len + 1) * sizeof (char);
+    allocName = ((U32) len + 2) * sizeof (char);
     item->xstzName = (char *) wvMalloc (allocName);
     if (item->xstzName == NULL)
 	return 0;
-	*(item->xstzName) = 0;
-	b = 0;
+    item->xstzName[0] = '\0';
+    b = 0;
 
-    conv = g_iconv_open("utf-8", wvGetUCS2LEName ());
+    if (count >= 10)
+	conv = g_iconv_open ("utf-8", wvGetUCS2LEName ());
 
-    for (i = 0; i < len + 1; i++)
+    for (i = 0; i < (U32) len + 1; i++)
       {
 	  if (count < 10)
 	    {
@@ -275,39 +277,47 @@ wvGetSTD (STD * item, U16 baselen, U16 fixedlen, wvStream * fd)
 	    {
 		char buf[16];
 		char buf2[4];
-		char  * tmp;
+		char * tmp;
 		char * tmp2;
 		size_t insz, sz;
 		temp16 = read_16ubit (fd);
-		buf2[0] =  temp16 & 0x00ff;
-		buf2[1] = (temp16 & 0xff00) >> 8;
-		tmp2 = buf2;
-		insz = 2 * sizeof(char);
-		tmp = buf;
-		sz =  sizeof(buf);
-		if ((size_t) -1 != g_iconv (conv, &tmp2, &insz, &tmp, &sz)) {
-		  while ((b + sizeof(buf) - sz + 1) >= allocName) {
-		    size_t newAlloc = allocName * 2;
-		    char *newName = (char *) realloc(item->xstzName, newAlloc);
-		    if (!newName) {
-		      g_iconv_close(conv);
-		      return 0;
-		    }
-		    item->xstzName = newName;
-		    allocName = newAlloc;
+		pos += 2;
+		if (conv != (GIConv) -1)
+		  {
+		      buf2[0] = temp16 & 0x00ff;
+		      buf2[1] = (temp16 & 0xff00) >> 8;
+		      tmp2 = buf2;
+		      insz = 2 * sizeof (char);
+		      tmp = buf;
+		      sz = sizeof (buf);
+		      if ((size_t) -1 != g_iconv (conv, &tmp2, &insz, &tmp, &sz))
+			{
+			    while ((b + sizeof (buf) - sz + 1) >= allocName)
+			      {
+				  size_t newAlloc = allocName * 2;
+				  char * newName = (char *) realloc (item->xstzName, newAlloc);
+				  if (!newName)
+				    {
+					g_iconv_close (conv);
+					return 0;
+				    }
+				  item->xstzName = newName;
+				  allocName = newAlloc;
+			      }
+			    if (sz)
+			      {
+				  *tmp = 0;
+			      }
+			    strncat (item->xstzName, buf, sizeof (buf) - sz);
+			    b += (sizeof (buf) - sz);
+			}
 		  }
-		  if (sz) {
-		    *tmp = 0;
-		  }
-		  strncat (item->xstzName, buf, sizeof(buf) - sz);
-		  b += (sizeof(buf) - sz);
-		  pos += 2;
-		}
 	    }
-
-	  wvTrace (("sample letter is %c\n", item->xstzName[i]));
       }
-    g_iconv_close(conv);
+    if (count < 10)
+	item->xstzName[(U32) len + 1] = '\0';
+    if (conv != (GIConv) -1)
+	g_iconv_close (conv);
     wvTrace (("string ended\n"));
 
 

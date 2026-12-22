@@ -193,15 +193,24 @@ wvInitCHPFromIstd (CHP * achp, U16 istdBase, STSH * stsh)
 		      switch (stsh->std[istdBase].sgc)
 			{
 			case sgcPara:
-			    wvCopyCHP (achp,
-				       &(stsh->std[istdBase].grupe[1].achp));
+			    if (stsh->std[istdBase].cupx >= 2 && stsh->std[istdBase].grupe != NULL)
+				wvCopyCHP (achp,
+					   &(stsh->std[istdBase].grupe[1].achp));
+			    else
+				wvInitCHP (achp);
 			    break;
 			case sgcChp:
 			    wvInitCHP (achp);
-			    wvApplyCHPXFromBucket (achp,
-						   &(stsh->std[istdBase].
-						     grupe[0].chpx), stsh);
-				strncpy(achp->stylename,stsh->std[istdBase].xstzName, sizeof(achp->stylename));
+			    if (stsh->std[istdBase].grupe != NULL)
+				wvApplyCHPXFromBucket (achp,
+						       &(stsh->std[istdBase].
+							 grupe[0].chpx), stsh);
+			    if (stsh->std[istdBase].xstzName != NULL)
+			      {
+				  strncpy (achp->stylename, stsh->std[istdBase].xstzName,
+					   sizeof (achp->stylename) - 1);
+				  achp->stylename[sizeof (achp->stylename) - 1] = '\0';
+			      }
 			    break;
 			}
 		  }
@@ -456,7 +465,8 @@ wvCopyCHP (CHP * dest, CHP * src)
     dest->icoBidi = src->icoBidi;
     dest->lidBidi = src->lidBidi;
 
-	strcpy(dest->stylename,src->stylename);
+	strncpy (dest->stylename, src->stylename, sizeof (dest->stylename) - 1);
+	dest->stylename[sizeof (dest->stylename) - 1] = '\0';
 }
 
 /*
@@ -785,7 +795,8 @@ wvAssembleSimpleCHP (wvVersion ver, CHP * achp, const PAP * apap, U32 fc, CHPX_F
 
 		if(achp->istd < stsh->Stshi.cstd) {
 		  if (0 != stsh->std[achp->istd].xstzName) {
-		    strncpy(achp->stylename,stsh->std[achp->istd].xstzName, sizeof(achp->stylename));
+		    strncpy(achp->stylename, stsh->std[achp->istd].xstzName, sizeof(achp->stylename) - 1);
+		    achp->stylename[sizeof(achp->stylename) - 1] = '\0';
 		  }
 		  else {
 		    wvError (("trying to copy null string\n"));
