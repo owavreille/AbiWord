@@ -37,6 +37,11 @@ static float s_ToolbarHeight = 0.0;
 	return self;
 }
 
+- (void)detachOwner
+{
+	m_window = nullptr;
+}
+
 - (void)windowDidResize:(NSNotification *)aNotification
 {
 	UT_UNUSED(aNotification);
@@ -126,10 +131,15 @@ void XAP_CocoaWindow::_init (WindowStyle ws)
 
 XAP_CocoaWindow::~XAP_CocoaWindow ()
 {
-	if (m_controller) {
-		[m_controller close];
+	if (m_window) {
+		[m_window setDelegate:nil];
 	}
-	
+	if (m_controller) {
+		[m_controller detachOwner];
+		[m_controller close];
+		m_controller = nil;
+	}
+	m_window = nil;
 
 	if (m_isToolbar) 
 		s_ToolbarHeight = 0.0;

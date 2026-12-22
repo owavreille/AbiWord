@@ -22,6 +22,7 @@
 #import "xap_CocoaTimer.h"
 
 #include "ut_assert.h"
+#include <dispatch/dispatch.h>
 #include "ut_mutex.h"
 #include "ut_debugmsg.h"
 
@@ -31,78 +32,53 @@ id UT_UNIXTimer::s_timerMutex;
 id UT_UNIXTimer::s_timerIds;
 int UT_UNIXTimer::s_lastTimerId = 1;
 
-@interface XAP_TimerInvocation: NSInvocation {
-	int (*proc)(void *);
-	void * param;
-}
-+(XAP_TimerInvocation *)createWithProc:(int (*)(void *))pr param:(void*)p;
--(void)invoke;
--(void)retainArguments;
-@end
-
-@implementation XAP_TimerInvocation
-+(XAP_TimerInvocation *)createWithProc:(int (*)(void *))pr param:(void*)p
-{
-  XAP_TimerInvocation * obj = [XAP_TimerInvocation alloc];
-  obj->proc = pr;
-  obj->param = p;
-  return obj;
-}
-
--(void)invoke
-{
-  proc(param);
-}
-
--(void)retainArguments
-{
-  // don't need.
-}
-@end
-
 /*!
-	Check that the NSLock exist, and eventually lock it.
+	Check that the NSLock exists, initialized once safely.
  */
-void _checkLock(void)
+static void _checkLock(void)
 {
-	if (!UT_UNIXTimer::s_timerMutex) {
+	static dispatch_once_t onceToken;
+	dispatch_once(&onceToken, ^{
 		UT_UNIXTimer::s_timerMutex = [[NSLock alloc] init];
-	}
+		UT_UNIXTimer::s_timerIds = [[NSMutableDictionary alloc] init];
+	});
 }
 
 
 UT_uint32 XAP_newCocoaTimer (UT_uint32 time, int (*proc)(void *), void *p)
 {
-	NSTimeInterval dTime = (double)time / 1000.;
+	NSTimeInterval dTime = (double)time / 1000.0;
+	if (dTime <= 0.0)
+		dTime = 0.001;
 
 	NSTimer *timer = [NSTimer scheduledTimerWithTimeInterval:dTime
-		invocation:[XAP_TimerInvocation createWithProc:proc param:p] 
-		repeats:TRUE];
+		repeats:YES
+		block:^(NSTimer * _Nonnull /*t*/) {
+			if (proc)
+				proc(p);
+		}];
 
 	int tid = -1;
 	{
 		_checkLock();
 		[UT_UNIXTimer::s_timerMutex lock];
-		tid = UT_UNIXTimer::s_lastTimerId;
-		if (UT_UNIXTimer::s_timerIds == nil) {
-			UT_UNIXTimer::s_timerIds = [[NSMutableDictionary alloc] init];
-		}
-		[UT_UNIXTimer::s_timerIds setObject:timer forKey:[NSNumber numberWithInt:UT_UNIXTimer::s_lastTimerId++]];
+		tid = UT_UNIXTimer::s_lastTimerId++;
+		[UT_UNIXTimer::s_timerIds setObject:timer forKey:[NSNumber numberWithInt:tid]];
 		[UT_UNIXTimer::s_timerMutex unlock];
 	}
 
-	return tid;
+	return static_cast<UT_uint32>(tid);
 }
 
 
 
 void XAP_stopCocoaTimer (UT_uint32 timerId)
 {
-	NSTimer *pTimer;
+	NSTimer *pTimer = nil;
 	{
 		_checkLock();
 		[UT_UNIXTimer::s_timerMutex lock];
-		NSNumber* key = [NSNumber numberWithInt:timerId];
+		NSNumber* key = [NSNumber numberWithInt:static_cast<int>(timerId)];
 		pTimer = [UT_UNIXTimer::s_timerIds objectForKey:key];
 		[UT_UNIXTimer::s_timerIds removeObjectForKey:key];
 		[UT_UNIXTimer::s_timerMutex unlock];

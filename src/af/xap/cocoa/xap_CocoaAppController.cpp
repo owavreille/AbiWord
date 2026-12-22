@@ -257,8 +257,11 @@ static void XAP_CocoaDeferEditMethod(const char * methodName)
 						{
 							if (NSResponder * firstResponder = [keyWindow firstResponder])
 							{
-								[firstResponder selectAll:self];
-								bEventHandled = true;
+								if ([firstResponder respondsToSelector:@selector(selectAll:)])
+								{
+									[firstResponder selectAll:self];
+									bEventHandled = true;
+								}
 							}
 							break;
 						}
@@ -1069,13 +1072,13 @@ static NSString * xap_menuTitle(XAP_String_Id ident, NSString * fallback)
 		if (!toolsMenu)
 			return;
 
-		if ([toolsMenu indexOfItem:m_PluginsToolsSeparator] == NSNotFound)
+		if ([toolsMenu indexOfItem:m_PluginsToolsSeparator] < 0)
 			[toolsMenu addItem:m_PluginsToolsSeparator];
 
 		for (unsigned i = 0; i < count; i++)
 		{
 			NSMenuItem * menuItem = (NSMenuItem *) [m_PluginsTools objectAtIndex:i];
-			if ([toolsMenu indexOfItem:menuItem] == NSNotFound)
+			if ([toolsMenu indexOfItem:menuItem] < 0)
 				[toolsMenu addItem:menuItem];
 		}
 	}

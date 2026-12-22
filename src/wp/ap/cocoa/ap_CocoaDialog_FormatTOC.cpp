@@ -466,8 +466,13 @@ void AP_CocoaDialog_FormatTOC::_populateWindowData(void)
 
 		sTOCProp  = "toc-label-type";
 		sTOCProp += sLevelNo;
-		sVal = vecPropList[ [_numberingTypeData indexOfSelectedItem] ].prop;
-		_xap->setTOCProperty(sTOCProp, sVal);
+		{
+			NSInteger numIdx = [_numberingTypeData indexOfSelectedItem];
+			if (numIdx >= 0 && static_cast<size_t>(numIdx) < vecPropList.size()) {
+				sVal = vecPropList[static_cast<size_t>(numIdx)].prop;
+				_xap->setTOCProperty(sTOCProp, sVal);
+			}
+		}
 
 		sTOCProp  = "toc-label-after";
 		sTOCProp += sLevelNo;
@@ -506,8 +511,13 @@ void AP_CocoaDialog_FormatTOC::_populateWindowData(void)
 
 		sTOCProp  = "toc-page-type";
 		sTOCProp += sLevelNo;
-		sVal = vecPropList[ [_pageNumberingData indexOfSelectedItem]].prop;
-		_xap->setTOCProperty(sTOCProp, sVal);
+		{
+			NSInteger pageIdx = [_pageNumberingData indexOfSelectedItem];
+			if (pageIdx >= 0 && static_cast<size_t>(pageIdx) < vecPropList.size()) {
+				sVal = vecPropList[static_cast<size_t>(pageIdx)].prop;
+				_xap->setTOCProperty(sTOCProp, sVal);
+			}
+		}
 
 		// sTOCProp  = "toc-indent";
 		// sTOCProp += sLevelNo;

@@ -280,7 +280,7 @@ bool AP_CocoaApp::initialize(void)
 														UT_createDirectoryIfNecessary(path2.utf8_str());
 
 														path2  = path;
-														path2 += "/Plug-ins";
+														path2 += "/PlugIns";
 														UT_createDirectoryIfNecessary(path2.utf8_str());
 
 														path2  = path;
@@ -1177,15 +1177,6 @@ int AP_CocoaApp::main(const char * szAppName, int argc, char ** argv)
 
 GR_Graphics * AP_CocoaApp::newDefaultScreenGraphics() const
 {
-	XAP_Frame * pFrame = findValidFrame();
-	if (pFrame) {
-		AP_CocoaFrameImpl * impl = static_cast<AP_CocoaFrameImpl *>(pFrame->getFrameImpl());
-		XAP_CocoaTextView * view = impl ? impl->_getDocAreaGRView() : nil;
-		if (view) {
-			GR_CocoaAllocInfo ai(view);
-			return newGraphics(ai);
-		}
-	}
 	return GR_CocoaGraphics::createOffscreen(64, 64);
 }
 

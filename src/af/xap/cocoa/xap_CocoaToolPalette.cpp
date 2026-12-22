@@ -1007,7 +1007,7 @@ static NSString * xap_zoomCatalogValue(NSString * value)
 
 		[oPanel setFloatingPanel:YES];
 		[oPanel setBecomesKeyOnlyIfNeeded:YES];
-		[oPanel setReleasedWhenClosed:YES];
+		[oPanel setReleasedWhenClosed:NO];
 		[oPanel setDelegate:self];
 
 		[self setWindow:oPanel];

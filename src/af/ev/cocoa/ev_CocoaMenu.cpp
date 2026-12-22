@@ -101,6 +101,11 @@ bool EV_CocoaMenuPopup::refreshMenu(AV_View * /*pView*/)
 	return self;
 }
 
+- (void)invalidateMenu
+{
+	m_menu = nullptr;
+}
+
 - (void)menuSelected:(id)sender
 {
 	if (![sender isKindOfClass:[NSMenuItem class]])
@@ -114,12 +119,11 @@ bool EV_CocoaMenuPopup::refreshMenu(AV_View * /*pView*/)
 	 * receives clicks. The command runs on the next main-queue turn.
 	 */
 	XAP_Menu_Id menuid = static_cast<XAP_Menu_Id>([sender tag]);
-	EV_CocoaMenu * menu = m_menu;
 	dispatch_async(dispatch_get_main_queue(), ^{
 		UT_DEBUGMSG(("[EV_CocoaMenuTarget -menuSelected:] (menu-id=%d)\n", (int) menuid));
-		if (!menu)
+		if (!self->m_menu)
 			return;
-		if (!menu->menuEvent(menuid))
+		if (!self->m_menu->menuEvent(menuid))
 		{
 			UT_DEBUGMSG(("[EV_CocoaMenuTarget -menuSelected:] (menu-id=%d) - failed!\n", (int) menuid));
 		}
@@ -128,6 +132,9 @@ bool EV_CocoaMenuPopup::refreshMenu(AV_View * /*pView*/)
 
 - (BOOL)validateMenuItem:(NSMenuItem *)menuItem
 {
+	if (!m_menu)
+		return NO;
+
 	XAP_Menu_Id menuid = static_cast<XAP_Menu_Id>([menuItem tag]);
 
 	bool bEnabled = true;
@@ -192,10 +199,11 @@ bool EV_CocoaMenuPopup::refreshMenu(AV_View * /*pView*/)
 			if ([member_item respondsToSelector:@selector(setAttributedTitle:)])
 			{
 				NSFont * font = [NSFont fontWithName:font_name size:font_size];
-				NSDictionary * attr = [NSDictionary dictionaryWithObject:font forKey:NSFontAttributeName];
-				NSAttributedString * attr_title = [[NSAttributedString alloc] initWithString:Family attributes:attr];
-				
-				[member_item setAttributedTitle:attr_title];
+				if (font) {
+					NSDictionary * attr = [NSDictionary dictionaryWithObject:font forKey:NSFontAttributeName];
+					NSAttributedString * attr_title = [[NSAttributedString alloc] initWithString:Family attributes:attr];
+					[member_item setAttributedTitle:attr_title];
+				}
 			}
 			[member_item setTarget:self];
 			[member_item setAction:@selector(menuSelected:)];
@@ -218,13 +226,13 @@ bool EV_CocoaMenuPopup::refreshMenu(AV_View * /*pView*/)
 			if ([family_item respondsToSelector:@selector(setAttributedTitle:)])
 			{
 				NSFont * font = [NSFont fontWithName:font_name size:font_size];
-				NSDictionary * attr = [NSDictionary dictionaryWithObject:font 
-									   forKey:NSFontAttributeName];
-				NSAttributedString * attr_title = [[NSAttributedString alloc] 
-												   initWithString:Family attributes:attr];
-				
-				[family_item setAttributedTitle:attr_title];
-				
+				if (font) {
+					NSDictionary * attr = [NSDictionary dictionaryWithObject:font 
+										   forKey:NSFontAttributeName];
+					NSAttributedString * attr_title = [[NSAttributedString alloc] 
+													   initWithString:Family attributes:attr];
+					[family_item setAttributedTitle:attr_title];
+				}
 			}
 			[family_item setTarget:self];
 			// [family_item setAction:@selector(menuSelected:)];
@@ -243,11 +251,11 @@ bool EV_CocoaMenuPopup::refreshMenu(AV_View * /*pView*/)
 				if ([member_item respondsToSelector:@selector(setAttributedTitle:)])
 				{
 					NSFont * font = [NSFont fontWithName:font_name size:font_size];
-					NSDictionary * attr = [NSDictionary dictionaryWithObject:font forKey:NSFontAttributeName];
-					NSAttributedString * attr_title = [[NSAttributedString alloc] initWithString:member_name attributes:attr];
-					
-					[member_item setAttributedTitle:attr_title];
-					
+					if (font) {
+						NSDictionary * attr = [NSDictionary dictionaryWithObject:font forKey:NSFontAttributeName];
+						NSAttributedString * attr_title = [[NSAttributedString alloc] initWithString:member_name attributes:attr];
+						[member_item setAttributedTitle:attr_title];
+					}
 				}
 				[member_item setTarget:self];
 				[member_item setAction:@selector(menuSelected:)];
@@ -333,6 +341,10 @@ EV_CocoaMenu::EV_CocoaMenu(const char * szMenuLayoutName, const char * szMenuLab
 
 EV_CocoaMenu::~EV_CocoaMenu()
 {
+	if (m_menuTarget) {
+		[m_menuTarget invalidateMenu];
+		m_menuTarget = nil;
+	}
 	DELETEPV(m_buffer);
 }
 

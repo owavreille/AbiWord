@@ -40,6 +40,7 @@ class XAP_CocoaWindow;
 	XAP_CocoaWindow * m_window;
 }
 - (id)initWithWindow:(NSWindow *)window withXAPWindow:(XAP_CocoaWindow *)xap;
+- (void)detachOwner;
 - (void)windowDidResize:(NSNotification *)aNotification;
 @end
 

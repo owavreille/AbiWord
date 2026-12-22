@@ -79,10 +79,13 @@
 - (void)dealloc
 {
 	[[NSNotificationCenter defaultCenter] removeObserver:self];
-	NSColorPanel * colorPanel = [NSColorPanel sharedColorPanel];
-
-	[colorPanel setAction:nil];
-	[colorPanel setTarget:nil];
+	if ([NSColorPanel sharedColorPanelExists]) {
+		NSColorPanel * colorPanel = [NSColorPanel sharedColorPanel];
+		if ([colorPanel target] == self) {
+			[colorPanel setAction:nil];
+			[colorPanel setTarget:nil];
+		}
+	}
 }
 
 

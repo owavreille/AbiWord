@@ -167,6 +167,7 @@ NSSavePanel* XAP_CocoaDialog_FileOpenSaveAs::_makeOpenPanel()
     [openPanel setCanSelectHiddenExtension:NO];
     [openPanel setExtensionHidden:NO];
 
+    [m_fileTypes removeAllObjects];
     for (UT_uint32 i = 0; i < m_fileTypeCount; i++) {
         addSuffixesToFileTypes(m_fileTypes, m_szSuffixes[i]);
     }
@@ -477,9 +478,10 @@ void XAP_CocoaDialog_FileOpenSaveAs::runModal(XAP_Frame* /*pFrame*/)
                 [m_panel setAllowedContentTypes:@[]];
             }
 
-            //			[m_panel setPanelCanOrderOut:YES];
-            if (NSURL * directory = s_panelDirectory(szPersistDirectory, szPersistFile))
+            if (NSURL * directory = s_locationURL(szPersistDirectory))
                 [m_panel setDirectoryURL:directory];
+            if (szPersistFile && [szPersistFile length] > 0)
+                [m_panel setNameFieldStringValue:szPersistFile];
             result = [m_panel runModal];
         }
 
