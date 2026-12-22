@@ -145,7 +145,7 @@ wvInitPAPFromIstd (PAP * apap, U16 istdBase, STSH * stsh)
 	    }
 	  else
 	    {
-		if (stsh->std[istdBase].cupx == 0)	/*empty slot in the array, i don't think this should happen */
+		if (stsh->std[istdBase].cupx == 0 || stsh->std[istdBase].grupe == NULL)	/*empty slot in the array, i don't think this should happen */
 		  {
 		      wvTrace (("Empty style slot used (chp)\n"));
 		      wvInitPAP (apap);
@@ -153,7 +153,12 @@ wvInitPAPFromIstd (PAP * apap, U16 istdBase, STSH * stsh)
 		else
 		  {
 		    wvCopyPAP (apap, &(stsh->std[istdBase].grupe[0].apap));
-		    strncpy(apap->stylename,stsh->std[istdBase].xstzName, sizeof(apap->stylename));
+		    if (stsh->std[istdBase].xstzName != NULL)
+		      {
+			  strncpy (apap->stylename, stsh->std[istdBase].xstzName,
+				   sizeof (apap->stylename) - 1);
+			  apap->stylename[sizeof (apap->stylename) - 1] = '\0';
+		      }
 		  }
 	    }
       }

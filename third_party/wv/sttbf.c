@@ -57,6 +57,8 @@ wvGetSTTBF (STTBF * anS, U32 offset, U32 len, wvStream * fd)
     int i, j;
     U16 slen;
     U32 used = 0;
+    U32 min_entry, max_strings;
+    size_t streamSize;
 
     anS->s8strings = NULL;
     anS->u16strings = NULL;
@@ -66,9 +68,17 @@ wvGetSTTBF (STTBF * anS, U32 offset, U32 len, wvStream * fd)
     anS->nostrings = 0;
 
     wvTrace (("sttbf offset is %x,len %d\n", offset, len));
-    if (len == 0)
+    if (!fd || len == 0)
 	return;
-    wvStream_goto (fd, offset);
+    streamSize = wvStream_size (fd);
+    if ((size_t) offset >= streamSize)
+	return;
+    if ((size_t) len > streamSize - (size_t) offset)
+	len = (U32) (streamSize - (size_t) offset);
+    if (len > 4u * 1024u * 1024u)
+	len = 4u * 1024u * 1024u;
+    if (wvStream_goto (fd, offset) == (U32) -1)
+	return;
     if (len - used < 2)
 	return;
     anS->extendedflag = read_16ubit (fd);
@@ -97,41 +107,38 @@ wvGetSTTBF (STTBF * anS, U32 offset, U32 len, wvStream * fd)
     anS->extradatalen = read_16ubit (fd);
     used += 2;
 
+    min_entry = ((anS->extendedflag == 0xFFFF) ? 2u : 1u) + (U32) anS->extradatalen;
+    max_strings = (len - used) / min_entry;
+    if ((U32) anS->nostrings > max_strings)
+	anS->nostrings = (U16) max_strings;
+    if (anS->nostrings == 0)
+	return;
+
     if (anS->extendedflag == 0xFFFF)
       {
 	  anS->u16strings = (U16 **) wvMalloc (sizeof (U16 *) * anS->nostrings);
-	  if (anS->u16strings != NULL)
-	      memset (anS->u16strings, 0, sizeof (U16 *) * anS->nostrings);
-      }
-    else
-      {
-	  anS->s8strings = (S8 **) wvMalloc (sizeof (S8 *) * anS->nostrings);
-	  if (anS->s8strings != NULL)
-	      memset (anS->s8strings, 0, sizeof (S8 *) * anS->nostrings);
-      }
-    if (anS->nostrings != 0)
-      {
-	  if (anS->extendedflag == 0xFFFF)
-	    {
-		if (anS->u16strings == NULL)
-		  {
-		      anS->nostrings = 0;
-		      return;
-		  }
-	    }
-	  else if (anS->s8strings == NULL)
+	  if (anS->u16strings == NULL)
 	    {
 		anS->nostrings = 0;
 		return;
 	    }
+	  memset (anS->u16strings, 0, sizeof (U16 *) * anS->nostrings);
+      }
+    else
+      {
+	  anS->s8strings = (S8 **) wvMalloc (sizeof (S8 *) * anS->nostrings);
+	  if (anS->s8strings == NULL)
+	    {
+		anS->nostrings = 0;
+		return;
+	    }
+	  memset (anS->s8strings, 0, sizeof (S8 *) * anS->nostrings);
       }
 
     if (anS->extradatalen)
       {
 	  anS->extradata = (U8 **) wvMalloc (sizeof (U8 *) * anS->nostrings);
-	  if (anS->extradata != NULL)
-	      memset (anS->extradata, 0, sizeof (U8 *) * anS->nostrings);
-	  if (anS->nostrings != 0 && anS->extradata == NULL)
+	  if (anS->extradata == NULL)
 	    {
 		wvFree (anS->u16strings);
 		wvFree (anS->s8strings);
@@ -140,19 +147,7 @@ wvGetSTTBF (STTBF * anS, U32 offset, U32 len, wvStream * fd)
 		anS->nostrings = 0;
 		return;
 	    }
-	  for (i = 0; i < anS->nostrings; i++)
-	    {
-		anS->extradata[i] = (U8 *) wvMalloc (anS->extradatalen);
-		if (anS->extradata[i] == NULL)
-		  {
-		      wvReleaseSTTBF (anS);
-		      anS->s8strings = NULL;
-		      anS->u16strings = NULL;
-		      anS->extradata = NULL;
-		      anS->nostrings = 0;
-		      return;
-		  }
-	    }
+	  memset (anS->extradata, 0, sizeof (U8 *) * anS->nostrings);
       }
 
     if (anS->extendedflag == 0xFFFF)
@@ -188,19 +183,24 @@ wvGetSTTBF (STTBF * anS, U32 offset, U32 len, wvStream * fd)
 		  }
 		used += (U32) slen * 2;
 		if (anS->extradatalen)
-		    for (j = 0; j < anS->extradatalen; j++)
-			anS->extradata[i][j] = read_8ubit (fd);
+		  {
+		      anS->extradata[i] = (U8 *) wvMalloc (anS->extradatalen);
+		      if (anS->extradata[i] == NULL)
+			{
+			    wvReleaseSTTBF (anS);
+			    anS->s8strings = NULL;
+			    anS->u16strings = NULL;
+			    anS->extradata = NULL;
+			    anS->nostrings = 0;
+			    return;
+			}
+		      for (j = 0; j < anS->extradatalen; j++)
+			  anS->extradata[i][j] = read_8ubit (fd);
+		  }
 		used += anS->extradatalen;
 	    }
 	  if (i < anS->nostrings)
-	    {
-		if (anS->extradata != NULL)
-		  {
-		      for (j = i; j < anS->nostrings; j++)
-			  wvFree (anS->extradata[j]);
-		  }
-		anS->nostrings = (U16) i;
-	    }
+	      anS->nostrings = (U16) i;
       }
     else
       {
@@ -233,19 +233,24 @@ wvGetSTTBF (STTBF * anS, U32 offset, U32 len, wvStream * fd)
 		  }
 		used += slen;
 		if (anS->extradatalen)
-		    for (j = 0; j < anS->extradatalen; j++)
-			anS->extradata[i][j] = read_8ubit (fd);
+		  {
+		      anS->extradata[i] = (U8 *) wvMalloc (anS->extradatalen);
+		      if (anS->extradata[i] == NULL)
+			{
+			    wvReleaseSTTBF (anS);
+			    anS->s8strings = NULL;
+			    anS->u16strings = NULL;
+			    anS->extradata = NULL;
+			    anS->nostrings = 0;
+			    return;
+			}
+		      for (j = 0; j < anS->extradatalen; j++)
+			  anS->extradata[i][j] = read_8ubit (fd);
+		  }
 		used += anS->extradatalen;
 	    }
 	  if (i < anS->nostrings)
-	    {
-		if (anS->extradata != NULL)
-		  {
-		      for (j = i; j < anS->nostrings; j++)
-			  wvFree (anS->extradata[j]);
-		  }
-		anS->nostrings = (U16) i;
-	    }
+	      anS->nostrings = (U16) i;
       }
 }
 
@@ -353,6 +358,7 @@ wvGetSTTBF6 (STTBF * anS, U32 offset, U32 len, wvStream * fd)
     int i, j;
     U16 slen;
     U32 table_len = 0;
+    size_t streamSize;
 
     anS->s8strings = NULL;
     anS->u16strings = NULL;
@@ -360,12 +366,20 @@ wvGetSTTBF6 (STTBF * anS, U32 offset, U32 len, wvStream * fd)
     anS->nostrings = 0;
 
     wvTrace (("word 6 sttbf offset is %x,len %d\n", offset, len));
-    if (len == 0)
+    if (!fd || len < 2)
       {
 	  anS->nostrings = 0;
 	  return;
       }
-    wvStream_goto (fd, offset);
+    streamSize = wvStream_size (fd);
+    if ((size_t) offset >= streamSize)
+	return;
+    if ((size_t) len > streamSize - (size_t) offset)
+	len = (U32) (streamSize - (size_t) offset);
+    if (len > 4u * 1024u * 1024u)
+	len = 4u * 1024u * 1024u;
+    if (len < 2 || wvStream_goto (fd, offset) == (U32) -1)
+	return;
     /* this is very bad, since there can be many more strings in a table than
        17 !!! We have to do two passes over the string table
     anS->nostrings = ibstAssocMaxWord6; */
@@ -377,26 +391,43 @@ wvGetSTTBF6 (STTBF * anS, U32 offset, U32 len, wvStream * fd)
     /* whether debugging or not, have to get over the table length value !!! */
     read_16ubit (fd);
 #endif
+    table_len = 2;
 
-    while(table_len < len)
-    {
-       slen = read_8ubit (fd);
-       table_len++;
-       if(slen > 0)
-       {
-           anS->nostrings++;
-           for(i = 0; i < slen; i++)
-               read_8ubit(fd);
-           table_len += slen;
-       }
-    }
+    while (table_len < len && anS->nostrings < 0xffff)
+      {
+	  slen = read_8ubit (fd);
+	  table_len++;
+	  if (slen > len - table_len)
+	      break;
+	  if (slen > 0)
+	    {
+		anS->nostrings++;
+		for (i = 0; i < slen; i++)
+		    read_8ubit (fd);
+		table_len += slen;
+	    }
+      }
 
     anS->extendedflag = ibstAssocMaxWord6;  /*just for the sake of it */
     anS->extradatalen = 0;
+    if (anS->nostrings == 0)
+	return;
     anS->s8strings = (S8 **) wvMalloc (sizeof (S8 *) * anS->nostrings);
+    if (anS->s8strings == NULL)
+      {
+	  anS->nostrings = 0;
+	  return;
+      }
+    memset (anS->s8strings, 0, sizeof (S8 *) * anS->nostrings);
 
     /* now go back to the strings table */
-    wvStream_goto (fd, offset + 2);
+    if (wvStream_goto (fd, offset + 2) == (U32) -1)
+      {
+	  wvFree (anS->s8strings);
+	  anS->s8strings = NULL;
+	  anS->nostrings = 0;
+	  return;
+      }
 
     for (i = 0; i < anS->nostrings; i++)
       {
@@ -406,6 +437,13 @@ wvGetSTTBF6 (STTBF * anS, U32 offset, U32 len, wvStream * fd)
 	  else
 	    {
 		anS->s8strings[i] = (S8 *) wvMalloc (slen + 1);
+		if (anS->s8strings[i] == NULL)
+		  {
+		      wvReleaseSTTBF (anS);
+		      anS->s8strings = NULL;
+		      anS->nostrings = 0;
+		      return;
+		  }
 		for (j = 0; j < slen; j++)
 		    anS->s8strings[i][j] = read_8ubit (fd);
 		anS->s8strings[i][j] = 0;

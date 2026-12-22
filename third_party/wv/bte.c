@@ -186,6 +186,8 @@ int
 wvGetBTE_FromFC (BTE * bte, U32 currentfc, BTE * list, U32 * fcs, int nobte)
 {
     int i = 0;
+    if (nobte <= 0 || list == NULL || fcs == NULL)
+	return (1);
     while (i < nobte)
       {
 	  if ((currentfc >= wvNormFC (fcs[i], NULL))

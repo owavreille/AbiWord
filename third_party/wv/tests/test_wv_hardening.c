@@ -245,6 +245,58 @@ test_decompresswmf_bounded (void)
     fclose (fout);
 }
 
+static void
+test_std_unterminated_8bit_name (void)
+{
+    U8 *buf = (U8 *) calloc (1, 32);
+    wvStream *s = NULL;
+    STD std;
+
+    assert (buf != NULL);
+    /* baselen = 8 (Word 6, count < 10): len = 0 mais octet suivant non nul */
+    write_le16 (buf + 0, 0);	/* sti */
+    write_le16 (buf + 2, 2);	/* sgc = sgcChp */
+    write_le16 (buf + 4, 0);	/* cupx = 0 */
+    write_le16 (buf + 6, 0);	/* bchUpe */
+    buf[8] = 0;			/* len = 0 */
+    buf[9] = 'A';		/* terminateur corrompu (non nul) */
+
+    wvStream_memory_create (&s, (char *) buf, 32);
+    wvGetSTD (&std, 8, 12, s);
+    assert (std.xstzName != NULL);
+    assert (strlen (std.xstzName) <= 1);
+    wvReleaseSTD (&std);
+    wvStream_close (s);
+}
+
+static void
+test_sttbf_oom_cap (void)
+{
+    U8 *buf = (U8 *) calloc (1, 16);
+    wvStream *s = NULL;
+    STTBF sttbf;
+
+    assert (buf != NULL);
+    write_le16 (buf + 0, 0xFFFF);	/* extended */
+    write_le16 (buf + 2, 0xFFFF);	/* nostrings = 65535 */
+    write_le16 (buf + 4, 0xFFFF);	/* extradatalen = 65535 (~4 GiB) */
+
+    wvStream_memory_create (&s, (char *) buf, 16);
+    wvGetSTTBF (&sttbf, 0, 0xFFFFFFFFu, s);
+    assert (sttbf.nostrings == 0);
+    wvReleaseSTTBF (&sttbf);
+    wvStream_close (s);
+}
+
+static void
+test_bte_empty_list (void)
+{
+    BTE bte;
+
+    memset (&bte, 0, sizeof (bte));
+    assert (wvGetBTE_FromFC (&bte, 100, NULL, NULL, 0) == 1);
+}
+
 int
 main (void)
 {
@@ -255,5 +307,8 @@ main (void)
     test_fbse_bitmap_bounds ();
     test_escher_recursion_cap ();
     test_decompresswmf_bounded ();
+    test_std_unterminated_8bit_name ();
+    test_sttbf_oom_cap ();
+    test_bte_empty_list ();
     return 0;
 }
