@@ -150,10 +150,10 @@ wvGetPICF (wvVersion ver, PICF * apicf, wvStream * fd)
 
 		if ( bpp < 9)
 		{
-		    colors_used = bmp_header[32] 
-			+ (bmp_header[33] << 8)
-			+ (bmp_header[34] << 16)
-			+ (bmp_header[35] << 24);
+		    colors_used = (U32) bmp_header[32]
+			+ ((U32) bmp_header[33] << 8)
+			+ ((U32) bmp_header[34] << 16)
+			+ ((U32) bmp_header[35] << 24);
 		    if (colors_used > 256)
 			colors_used = 256;
 		}

@@ -75,8 +75,11 @@ main (int argc, char ** argv)
     broken = gsf_infile_msole_new (raw, NULL);
     if (broken != NULL)
       {
+	  /* Older/newer libgsf versions differ on whether OLE v3 high-DWORD garbage
+	   * hides WordDocument; wvOpenMsole() must succeed regardless. */
 	  stream = gsf_infile_child_by_name (broken, "WordDocument");
-	  assert (stream == NULL);
+	  if (stream != NULL)
+	      g_object_unref (G_OBJECT (stream));
 	  g_object_unref (G_OBJECT (broken));
       }
 
@@ -89,6 +92,27 @@ main (int argc, char ** argv)
     g_object_unref (G_OBJECT (ole));
     g_object_unref (G_OBJECT (raw));
     free (buf);
+
+    /* Fuzz regression: invalid OLE v3 sector shift (>= 32) must not trigger shift UB. */
+    {
+	static const U8 sig[8] = { 0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1 };
+	U8 crafted[512];
+	GsfInput * bad;
+	GsfInfile * res;
+
+	memset (crafted, 0, sizeof (crafted));
+	memcpy (crafted, sig, sizeof (sig));
+	crafted[0x1a] = 3;	/* OLE v3 */
+	crafted[0x1e] = (U8) (1801 & 0xff);
+	crafted[0x1f] = (U8) ((1801 >> 8) & 0xff);
+
+	bad = gsf_input_memory_new (crafted, sizeof (crafted), FALSE);
+	assert (bad != NULL);
+	res = wvOpenMsole (bad);
+	assert (res == NULL);
+	g_object_unref (G_OBJECT (bad));
+    }
+
     wvShutdown ();
     return 0;
 }

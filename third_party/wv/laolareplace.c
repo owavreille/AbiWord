@@ -115,12 +115,12 @@ wvSanitizeOleV3Sizes (GsfInput * input)
 	  return NULL;
       }
 
-    sector_size = 1u << ole_le16 (buf + 0x1e);
-    if (sector_size != OLE_V3_SECTOR_SIZE)
+    if (ole_le16 (buf + 0x1e) != 9)
       {
 	  g_free (buf);
 	  return NULL;
       }
+    sector_size = OLE_V3_SECTOR_SIZE;
 
     fat_count = ole_le32 (buf + 0x2c);
     dir_start = ole_le32 (buf + 0x30);
@@ -143,6 +143,9 @@ wvSanitizeOleV3Sizes (GsfInput * input)
     /* Header DIFAT: 109 FAT sector numbers. */
     {
 	U32 filled = 0;
+	U32 max_difat = difat_count;
+	if (max_difat > fat_count)
+	    max_difat = fat_count;
 	for (i = 0; i < 109 && filled < fat_count; i++)
 	  {
 	      U32 fat_sector = ole_le32 (buf + 0x4c + i * 4);
@@ -162,7 +165,7 @@ wvSanitizeOleV3Sizes (GsfInput * input)
 
 	sector = difat_start;
 	seen = 0;
-	while (filled < fat_count && sector < OLE_FATSECT && seen < difat_count + 1)
+	while (filled < fat_count && sector < OLE_FATSECT && seen <= max_difat)
 	  {
 	      U32 j;
 	      if (!ole_sector_offset (sector, sector_size, file_size, &off))
@@ -170,20 +173,19 @@ wvSanitizeOleV3Sizes (GsfInput * input)
 	      for (j = 0; j < (sector_size / 4) - 1 && filled < fat_count; j++)
 		{
 		    U32 fat_sector = ole_le32 (buf + off + j * 4);
+		    gsf_off_t fat_off;
 		    U32 k;
 		    if (fat_sector >= OLE_FATSECT)
 			break;
-		    if (!ole_sector_offset (fat_sector, sector_size, file_size, &off))
+		    if (!ole_sector_offset (fat_sector, sector_size, file_size, &fat_off))
 		      {
 			  g_free (fat);
 			  g_free (buf);
 			  return NULL;
 		      }
 		    for (k = 0; k < sector_size / 4; k++)
-			fat[filled * (sector_size / 4) + k] = ole_le32 (buf + off + k * 4);
+			fat[filled * (sector_size / 4) + k] = ole_le32 (buf + fat_off + k * 4);
 		    filled++;
-		    if (!ole_sector_offset (sector, sector_size, file_size, &off))
-			break;
 		}
 	      sector = ole_le32 (buf + off + sector_size - 4);
 	      seen++;
