@@ -266,7 +266,7 @@ bool GR_CocoaImage::convertFromBuffer(const UT_ConstByteBufPtr& pBB, const std::
         if (jpeg && (unsigned char)buffer[0] != 0xff)
             return false;
 
-        NSData* data = [NSData dataWithBytesNoCopy:(void*)pBB->getPointer(0) length:pBB->getLength() freeWhenDone:NO];
+        NSData* data = [NSData dataWithBytes:pBB->getPointer(0) length:pBB->getLength()];
         NSImage* image = data ? [[NSImage alloc] initWithData:data] : nil;
         if (!image || ![image isValid])
             return false;

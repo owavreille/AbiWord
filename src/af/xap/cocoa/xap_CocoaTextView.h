@@ -30,6 +30,7 @@ class AV_View;
 
 @interface XAP_CocoaTextView : XAP_CocoaNSView <NSTextInputClient> {
 	NSRange m_selectedRange;
+	NSRange m_markedRange;
 	BOOL m_hasMarkedText;
 }
 - (id)initWith:(XAP_Frame *)frame andFrame:(NSRect)windowFrame andName:(NSString*)name;

@@ -335,9 +335,12 @@ XAP_Frame* XAP_CocoaApp::_getFrontFrame(void)
     while (NSWindow* win = [e nextObject]) {
         id ctrl = [win delegate];
         if ([ctrl isKindOfClass:[XAP_CocoaFrameController class]]) {
-            myFrame = [(XAP_CocoaFrameController*)ctrl frameImpl]->getFrame();
-            UT_ASSERT(myFrame);
-            return myFrame;
+            XAP_CocoaFrameImpl* impl = [(XAP_CocoaFrameController*)ctrl frameImpl];
+            if (impl) {
+                myFrame = impl->getFrame();
+                if (myFrame)
+                    return myFrame;
+            }
         }
     }
     UT_DEBUGMSG(("Could not find Frame\n"));

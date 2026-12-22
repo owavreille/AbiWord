@@ -128,10 +128,11 @@ void AP_CocoaDialog_Spell::_showMisspelledWord(void)
 	attrStr = [[NSMutableAttributedString alloc] initWithString:@""];
 	[m_dlg setMisspelled:nil scroll:0.0f];
 
+	NSDictionary * normalAttr = @{ NSForegroundColorAttributeName : [NSColor textColor] };
 	p = m_pWordIterator->getPreWord(iLengthPre);
 	if (0 < iLengthPre) {
 		UT_UTF8String str(p,iLengthPre);
-		buffer = [[NSAttributedString alloc] initWithString:[NSString stringWithUTF8String:str.utf8_str()]];
+		buffer = [[NSAttributedString alloc] initWithString:[NSString stringWithUTF8String:str.utf8_str()] attributes:normalAttr];
 		[attrStr appendAttributedString:buffer];
 	}
 
@@ -142,7 +143,7 @@ void AP_CocoaDialog_Spell::_showMisspelledWord(void)
 		NSString * word = [NSString stringWithUTF8String:str.utf8_str()];
 		[m_dlg setReplace:word];
 
-		NSDictionary * attr = [NSDictionary dictionaryWithObject:[NSColor redColor] forKey:NSForegroundColorAttributeName];
+		NSDictionary * attr = [NSDictionary dictionaryWithObject:[NSColor systemRedColor] forKey:NSForegroundColorAttributeName];
 
 		buffer = [[NSAttributedString alloc] initWithString:word attributes:attr];
 	}
@@ -154,7 +155,8 @@ void AP_CocoaDialog_Spell::_showMisspelledWord(void)
 		UT_UTF8String str(p,iLengthPost);
 		[attrStr appendAttributedString:
 		            [[NSAttributedString alloc] initWithString:
-					         [NSString stringWithUTF8String:str.utf8_str()]]];
+					         [NSString stringWithUTF8String:str.utf8_str()]
+					         attributes:normalAttr]];
 	}
 
 	const UT_sint32 total = iLengthPre + iLength + iLengthPost;
@@ -202,45 +204,34 @@ void AP_CocoaDialog_Spell::_storeWindowData(void)
 
 void AP_CocoaDialog_Spell::event_Change()
 {
-	UT_UCS4Char * replace = nullptr;
-	UT_DEBUGMSG(("m_iSelectedRow is %i\n", m_iSelectedRow));
-	if (m_iSelectedRow != -1) {
-		replace = (UT_UCS4Char*) m_Suggestions->getNthItem(m_iSelectedRow);
-		UT_DEBUGMSG(("Replacing with %s\n", (char*) replace));
-		//fprintf(stderr, "Replacing with %s\n", replace);
-		changeWordWith(replace);		
-	}
-	else {
-		UT_UCS4String str([[m_dlg replace] UTF8String], 0);
+	NSString * replaceUser = [m_dlg replace];
+	if (replaceUser && [replaceUser length] > 0) {
+		UT_UCS4String str([replaceUser UTF8String], 0);
 		changeWordWith(str.ucs4_str());
 	}
+	else if (m_iSelectedRow >= 0 && m_iSelectedRow < m_Suggestions->getItemCount()) {
+		UT_UCS4Char * replace = (UT_UCS4Char*) m_Suggestions->getNthItem(m_iSelectedRow);
+		changeWordWith(replace);
+	}
 	
-   XAP_CocoaStopModal();
+	XAP_CocoaStopModal();
 }
 
 void AP_CocoaDialog_Spell::event_ChangeAll()
 {
-	UT_UCS4Char * replace = nullptr;
-	if (m_iSelectedRow != -1) {
-		replace = (UT_UCS4Char*) m_Suggestions->getNthItem(m_iSelectedRow);
+	NSString * replaceUser = [m_dlg replace];
+	if (replaceUser && [replaceUser length] > 0) {
+		UT_UCS4String str([replaceUser UTF8String], 0);
+		addChangeAll(str.ucs4_str());
+		changeWordWith(str.ucs4_str());
+	}
+	else if (m_iSelectedRow >= 0 && m_iSelectedRow < m_Suggestions->getItemCount()) {
+		UT_UCS4Char * replace = (UT_UCS4Char*) m_Suggestions->getNthItem(m_iSelectedRow);
 		addChangeAll(replace);
 		changeWordWith(replace);
 	}
-	else {
-		// replacement input by the user. If it is empty, we do nothing, 
-		// see bug 8552
-		NSString * replaceUser = [m_dlg replace];
-		
-		if ([replaceUser length] > 0) {
-			
-			UT_UCS4String str([replaceUser UTF8String], 0);
-
-			addChangeAll(str.ucs4_str());
-			changeWordWith(str.ucs4_str());
-		}
-	}
    
-   XAP_CocoaStopModal();
+	XAP_CocoaStopModal();
 }
 
 void AP_CocoaDialog_Spell::event_Ignore()

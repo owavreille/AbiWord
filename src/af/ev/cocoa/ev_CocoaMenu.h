@@ -53,6 +53,7 @@ class AP_CocoaFrame;
 	EV_CocoaMenu *	m_menu;
 }
 - (id)initWithMenu:(EV_CocoaMenu *)menu;
+- (void)invalidateMenu;
 - (void)menuSelected:(id)sender;
 - (BOOL)validateMenuItem:(NSMenuItem *)menuItem;
 @end

@@ -177,6 +177,12 @@ static NSWindow * xap_hostWindow(NSWindow * sheet)
 
 void XAP_CocoaRunModal(NSWindow * window)
 {
+	if (!window)
+		return;
+	xap_modalEnsure();
+	if ([s_sheets indexOfObjectIdenticalTo:window] != NSNotFound)
+		return;
+
 	NSWindow * parent = xap_hostWindow(window);
 	while (parent && [parent attachedSheet] && [parent attachedSheet] != window)
 		parent = [parent attachedSheet];
@@ -185,7 +191,6 @@ void XAP_CocoaRunModal(NSWindow * window)
 		[NSApp runModalForWindow:window];
 		return;
 	}
-	xap_modalEnsure();
 	[s_sheetParents addObject:parent];
 	[s_sheets addObject:window];
 	/* Menu commands arrive from a block on the main queue. CFRunLoopRun
@@ -198,20 +203,33 @@ void XAP_CocoaRunModal(NSWindow * window)
 	__block BOOL ended = NO;
 	[parent beginSheet:window completionHandler:^(NSModalResponse) {
 		ended = YES;
+		NSEvent * wake = [NSEvent otherEventWithType:NSEventTypeApplicationDefined
+		                                    location:NSZeroPoint
+		                               modifierFlags:0
+		                                   timestamp:0
+		                                windowNumber:0
+		                                     context:nil
+		                                     subtype:0
+		                                       data1:0
+		                                       data2:0];
+		if (wake)
+			[NSApp postEvent:wake atStart:YES];
 	}];
 	while (!ended) {
 		@autoreleasepool {
 			NSEvent * event = [NSApp nextEventMatchingMask:NSEventMaskAny
-			                                      untilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]
+			                                      untilDate:[NSDate distantFuture]
 			                                         inMode:NSDefaultRunLoopMode
 			                                        dequeue:YES];
-			if (event)
+			if (event && [event type] != NSEventTypeApplicationDefined)
 				[NSApp sendEvent:event];
 		}
 	}
-	if ([s_sheets count] && [s_sheets lastObject] == window) {
-		[s_sheets removeLastObject];
-		[s_sheetParents removeLastObject];
+	NSUInteger idx = [s_sheets indexOfObjectIdenticalTo:window];
+	if (idx != NSNotFound) {
+		[s_sheets removeObjectAtIndex:idx];
+		if (idx < [s_sheetParents count])
+			[s_sheetParents removeObjectAtIndex:idx];
 	}
 	[window orderOut:nil];
 }

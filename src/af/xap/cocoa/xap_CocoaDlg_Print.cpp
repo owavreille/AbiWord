@@ -66,7 +66,7 @@ XAP_CocoaDialog_Print::XAP_CocoaDialog_Print(XAP_DialogFactory * pDlgFactory,
 
 XAP_CocoaDialog_Print::~XAP_CocoaDialog_Print(void)
 {
-//	DELETEP(m_pPrintGraphics);
+	DELETEP(m_pPrintGraphics);
 }
 
 void XAP_CocoaDialog_Print::useStart(void)
@@ -96,7 +96,11 @@ GR_Graphics * XAP_CocoaDialog_Print::getPrinterGraphicsContext(void)
 void XAP_CocoaDialog_Print::releasePrinterGraphicsContext(GR_Graphics * pGraphics)
 {
 	UT_ASSERT(pGraphics == m_pPrintGraphics);
-	DELETEP(pGraphics);
+	if (pGraphics == m_pPrintGraphics) {
+		DELETEP(m_pPrintGraphics);
+	} else {
+		DELETEP(pGraphics);
+	}
 }
 
 /*****************************************************************/
@@ -454,8 +458,8 @@ bool s_doPrint(FV_View * pView, bool bTryToSuppressDialog,bool bPrintDirectly)
 			pView->setShowPara(true);
 		pDocLayout->setQuickPrint(nullptr);
 	} else {
-		delete pDocLayout;
 		delete pPrintView;
+		delete pDocLayout;
 	}
 
 	pDialog->releasePrinterGraphicsContext(pGraphics);
