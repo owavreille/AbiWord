@@ -23,6 +23,7 @@
 #include <limits>
 #include <new>
 #include <string.h>
+#include <vector>
 #include "xap_App.h"
 #include "xap_Prefs.h"
 #include "xap_Frame.h"

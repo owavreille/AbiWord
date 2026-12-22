@@ -19,6 +19,7 @@
 
 #include <windows.h>
 #include <commdlg.h>
+#include <string>
 
 #include "ut_string.h"
 #include "ut_assert.h"

@@ -21,6 +21,7 @@
 #include <commdlg.h>
 
 #include <vector>
+#include <string>
 
 #include "ut_assert.h"
 #include "ut_Win32LocaleString.h"

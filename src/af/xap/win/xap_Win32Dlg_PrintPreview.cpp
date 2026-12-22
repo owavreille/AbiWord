@@ -509,6 +509,10 @@ static LRESULT CALLBACK s_previewWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPA
 		return reinterpret_cast<LRESULT>(s_previewBgBrush(tc.chromeBg));
 	}
 
+#ifndef WM_DPICHANGED
+#define WM_DPICHANGED 0x02E0
+#endif
+
 	case WM_DPICHANGED:
 	{
 		const int newDpi = HIWORD(wParam);

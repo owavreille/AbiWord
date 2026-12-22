@@ -75,7 +75,7 @@ bool UT_Win32Idle::_isEmpty()
 
 void UT_Win32Idle::_fireall()
 {
-	UT_GenericVector<UT_Idle*> snapshot;
+	UT_Vector snapshot;
 	const UT_sint32 count = static_vecIdles.getItemCount();
 	for (UT_sint32 i = 0; i < count; ++i)
 	{
@@ -83,10 +83,10 @@ void UT_Win32Idle::_fireall()
 	}
 	for (UT_sint32 i = 0; i < snapshot.getItemCount(); ++i)
 	{
-		UT_Idle * pItem = snapshot.getNthItem(i);
+		const void * pItem = snapshot.getNthItem(i);
 		if (static_vecIdles.findItem(pItem) >= 0)
 		{
-			UT_Win32Idle * pIdle = static_cast<UT_Win32Idle *>(pItem);
+			UT_Win32Idle * pIdle = const_cast<UT_Win32Idle *>(static_cast<const UT_Win32Idle *>(pItem));
 			pIdle->fire();
 		}
 	}
