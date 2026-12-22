@@ -2282,23 +2282,8 @@ bool EV_Win32Toolbar::getToolTip(LPARAM lParam)
 	if (!szToolTip || !*szToolTip)
 		return true;
 
-	std::string tip(szToolTip);
-	if ((id == AP_TOOLBAR_ID_COLOR_FORE || id == AP_TOOLBAR_ID_COLOR_BACK) && m_pWin32Frame)
-	{
-		XAP_Win32FrameImpl * fimpl = static_cast<XAP_Win32FrameImpl *>(m_pWin32Frame->getFrameImpl());
-		const char * hex = nullptr;
-		if (fimpl)
-			hex = (id == AP_TOOLBAR_ID_COLOR_BACK) ? fimpl->m_sColorBack.utf8_str() : fimpl->m_sColorFore.utf8_str();
-		if (hex && *hex)
-		{
-			tip += " (";
-			tip += hex;
-			tip += ")";
-		}
-	}
-
 	UT_Win32LocaleString str;
-	str.fromUTF8(tip.c_str());
+	str.fromUTF8(szToolTip);
 	if (str.c_str() == nullptr)
 		return true;
 
