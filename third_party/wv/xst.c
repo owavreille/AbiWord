@@ -46,17 +46,27 @@ void
 wvGetXst (Xst ** xst, U32 offset, U32 len, wvStream * fd)
 {
     U16 clen, i;
-    U32 count = 0;
+    size_t count = 0, limit, streamSize;
     Xst *authorlist;
     Xst *current = NULL;
 
-    if ((len == 0) || (xst == NULL))
-      {
-	  *xst = NULL;
-	  return;
-      }
+    if (xst == NULL)
+	return;
+    *xst = NULL;
+    if (len == 0 || fd == NULL)
+	return;
 
-    wvStream_goto (fd, offset);
+    streamSize = wvStream_size (fd);
+    if ((size_t) offset >= streamSize)
+	return;
+    limit = len;
+    if (limit > streamSize - (size_t) offset)
+	limit = streamSize - (size_t) offset;
+    if (limit > 4u * 1024u * 1024u)
+	limit = 4u * 1024u * 1024u;
+    if (wvStream_goto (fd, offset) == (U32) -1)
+	return;
+
     *xst = (Xst *) wvMalloc (sizeof (Xst));
     authorlist = *xst;
 
@@ -71,11 +81,13 @@ wvGetXst (Xst ** xst, U32 offset, U32 len, wvStream * fd)
     authorlist->noofstrings = 0;
     current = authorlist;
 
-    while (count < len)
+    while (count + 2 <= limit && !wvStream_eof (fd))
       {
 	  clen = read_16ubit (fd);
 	  count += 2;
-	  current->u16string = (U16 *) wvMalloc ((clen + 1) * sizeof (U16));
+	  if ((size_t) clen * 2 > limit - count)
+	      break;
+	  current->u16string = (U16 *) wvMalloc (((size_t) clen + 1) * sizeof (U16));
 	  authorlist->noofstrings++;
 	  if (current->u16string == NULL)
 	    {
@@ -91,7 +103,7 @@ wvGetXst (Xst ** xst, U32 offset, U32 len, wvStream * fd)
 	    }
 	  current->u16string[i] = '\0';
 
-	  if (count < len)
+	  if (count + 2 <= limit && !wvStream_eof (fd))
 	    {
 		current->next = (Xst *) wvMalloc (sizeof (Xst));
 		if (current->next == NULL)

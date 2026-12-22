@@ -8101,10 +8101,7 @@ FV_View::findReplaceAll()
 	while (!bDoneEntireDocument)
 	{
 		bool bDontUpdate = getPoint() < posVisibleStart || getPoint() > posVisibleEnd;
-		if(bDontUpdate)
-		{
-			m_bDontNotifyListeners = true;
-		}
+		m_bDontNotifyListeners = bDontUpdate;
 		
 		_findReplace(pPrefix, bDoneEntireDocument, bDontUpdate);
 		iReplaced++;
@@ -8190,6 +8187,7 @@ void FV_View::insertSymbol(UT_UCS4Char c, const gchar * symfont)
 		fp_Run * pRun;
 		if(pBL == nullptr)
 		{
+			m_pDoc->endUserAtomicGlob();
 			return;
 		}
 		pRun = pBL->findPointCoords(getPoint(), false, xPoint,

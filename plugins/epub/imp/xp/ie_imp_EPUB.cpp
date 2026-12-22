@@ -286,6 +286,13 @@ UT_Error IE_Imp_EPUB::readMetadata()
     }
 
     gchar* metaXml = (gchar*) gsf_input_read(meta, metaSize, NULL);
+    if (!metaXml)
+    {
+        UT_DEBUGMSG(("Failed to read container.xml\n"));
+        g_object_unref(G_OBJECT(meta));
+        g_object_unref(G_OBJECT(metaInf));
+        return UT_ERROR;
+    }
 
     std::string rootfilePath;
     UT_XML metaParser;
@@ -365,7 +372,14 @@ UT_Error IE_Imp_EPUB::readPackage()
 
 UT_Error IE_Imp_EPUB::uncompress()
 {
-    gchar *tmpUri = UT_go_filename_to_uri(g_get_tmp_dir());
+    gchar *tmpDirPath = g_dir_make_tmp("abiword-epub-XXXXXX", NULL);
+    if (!tmpDirPath)
+    {
+        UT_DEBUGMSG(("Can`t create private temporary directory\n"));
+        return UT_ERROR;
+    }
+    gchar *tmpUri = UT_go_filename_to_uri(tmpDirPath);
+    g_free(tmpDirPath);
     if (!tmpUri)
     {
         UT_DEBUGMSG(("Can`t get temporary directory URI\n"));
@@ -373,14 +387,7 @@ UT_Error IE_Imp_EPUB::uncompress()
     }
     m_tmpDir = tmpUri;
     g_free(tmpUri);
-    m_tmpDir += kEpubUriSeparator;
-    m_tmpDir += getDoc()->getDocUUIDString();
 
-    if (!UT_go_directory_create(m_tmpDir.c_str(), NULL))
-    {
-        UT_DEBUGMSG(("Can`t create temporary directory\n"));
-        return UT_ERROR;
-    }
     GsfInput *opsDirInput = NULL;
     if (m_opsDir.empty())
     {
@@ -391,15 +398,25 @@ UT_Error IE_Imp_EPUB::uncompress()
         opsDirInput = gsf_infile_child_by_name(m_epub, m_opsDir.c_str());
     }
     UT_DEBUGMSG(("Child count : %d", gsf_infile_num_children(m_epub)));
-    if (opsDirInput == NULL)
+    if (opsDirInput == NULL || !GSF_IS_INFILE(opsDirInput))
     {
         UT_DEBUGMSG(("Failed to open OPS dir\n"));
+        if (opsDirInput)
+            g_object_unref(G_OBJECT(opsDirInput));
         return UT_ERROR;
     }
+
+    static const size_t kMaxEpubEntries = 2000;
+    static const size_t kMaxEpubItemBytes = 64u * 1024u * 1024u;
+    static const size_t kMaxEpubTotalBytes = 128u * 1024u * 1024u;
+    size_t entriesExtracted = 0;
+    size_t totalExtracted = 0;
 
     for (std::map<std::string, std::string>::iterator i =
             m_manifestItems.begin(); i != m_manifestItems.end(); i++)
     {
+        if (entriesExtracted >= kMaxEpubEntries || totalExtracted >= kMaxEpubTotalBytes)
+            break;
         const std::string& href = (*i).second;
         if (epubHrefUnsafe(href))
             continue;
@@ -424,25 +441,50 @@ UT_Error IE_Imp_EPUB::uncompress()
             g_free(itemFileName);
             continue;
         }
-        GsfOutput* itemOutput = itemFileName ? createFileByPath(itemFileName) : NULL;
-        g_free(itemFileName);
+        if (gsf_input_size(itemInput) < 0 || static_cast<size_t>(gsf_input_size(itemInput)) > kMaxEpubItemBytes)
+        {
+            g_object_unref(G_OBJECT(itemInput));
+            g_free(itemFileName);
+            continue;
+        }
+        GsfOutput* itemOutput = createFileByPath(itemFileName);
         if (itemOutput == NULL)
         {
             g_object_unref(G_OBJECT(itemInput));
+            g_free(itemFileName);
             continue;
         }
         gsf_input_seek(itemInput, 0, G_SEEK_SET);
-        if (gsf_input_size(itemInput) < 0 || gsf_input_size(itemInput) > (gsf_off_t)(256 * 1024 * 1024))
+        size_t itemWritten = 0;
+        bool writeOk = true;
+        while (true)
         {
-            g_object_unref(G_OBJECT(itemInput));
-            gsf_output_close(itemOutput);
-            g_object_unref(G_OBJECT(itemOutput));
-            continue;
+            gsf_off_t rem = gsf_input_remaining(itemInput);
+            if (rem <= 0)
+                break;
+            size_t chunk = (rem > 65536) ? 65536u : static_cast<size_t>(rem);
+            if (itemWritten + chunk > kMaxEpubItemBytes || totalExtracted + chunk > kMaxEpubTotalBytes)
+            {
+                writeOk = false;
+                break;
+            }
+            guint8 const * buf = gsf_input_read(itemInput, chunk, NULL);
+            if (!buf || !gsf_output_write(itemOutput, chunk, buf))
+            {
+                writeOk = false;
+                break;
+            }
+            itemWritten += chunk;
+            totalExtracted += chunk;
         }
-        gsf_input_copy(itemInput, itemOutput);
         g_object_unref(G_OBJECT(itemInput));
         gsf_output_close(itemOutput);
         g_object_unref(G_OBJECT(itemOutput));
+        if (!writeOk)
+            g_unlink(itemFileName);
+        else
+            entriesExtracted++;
+        g_free(itemFileName);
     }
 
     g_object_unref(G_OBJECT(opsDirInput));
@@ -454,6 +496,8 @@ UT_Error IE_Imp_EPUB::readStructure()
 {
     getDoc()->createRawDocument();
     getDoc()->finishRawCreation();
+
+    const IEFileType xhtmlType = IE_Imp::fileTypeForSuffix(".xhtml");
 
     for (std::vector<std::string>::iterator i = m_spine.begin(); i
             != m_spine.end(); i++)
@@ -477,13 +521,14 @@ UT_Error IE_Imp_EPUB::readStructure()
 	std::string itemPath = m_tmpDir + kEpubUriSeparator + decodedSpine;
 	gchar * spineFile = UT_go_filename_from_uri(itemPath.c_str());
 	gchar * tmpPath = UT_go_filename_from_uri(m_tmpDir.c_str());
-	const bool spineInside = spineFile && tmpPath && epubPathInsideDir(spineFile, tmpPath);
+	const bool spineInside = spineFile && tmpPath && epubPathInsideDir(spineFile, tmpPath)
+		&& g_file_test(spineFile, G_FILE_TEST_IS_REGULAR);
 	g_free(decodedSpine);
 	g_free(spineFile);
 	g_free(tmpPath);
 	if (!spineInside)
 	{
-		UT_DEBUGMSG(("EPUB spine path escaped the temporary directory\n"));
+		UT_DEBUGMSG(("EPUB spine path escaped or missing in temporary directory\n"));
 		return UT_ERROR;
 	}
         PT_DocPosition posEnd = 0;
@@ -496,36 +541,18 @@ UT_Error IE_Imp_EPUB::readStructure()
             posEnd+=2;
         }
 
-        GsfInput* itemInput = UT_go_file_open(itemPath.c_str(), NULL);
-        if (itemInput == NULL)
-        {
-            UT_DEBUGMSG(("Can`t open item for reading\n"));
-            return UT_ERROR;
-        }
-
         PD_Document *currentDoc = new PD_Document();
         currentDoc->createRawDocument();
-        const char *suffix = strrchr(itemPath.c_str(), '.');
         XAP_App::getApp()->getPrefs()->setIgnoreNextRecent();
         if (currentDoc->importFile(itemPath.c_str(),
-                IE_Imp::fileTypeForSuffix(suffix ? suffix : ""), true, false, NULL) != UT_OK)
+                xhtmlType, true, false, NULL) != UT_OK)
         {
             UT_DEBUGMSG(("Failed to import file %s\n", itemPath.c_str()));
             UNREFP(currentDoc);
-            g_object_unref(G_OBJECT(itemInput));
             return UT_ERROR;
         }
 
         currentDoc->finishRawCreation();
-        // const gchar * attributes[3] = {
-        //     "listid",
-        //     "0",
-        //     0
-        // };
-
-        // PT_DocPosition pos;
-        // currentDoc->getBounds(true, pos);
-        // currentDoc->insertStrux(pos, PTX_Block, attributes, PP_NOPROPS, PP_NOPROPS);
 
         IE_Imp_PasteListener * pPasteListener = new IE_Imp_PasteListener(
                 getDoc(), posEnd, currentDoc);
@@ -534,7 +561,6 @@ UT_Error IE_Imp_EPUB::readStructure()
 
         DELETEP(pPasteListener);
         UNREFP(currentDoc);
-        g_object_unref(G_OBJECT(itemInput));
     }
 
     return UT_OK;

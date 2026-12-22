@@ -47,33 +47,50 @@ void
 wvGetEscher (escherstruct * item, U32 offset, U32 len, wvStream * fd,
 	     wvStream * delay)
 {
-    U32 count = 0;
+    size_t count = 0;
+    size_t limit = len;
+    size_t streamSize;
     MSOFBH amsofbh;
 
-    wvStream_goto (fd, offset);
-    wvTrace (("offset %x, len %d\n", offset, len));
     wvInitEscher (item);
-    while (count < len)
+    if (!fd || len == 0)
+	return;
+    streamSize = wvStream_size (fd);
+    if ((size_t) offset >= streamSize)
+	return;
+    if (limit > streamSize - (size_t) offset)
+	limit = streamSize - (size_t) offset;
+    if (wvStream_goto (fd, offset) == (U32) -1)
+	return;
+    wvTrace (("offset %x, len %d\n", offset, len));
+    while (count < limit && !wvStream_eof (fd))
       {
-	  count += wvGetMSOFBH (&amsofbh, fd);
+	  U32 step = wvGetMSOFBH (&amsofbh, fd);
+	  if (step == 0)
+	      break;
+	  count += step;
 	  wvTrace (
-		   ("count is %x,len is %x, next len is %x\n", count, len,
-		    amsofbh.cbLength));
+		   ("count is %lx,len is %x, next len is %x\n",
+		    (unsigned long) count, len, amsofbh.cbLength));
 	  wvTrace (("type is %x\n	", amsofbh.fbt));
 	  switch (amsofbh.fbt)
 	    {
 	    case msofbtDggContainer:
-		count +=
-		    wvGetDggContainer (&item->dggcontainer, &amsofbh, fd,
-				       delay);
+		step = wvGetDggContainer (&item->dggcontainer, &amsofbh, fd,
+					  delay);
+		if (step == 0)
+		    return;
+		count += step;
 		break;
 	    case msofbtDgContainer:
-		count += wvGetDgContainer (&item->dgcontainer, &amsofbh, fd);
+		step = wvGetDgContainer (&item->dgcontainer, &amsofbh, fd);
+		if (step == 0)
+		    return;
+		count += step;
 		break;
 	    default:
 		wvError (("Not a container, panic (%x)\n", amsofbh.fbt));
 		return;
-		break;
 	    }
       }
     wvTrace (("offset %x, len %d (pos %x)\n", offset, len, wvStream_tell (fd)));
@@ -100,48 +117,58 @@ wvGetDggContainer (DggContainer * item, MSOFBH * msofbh, wvStream * fd,
 		   wvStream * delay)
 {
     MSOFBH amsofbh;
-    U32 count = 0;
+    size_t count = 0;
+    size_t limit;
 
-    while (count < msofbh->cbLength)
+    if (!msofbh || !fd)
+	return (0);
+    limit = msofbh->cbLength;
+
+    while (count < limit && !wvStream_eof (fd))
       {
-	  count += wvGetMSOFBH (&amsofbh, fd);
+	  U32 step = wvGetMSOFBH (&amsofbh, fd);
+	  if (step == 0)
+	      break;
+	  count += step;
 	  wvTrace (
-		   ("len is %x, type is %x, count %x,fullen %x\n",
-		    amsofbh.cbLength, amsofbh.fbt, count, msofbh->cbLength));
+		   ("len is %x, type is %x, count %lx,fullen %x\n",
+		    amsofbh.cbLength, amsofbh.fbt, (unsigned long) count,
+		    msofbh->cbLength));
 	  wvTrace (("type is %x\n	", amsofbh.fbt));
 	  switch (amsofbh.fbt)
 	    {
 	    case msofbtDgg:
-		count += wvGetDgg (&item->dgg, &amsofbh, fd);
+		step = wvGetDgg (&item->dgg, &amsofbh, fd);
 		break;
 	    case msofbtSplitMenuColors:
-		count +=
+		step =
 		    wvGetSplitMenuColors (&item->splitmenucolors, &amsofbh, fd);
 		break;
 	    case msofbtBstoreContainer:
-		count +=
+		step =
 		    wvGetBstoreContainer (&item->bstorecontainer, &amsofbh,
 					  fd, delay);
-		wvTrace (
-			 ("type is %d (number is %d\n",
-			  item->bstorecontainer.blip[item->bstorecontainer.
-						     no_fbse - 1].type,
-			  item->bstorecontainer.no_fbse));
 		break;
 	    default:
-		count += wvEatmsofbt (&amsofbh, fd);
+		step = wvEatmsofbt (&amsofbh, fd);
 		wvError (("Eating type 0x%x\n", amsofbh.fbt));
 		break;
 	    }
+	  if (step == 0)
+	      break;
+	  count += step;
       }
     /*
        For some reason I appear to have an extra byte associated either with
        this or its wrapper, I will investigate further.
      */
-    read_8ubit (fd);
-    count++;
+    if (!wvStream_eof (fd))
+      {
+	  read_8ubit (fd);
+	  count++;
+      }
 
-    return (count);
+    return ((U32) (count > 0xFFFFFFFFu ? 0xFFFFFFFFu : count));
 }
 
 void
@@ -160,8 +187,7 @@ wvReleaseDgContainer (DgContainer * item)
 void
 wvInitDgContainer (DgContainer * item)
 {
-    item->no_spgrcontainer = 0;
-    item->spgrcontainer = NULL;
+    memset (item, 0, sizeof (*item));
 }
 
 void

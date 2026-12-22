@@ -378,20 +378,54 @@ void MetafileRasterizer::strokePolys(const std::vector<std::vector<PointD>> & po
 	if (width <= 0)
 		return;
 	const int rad = std::min(kMaxPenPixels, std::max(1, width));
+	const double minX = -static_cast<double>(rad);
+	const double minY = -static_cast<double>(rad);
+	const double maxX = static_cast<double>(m_width + rad);
+	const double maxY = static_cast<double>(m_height + rad);
+	const int maxSteps = std::max(1, m_width + m_height + 2 * rad + 2);
 	for (const auto & poly : polys)
 	{
 		for (size_t i = 1; i < poly.size(); ++i)
 		{
 			const PointD a = poly[i - 1];
 			const PointD c = poly[i];
-			const double dx = c.x - a.x;
-			const double dy = c.y - a.y;
-			const int steps = std::max(1, static_cast<int>(std::ceil(std::hypot(dx, dy))));
+			if (!std::isfinite(a.x) || !std::isfinite(a.y) || !std::isfinite(c.x) || !std::isfinite(c.y))
+				continue;
+			const double segDx = c.x - a.x;
+			const double segDy = c.y - a.y;
+			double t0 = 0.0, t1 = 1.0;
+			auto clipEdge = [&](double p, double q) -> bool {
+				if (p == 0.0)
+					return q >= 0.0;
+				const double u = q / p;
+				if (p < 0.0)
+				{
+					if (u > t1) return false;
+					if (u > t0) t0 = u;
+				}
+				else
+				{
+					if (u < t0) return false;
+					if (u < t1) t1 = u;
+				}
+				return true;
+			};
+			if (!clipEdge(-segDx, a.x - minX) || !clipEdge(segDx, maxX - a.x)
+				|| !clipEdge(-segDy, a.y - minY) || !clipEdge(segDy, maxY - a.y))
+				continue;
+			const double x0 = a.x + segDx * t0;
+			const double y0 = a.y + segDy * t0;
+			const double dx = segDx * (t1 - t0);
+			const double dy = segDy * (t1 - t0);
+			const double len = std::hypot(dx, dy);
+			if (!std::isfinite(len))
+				continue;
+			const int steps = std::min(maxSteps, std::max(1, static_cast<int>(std::ceil(len))));
 			for (int s = 0; s <= steps; ++s)
 			{
 				const double t = static_cast<double>(s) / steps;
-				const int cx = static_cast<int>(std::lround(a.x + dx * t));
-				const int cy = static_cast<int>(std::lround(a.y + dy * t));
+				const int cx = static_cast<int>(std::lround(x0 + dx * t));
+				const int cy = static_cast<int>(std::lround(y0 + dy * t));
 				for (int oy = -rad; oy <= rad; ++oy)
 					for (int ox = -rad; ox <= rad; ++ox)
 						if (ox * ox + oy * oy <= rad * rad && clipContains(cx + ox + 0.5, cy + oy + 0.5))
@@ -403,6 +437,8 @@ void MetafileRasterizer::strokePolys(const std::vector<std::vector<PointD>> & po
 
 void MetafileRasterizer::flattenCubic(const PointD & p0, const PointD & p1, const PointD & p2, const PointD & p3, std::vector<PointD> & out) const
 {
+	if (out.size() >= 65536)
+		return;
 	constexpr int n = 8;
 	for (int i = 1; i <= n; ++i)
 	{
@@ -419,6 +455,8 @@ void MetafileRasterizer::ensureSubpath()
 {
 	if (!m_dc.sub)
 	{
+		if (m_dc.path.size() >= 4096)
+			return;
 		m_dc.path.push_back({ toPixel(m_dc.curX, m_dc.curY) });
 		m_dc.sub = &m_dc.path.back();
 	}
@@ -537,8 +575,10 @@ void MetafileRasterizer::drawBox(int left, int top, int right, int bottom, bool 
 	}
 	else
 	{
-		const double cx = (left + right) * 0.5, cy = (top + bottom) * 0.5;
-		const double rx = std::abs(right - left) * 0.5, ry = std::abs(bottom - top) * 0.5;
+		const double cx = (static_cast<double>(left) + static_cast<double>(right)) * 0.5;
+		const double cy = (static_cast<double>(top) + static_cast<double>(bottom)) * 0.5;
+		const double rx = std::fabs(static_cast<double>(right) - static_cast<double>(left)) * 0.5;
+		const double ry = std::fabs(static_cast<double>(bottom) - static_cast<double>(top)) * 0.5;
 		for (int i = 0; i <= 32; ++i)
 		{
 			const double a = (2.0 * 3.141592653589793 * i) / 32.0;
@@ -650,12 +690,14 @@ void MetafileRasterizer::blitDibBits(int xDest, int yDest, int cxDest, int cyDes
 		return;
 	const UT_uint32 biSize = abi_u32(bmi, 0);
 	const int dibW = abi_i32(bmi, 4);
-	int dibH = abi_i32(bmi, 8);
+	const int rawDibH = abi_i32(bmi, 8);
 	const int bitCount = abi_u16(bmi, 14);
-	const bool topDown = dibH < 0;
-	dibH = std::abs(dibH);
-	if (dibW <= 0 || dibH <= 0 || (bitCount != 1 && bitCount != 8 && bitCount != 24 && bitCount != 32))
+	const bool topDown = rawDibH < 0;
+	const UT_sint64 dibH64 = topDown ? -static_cast<UT_sint64>(rawDibH) : static_cast<UT_sint64>(rawDibH);
+	if (dibW <= 0 || dibW > 65536 || dibH64 <= 0 || dibH64 > 65536
+		|| (bitCount != 1 && bitCount != 8 && bitCount != 24 && bitCount != 32))
 		return;
+	const int dibH = static_cast<int>(dibH64);
 	if (cxSrc == 0) cxSrc = dibW;
 	if (cySrc == 0) cySrc = dibH;
 	if (cxDest == 0) cxDest = cxSrc;
@@ -667,28 +709,41 @@ void MetafileRasterizer::blitDibBits(int xDest, int yDest, int cxDest, int cyDes
 		return;
 	const size_t stride = static_cast<size_t>(stride64);
 
-	const PointD p0 = toPixel(xDest, yDest);
-	const PointD p1 = toPixel(xDest + cxDest, yDest + cyDest);
+	const PointD p0 = toPixel(static_cast<double>(xDest), static_cast<double>(yDest));
+	const PointD p1 = toPixel(static_cast<double>(xDest) + static_cast<double>(cxDest),
+							  static_cast<double>(yDest) + static_cast<double>(cyDest));
+	if (!std::isfinite(p0.x) || !std::isfinite(p0.y) || !std::isfinite(p1.x) || !std::isfinite(p1.y))
+		return;
 	const double dx0 = std::min(p0.x, p1.x);
 	const double dy0 = std::min(p0.y, p1.y);
 	const double dx1 = std::max(p0.x, p1.x);
 	const double dy1 = std::max(p0.y, p1.y);
 	const double dw = std::max(1.0, dx1 - dx0);
 	const double dh = std::max(1.0, dy1 - dy0);
+	const int yStart = (dy0 <= 0.0) ? 0 : (dy0 >= m_height ? m_height : static_cast<int>(dy0));
+	const int yEnd = (dy1 <= 0.0) ? 0 : (dy1 >= m_height ? m_height : static_cast<int>(std::ceil(dy1)));
+	const int xStart = (dx0 <= 0.0) ? 0 : (dx0 >= m_width ? m_width : static_cast<int>(dx0));
+	const int xEnd = (dx1 <= 0.0) ? 0 : (dx1 >= m_width ? m_width : static_cast<int>(std::ceil(dx1)));
 
-	for (int y = std::max(0, static_cast<int>(dy0)); y < std::min(m_height, static_cast<int>(std::ceil(dy1))); ++y)
+	for (int y = yStart; y < yEnd; ++y)
 	{
 		const double v = (y + 0.5 - dy0) / dh;
-		const int sy = ySrc + static_cast<int>(v * cySrc);
+		const double syD = static_cast<double>(ySrc) + v * static_cast<double>(cySrc);
+		if (!std::isfinite(syD) || syD < 0.0 || syD >= dibH)
+			continue;
+		const int sy = static_cast<int>(syD);
 		if (sy < 0 || sy >= dibH)
 			continue;
 		const int row = topDown ? sy : (dibH - 1 - sy);
-		for (int x = std::max(0, static_cast<int>(dx0)); x < std::min(m_width, static_cast<int>(std::ceil(dx1))); ++x)
+		for (int x = xStart; x < xEnd; ++x)
 		{
 			if (!clipContains(x + 0.5, y + 0.5))
 				continue;
 			const double u = (x + 0.5 - dx0) / dw;
-			const int sx = xSrc + static_cast<int>(u * cxSrc);
+			const double sxD = static_cast<double>(xSrc) + u * static_cast<double>(cxSrc);
+			if (!std::isfinite(sxD) || sxD < 0.0 || sxD >= dibW)
+				continue;
+			const int sx = static_cast<int>(sxD);
 			if (sx < 0 || sx >= dibW)
 				continue;
 			UT_Byte r = 0, g = 0, b = 0, a = 255;
@@ -743,6 +798,8 @@ void MetafileRasterizer::blitDibBits(int xDest, int yDest, int cxDest, int cyDes
 
 void MetafileRasterizer::saveDc()
 {
+	if (m_stack.size() >= 64)
+		return;
 	m_stack.push_back(m_dc);
 	m_stack.back().sub = nullptr;
 }
