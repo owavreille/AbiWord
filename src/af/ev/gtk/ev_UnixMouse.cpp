@@ -20,6 +20,7 @@
 // TODO see if we need to do the GTK absolute-to-relative coordinate
 // TODO trick like we did in the top ruler.
 
+#include <algorithm>
 #include <cmath>
 #include "ut_assert.h"
 #include "ut_debugmsg.h"
@@ -30,6 +31,7 @@
 #include "ev_EditMethod.h"
 #include "ev_EditBinding.h"
 #include "ev_EditEventMapper.h"
+#include "xap_App.h"
 #include "xav_View.h"
 #include "gr_Graphics.h"
 
@@ -98,12 +100,27 @@ void EV_UnixMouse::mouseClick(AV_View* pView, guint button, gint n_press, gdoubl
 		mop = EV_EMO_SINGLECLICK;
 	else if (n_press == 2)
 		mop = EV_EMO_DOUBLECLICK;
-	else
+	else if (n_press < 1)
 		return;
 
 	UT_sint32 lx = static_cast<UT_sint32>(pView->getGraphics()->tluD(x));
 	UT_sint32 ly = static_cast<UT_sint32>(pView->getGraphics()->tluD(y));
 	EV_EditMouseContext emc = pView->getMouseContext(lx, ly);
+
+	if (n_press >= 3 && emb == EV_EMB_BUTTON1 && emc == EV_EMC_TEXT) {
+		const char * name = (n_press >= 4) ? "selectBlock" : "selectLine";
+		EV_EditMethodContainer * container = XAP_App::getApp() ? XAP_App::getApp()->getEditMethodContainer() : nullptr;
+		EV_EditMethod * method = container ? container->findEditMethodByName(name) : nullptr;
+		if (method) {
+			m_clickState = EV_EMO_DOUBLECLICK;
+			m_contextState = emc;
+			invokeMouseMethod(pView, method, lx, ly);
+			return;
+		}
+		return;
+	}
+	if (n_press >= 3)
+		return;
 
 	m_clickState = mop;
 	m_contextState = emc;
@@ -150,7 +167,17 @@ void EV_UnixMouse::mouseMotion(AV_View* pView, gdouble x, gdouble y, GdkModifier
 
 void EV_UnixMouse::mouseScroll(AV_View* pView, gdouble dx, gdouble dy, gdouble x, gdouble y, GdkModifierType ev_state)
 {
-	if (std::abs(dy) <= std::abs(dx) || dy == 0.0)
+	if (!pView || !pView->getGraphics())
+		return;
+
+	if (std::abs(dx) > std::abs(dy) && dx != 0.0) {
+		const UT_sint32 step = pView->getGraphics()->tlu(40);
+		pView->cmdScroll(dx > 0.0 ? AV_SCROLLCMD_LINERIGHT : AV_SCROLLCMD_LINELEFT,
+		                 static_cast<UT_uint32>(std::max<UT_sint32>(1, static_cast<UT_sint32>(std::abs(dx) * step))));
+		return;
+	}
+
+	if (dy == 0.0)
 		return;
 
 	EV_EditMethod * pEM;

@@ -74,9 +74,9 @@ void XAP_UnixWidget::setValueInt(int val)
 		std::string str = UT_std_string_sprintf("%d",val);
 		gtk_label_set_text(GTK_LABEL(m_widget), str.c_str());
 	}
-	else if (GTK_IS_ENTRY(m_widget)) {
+	else if (GTK_IS_EDITABLE(m_widget)) {
 		std::string str = UT_std_string_sprintf("%d", val);
-		XAP_gtk_entry_set_text(GTK_ENTRY(m_widget), str.c_str());
+		abi_gtk_entry_set_text(m_widget, str.c_str());
 	}
 	else {
 		UT_ASSERT_HARMLESS(UT_SHOULD_NOT_HAPPEN);
@@ -89,8 +89,9 @@ int XAP_UnixWidget::getValueInt(void)
 	if (abi_gtk_is_toggle(m_widget)) {
 		return abi_gtk_toggle_get_active(m_widget);
 	}
-	else if (GTK_IS_ENTRY(m_widget)) {
-		return atoi(XAP_gtk_entry_get_text(GTK_ENTRY(m_widget)));
+	else if (GTK_IS_EDITABLE(m_widget)) {
+		const char * txt = abi_gtk_entry_get_text(m_widget);
+		return txt ? atoi(txt) : 0;
 	}
 	else {
 		UT_ASSERT_HARMLESS(UT_SHOULD_NOT_HAPPEN);
@@ -102,8 +103,8 @@ int XAP_UnixWidget::getValueInt(void)
 /** set the widget value as string */
 void XAP_UnixWidget::setValueString(const UT_UTF8String &val)
 {
-	if (GTK_IS_ENTRY(m_widget)) {
-		XAP_gtk_entry_set_text(GTK_ENTRY(m_widget), val.utf8_str());
+	if (GTK_IS_EDITABLE(m_widget)) {
+		abi_gtk_entry_set_text(m_widget, val.utf8_str());
 	}
 	else if (GTK_IS_LABEL(m_widget)) {
 		gtk_label_set_text(GTK_LABEL(m_widget), val.utf8_str());
@@ -116,8 +117,9 @@ void XAP_UnixWidget::setValueString(const UT_UTF8String &val)
 /** get the widget value as string */
 void XAP_UnixWidget::getValueString(UT_UTF8String &val)
 {
-	if (GTK_IS_ENTRY(m_widget)) {
-		val.assign(XAP_gtk_entry_get_text(GTK_ENTRY(m_widget)));
+	if (GTK_IS_EDITABLE(m_widget)) {
+		const char * txt = abi_gtk_entry_get_text(m_widget);
+		val.assign(txt ? txt : "");
 	}
 	else if (GTK_IS_LABEL(m_widget)) {
 		val.assign(gtk_label_get_text(GTK_LABEL(m_widget)));
@@ -130,9 +132,9 @@ void XAP_UnixWidget::getValueString(UT_UTF8String &val)
 /** set the widget value as float */
 void XAP_UnixWidget::setValueFloat(float val)
 {
-	if (GTK_IS_ENTRY(m_widget)) {
+	if (GTK_IS_EDITABLE(m_widget)) {
 		std::string str = UT_std_string_sprintf("%f", val);
-		XAP_gtk_entry_set_text(GTK_ENTRY(m_widget), str.c_str());
+		abi_gtk_entry_set_text(m_widget, str.c_str());
 	}
 }
 
@@ -157,7 +159,7 @@ void XAP_UnixWidget::setLabel(const std::string &val)
 
 void XAP_UnixWidget::setLabelCStr(const char* val)
 {
-	if (GTK_IS_BUTTON(m_widget)) {
+	if (GTK_IS_BUTTON(m_widget) || GTK_IS_CHECK_BUTTON(m_widget)) {
 		abi_gtk_set_buttonish_label(m_widget, val);
 	}
 	else if (GTK_IS_LABEL(m_widget)) {

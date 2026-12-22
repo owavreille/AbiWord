@@ -336,14 +336,25 @@ static inline void abi_gtk4_begin_file_drag(GtkWidget * widget,
 	g_object_unref(provider);
 }
 
+struct AbiGtkWindowDialogRunState {
+	GMainLoop * loop;
+	gboolean done;
+	gint response;
+};
+
 static inline void abi_gtk_window_dialog_response(GtkWidget * dialog, gint response_id)
 {
 	if (!dialog)
 		return;
 	g_object_set_data(G_OBJECT(dialog), "abi-response", GINT_TO_POINTER(response_id));
-	GMainLoop * loop = static_cast<GMainLoop *>(g_object_get_data(G_OBJECT(dialog), "abi-run-loop"));
-	if (loop && g_main_loop_is_running(loop))
-		g_main_loop_quit(loop);
+	auto * state = static_cast<AbiGtkWindowDialogRunState *>(g_object_get_data(G_OBJECT(dialog), "abi-run-state"));
+	if (state)
+	{
+		state->response = response_id;
+		state->done = TRUE;
+		if (state->loop && g_main_loop_is_running(state->loop))
+			g_main_loop_quit(state->loop);
+	}
 	using RespCb = void (*)(GtkWidget *, gint, gpointer);
 	auto cb = reinterpret_cast<RespCb>(g_object_get_data(G_OBJECT(dialog), "abi-response-cb"));
 	if (cb)
@@ -376,16 +387,22 @@ static inline void abi_gtk_alert_ok(GtkWindow * parent, const char * message, co
 	gtk_alert_dialog_set_buttons(alert, labels);
 	gtk_alert_dialog_set_default_button(alert, 0);
 	gtk_alert_dialog_set_cancel_button(alert, 0);
-	GMainLoop * loop = g_main_loop_new(nullptr, FALSE);
+	struct AlertState {
+		GMainLoop * loop;
+		gboolean done;
+	};
+	AlertState state{ g_main_loop_new(nullptr, FALSE), FALSE };
 	auto on_done = +[](GObject * source, GAsyncResult * res, gpointer ud) {
 		(void)gtk_alert_dialog_choose_finish(GTK_ALERT_DIALOG(source), res, nullptr);
-		auto * l = static_cast<GMainLoop *>(ud);
-		if (l && g_main_loop_is_running(l))
-			g_main_loop_quit(l);
+		auto * s = static_cast<AlertState *>(ud);
+		s->done = TRUE;
+		if (s->loop && g_main_loop_is_running(s->loop))
+			g_main_loop_quit(s->loop);
 	};
-	gtk_alert_dialog_choose(alert, parent, nullptr, on_done, loop);
-	g_main_loop_run(loop);
-	g_main_loop_unref(loop);
+	gtk_alert_dialog_choose(alert, parent, nullptr, on_done, &state);
+	if (!state.done)
+		g_main_loop_run(state.loop);
+	g_main_loop_unref(state.loop);
 	g_object_unref(alert);
 }
 
@@ -457,21 +474,38 @@ static inline gint abi_gtk_window_dialog_run(GtkWidget * dialog)
 {
 	if (!dialog)
 		return GTK_RESPONSE_NONE;
-	GMainLoop * loop = g_main_loop_new(nullptr, FALSE);
-	g_object_set_data(G_OBJECT(dialog), "abi-run-loop", loop);
+	g_object_ref(dialog);
+	AbiGtkWindowDialogRunState state{ g_main_loop_new(nullptr, FALSE), FALSE, GTK_RESPONSE_NONE };
+	g_object_set_data(G_OBJECT(dialog), "abi-run-state", &state);
 	g_object_set_data(G_OBJECT(dialog), "abi-response", GINT_TO_POINTER(GTK_RESPONSE_NONE));
 
 	auto on_close = +[](GtkWindow * w, gpointer) -> gboolean {
 		abi_gtk_window_dialog_response(GTK_WIDGET(w), GTK_RESPONSE_DELETE_EVENT);
 		return TRUE;
 	};
+	auto on_destroy = +[](GtkWidget *, gpointer ud) {
+		auto * s = static_cast<AbiGtkWindowDialogRunState *>(ud);
+		if (!s->done)
+		{
+			s->response = GTK_RESPONSE_DELETE_EVENT;
+			s->done = TRUE;
+		}
+		if (s->loop && g_main_loop_is_running(s->loop))
+			g_main_loop_quit(s->loop);
+	};
 	const gulong sig_close = g_signal_connect(dialog, "close-request", G_CALLBACK(on_close), nullptr);
+	const gulong sig_destroy = g_signal_connect(dialog, "destroy", G_CALLBACK(on_destroy), &state);
 	gtk_window_present(GTK_WINDOW(dialog));
-	g_main_loop_run(loop);
-	g_signal_handler_disconnect(dialog, sig_close);
-	g_object_set_data(G_OBJECT(dialog), "abi-run-loop", nullptr);
-	g_main_loop_unref(loop);
-	return GPOINTER_TO_INT(g_object_get_data(G_OBJECT(dialog), "abi-response"));
+	if (!state.done)
+		g_main_loop_run(state.loop);
+	if (g_signal_handler_is_connected(dialog, sig_close))
+		g_signal_handler_disconnect(dialog, sig_close);
+	if (g_signal_handler_is_connected(dialog, sig_destroy))
+		g_signal_handler_disconnect(dialog, sig_destroy);
+	g_object_set_data(G_OBJECT(dialog), "abi-run-state", nullptr);
+	g_main_loop_unref(state.loop);
+	g_object_unref(dialog);
+	return state.response;
 }
 
 static inline gboolean abi_gtk_is_window_dialog(GtkWidget * dialog)

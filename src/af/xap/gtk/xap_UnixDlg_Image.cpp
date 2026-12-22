@@ -428,41 +428,41 @@ void XAP_UnixDialog_Image::_connectSignals (void)
 				   static_cast<gpointer>(this));
 
   g_signal_connect(G_OBJECT(m_wrbInLine),
-				   "clicked",
+				   "toggled",
 				   G_CALLBACK(s_wrapping_changed),
 				   static_cast<gpointer>(this));
 
   g_signal_connect(G_OBJECT(m_wrbNone),
-				   "clicked",
+				   "toggled",
 				   G_CALLBACK(s_wrapping_changed),
 				   static_cast<gpointer>(this));
 
 
   g_signal_connect(G_OBJECT(m_wrbWrappedRight),
-				   "clicked",
+				   "toggled",
 				   G_CALLBACK(s_wrapping_changed),
 				   static_cast<gpointer>(this));
 
 
   g_signal_connect(G_OBJECT(m_wrbWrappedLeft),
-				   "clicked",
+				   "toggled",
 				   G_CALLBACK(s_wrapping_changed),
 				   static_cast<gpointer>(this));
 
 
   g_signal_connect(G_OBJECT(m_wrbWrappedBoth),
-				   "clicked",
+				   "toggled",
 				   G_CALLBACK(s_wrapping_changed),
 				   static_cast<gpointer>(this));
 
 
   g_signal_connect(G_OBJECT(m_wrbSquareWrap),
-				   "clicked",
+				   "toggled",
 				   G_CALLBACK(s_wrapping_changed),
 				   static_cast<gpointer>(this));
 
   g_signal_connect(G_OBJECT(m_wrbTightWrap),
-				   "clicked",
+				   "toggled",
 				   G_CALLBACK(s_wrapping_changed),
 				   static_cast<gpointer>(this));
   
@@ -472,7 +472,7 @@ void XAP_UnixDialog_Image::_connectSignals (void)
   								static_cast<gpointer>(this));
 
   g_signal_connect(G_OBJECT(m_wAspectCheck),
-				   "clicked",
+				   "toggled",
 				   G_CALLBACK(s_aspect_clicked),
 				   static_cast<gpointer>(this));
 }

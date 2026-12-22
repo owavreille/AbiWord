@@ -1162,15 +1162,15 @@ void convertMnemonics(gchar * s)
 // probably much slower....
 std::string & convertMnemonics(std::string & s)
 {
-	for (UT_uint32 i = 0; s[i] != 0; i++) 
+	for (size_t i = 0; i < s.size(); i++) 
 	{
 		if ( s[i] == '&' ) {
 			if (i > 0 && s[i-1] == '\\')
 			{
 				s[i-1] = '&';
-                s.erase(i);
+				s.erase(i, 1);
 				i--;
-            }
+			}
 			else
 				s[i] = '_';
 		}

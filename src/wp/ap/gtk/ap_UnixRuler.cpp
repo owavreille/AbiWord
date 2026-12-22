@@ -90,11 +90,7 @@ void AP_UnixRuler::_setView(AV_View* pView, GR_UnixCairoGraphics* pG)
     UT_ASSERT(gtk_widget_get_realized(m_wRuler));
 
     pG->setZoomPercentage(pView->getGraphics()->getZoomPercentage());
-
-    GtkWidget* w = gtk_entry_new();
-    g_object_ref_sink(w);
-    pG->init3dColors(w);
-    g_object_unref(w);
+    pG->init3dColors(m_wRuler);
 }
 
 void AP_UnixRuler::getWidgetPosition(gint& x, gint& y) const

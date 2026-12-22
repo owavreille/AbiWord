@@ -176,6 +176,17 @@ EV_UnixMenu::EV_UnixMenu(XAP_UnixApp * pUnixApp,
 
 EV_UnixMenu::~EV_UnixMenu()
 {
+	if (m_actionGroup) {
+		gchar ** names = g_action_group_list_actions(G_ACTION_GROUP(m_actionGroup));
+		if (names) {
+			for (gsize i = 0; names[i]; ++i) {
+				GAction * act = g_action_map_lookup_action(G_ACTION_MAP(m_actionGroup), names[i]);
+				if (act)
+					g_signal_handlers_disconnect_by_data(act, this);
+			}
+			g_strfreev(names);
+		}
+	}
 	g_clear_object(&m_gMenu);
 	g_clear_object(&m_actionGroup);
 }
@@ -316,7 +327,7 @@ bool EV_UnixMenu::synthesizeMenu(GtkWidget * /*wMenuRoot*/, bool isPopup)
 {
 	g_clear_object(&m_gMenu);
 	m_gMenu = _buildGMenu(isPopup);
-	if (m_pFrame) {
+	if (!isPopup && m_pFrame) {
 		auto * pFrameImpl = static_cast<XAP_UnixFrameImpl *>(m_pFrame->getFrameImpl());
 		if (pFrameImpl && pFrameImpl->getTopLevelWindow()) {
 			gtk_widget_insert_action_group(pFrameImpl->getTopLevelWindow(), "abi", G_ACTION_GROUP(m_actionGroup));
@@ -459,7 +470,10 @@ EV_UnixMenuPopup::EV_UnixMenuPopup(XAP_UnixApp * pUnixApp,
 EV_UnixMenuPopup::~EV_UnixMenuPopup(void)
 {
 	if (m_wMenuPopup) {
-		abi_gtk_widget_destroy(m_wMenuPopup);
+		gtk_widget_insert_action_group(m_wMenuPopup, "abi", nullptr);
+		if (gtk_widget_get_parent(m_wMenuPopup))
+			gtk_widget_unparent(m_wMenuPopup);
+		g_object_unref(m_wMenuPopup);
 		m_wMenuPopup = nullptr;
 	}
 }
@@ -469,7 +483,11 @@ bool EV_UnixMenuPopup::synthesizeMenuPopup(void)
 	if (!synthesizeMenu(nullptr, true))
 		return false;
 	m_wMenuPopup = gtk_popover_menu_new_from_model(G_MENU_MODEL(m_gMenu));
-	return m_wMenuPopup != nullptr;
+	if (!m_wMenuPopup)
+		return false;
+	g_object_ref_sink(m_wMenuPopup);
+	gtk_widget_insert_action_group(m_wMenuPopup, "abi", G_ACTION_GROUP(m_actionGroup));
+	return true;
 }
 
 bool EV_UnixMenuPopup::refreshMenu(AV_View * pView)
