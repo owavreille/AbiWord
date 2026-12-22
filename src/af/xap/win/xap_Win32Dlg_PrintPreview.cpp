@@ -51,8 +51,9 @@ struct PreviewPage
 
 static DOCINFOW * s_getDocInfo()
 {
-	DOCINFOW * pDocInfo = new DOCINFOW;
-	memset(pDocInfo, 0, sizeof(DOCINFOW));
+	DOCINFOW * pDocInfo = static_cast<DOCINFOW *>(UT_calloc(1, sizeof(DOCINFOW)));
+	if (!pDocInfo)
+		return nullptr;
 	pDocInfo->cbSize = sizeof(DOCINFOW);
 	pDocInfo->lpszDocName = L"AbiWord Print Preview";
 	return pDocInfo;
@@ -506,6 +507,50 @@ static LRESULT CALLBACK s_previewWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPA
 		SetBkColor(hdcCtrl, tc.chromeBg);
 		SetBkMode(hdcCtrl, OPAQUE);
 		return reinterpret_cast<LRESULT>(s_previewBgBrush(tc.chromeBg));
+	}
+
+	case WM_DPICHANGED:
+	{
+		const int newDpi = HIWORD(wParam);
+		if (newDpi >= 96 && newDpi != st->dpi)
+		{
+			st->dpi = newDpi;
+			st->toolbarHeight = UT_ui_px_at_dpi(40, st->dpi);
+			LOGFONTW lf;
+			memset(&lf, 0, sizeof(lf));
+			wcsncpy(lf.lfFaceName, L"Segoe UI", LF_FACESIZE - 1);
+			lf.lfFaceName[LF_FACESIZE - 1] = L'\0';
+			lf.lfHeight = -MulDiv(9, st->dpi, 72);
+			lf.lfWeight = FW_NORMAL;
+			lf.lfQuality = CLEARTYPE_QUALITY;
+			HFONT newFont = CreateFontIndirectW(&lf);
+			if (newFont)
+			{
+				HWND controls[] = {
+					st->btnPrev, st->lblPage, st->btnNext,
+					st->btnZoomOut, st->lblZoom, st->btnZoomIn,
+					st->btnFit, st->btn100, st->btnClose
+				};
+				for (size_t i = 0; i < G_N_ELEMENTS(controls); ++i)
+				{
+					if (controls[i])
+						SendMessageW(controls[i], WM_SETFONT, reinterpret_cast<WPARAM>(newFont), FALSE);
+				}
+				if (st->uiFont)
+					DeleteObject(st->uiFont);
+				st->uiFont = newFont;
+			}
+		}
+		if (lParam)
+		{
+			const RECT * prc = reinterpret_cast<const RECT *>(lParam);
+			SetWindowPos(hwnd, nullptr, prc->left, prc->top,
+			             prc->right - prc->left, prc->bottom - prc->top,
+			             SWP_NOZORDER | SWP_NOACTIVATE);
+		}
+		s_layoutToolbar(*st);
+		s_redrawCanvas(*st);
+		return 0;
 	}
 
 	case WM_SIZE:
@@ -1067,6 +1112,12 @@ public:
 	{
 		UT_return_if_fail(m_pGraphics != nullptr);
 		m_pGraphics->drawImage(pImg, xDest, yDest);
+	}
+
+	virtual void drawImage(GR_Image * pImg, UT_sint32 xDest, UT_sint32 yDest, const GR_ImageTune & tune) override
+	{
+		UT_return_if_fail(m_pGraphics != nullptr);
+		m_pGraphics->drawImage(pImg, xDest, yDest, tune);
 	}
 
 	virtual bool queryProperties(GR_Graphics::Properties gp) const override

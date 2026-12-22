@@ -21,6 +21,7 @@
 #include <windows.h>
 #include <commctrl.h>
 #include <stdio.h>
+#include <string>
 #include "ut_types.h"
 #include "ut_assert.h"
 #include "ut_debugmsg.h"
@@ -129,10 +130,8 @@ LRESULT APIENTRY StatusbarWndProc (HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM l
 					const int len = static_cast<int>(LOWORD(SendMessageW(hwnd, SB_GETTEXTLENGTHW, static_cast<WPARAM>(i), 0)));
 					if (len <= 0)
 						continue;
-					wchar_t buf[512];
-					buf[0] = 0;
-					if (len < 512)
-						SendMessageW(hwnd, SB_GETTEXTW, static_cast<WPARAM>(i), reinterpret_cast<LPARAM>(buf));
+					std::wstring buf(static_cast<size_t>(len) + 1, L'\0');
+					SendMessageW(hwnd, SB_GETTEXTW, static_cast<WPARAM>(i), reinterpret_cast<LPARAM>(&buf[0]));
 					if (!buf[0])
 						continue;
 
@@ -152,7 +151,7 @@ LRESULT APIENTRY StatusbarWndProc (HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM l
 					textRc.top += 1;
 					if (textRc.right > textRc.left)
 					{
-						DrawTextW(paintDc, buf, -1, &textRc,
+						DrawTextW(paintDc, buf.c_str(), -1, &textRc,
 							DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX | rtlFlag);
 					}
 					prevNonEmpty = true;

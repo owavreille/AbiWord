@@ -219,10 +219,14 @@ BOOL AP_Win32Dialog_Border_Shading::_onInitDialog(HWND hWnd, WPARAM /*wParam*/, 
 	setDialogTitle(pSS->getValue(AP_STRING_ID_DLG_BorderShading_Title));
 	
 	/* Load the bitmaps into the dialog box */	
+	if (m_hBitmapBottom) { DeleteObject(m_hBitmapBottom); m_hBitmapBottom = nullptr; }
+	if (m_hBitmapTop)    { DeleteObject(m_hBitmapTop);    m_hBitmapTop    = nullptr; }
+	if (m_hBitmapRight)  { DeleteObject(m_hBitmapRight);  m_hBitmapRight  = nullptr; }
+	if (m_hBitmapLeft)   { DeleteObject(m_hBitmapLeft);   m_hBitmapLeft   = nullptr; }
     m_hBitmapBottom = XAP_Win32DialogHelper::s_loadBitmap(hWnd,AP_RID_DIALOG_BORDERSHADING_BMP_BOTTOM, "FT_LINEBOTTOM",  BITMAP_WITDH, BITMAP_HEIGHT, Color);
     m_hBitmapTop	= XAP_Win32DialogHelper::s_loadBitmap(hWnd,AP_RID_DIALOG_BORDERSHADING_BMP_TOP, "FT_LINETOP",  BITMAP_WITDH, BITMAP_HEIGHT, Color);
     m_hBitmapRight	= XAP_Win32DialogHelper::s_loadBitmap(hWnd,AP_RID_DIALOG_BORDERSHADING_BMP_RIGHT, "FT_LINERIGHT",  BITMAP_WITDH, BITMAP_HEIGHT, Color);
-    m_hBitmapLeft	= XAP_Win32DialogHelper::s_loadBitmap(hWnd,AP_RID_DIALOG_BORDERSHADING_BMP_LEFT, "FT_LINELEFT",  BITMAP_WITDH, BITMAP_HEIGHT, Color); 
+    m_hBitmapLeft	= XAP_Win32DialogHelper::s_loadBitmap(hWnd,AP_RID_DIALOG_BORDERSHADING_BMP_LEFT, "FT_LINELEFT",  BITMAP_WITDH, BITMAP_HEIGHT, Color);
 	
 	/* Preview*/
 	HWND hwndChild = GetDlgItem(hWnd, AP_RID_DIALOG_BORDERSHADING_STATIC_PREVIEW);	
@@ -583,8 +587,16 @@ void AP_Win32Dialog_Border_Shading::setSensitivity(bool /*bSens*/)
 
 void AP_Win32Dialog_Border_Shading::destroy(void) 
 {
-	finalize();	
-	DestroyWindow(m_hDlg);
+	if (m_hDlg)
+	{
+		finalize();
+		DestroyWindow(m_hDlg);
+		m_hDlg = nullptr;
+	}
+	if (m_hBitmapBottom) { DeleteObject(m_hBitmapBottom); m_hBitmapBottom = nullptr; }
+	if (m_hBitmapTop)    { DeleteObject(m_hBitmapTop);    m_hBitmapTop    = nullptr; }
+	if (m_hBitmapRight)  { DeleteObject(m_hBitmapRight);  m_hBitmapRight  = nullptr; }
+	if (m_hBitmapLeft)   { DeleteObject(m_hBitmapLeft);   m_hBitmapLeft   = nullptr; }
 	if (m_hStyleImages)
 	{
 		ImageList_Destroy(m_hStyleImages);

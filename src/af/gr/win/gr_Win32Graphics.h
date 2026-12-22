@@ -423,6 +423,7 @@ private:
 	HDC						m_hdcTextColor;
 	DWORD					m_clrTextColorSet;
 	DWORD					m_clrXorPen;
+	int						m_iXorPenWidth;
 	HPEN					m_hXorPen;
 
 	UT_UCS2Char*			m_remapBuffer;

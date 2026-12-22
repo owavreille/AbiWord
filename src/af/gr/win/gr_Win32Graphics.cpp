@@ -154,6 +154,7 @@ void GR_Win32Graphics::_constructorCommonCode(HDC hdc)
 	m_cursor = GR_CURSOR_INVALID;
 
 	m_clrXorPen = 0;
+	m_iXorPenWidth = 0;
 	m_hXorPen = nullptr;
 	m_hdcTextColor = nullptr;
 	m_clrTextColorSet = CLR_INVALID;
@@ -304,14 +305,20 @@ void GR_Win32Graphics::refreshDeviceScale()
 {
 	if (!m_hdc || m_bPrint)
 		return;
-	int logY = GetDeviceCaps(m_hdc, LOGPIXELSY);
-	int logX = GetDeviceCaps(m_hdc, LOGPIXELSX);
+	int logY = m_hwnd ? UT_Win32WindowDpi(m_hwnd) : GetDeviceCaps(m_hdc, LOGPIXELSY);
+	int logX = m_hwnd ? logY : GetDeviceCaps(m_hdc, LOGPIXELSX);
 	if (!logY)
 		return;
 	if (logY == m_nLogPixelsY && logX == (int)(m_fXYRatio * m_nLogPixelsY + 0.5))
 		return;
 	_releasePersistentBuffer();
 	SelectObject(m_hdc, GetStockObject(BLACK_PEN));
+	SelectObject(m_hdc, GetStockObject(SYSTEM_FONT));
+	if (m_pFontGUI)
+	{
+		delete m_pFontGUI;
+		m_pFontGUI = nullptr;
+	}
 	CACHE_PEN * pens = m_pArPens;
 	for (int n = 0; n < m_nArPenPos; ++n, ++pens)
 	{
@@ -1135,15 +1142,17 @@ void GR_Win32Graphics::xorLine(UT_sint32 x1, UT_sint32 y1, UT_sint32 x2, UT_sint
 	y1 = _tduY(y1);
 	y2 = _tduY(y2);
 
-	if (m_clrCurrent != m_clrXorPen || !m_hXorPen)
+	const int penWidth = (UT_sint32)((double)_tduR(m_iLineWidth) * m_fXYRatio);
+	if (m_clrCurrent != m_clrXorPen || penWidth != m_iXorPenWidth || !m_hXorPen)
 	{
-		HPEN created = CreatePen(PS_SOLID, (UT_sint32)((double)_tduR(m_iLineWidth) * m_fXYRatio), m_clrCurrent);
+		HPEN created = CreatePen(PS_SOLID, penWidth, m_clrCurrent);
 		if (!created)
 			return;
 		if (m_hXorPen)
 			DeleteObject(m_hXorPen);
 		m_hXorPen = created;
 		m_clrXorPen = m_clrCurrent;
+		m_iXorPenWidth = penWidth;
 	}
 
 	int iROP = SetROP2(m_hdc, R2_XORPEN);
@@ -2641,7 +2650,7 @@ GR_Win32Font::GR_Win32Font(LOGFONTW & lf, double fPoints, HDC hdc, HDC printHDC)
 		// use the point size rather than the screen pixel size to minimise rounding error
 		// (lfHeight already carries a rounding error from conversion pts -> screen pixels)
 		// lf.lfHeight = MulDiv(lf.lfHeight, nPrintLogPixelsY, nLogPixelsY);
-		lf.lfHeight =  (int)(-fPoints * (double)nPrintLogPixelsY / 72.00 + 0.5);
+		lf.lfHeight = -(int)(fPoints * (double)nPrintLogPixelsY / 72.0 + 0.5);
 		printFont = CreateFontIndirectW(&lf);
 		
 		if(!printFont)
@@ -3095,6 +3104,12 @@ bool GR_Win32Font::glyphBox(UT_UCS4Char g, UT_Rect & rec, GR_Graphics * pG)
 		}
 	}
 	
+	SelectObject(printDC, hRet);
+	if (printDC == pWin32Gr->getPrintDC())
+		pWin32Gr->setPrintDCFontAllocNo(0);
+	if (printDC == pWin32Gr->getPrimaryDC())
+		pWin32Gr->setDCFontAllocNo(0);
+
 	if(GDI_ERROR == iRet)
 		return false;
 

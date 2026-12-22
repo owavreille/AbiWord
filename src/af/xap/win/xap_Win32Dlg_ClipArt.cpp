@@ -66,8 +66,7 @@ void XAP_Win32Dialog_ClipArt::runModal(XAP_Frame * pFrame)
 	if (pSS)
 		title.fromUTF8(pSS->getValue(XAP_STRING_ID_DLG_CLIPART_Title));
 
-	wchar_t file[MAX_PATH];
-	file[0] = 0;
+	std::wstring file(32768, L'\0');
 	static const wchar_t filter[] =
 		L"Images (*.png;*.jpg;*.jpeg;*.gif;*.tif;*.tiff;*.bmp)\0"
 		L"*.png;*.jpg;*.jpeg;*.gif;*.tif;*.tiff;*.bmp\0";
@@ -83,8 +82,8 @@ void XAP_Win32Dialog_ClipArt::runModal(XAP_Frame * pFrame)
 	memset(&ofn, 0, sizeof(ofn));
 	ofn.lStructSize = sizeof(ofn);
 	ofn.hwndOwner = impl ? impl->getTopLevelWindow() : nullptr;
-	ofn.lpstrFile = file;
-	ofn.nMaxFile = MAX_PATH;
+	ofn.lpstrFile = &file[0];
+	ofn.nMaxFile = static_cast<DWORD>(file.size());
 	ofn.lpstrFilter = filter;
 	ofn.nFilterIndex = 1;
 	ofn.Flags = OFN_NOCHANGEDIR | OFN_HIDEREADONLY | OFN_EXPLORER | OFN_FILEMUSTEXIST;
@@ -97,7 +96,7 @@ void XAP_Win32Dialog_ClipArt::runModal(XAP_Frame * pFrame)
 		return;
 
 	UT_Win32LocaleString path;
-	path.fromLocale(file);
+	path.fromLocale(file.c_str());
 	char * uri = UT_go_filename_to_uri(path.utf8_str().utf8_str());
 	if (!uri)
 		return;
