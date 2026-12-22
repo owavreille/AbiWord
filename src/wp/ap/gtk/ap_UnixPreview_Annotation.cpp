@@ -64,6 +64,18 @@ void AP_UnixPreview_Annotation::runModeless(XAP_Frame * pFrame)
 
 	_createAnnotationPreviewFromGC(m_gc, abi_gtk_widget_get_width(m_pPreviewWindow), abi_gtk_widget_get_height(m_pPreviewWindow));
 	m_gc->setZoomPercentage(100);
+	gtk_drawing_area_set_draw_func(
+		GTK_DRAWING_AREA(m_pDrawingArea),
+		+[](GtkDrawingArea *, cairo_t * cr, int /*width*/, int /*height*/, gpointer data) {
+			auto * self = static_cast<AP_UnixPreview_Annotation *>(data);
+			if (!self || !self->m_gc)
+				return;
+			self->m_gc->setCairo(cr);
+			self->drawImmediate();
+			self->m_gc->setCairo(nullptr);
+		},
+		this,
+		nullptr);
 	gtk_widget_set_visible(m_pDrawingArea, TRUE);
 }
 
@@ -97,7 +109,9 @@ void  AP_UnixPreview_Annotation::destroy(void)
 
 	if (!m_pPreviewWindow)
 		return;
-	
+
+	if (m_pDrawingArea && GTK_IS_DRAWING_AREA(m_pDrawingArea))
+		gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(m_pDrawingArea), nullptr, nullptr, nullptr);
 	DELETEP(m_gc);
 	abi_gtk_widget_destroy(m_pPreviewWindow); // TOPLEVEL
 	m_pPreviewWindow = nullptr;

@@ -51,11 +51,12 @@ XAP_UnixDialog_About::XAP_UnixDialog_About(XAP_DialogFactory * pDlgFactory, XAP_
 XAP_UnixDialog_About::~XAP_UnixDialog_About(void)
 {}
 
-static void onAboutDialogActivate (GtkAboutDialog 	* /*about*/,
-								   const gchar 		*link,
-								   gpointer 		 /*data*/)
+static gboolean onAboutDialogActivate (GtkAboutDialog 	* /*about*/,
+									   const gchar 		*link,
+									   gpointer 		 /*data*/)
 {
 	XAP_App::getApp()->openURL(link);
+	return TRUE;
 }
 
 void XAP_UnixDialog_About::runModal(XAP_Frame * pFrame)

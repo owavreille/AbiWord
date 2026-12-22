@@ -361,17 +361,18 @@ public:									// we create...
 	 * Only accept numeric input in the toolbar's font size combo.
 	 */
 	static void s_insert_text_cb (GtkEditable *editable,
-								  gchar       *new_text,
+								  const gchar *new_text,
 								  gint         new_text_length,
-								  gint        /* *position */ , 
+								  gint        * /* position */,
 								  gpointer    /* data */)
 	{
-		gchar		*iter;
-		gunichar	 c;
-
-		iter = new_text;
-		while (iter < (new_text + new_text_length)) {
-			c = g_utf8_get_char (iter);
+		if (!new_text)
+			return;
+		const gint len = (new_text_length < 0) ? static_cast<gint>(strlen(new_text)) : new_text_length;
+		const gchar *iter = new_text;
+		const gchar *end = new_text + len;
+		while (iter < end) {
+			gunichar c = g_utf8_get_char (iter);
 			if (!g_unichar_isdigit (c)) {
 				g_signal_stop_emission_by_name (G_OBJECT (editable), "insert-text");
 				return;
@@ -669,14 +670,6 @@ static void s_palette_clicked(GtkButton *button, gpointer data)
 	abi_color_combo_apply(cc, rgb, FALSE);
 }
 
-static void s_swatch_pressed(GtkGestureClick *, gint, gdouble, gdouble, gpointer data)
-{
-	GtkWidget *swatch = GTK_WIDGET(data);
-	AbiColorCombo *cc = static_cast<AbiColorCombo *>(g_object_get_data(G_OBJECT(swatch), "abi-combo"));
-	guint rgb = GPOINTER_TO_UINT(g_object_get_data(G_OBJECT(swatch), "abi-rgb"));
-	abi_color_combo_apply(cc, rgb, FALSE);
-}
-
 static void s_clear_clicked(GtkButton *, gpointer data)
 {
 	abi_color_combo_apply(static_cast<AbiColorCombo *>(data), 0, TRUE);
@@ -684,18 +677,32 @@ static void s_clear_clicked(GtkButton *, gpointer data)
 
 struct AbiColorPick {
 	AbiColorCombo *cc;
+	GtkWidget *button;
 	GtkColorDialog *dialog;
 };
+
+static void s_color_pick_button_gone(gpointer data, GObject * /*where_the_object_was*/)
+{
+	AbiColorPick *pick = static_cast<AbiColorPick *>(data);
+	pick->button = nullptr;
+	pick->cc = nullptr;
+}
 
 static void s_custom_done(GObject *source, GAsyncResult *result, gpointer data)
 {
 	AbiColorPick *pick = static_cast<AbiColorPick *>(data);
 	GdkRGBA *rgba = gtk_color_dialog_choose_rgba_finish(GTK_COLOR_DIALOG(source), result, nullptr);
-	if (rgba && pick->cc) {
-		guint rgb = (static_cast<guint>(rgba->red * 255.0 + 0.5) << 16)
-			| (static_cast<guint>(rgba->green * 255.0 + 0.5) << 8)
-			| static_cast<guint>(rgba->blue * 255.0 + 0.5);
-		abi_color_combo_apply(pick->cc, rgb, FALSE);
+	if (pick->button) {
+		g_object_weak_unref(G_OBJECT(pick->button), s_color_pick_button_gone, pick);
+		pick->button = nullptr;
+	}
+	if (rgba) {
+		if (pick->cc) {
+			guint rgb = (static_cast<guint>(rgba->red * 255.0 + 0.5) << 16)
+				| (static_cast<guint>(rgba->green * 255.0 + 0.5) << 8)
+				| static_cast<guint>(rgba->blue * 255.0 + 0.5);
+			abi_color_combo_apply(pick->cc, rgb, FALSE);
+		}
 		gdk_rgba_free(rgba);
 	}
 	g_object_unref(pick->dialog);
@@ -722,7 +729,9 @@ static void s_custom_clicked(GtkButton *, gpointer data)
 	GtkWindow *parent = GTK_IS_WINDOW(root) ? GTK_WINDOW(root) : nullptr;
 	AbiColorPick *pick = g_new0(AbiColorPick, 1);
 	pick->cc = cc;
+	pick->button = cc->button;
 	pick->dialog = dialog;
+	g_object_weak_ref(G_OBJECT(pick->button), s_color_pick_button_gone, pick);
 	gtk_color_dialog_choose_rgba(dialog, parent, &rgba, nullptr, s_custom_done, pick);
 }
 
@@ -758,13 +767,7 @@ static GtkWidget *s_swatch_button(guint rgb, AbiColorCombo *cc)
 	g_object_set_data(G_OBJECT(swatch), "abi-rgb", GUINT_TO_POINTER(rgb));
 	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(swatch), s_paint_swatch, nullptr, nullptr);
 	gtk_widget_set_size_request(swatch, 16, 16);
-	g_object_set_data(G_OBJECT(swatch), "abi-combo", cc);
-	GtkGesture *press = gtk_gesture_click_new();
-	// Broadway may deliver the click as button 0. 0 listens for any button.
-	gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(press), 0);
-	gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(press), GTK_PHASE_CAPTURE);
-	g_signal_connect(press, "pressed", G_CALLBACK(s_swatch_pressed), swatch);
-	gtk_widget_add_controller(swatch, GTK_EVENT_CONTROLLER(press));
+	gtk_widget_set_can_target(swatch, FALSE);
 	GtkWidget *button = gtk_button_new();
 	gtk_widget_add_css_class(button, "flat");
 	gtk_widget_add_css_class(button, "abi-swatch");
@@ -861,6 +864,7 @@ GtkWidget * EV_UnixToolbar::_hostWidget(void) const
 
 EV_UnixToolbar::~EV_UnixToolbar(void)
 {
+	DELETEP(m_pFontPreview);
 	UT_VECTOR_PURGEALL(_wd *,m_vecToolbarWidgets);
 	if(m_wVSizeGroup) {
 		g_object_unref(m_wVSizeGroup);
@@ -1125,7 +1129,8 @@ bool EV_UnixToolbar::synthesize(void)
 					GtkWidget * entryWidget = abi_gtk_combo_box_get_child(combo);
 					g_object_set (G_OBJECT(entryWidget), "can-focus", TRUE, nullptr);
 					gtk_editable_set_width_chars(GTK_EDITABLE(entryWidget), 4);
-					g_signal_connect (G_OBJECT (entryWidget), "insert-text", G_CALLBACK (_wd::s_insert_text_cb), nullptr);
+					GtkEditable * delegate = gtk_editable_get_delegate(GTK_EDITABLE(entryWidget));
+					g_signal_connect (G_OBJECT (delegate ? G_OBJECT(delegate) : G_OBJECT(entryWidget)), "insert-text", G_CALLBACK (_wd::s_insert_text_cb), nullptr);
 					GtkEventController * focusCtrl = gtk_event_controller_focus_new();
 					g_signal_connect(focusCtrl, "leave", G_CALLBACK(_wd::s_focus_leave_cb), (gpointer) wd);
 					gtk_widget_add_controller(entryWidget, focusCtrl);

@@ -222,8 +222,8 @@ GR_UnixImage::~GR_UnixImage()
 	}
 	if(m_image != nullptr)
 	{
-		UT_ASSERT(G_OBJECT(m_image)->ref_count == 1);
 		g_object_unref(G_OBJECT(m_image));
+		m_image = nullptr;
 	}
 }
 
@@ -346,18 +346,14 @@ bool  GR_UnixImage::convertToBuffer(UT_ConstByteBufPtr & pBB) const
 
 bool GR_UnixImage::saveToPNG(const char * szFile)
 {
-        UT_return_val_if_fail(m_image,false);
+	UT_return_val_if_fail(m_image, false);
 
 	GError * error = nullptr;
 	gboolean res = gdk_pixbuf_save (m_image, szFile, "png", &error, nullptr);
-	if (res != FALSE) {
-		if (error) {
-			g_error_free (error);
-		}
-		return true;
+	if (error) {
+		g_error_free (error);
 	}
-	return false;
-
+	return res != FALSE;
 }
 
 /*! 

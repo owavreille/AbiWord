@@ -183,15 +183,17 @@ void AP_UnixDialog_PageSetup::_setHeight(const char * buf)
 
 void AP_UnixDialog_PageSetup::event_LandscapeChanged(void)
 {
-	std::string sHeight = XAP_gtk_entry_get_text(GTK_ENTRY(m_entryPageHeight));
-	std::string sWidth = XAP_gtk_entry_get_text(GTK_ENTRY(m_entryPageWidth));
+	const gchar * szHeight = abi_gtk_entry_get_text(m_entryPageHeight);
+	const gchar * szWidth = abi_gtk_entry_get_text(m_entryPageWidth);
+	std::string sHeight = szHeight ? szHeight : "";
+	std::string sWidth = szWidth ? szWidth : "";
 
 	_setWidth(sHeight.c_str());
 	_setHeight(sWidth.c_str());
 	g_signal_handler_block(G_OBJECT(m_entryPageWidth), m_iEntryPageWidthID);
 	g_signal_handler_block(G_OBJECT(m_entryPageHeight), m_iEntryPageHeightID);
-	XAP_gtk_entry_set_text( GTK_ENTRY(m_entryPageWidth),sHeight.c_str() );
-	XAP_gtk_entry_set_text( GTK_ENTRY(m_entryPageHeight),sWidth.c_str() );
+	abi_gtk_entry_set_text(m_entryPageWidth, sHeight.c_str());
+	abi_gtk_entry_set_text(m_entryPageHeight, sWidth.c_str());
 	g_signal_handler_unblock(G_OBJECT(m_entryPageWidth), m_iEntryPageWidthID);
 	g_signal_handler_unblock(G_OBJECT(m_entryPageHeight), m_iEntryPageHeightID);
 
@@ -203,19 +205,20 @@ void AP_UnixDialog_PageSetup::event_LandscapeChanged(void)
 		customPreview = gtk_image_new_from_resource("/com/abisource/AbiWord/orient_vertical_xpm");
 	}
 	gtk_widget_set_visible(customPreview, TRUE);
-	abi_gtk_box_prepend(GTK_BOX(m_PageHbox), customPreview);
+	gtk_box_append(GTK_BOX(m_PageHbox), customPreview);
 }
 
 void AP_UnixDialog_PageSetup::doWidthEntry(void)
 {
-	UT_UTF8String sAfter = XAP_gtk_entry_get_text(GTK_ENTRY(m_entryPageWidth));
+	const gchar * szText = abi_gtk_entry_get_text(m_entryPageWidth);
+	UT_UTF8String sAfter = szText ? szText : "";
 
 	m_PageSize.Set(fp_PageSize::psCustom  , getPageUnits());
 	_setWidth(sAfter.utf8_str());
 	{
 		XAP_GtkSignalBlocker b(G_OBJECT(m_entryPageWidth), m_iEntryPageWidthID);
 		int pos = gtk_editable_get_position(GTK_EDITABLE(m_entryPageWidth));
-		XAP_gtk_entry_set_text( GTK_ENTRY(m_entryPageWidth),sAfter.utf8_str() );
+		abi_gtk_entry_set_text(m_entryPageWidth, sAfter.utf8_str());
 		gtk_editable_set_position(GTK_EDITABLE(m_entryPageWidth), pos);
 	}
 	m_PageSize.Set(fp_PageSize::psCustom  , getPageUnits());
@@ -224,7 +227,8 @@ void AP_UnixDialog_PageSetup::doWidthEntry(void)
 
 void AP_UnixDialog_PageSetup::doHeightEntry(void)
 {
-    UT_UTF8String sAfter = XAP_gtk_entry_get_text(GTK_ENTRY(m_entryPageHeight));
+	const gchar * szText = abi_gtk_entry_get_text(m_entryPageHeight);
+	UT_UTF8String sAfter = szText ? szText : "";
 
 	m_PageSize.Set(fp_PageSize::psCustom  , getPageUnits());
 	_setHeight(sAfter.utf8_str());
@@ -232,7 +236,7 @@ void AP_UnixDialog_PageSetup::doHeightEntry(void)
 	{
 		XAP_GtkSignalBlocker b(G_OBJECT(m_entryPageHeight), m_iEntryPageHeightID);
 		int pos = gtk_editable_get_position(GTK_EDITABLE(m_entryPageHeight));
-		XAP_gtk_entry_set_text( GTK_ENTRY(m_entryPageHeight),sAfter.utf8_str() );
+		abi_gtk_entry_set_text(m_entryPageHeight, sAfter.utf8_str());
 		gtk_editable_set_position(GTK_EDITABLE(m_entryPageHeight), pos);
 	}
 	_updatePageSizeList();
@@ -367,19 +371,21 @@ void AP_UnixDialog_PageSetup::event_PageSizeChanged (fp_PageSize::Predefined pd)
 	  XAP_GtkSignalBlocker c(G_OBJECT(m_entryPageHeight), m_iEntryPageHeightID);
 	  val = g_strdup_printf (FMT_STRING, w);
  	  _setWidth(val);
-	  XAP_gtk_entry_set_text (GTK_ENTRY (m_entryPageWidth), val);
+	  abi_gtk_entry_set_text (m_entryPageWidth, val);
 	  g_free (val);
 
 	  val = g_strdup_printf (FMT_STRING, h);
 	  _setHeight(val);
-	  XAP_gtk_entry_set_text (GTK_ENTRY (m_entryPageHeight), val);
+	  abi_gtk_entry_set_text (m_entryPageHeight, val);
 	  g_free (val);
   }
   else
   {																	
 	  UT_Dimension dim = (UT_Dimension)XAP_comboBoxGetActiveInt(m_optionPageUnits);
-	  ps.Set(atof(XAP_gtk_entry_get_text(GTK_ENTRY(m_entryPageWidth))),
-			 atof(XAP_gtk_entry_get_text(GTK_ENTRY(m_entryPageHeight))),
+	  const gchar * szW = abi_gtk_entry_get_text(m_entryPageWidth);
+	  const gchar * szH = abi_gtk_entry_get_text(m_entryPageHeight);
+	  ps.Set(atof(szW ? szW : "0"),
+			 atof(szH ? szH : "0"),
 			 dim);
   }
 }

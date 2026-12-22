@@ -400,11 +400,15 @@ GtkWidget * AP_UnixDialog_Stylist::_constructWindow(void)
 
 	if(m_bIsModal)
 	{
-		/*button =*/ abi_gtk_dialog_add_button(m_windowMain, "gtk-ok", GTK_RESPONSE_OK);
+		std::string sOk;
+		pSS->getValueUTF8(XAP_STRING_ID_DLG_OK, sOk);
+		abi_gtk_dialog_add_button(m_windowMain, sOk.empty() ? "OK" : sOk.c_str(), GTK_RESPONSE_OK);
 	}
 	else
 	{
-		/*button =*/ abi_gtk_dialog_add_button(m_windowMain, "gtk-apply", GTK_RESPONSE_APPLY);
+		std::string sApply;
+		pSS->getValueUTF8(XAP_STRING_ID_DLG_Apply, sApply);
+		abi_gtk_dialog_add_button(m_windowMain, sApply.empty() ? "Apply" : sApply.c_str(), GTK_RESPONSE_APPLY);
 	}
 
 	// set the dialog title
@@ -515,14 +519,17 @@ void  AP_UnixDialog_Stylist::_populateWindowData(void)
 
 void  AP_UnixDialog_Stylist::_connectSignals(void)
 {
-	connectBasicSignals();
+	if (!m_bIsModal)
+	{
+		connectBasicSignals();
 
-	abi_gtk_dialog_connect_response(m_windowMain, 
-					 G_CALLBACK(s_response_triggered), this);
-	// the catch-alls
-	// Dont use gtk_signal_connect_after for modeless dialogs
-	g_signal_connect(G_OBJECT(m_windowMain),
-			   "destroy",
-			   G_CALLBACK(s_destroy_clicked),
-			   (gpointer) this);
+		abi_gtk_dialog_connect_response(m_windowMain, 
+						 G_CALLBACK(s_response_triggered), this);
+		// the catch-alls
+		// Dont use gtk_signal_connect_after for modeless dialogs
+		g_signal_connect(G_OBJECT(m_windowMain),
+				   "destroy",
+				   G_CALLBACK(s_destroy_clicked),
+				   (gpointer) this);
+	}
 }

@@ -111,6 +111,7 @@ struct AbiFileDialogState
 	GMainLoop * loop;
 	GFile * file;
 	bool save;
+	bool done;
 };
 
 static void s_abi_file_dialog_done(GObject * source, GAsyncResult * res, gpointer user_data)
@@ -120,6 +121,7 @@ static void s_abi_file_dialog_done(GObject * source, GAsyncResult * res, gpointe
 	state->file = state->save
 		? gtk_file_dialog_save_finish(dlg, res, nullptr)
 		: gtk_file_dialog_open_finish(dlg, res, nullptr);
+	state->done = true;
 	if (state->loop && g_main_loop_is_running(state->loop))
 		g_main_loop_quit(state->loop);
 }
@@ -811,12 +813,13 @@ void XAP_UnixDialog_FileOpenSaveAs::runModal(XAP_Frame * pFrame)
 		}
 	}
 
-	AbiFileDialogState state = { g_main_loop_new(nullptr, FALSE), nullptr, m_bSave };
+	AbiFileDialogState state = { g_main_loop_new(nullptr, FALSE), nullptr, m_bSave, false };
 	if (m_bSave)
 		gtk_file_dialog_save(fd, parent ? GTK_WINDOW(parent) : nullptr, nullptr, s_abi_file_dialog_done, &state);
 	else
 		gtk_file_dialog_open(fd, parent ? GTK_WINDOW(parent) : nullptr, nullptr, s_abi_file_dialog_done, &state);
-	g_main_loop_run(state.loop);
+	if (!state.done)
+		g_main_loop_run(state.loop);
 	g_main_loop_unref(state.loop);
 
 	if (state.file)
@@ -831,25 +834,25 @@ void XAP_UnixDialog_FileOpenSaveAs::runModal(XAP_Frame * pFrame)
 			if (m_bSave)
 			{
 				m_nFileType = m_nDefaultFileType;
-				bool typeFromFilter = false;
-				GtkFileFilter *chosen = gtk_file_dialog_get_default_filter(fd);
-				if (chosen)
+				bool typeFromExt = false;
+				std::string ext = UT_pathSuffix(m_finalPathname);
+				if (!ext.empty())
 				{
-					gpointer tag = g_object_get_data(G_OBJECT(chosen), "abi-filetype");
-					if (tag)
+					IEFileType detected = IE_Exp::fileTypeForSuffix(ext.c_str());
+					if (detected != IEFT_Unknown)
 					{
-						m_nFileType = GPOINTER_TO_INT(tag);
-						typeFromFilter = true;
+						m_nFileType = detected;
+						typeFromExt = true;
 					}
 				}
-				if (!typeFromFilter)
+				if (!typeFromExt)
 				{
-					std::string ext = UT_pathSuffix(m_finalPathname);
-					if (!ext.empty())
+					GtkFileFilter *chosen = gtk_file_dialog_get_default_filter(fd);
+					if (chosen)
 					{
-						IEFileType detected = IE_Exp::fileTypeForSuffix(ext.c_str());
-						if (detected != IEFT_Unknown)
-							m_nFileType = detected;
+						gpointer tag = g_object_get_data(G_OBJECT(chosen), "abi-filetype");
+						if (tag)
+							m_nFileType = GPOINTER_TO_INT(tag);
 					}
 				}
 			}

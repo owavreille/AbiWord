@@ -1178,6 +1178,12 @@ bool AP_UnixApp::makePngPreview(const char * pszInFile, const char * pszPNGFile,
 
 	if (error != UT_OK) 
 	{
+		UNREFP(pNewDoc);
+		pG->endPaint();
+		pG->setCairo(nullptr);
+		DELETEP(pG);
+		cairo_destroy(cr);
+		cairo_surface_destroy(surface);
 		return false;
 	}
 	AP_Preview_Abi * pPrevAbi = new AP_Preview_Abi(pG,iWidth,iHeight,nullptr, PREVIEW_ZOOMED,pNewDoc);
@@ -1186,13 +1192,14 @@ bool AP_UnixApp::makePngPreview(const char * pszInFile, const char * pszPNGFile,
 	GR_Painter * pPaint = new GR_Painter(pG);
 	pPaint->clearArea(0,0,pG->tlu(iWidth),pG->tlu(iHeight));
 	pPrevAbi->getView()->drawPage(0, &da);
-	pG->endPaint();
-	cairo_destroy(cr);
 	DELETEP(pPaint);
+	DELETEP(pPrevAbi); // This deletes pNewDoc (must happen before DELETEP(pG))
+	pG->endPaint();
+	pG->setCairo(nullptr);
+	DELETEP(pG);
+	cairo_destroy(cr);
 	cairo_surface_write_to_png(surface, pszPNGFile);
 	cairo_surface_destroy(surface);
-	DELETEP(pG);
-	DELETEP(pPrevAbi); // This deletes pNewDoc
 	return true;
 }
 

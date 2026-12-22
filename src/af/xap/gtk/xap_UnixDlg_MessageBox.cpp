@@ -68,18 +68,21 @@ struct AbiAlertState
 {
 	GMainLoop * loop;
 	int chosen;
+	gboolean done;
 };
 
 static void s_abi_alert_done(GObject * source, GAsyncResult * res, gpointer user_data)
 {
 	auto * state = static_cast<AbiAlertState *>(user_data);
 	state->chosen = gtk_alert_dialog_choose_finish(GTK_ALERT_DIALOG(source), res, nullptr);
+	state->done = TRUE;
 	if (state->loop && g_main_loop_is_running(state->loop))
 		g_main_loop_quit(state->loop);
 }
 
 void XAP_UnixDialog_MessageBox::runModal(XAP_Frame * pFrame)
 {
+    UT_return_if_fail(pFrame);
     XAP_UnixFrameImpl * pUnixFrameImpl = static_cast<XAP_UnixFrameImpl *>(pFrame->getFrameImpl());
     UT_return_if_fail(pUnixFrameImpl);
 
@@ -150,9 +153,10 @@ void XAP_UnixDialog_MessageBox::runModal(XAP_Frame * pFrame)
     gtk_alert_dialog_set_default_button(alert, defaultBtn);
     gtk_alert_dialog_set_cancel_button(alert, cancelBtn);
 
-    AbiAlertState state = { g_main_loop_new(nullptr, FALSE), -1 };
+    AbiAlertState state = { g_main_loop_new(nullptr, FALSE), -1, FALSE };
     gtk_alert_dialog_choose(alert, toplevel, nullptr, s_abi_alert_done, &state);
-    g_main_loop_run(state.loop);
+    if (!state.done)
+        g_main_loop_run(state.loop);
     g_main_loop_unref(state.loop);
     g_object_unref(alert);
 
