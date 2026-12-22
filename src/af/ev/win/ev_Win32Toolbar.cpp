@@ -384,6 +384,60 @@ static void toolbarReleaseIconBitmaps(UT_GenericVector<HBITMAP> & bitmaps)
 	}
 }
 
+// color_fore.bmp stores a red underline on rows 39-47 of 48. After the
+// 48-to-20 downscale that band still occupies the row above a 3 px overlay.
+// Row 39 is the first red line; row 38 stays clear so the highlight icon
+// is not covered.
+static int toolbarColorBarTop(int iconPx)
+{
+	if (iconPx <= 1)
+		return 0;
+	int top = (39 * iconPx) / 48;
+	if (top < 0)
+		top = 0;
+	if (top >= iconPx)
+		top = iconPx - 1;
+	return top;
+}
+
+static bool toolbarIsColorIcon(const char * name)
+{
+	return name && (strcmp(name, "COLOR_FORE") == 0 || strcmp(name, "COLOR_BACK") == 0);
+}
+
+static void toolbarClearColorUnderline(HBITMAP bmp)
+{
+	if (!bmp)
+		return;
+
+	DIBSECTION ds;
+	memset(&ds, 0, sizeof(ds));
+	if (GetObject(bmp, sizeof(ds), &ds) != sizeof(ds) || !ds.dsBm.bmBits || ds.dsBm.bmBitsPixel != 32)
+		return;
+
+	const int width = ds.dsBm.bmWidth;
+	const int height = ds.dsBmih.biHeight < 0 ? -ds.dsBmih.biHeight : ds.dsBmih.biHeight;
+	if (width <= 0 || height <= 0)
+		return;
+
+	const bool topDown = ds.dsBmih.biHeight < 0;
+	const int barTop = toolbarColorBarTop(height);
+	BYTE * bits = static_cast<BYTE *>(ds.dsBm.bmBits);
+	const int stride = ds.dsBm.bmWidthBytes;
+	for (int visY = barTop; visY < height; ++visY)
+	{
+		const int row = topDown ? visY : (height - 1 - visY);
+		memset(bits + static_cast<size_t>(row) * static_cast<size_t>(stride), 0,
+			static_cast<size_t>(width) * 4);
+	}
+}
+
+static void toolbarPrepareColorIcon(const char * name, HBITMAP bmp)
+{
+	if (toolbarIsColorIcon(name))
+		toolbarClearColorUnderline(bmp);
+}
+
 static HFONT toolbarUIFont(int dpiOverride = 0)
 {
 	static std::map<int, HFONT> s_fonts;
@@ -1307,7 +1361,10 @@ bool EV_Win32Toolbar::synthesize(void)
 								&hBitmap);
 						int index = -1;
 						if (foundIcon && hBitmap)
+						{
+							toolbarPrepareColorIcon(iconName, hBitmap);
 							index = toolbarAddIconCopy(static_cast<HIMAGELIST>(m_imageList), hBitmap);
+						}
 						m_iconBitmaps.addItem(foundIcon && hBitmap ? hBitmap : nullptr);
 						if (!(foundIcon && hBitmap) && hBitmap)
 							DeleteObject(hBitmap);
@@ -1559,7 +1616,10 @@ void EV_Win32Toolbar::rebuildIcons(void)
 				&bmp);
 		int index = -1;
 		if (ok && bmp)
+		{
+			toolbarPrepareColorIcon(name, bmp);
 			index = toolbarAddIconCopy(neu, bmp);
+		}
 		nextIcons.addItem(ok && bmp ? bmp : nullptr);
 		if (!(ok && bmp) && bmp)
 			DeleteObject(bmp);
@@ -1833,7 +1893,13 @@ LRESULT EV_Win32Toolbar::onCustomDraw(LPNMTBCUSTOMDRAW lpcd)
 					if (rgb.setColor(hex))
 						bar = RGB(rgb.m_red, rgb.m_grn, rgb.m_blu);
 				}
-				const int barH = UT_ui_px_at_dpi(3, dpi);
+				const int barTop = toolbarColorBarTop(m_iconPx);
+				int barH = m_iconPx - barTop;
+				const int minBarH = UT_ui_px_at_dpi(3, dpi);
+				if (barH < minBarH)
+					barH = minBarH;
+				if (barH > m_iconPx)
+					barH = m_iconPx;
 				RECT barRc = {
 					iconX,
 					iconY + m_iconPx - barH,

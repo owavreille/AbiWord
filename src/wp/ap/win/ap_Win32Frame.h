@@ -45,6 +45,8 @@ class ABI_EXPORT AP_Win32Frame : public AP_Frame
 
 	static bool 				RegisterClass(XAP_Win32App * app) {  return AP_Win32FrameImpl::_RegisterClass(app); }
 
+	virtual UT_Error			_showDocument(UT_uint32 iZoom = 100) override;
+
 	virtual void 				toggleRuler(bool bRulerOn)      override {  toggleTopRuler(bRulerOn);  toggleLeftRuler(bRulerOn);  }
 	virtual void				toggleTopRuler(bool bRulerOn)   override {  getAPWin32FrameImpl()->_toggleTopRuler(this, bRulerOn);  }
 	virtual void				toggleLeftRuler(bool bRulerOn)  override {  getAPWin32FrameImpl()->_toggleLeftRuler(this, bRulerOn);  }
