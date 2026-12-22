@@ -660,8 +660,27 @@ bool XAP_Win32FrameImpl::_show(void)
 
 	// File Open calls show() on a frame that is already visible.
 	// ShowWindow(SW_SHOW) would restack it and can move the window.
+	// Explorer can show the frame here, before WinMain. The first show
+	// must use the same command WinMain would, or the window appears
+	// restored and then jumps to maximized.
 	if (!IsWindowVisible(m_hwndFrame))
-		ShowWindow(m_hwndFrame, SW_SHOW);
+	{
+		int cmd = SW_SHOW;
+		XAP_App * app = XAP_App::getApp();
+		if (app)
+		{
+			UT_sint32 x = 0;
+			UT_sint32 y = 0;
+			UT_uint32 w = 0;
+			UT_uint32 h = 0;
+			UT_uint32 flags = 0;
+			if (!(app->getGeometry(&x, &y, &w, &h, &flags) && w > 0 && h > 0))
+				app->getDefaultGeometry(w, h, flags);
+			if (flags & PREF_FLAG_GEOMETRY_MAXIMIZED)
+				cmd = SW_SHOWMAXIMIZED;
+		}
+		ShowWindow(m_hwndFrame, cmd);
+	}
 	else if (IsIconic(m_hwndFrame))
 		ShowWindow(m_hwndFrame, SW_RESTORE);
 	UpdateWindow(m_hwndFrame);

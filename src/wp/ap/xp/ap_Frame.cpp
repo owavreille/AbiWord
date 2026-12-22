@@ -658,7 +658,11 @@ UT_Error AP_Frame::_showDocument(UT_uint32 iZoom)
 
 	pView = new FV_View(XAP_App::getApp(), this, pDocLayout);
 	ENSUREP_C(pView);
-	
+
+	// Page-width zoom reads the view width. The new view starts at 0, so
+	// the later updateZoom() would rescale the document after it is painted.
+	pView->setWindowSize(_getDocumentAreaWidth(), _getDocumentAreaHeight());
+
 	if(getZoomType() == XAP_Frame::z_PAGEWIDTH)
 	{
 		iZoom = pView->calculateZoomPercentForPageWidth();
