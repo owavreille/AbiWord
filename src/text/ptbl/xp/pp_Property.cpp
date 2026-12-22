@@ -692,7 +692,7 @@ std::unique_ptr<PP_PropertyType> PP_evalPropertyType(const gchar *  pszName,
 		}
 	}
 
-	if (pDoc->getStyle("Normal", &pStyle))
+	if (pDoc && pDoc->getStyle("Normal", &pStyle))
 	{
 		// next to last resort -- check for this property in the Normal style
 		p_property = pStyle->getPropertyType(pProp->getName(),  Type);
@@ -775,7 +775,7 @@ PP_PropertyTypeBool::PP_PropertyTypeBool(const gchar *p_init)
 
 PP_PropertyTypeInt::PP_PropertyTypeInt(const gchar *p_init)
 {
-	Value = atoi(p_init);
+	Value = p_init ? atoi(p_init) : 0;
 }
 
 PP_PropertyTypeSize::PP_PropertyTypeSize(const gchar *p_init)

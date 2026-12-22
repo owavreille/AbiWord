@@ -234,7 +234,8 @@ bool pt_PieceTable::deleteFmtMark(PT_DocPosition dpos)
 {
 	pf_Frag * pf = nullptr;
 	PT_BlockOffset pOffset= 0;
-	getMutFragFromPosition(dpos, &pf, &pOffset);
+	if (!getMutFragFromPosition(dpos, &pf, &pOffset) || !pf)
+		return false;
 	pf_Frag_FmtMark * pfm = nullptr;
 	if(pf->getType() == pf_Frag::PFT_FmtMark)
 	{

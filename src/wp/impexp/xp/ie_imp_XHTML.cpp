@@ -686,12 +686,12 @@ UT_Error IE_Imp_XHTML::_loadFile(GsfInput * input)
 		if (size > 5 /* strlen(magic) */)
 			{
 				char buf[1024];
-
-				gsf_input_read (input, std::min(size, static_cast<gsf_off_t>(sizeof(buf))), (guint8*)buf);
-
 				const UT_uint32 nread = static_cast<UT_uint32>(std::min(size, static_cast<gsf_off_t>(sizeof(buf))));
-				const UT_uint32 bom = xhtml_sniffer_skip_utf8_bom(buf, nread);
-				is_xml = recognizeXHTML (buf + bom, nread - bom);
+				if (gsf_input_read (input, nread, (guint8*)buf) != nullptr)
+				{
+					const UT_uint32 bom = xhtml_sniffer_skip_utf8_bom(buf, nread);
+					is_xml = recognizeXHTML (buf + bom, nread - bom);
+				}
 			}
 	}
 
@@ -1293,10 +1293,14 @@ void IE_Imp_XHTML::startElement(const gchar *name,
 			pfg = importDataURLImage (szSrc.c_str() + 5);
 		} else if (!isClipboard ()) {
 			const char * src = szSrc.c_str();
-			bool local = src[0] != '/' && src[0] != '\\'
-				&& !(src[0] && src[1] == ':')
-				&& !strstr(src, "://")
-				&& !strstr(src, "..");
+			gchar * decoded = g_uri_unescape_string(src, nullptr);
+			const char * check = decoded ? decoded : src;
+			bool local = src[0] != '\0'
+				&& src[0] != '/' && src[0] != '\\'
+				&& check[0] != '/' && check[0] != '\\'
+				&& !strchr(src, ':') && !strchr(check, ':')
+				&& !strstr(src, "..") && !strstr(check, "..");
+			g_free(decoded);
 			if (local)
 				pfg = importImage (src);
 		}
@@ -2005,10 +2009,59 @@ FG_ConstGraphicPtr IE_Imp_XHTML::importDataURLImage (const gchar * szData)
 FG_ConstGraphicPtr IE_Imp_XHTML::importImage (const gchar * szSrc)
 {
 	const char * szFile = static_cast<const char *>(szSrc);
+	if (!m_szFileName || !*m_szFileName || !szFile || !*szFile)
+		return nullptr;
 
 	char * relative_file = UT_go_url_resolve_relative(m_szFileName, szFile);
 	if(!relative_file)
 		return nullptr;
+
+	// Confine local image loads to the parent directory of the source HTML file.
+	{
+		gchar * docPath = UT_go_filename_from_uri(m_szFileName);
+		gchar * imgPath = UT_go_filename_from_uri(relative_file);
+		if (!docPath)
+			docPath = g_strdup(m_szFileName);
+		if (!imgPath)
+			imgPath = g_strdup(relative_file);
+		gchar * docDir = docPath ? g_path_get_dirname(docPath) : nullptr;
+		bool allowed = false;
+		if (docDir && imgPath)
+		{
+#ifndef _WIN32
+			char * realDir = realpath(docDir, nullptr);
+			char * realImg = realpath(imgPath, nullptr);
+			if (realDir && realImg)
+			{
+				const size_t dirLen = strlen(realDir);
+				allowed = g_str_has_prefix(realImg, realDir)
+					&& (realImg[dirLen] == '\0' || realImg[dirLen] == G_DIR_SEPARATOR);
+			}
+			free(realDir);
+			free(realImg);
+#else
+			gchar * canonDir = g_canonicalize_filename(docDir, nullptr);
+			gchar * canonImg = g_canonicalize_filename(imgPath, nullptr);
+			if (canonDir && canonImg)
+			{
+				const size_t dirLen = strlen(canonDir);
+				allowed = g_str_has_prefix(canonImg, canonDir)
+					&& (canonImg[dirLen] == '\0' || canonImg[dirLen] == G_DIR_SEPARATOR || canonImg[dirLen] == '/');
+			}
+			g_free(canonDir);
+			g_free(canonImg);
+#endif
+		}
+		g_free(docDir);
+		g_free(docPath);
+		g_free(imgPath);
+		if (!allowed)
+		{
+			UT_DEBUGMSG(("XHTML image path escaped document directory: %s\n", relative_file));
+			g_free(relative_file);
+			return nullptr;
+		}
+	}
 
 	UT_DEBUGMSG(("found image reference (%s) - loading... \n", relative_file));
 

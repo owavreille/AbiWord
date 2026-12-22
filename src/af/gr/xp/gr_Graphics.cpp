@@ -311,6 +311,8 @@ GR_Font* GR_Graphics::findFont(const char* pszFontFamily,
 	if (pszFontStretch) m_sFontKeyScratch.append(pszFontStretch);
 	m_sFontKeyScratch.push_back(';');
 	if (pszFontSize) m_sFontKeyScratch.append(pszFontSize);
+	m_sFontKeyScratch.push_back(';');
+	if (pszLang) m_sFontKeyScratch.append(pszLang);
 
 	FontCache::const_iterator iter = m_hashFontCache.find(m_sFontKeyScratch);
 	if (iter == m_hashFontCache.end())

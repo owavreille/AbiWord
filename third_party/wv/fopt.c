@@ -58,31 +58,105 @@ wvReleaseFOPTEArray (FOPTE ** fopte)
       }
 }
 
+#define WV_MAX_FOPTE_BYTES (16u * 1024u * 1024u)
+
 U32
 wvGetFOPTEArray (FOPTE ** fopte, MSOFBH * msofbh, wvStream * fd)
 {
-    U32 i, j, count = 0;
-    U32 no = msofbh->cbLength / 6;
-    *fopte = (FOPTE *) wvMalloc (sizeof (FOPTE) * no);
-    no = 0;
-    while (count < msofbh->cbLength)
+    U32 i, j, no = 0, cap = 0;
+    size_t limit, count = 0;
+    size_t streamSize, streamPos;
+    FOPTE *arr = NULL;
+
+    *fopte = NULL;
+    if (!msofbh || !fd)
+	return (0);
+
+    limit = msofbh->cbLength;
+    streamSize = wvStream_size (fd);
+    streamPos = wvStream_tell (fd);
+    if (streamPos >= streamSize)
+	return (msofbh->cbLength);
+    if (limit > streamSize - streamPos)
+	limit = streamSize - streamPos;
+    if (limit > WV_MAX_FOPTE_BYTES)
+	limit = WV_MAX_FOPTE_BYTES;
+
+    while (count + 6 <= limit && !wvStream_eof (fd))
       {
+	  FOPTE item;
+	  U16 dtemp;
+
 	  wvTrace (
-		   ("count %x %x, pos %x\n", count, msofbh->cbLength,
-		    wvStream_tell (fd)));
-	  count += wvGetFOPTE (&(*fopte)[no], fd);
-	  no++;
+		   ("count %lx %x, pos %x\n", (unsigned long) count,
+		    msofbh->cbLength, wvStream_tell (fd)));
+	  dtemp = read_16ubit (fd);
+	  item.pid = (dtemp & 0x3fff);
+	  item.fBid = ((dtemp & 0x4000) >> 14);
+	  item.fComplex = ((dtemp & 0x8000) >> 15);
+	  item.op = read_32ubit (fd);
+	  item.entry = NULL;
+	  count += 6;
+
+	  if (item.fComplex)
+	    {
+		if (item.op > limit - count)
+		  {
+		      item.fComplex = 0;
+		      item.op = 0;
+		      break;
+		  }
+		if (item.op > 0)
+		  {
+		      item.entry = (U8 *) wvMalloc (item.op);
+		      if (item.entry == NULL)
+			  break;
+		  }
+		count += item.op;
+	    }
+
+	  if (no + 1 >= cap)
+	    {
+		U32 new_cap = (cap == 0) ? 16 : cap * 2;
+		FOPTE *tmp = (FOPTE *) realloc (arr, sizeof (FOPTE) * new_cap);
+		if (tmp == NULL)
+		  {
+		      wvFree (item.entry);
+		      break;
+		  }
+		arr = tmp;
+		cap = new_cap;
+	    }
+	  arr[no++] = item;
       }
-    *fopte = (FOPTE *) realloc (*fopte, sizeof (FOPTE) * (no + 1));
-    for (i = 0; i < no; i++)
+
+    if (arr != NULL)
       {
-	  if ((*fopte)[i].fComplex)
-	      for (j = 0; j < (*fopte)[i].op; j++)
-		  (*fopte)[i].entry[j] = read_8ubit (fd);
+	  for (i = 0; i < no; i++)
+	    {
+		if (arr[i].fComplex && arr[i].entry != NULL)
+		  {
+		      for (j = 0; j < arr[i].op; j++)
+			{
+			    if (wvStream_eof (fd))
+			      {
+				  memset (arr[i].entry + j, 0, arr[i].op - j);
+				  break;
+			      }
+			    arr[i].entry[j] = read_8ubit (fd);
+			}
+		  }
+	    }
+	  arr[no].pid = 0;
+	  arr[no].fBid = 0;
+	  arr[no].fComplex = 0;
+	  arr[no].op = 0;
+	  arr[no].entry = NULL;
+	  *fopte = arr;
       }
-    (*fopte)[i].pid = 0;
-    wvTrace (("returning %x\n", count));
-    return (count);
+
+    wvTrace (("returning %lx\n", (unsigned long) count));
+    return ((U32) count);
 }
 
 
@@ -99,13 +173,8 @@ wvGetFOPTE (FOPTE * afopte, wvStream * fd)
     wvTrace (("pos is %x\n", wvStream_tell (fd)));
     dtemp = read_16ubit (fd);
     wvTrace (("dtemp is %x\n", dtemp));
-#ifdef PURIFY
-    afopte->pid = 0;
-    afopte->fBid = 0;
-    afopte->fComplex = 0;
-#endif
     afopte->pid = (dtemp & 0x3fff);
-    afopte->entry = 0;
+    afopte->entry = NULL;
     afopte->fBid = ((dtemp & 0x4000) >> 14);
     afopte->fComplex = ((dtemp & 0x8000) >> 15);
     afopte->op = read_32ubit (fd);
@@ -116,7 +185,22 @@ wvGetFOPTE (FOPTE * afopte, wvStream * fd)
     if (afopte->fComplex)
       {
 	  wvTrace (("1 complex len is %d (%x)\n", afopte->op, afopte->op));
-	  afopte->entry = (U8 *) wvMalloc (afopte->op);
+	  if (afopte->op > WV_MAX_FOPTE_BYTES)
+	    {
+		afopte->fComplex = 0;
+		afopte->op = 0;
+		return (6);
+	    }
+	  if (afopte->op > 0)
+	    {
+		afopte->entry = (U8 *) wvMalloc (afopte->op);
+		if (afopte->entry == NULL)
+		  {
+		      afopte->fComplex = 0;
+		      afopte->op = 0;
+		      return (6);
+		  }
+	    }
 	  return (afopte->op + 6);
       }
 

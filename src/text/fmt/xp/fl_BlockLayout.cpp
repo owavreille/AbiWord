@@ -640,7 +640,8 @@ void fl_BlockLayout::_lookupProperties(const PP_AttrProp* pBlockAP)
 		if (pLine)
 		{
 			fp_Run* pRun = pLine->getLastRun();
-			pRun->lookupProperties();
+			if (pRun)
+				pRun->lookupProperties();
 		}
 	}
 	UT_ASSERT(myContainingLayout() != nullptr);
@@ -738,7 +739,6 @@ void fl_BlockLayout::_lookupProperties(const PP_AttrProp* pBlockAP)
 					// need to set the direction correctly
 					pRun->setDirection(m_iDomDirection);
 					pRun->setVisDirection(m_iDomDirection);
-					pRun = pRun->getNextRun();
 				}
 
 				pRun = pRun->getNextRun();
@@ -909,7 +909,7 @@ void fl_BlockLayout::_lookupProperties(const PP_AttrProp* pBlockAP)
 	auto prop = getPropertyType("default-tab-interval", Property_type_size);
 	const PP_PropertyTypeSize * pProp = static_cast<const PP_PropertyTypeSize *>(prop.get());
 	// TODO: this should probably change the stored property instead
-	m_iDefaultTabInterval = UT_convertSizeToLayoutUnits(pProp->getValue(), pProp->getDim());
+	m_iDefaultTabInterval = pProp ? UT_convertSizeToLayoutUnits(pProp->getValue(), pProp->getDim()) : 0;
 	if (!m_iDefaultTabInterval)
 	{
 		m_iDefaultTabInterval = UT_convertToLogicalUnits("1pt");
@@ -1145,14 +1145,14 @@ void fl_BlockLayout::_lookupProperties(const PP_AttrProp* pBlockAP)
 			const gchar * pszStart = getProperty("start-value",true);
 			const gchar * lDelim =  getProperty("list-delim",true);
 			const gchar * lDecimal =  getProperty("list-decimal",true);
-			UT_uint32 start = atoi(pszStart);
+			UT_uint32 start = pszStart ? atoi(pszStart) : 1;
 			const gchar * style = nullptr;
 			style = getProperty("list-style",true);
-			if(!style)
+			if(!style && pBlockAP)
 			{
 				pBlockAP->getAttribute(PT_STYLE_ATTRIBUTE_NAME,style);
 			}
-			UT_ASSERT(style);
+			UT_ASSERT_HARMLESS(style);
 			FL_ListType lType = getListTypeFromStyle( style);
 			pAutoNum = std::make_shared<fl_AutoNum>(id, parent_id, lType, start,
 													lDelim, lDecimal, m_pDoc, getView());

@@ -2488,9 +2488,12 @@ void IE_Exp_RTF::_selectStyles()
 		// styles in general) make this routine recursive to include
 		// parent (basedon) styles as well...
 		pStyle = pStyles->getNthItem(i);
-		UT_return_if_fail( pStyle );
+		if (!pStyle)
+			continue;
 
 		szName = pStyle->getName();
+		if (!szName)
+			continue;
 		
 		if (true /* pStyle->isUserDefined() || (vecStyles.findItem((void *) pStyle) >= 0)*/)
 		{
@@ -2542,7 +2545,7 @@ void IE_Exp_RTF::_selectStyles()
  */
 UT_uint32 IE_Exp_RTF::_getStyleNumber(const PD_Style * pStyle)
 {
-    return _getStyleNumber(pStyle->getName());
+    return _getStyleNumber(pStyle ? pStyle->getName() : nullptr);
 }
 
 /*!
@@ -2551,7 +2554,7 @@ UT_uint32 IE_Exp_RTF::_getStyleNumber(const PD_Style * pStyle)
  */
 UT_uint32 IE_Exp_RTF::_getStyleNumber(const gchar * szStyle)
 {
-	if(strcmp(szStyle, "Normal Clean")== 0)
+	if (!szStyle || strcmp(szStyle, "Normal Clean") == 0)
 	{
 		szStyle = "Normal";
 	}
@@ -2564,7 +2567,7 @@ UT_uint32 IE_Exp_RTF::_getStyleNumber(const gchar * szStyle)
 	else
 	{
 		pns = (NumberedStyle*)m_hashStyles.pick("Normal");
-		return pns->n;
+		return pns ? pns->n : 0;
 	}
 }
 

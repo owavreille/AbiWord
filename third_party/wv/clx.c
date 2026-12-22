@@ -25,6 +25,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "wv.h"
+#include "wvinternal.h"
 
 void
 wvReleaseCLX (CLX * clx)
@@ -81,6 +82,8 @@ block contains a grpprl) or 2 (meaning this is the plcfpcd). A clxtGrpprl
 clxtPlcfpcd (2) is followed by a 4-byte lcb which is the count of bytes of
 the piece table. A full saved file will have no clxtGrpprl's.
 */
+#define WV_MAX_CLX_GRPPRL 4096u
+
 void
 wvGetCLX (wvVersion ver, CLX * clx, U32 offset, U32 len, U8 fExtChar,
 	  wvStream * fd)
@@ -88,38 +91,70 @@ wvGetCLX (wvVersion ver, CLX * clx, U32 offset, U32 len, U8 fExtChar,
     U8 clxt;
     U16 cb;
     U32 lcb, i, j = 0;
+    size_t streamSize;
+    int seen_plcfpcd = 0;
 
     wvTrace (("offset %x len %d\n", offset, len));
-    wvStream_goto (fd, offset);
-
     wvInitCLX (clx);
 
-    while (j < len)
+    if (!fd || len == 0)
+	return;
+    streamSize = wvStream_size (fd);
+    if ((size_t) offset >= streamSize)
+	return;
+    if ((size_t) len > streamSize - (size_t) offset)
+	len = (U32) (streamSize - (size_t) offset);
+    if (wvStream_goto (fd, offset) == (U32) -1)
+	return;
+
+    while (j < len && !wvStream_eof (fd))
       {
 	  clxt = read_8ubit (fd);
 	  j++;
 	  if (clxt == 1)
 	    {
+		U16 *new_cb;
+		U8 **new_grpprl;
+		U8 *buf;
+
+		if (len - j < 2 || clx->grpprl_count >= WV_MAX_CLX_GRPPRL)
+		    return;
 		cb = read_16ubit (fd);
 		j += 2;
-		clx->grpprl_count++;
-		clx->cbGrpprl =
+		if ((U32) cb > len - j)
+		    return;
+
+		new_cb =
 		    (U16 *) realloc (clx->cbGrpprl,
-				     sizeof (U16) * clx->grpprl_count);
-		clx->cbGrpprl[clx->grpprl_count - 1] = cb;
-		clx->grpprl =
+				     sizeof (U16) * (clx->grpprl_count + 1));
+		if (new_cb == NULL)
+		    return;
+		clx->cbGrpprl = new_cb;
+
+		new_grpprl =
 		    (U8 **) realloc (clx->grpprl,
-				     sizeof (U8 *) * (clx->grpprl_count));
-		clx->grpprl[clx->grpprl_count - 1] = (U8 *) wvMalloc (cb);
-		if (clx->grpprl[clx->grpprl_count - 1] != NULL)
-		  {
-		      for (i = 0; i < cb; i++)
-			  clx->grpprl[clx->grpprl_count - 1][i] = read_8ubit (fd);
-		      j += i;
-		  }
+				     sizeof (U8 *) * (clx->grpprl_count + 1));
+		if (new_grpprl == NULL)
+		    return;
+		clx->grpprl = new_grpprl;
+
+		buf = (cb > 0) ? (U8 *) wvMalloc (cb) : NULL;
+		if (cb > 0 && buf == NULL)
+		    return;
+
+		clx->cbGrpprl[clx->grpprl_count] = cb;
+		clx->grpprl[clx->grpprl_count] = buf;
+		clx->grpprl_count++;
+
+		for (i = 0; i < cb; i++)
+		    buf[i] = read_8ubit (fd);
+		j += cb;
 	    }
 	  else if (clxt == 2)
 	    {
+		if (seen_plcfpcd || len - j < 4)
+		    return;
+		seen_plcfpcd = 1;
 		if (ver == WORD8)
 		  {
 		      lcb = read_32ubit (fd);
@@ -136,6 +171,8 @@ wvGetCLX (wvVersion ver, CLX * clx, U32 offset, U32 len, U8 fExtChar,
 		      lcb = read_32ubit (fd);	/* word 6 specs appeared to have lied ! */
 		      j += 4;
 		  }
+		if (lcb > len - j)
+		    lcb = len - j;
 		wvGetPCD_PLCF (&clx->pcd, &clx->pos, &clx->nopcd,
 			       wvStream_tell (fd), lcb, fd);
 		j += lcb;

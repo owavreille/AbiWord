@@ -100,9 +100,13 @@ bool ODi_Abi_Data::addImageDataItem(UT_String& rDataId, const gchar** ppAtts) {
         packagePath = fileName.c_str();
         error = _loadStream(m_pGsfInfile, fileName.c_str(), img_buf, packagePath.c_str());
     } else {
-        pPictures_dir =
-            GSF_INFILE(gsf_infile_child_by_name(m_pGsfInfile, dirName.c_str()));
-        UT_return_val_if_fail(pPictures_dir, false);
+        GsfInput* pDirChild = gsf_infile_child_by_name(m_pGsfInfile, dirName.c_str());
+        if (!pDirChild || !GSF_IS_INFILE(pDirChild)) {
+            if (pDirChild)
+                g_object_unref(G_OBJECT(pDirChild));
+            return false;
+        }
+        pPictures_dir = GSF_INFILE(pDirChild);
         packagePath = std::string(dirName.c_str()) + "/" + fileName.c_str();
         error = _loadStream(pPictures_dir, fileName.c_str(), img_buf, packagePath.c_str());
         g_object_unref (G_OBJECT (pPictures_dir));
@@ -246,9 +250,13 @@ bool ODi_Abi_Data::addObjectDataItem(UT_String& rDataId, const gchar** ppAtts, i
         if (fileName.empty()) {
             fileName = "content.xml";
         }
-        pObjects_dir =
-            GSF_INFILE(gsf_infile_child_by_name(m_pGsfInfile, dirName.c_str()));
-        UT_return_val_if_fail(pObjects_dir, false);
+        GsfInput* pDirChild = gsf_infile_child_by_name(m_pGsfInfile, dirName.c_str());
+        if (!pDirChild || !GSF_IS_INFILE(pDirChild)) {
+            if (pDirChild)
+                g_object_unref(G_OBJECT(pDirChild));
+            return false;
+        }
+        pObjects_dir = GSF_INFILE(pDirChild);
         std::string objectPath = std::string(dirName.c_str()) + "/" + fileName.c_str();
         error = _loadStream(pObjects_dir, fileName.c_str(), object_buf, objectPath.c_str());
         g_object_unref (G_OBJECT (pObjects_dir));

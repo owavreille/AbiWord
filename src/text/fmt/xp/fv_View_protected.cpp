@@ -3131,6 +3131,8 @@ FV_View::_findGetNextBlockBuffer(fl_BlockLayout** pBlock,
 					fl_ContainerLayout*  psfh = nullptr;
 					getDocument()->getStruxOfTypeFromPosition((*pBlock)->getDocLayout()->getLID(),posStart,PTX_Block, &psfh);
 					newBlock = static_cast<fl_BlockLayout *>(psfh);
+					if (!newBlock)
+						return nullptr;
 
 					PT_DocPosition iPos = _BlockOffsetToPos(*pBlock, *pOffset);
 					PT_DocPosition iEncBlockPos = newBlock->getPosition(false);
@@ -6685,20 +6687,23 @@ bool FV_View::_charInsert(const UT_UCS4Char * text, UT_uint32 count, bool bForce
 //
 // Now increase list level for bullet lists too
 //
+				fl_AutoNumPtr pAuto = pBlock->getAutoNum();
+				fp_Container * pFirstCont = pBlock->getFirstContainer();
+				fp_Container * pParentCont = pFirstCont ? pFirstCont->getContainer() : nullptr;
+				if (pAuto && pParentCont)
 				{
 					UT_uint32 curlevel = pBlock->getLevel();
-					UT_uint32 currID = pBlock->getAutoNum()->getID();
+					UT_uint32 currID = pAuto->getID();
 					curlevel++;
-					fl_AutoNumPtr pAuto = pBlock->getAutoNum();
 					const gchar * pszAlign = pBlock->getProperty("margin-left",true);
 					const gchar * pszIndent = pBlock->getProperty("text-indent",true);
 					const gchar * pszFieldF = pBlock->getProperty("field-font",true);
-					float fAlign = static_cast<float>(atof(pszAlign));
-					float fIndent = static_cast<float>(atof(pszIndent));
+					float fAlign = pszAlign ? static_cast<float>(atof(pszAlign)) : 0.0f;
+					float fIndent = pszIndent ? static_cast<float>(atof(pszIndent)) : 0.0f;
 //
 // Convert pixels to inches.
 //
-					float maxWidthIN = static_cast<float>((static_cast<float>(pBlock->getFirstContainer()->getContainer()->getWidth()))/100. -0.6);
+					float maxWidthIN = static_cast<float>((static_cast<float>(pParentCont->getWidth()))/100. -0.6);
 					if(fAlign + static_cast<float>(LIST_DEFAULT_INDENT) < maxWidthIN)
 					{
 						fAlign += static_cast<float>(LIST_DEFAULT_INDENT);
@@ -6722,7 +6727,7 @@ bool FV_View::_charInsert(const UT_UCS4Char * text, UT_uint32 count, bool bForce
 			PP_AttrProp * pSpanAP = const_cast<PP_AttrProp *>(getAttrPropForPoint());
 			bResult = m_pDoc->insertSpan(getPoint(), text, count,pSpanAP);
 
-			if(!bResult)
+			if(!bResult && pBL)
 			{
 				const PP_AttrProp *pBlockAP = nullptr;
 				pBL->getAP(pBlockAP);

@@ -19,8 +19,10 @@
  * 02110-1301 USA.
  */
 
+#include <algorithm>
 #include <memory>
 #include <memory.h>
+#include <vector>
 #include "ut_compiler.h"
 
 #include <gsf/gsf.h>
@@ -744,7 +746,10 @@ UT_Error IE_Imp_StarOffice::_loadFile(GsfInput * input)
 								// now get the attributes
 								std::string attrs;
 								std::string pAttrs;
-								UT_Vector charAttributes;
+								std::vector<std::unique_ptr<TextAttr>> charAttributes;
+								static const size_t kMaxSdwCharAttrs = 8192;
+								static const size_t kMaxSdwAttrDataBytes = 4u * 1024u * 1024u;
+								size_t totalAttrData = 0;
 								while (gsf_input_tell(mDocStream) < eor2) {
 									char attVal;
 									streamRead(mDocStream, attVal);
@@ -752,7 +757,7 @@ UT_Error IE_Imp_StarOffice::_loadFile(GsfInput * input)
 									gsf_off_t eoa; // end of attribute
 									readRecSize(mDocStream, attSize, &eoa);
 									if (attVal == SWG_ATTRIBUTE) {
-										TextAttr* a = new TextAttr;
+										std::unique_ptr<TextAttr> a(new TextAttr);
 										streamRead(mDocStream, *a, eoa);
 										UT_DEBUGMSG(("SDW: ...found text-sub-node, which=0x%x, ver=0x%x, start=%u, end=%u - data:%s len:%llu data is:",
 													 a->which, a->ver, a->start,
@@ -762,7 +767,12 @@ UT_Error IE_Imp_StarOffice::_loadFile(GsfInput * input)
 										hexdump(a->data, a->dataLen);
                     putc('\n', stderr);
 #endif
-										charAttributes.addItem(a);
+										if (charAttributes.size() < kMaxSdwCharAttrs
+											&& totalAttrData + static_cast<size_t>(a->dataLen) <= kMaxSdwAttrDataBytes)
+										{
+											totalAttrData += static_cast<size_t>(a->dataLen);
+											charAttributes.push_back(std::move(a));
+										}
 									}
 									else if (attVal == SWG_ATTRSET) {
 									  // bah, yet another loop
@@ -815,61 +825,72 @@ UT_Error IE_Imp_StarOffice::_loadFile(GsfInput * input)
 									return UT_IE_NOMEMORY;
 
 								std::string pca(attrs); // character attributes for the whole paragraph
-								// now insert the spans of text
-								UT_uint32 len = textNode.length();
-								UT_uint32 lastInsPos = 0;
-								if (len == 1) {
-									attributes[1] = attrs.c_str();
-									if (!appendFmt(attributes))
-										return UT_IE_NOMEMORY;
-									UT_UCS4String span = textNode.substr(0, 1);
-									appendSpan(span.ucs4_str(), 1);
-								}
-								for (UT_uint32 i = 1; i < len; i++) {
-									bool doInsert = false; // whether there was an attribute change
-									for (UT_sint32 j = 0; j < charAttributes.getItemCount(); j++) {
-										const TextAttr* a = reinterpret_cast<const TextAttr*>(charAttributes[j]);
-										// clear the last attribute, if set
-										UT_nonnull_or_continue(a);
-										if (a->endSet && a->end == (i - 1)) {
-											if (a->isOff) {
-												std::string propval = UT_std_string_getPropVal(pca, a->attrName);
-												UT_std_string_setProperty(attrs, a->attrName, propval);
-											}
-											else
-												UT_std_string_removeProperty(attrs, a->attrName);
-										}
-
-										// now set new attribute, if needed
-										if (a->startSet && a->start == (i - 1)) {
-											if (a->isPara)
-												UT_std_string_setProperty(pAttrs, a->attrName, a->attrVal);
-											else if (a->isOff)
-												UT_std_string_removeProperty(attrs, a->attrName);
-											else
-												UT_std_string_setProperty(attrs, a->attrName, a->attrVal);
-										}
-
-										// insert if this is the last character, or if there was a format change
-										if ((a->endSet && a->end == i) || (a->startSet && a->start == i))
-											doInsert = true;
+								// now insert the spans of text using O((N+M) log M) event sweep
+								const UT_uint32 len = textNode.length();
+								if (len > 0) {
+									struct AttrEvent {
+										UT_uint32 pos;
+										bool isStart; // false = end (processed before start at same pos)
+										size_t idx;
+									};
+									std::vector<AttrEvent> events;
+									events.reserve(charAttributes.size() * 2);
+									for (size_t j = 0; j < charAttributes.size(); ++j) {
+										const TextAttr* a = charAttributes[j].get();
+										if (!a) continue;
+										if (a->endSet && a->end <= len)
+											events.push_back({ a->end, false, j });
+										if (a->startSet && a->start < len)
+											events.push_back({ a->start, true, j });
 									}
-									if (doInsert || i == (len - 1)) {
+									std::sort(events.begin(), events.end(), [](const AttrEvent& x, const AttrEvent& y) {
+										if (x.pos != y.pos) return x.pos < y.pos;
+										if (x.isStart != y.isStart) return !x.isStart;
+										return x.idx < y.idx;
+									});
+
+									UT_uint32 lastInsPos = 0;
+									size_t evIdx = 0;
+									while (evIdx < events.size()) {
+										const UT_uint32 pos = events[evIdx].pos;
+										if (pos > lastInsPos) {
+											attributes[1] = attrs.c_str();
+											if (!appendFmt(attributes))
+												return UT_IE_NOMEMORY;
+											const size_t spanLen = pos - lastInsPos;
+											UT_UCS4String span = textNode.substr(lastInsPos, spanLen);
+											appendSpan(span.ucs4_str(), spanLen);
+											lastInsPos = pos;
+										}
+										while (evIdx < events.size() && events[evIdx].pos == pos) {
+											const TextAttr* a = charAttributes[events[evIdx].idx].get();
+											if (!events[evIdx].isStart) {
+												if (a->isOff) {
+													std::string propval = UT_std_string_getPropVal(pca, a->attrName);
+													UT_std_string_setProperty(attrs, a->attrName, propval);
+												}
+												else
+													UT_std_string_removeProperty(attrs, a->attrName);
+											} else {
+												if (a->isPara)
+													UT_std_string_setProperty(pAttrs, a->attrName, a->attrVal);
+												else if (a->isOff)
+													UT_std_string_removeProperty(attrs, a->attrName);
+												else
+													UT_std_string_setProperty(attrs, a->attrName, a->attrVal);
+											}
+											++evIdx;
+										}
+									}
+									if (lastInsPos < len) {
 										attributes[1] = attrs.c_str();
-										UT_DEBUGMSG(("SDW: Going to appendFmt with %s\n", attributes[1].c_str()));
 										if (!appendFmt(attributes))
-											return UT_IE_NOMEMORY; /* leave cast alone! */
-										UT_DEBUGMSG(("SDW: About to insert %u-%u\n", lastInsPos, i));
-										size_t spanLen = i - lastInsPos;
-										if (i == (len - 1))
-											spanLen++;
+											return UT_IE_NOMEMORY;
+										const size_t spanLen = len - lastInsPos;
 										UT_UCS4String span = textNode.substr(lastInsPos, spanLen);
 										appendSpan(span.ucs4_str(), spanLen);
-										lastInsPos = i;
 									}
 								}
-
-								UT_VECTOR_PURGEALL(TextAttr*, charAttributes);
 								break;
 
 							}
@@ -971,6 +992,10 @@ UT_Error IE_Imp_StarOffice::_loadFile(GsfInput * input)
 					UT_iconv_t cd = findConverter(encoding);
 					if (!UT_iconv_isValid(cd))
 						throw UT_IE_IMPORTERROR;
+					struct IconvGuard {
+						UT_iconv_t h;
+						~IconvGuard() { if (UT_iconv_isValid(h)) UT_iconv_close(h); }
+					} cdGuard{ cd };
 					UT_uint16 count;
 					streamRead(mDocStream, count);
 					while (count--) {
@@ -987,7 +1012,6 @@ UT_Error IE_Imp_StarOffice::_loadFile(GsfInput * input)
 						UT_DEBUGMSG(("SDW: StringPool: found 0x%04x <-> %.*s\n", id, len, str));
                         delete [] str;
 					}
-                    UT_iconv_close(cd);
 					break;
 				}
 				case SWG_COMMENT: // skip over comments

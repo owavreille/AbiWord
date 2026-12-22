@@ -396,14 +396,16 @@ UT_LANGUAGE_DIR UT_Language::getDirFromCode(const gchar * szCode)
 
 const UT_LangRecord * UT_Language::getLangRecordFromCode(const gchar * szCode)
 {
+	if (!szCode || !*szCode)
+		return nullptr;
 	const UT_LangRecord * e = static_cast<UT_LangRecord *>(bsearch(szCode, s_Table,
 																   G_N_ELEMENTS(s_Table),
 																   sizeof(UT_LangRecord), s_compareB));
 	if(!e)
 	{
 		// see if our tables contain short version of this code, e.g., hr instead of hr-HR
-		static gchar szShortCode[7];
-		strncpy(szShortCode, szCode,6);
+		gchar szShortCode[7];
+		strncpy(szShortCode, szCode, 6);
 		szShortCode[6] = 0;
 
 		char * dash = strchr(szShortCode, '-');
