@@ -728,6 +728,21 @@ bool XAP_Win32FrameImpl::_show(void)
 		ShowWindow(m_hwndFrame, SW_RESTORE);
 	}
 
+	RECT rc = {};
+	if (GetClientRect(m_hwndFrame, &rc))
+	{
+		const int w = rc.right - rc.left;
+		const int h = rc.bottom - rc.top;
+		if (w > 0 && h > 0 &&
+			(static_cast<UT_uint32>(w) != m_iRealSizeWidth ||
+			 static_cast<UT_uint32>(h) != m_iRealSizeHeight))
+		{
+			m_iRealSizeWidth = static_cast<UT_uint32>(w);
+			m_iRealSizeHeight = static_cast<UT_uint32>(h);
+			_layoutRebar(w, h);
+		}
+	}
+
 	return true;
 }
 
