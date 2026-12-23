@@ -796,6 +796,13 @@ void XAP_Win32FrameImpl::_layoutRebar(int frameWidth, int frameHeight)
 	{
 		if ((GetWindowLongPtrW(m_hwndRebar, GWL_STYLE) & WS_VISIBLE) == 0)
 			ShowWindow(m_hwndRebar, SW_SHOW);
+		RECT rebarRect = {};
+		if (!GetClientRect(m_hwndRebar, &rebarRect) || (rebarRect.right - rebarRect.left) != frameWidth)
+		{
+			const int curH = (rebarRect.bottom > rebarRect.top) ? (rebarRect.bottom - rebarRect.top) : frameHeight;
+			SetWindowPos(m_hwndRebar, nullptr, 0, 0, frameWidth, curH,
+				SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW);
+		}
 		barHeight = (int)SendMessageW(m_hwndRebar, RB_GETBARHEIGHT, 0, 0);
 		if (barHeight < 0)
 			barHeight = 0;
