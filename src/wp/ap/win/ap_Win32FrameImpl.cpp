@@ -165,16 +165,34 @@ bool AP_Win32FrameImpl::_show(void)
 		return false;
 
 	/* Cocoa _show sets the view size from the document area and recomputes
-	 * page zoom. Do the same once the Win32 frame is visible. */
+	 * page zoom. Do the same once the Win32 frame is visible, and ensure
+	 * the document and rulers repaint immediately. */
 	XAP_Frame * pFrame = getFrame();
 	AV_View * pView = pFrame ? pFrame->getCurrentView() : nullptr;
 	if (pView && !pView->isLayoutFilling())
 	{
+		RECT rc = {};
+		if (m_hwndFrame && GetClientRect(m_hwndFrame, &rc))
+		{
+			const int w = rc.right - rc.left;
+			const int h = rc.bottom - rc.top;
+			if (w > 0 && h > 0 &&
+				(static_cast<UT_uint32>(w) != m_iRealSizeWidth ||
+				 static_cast<UT_uint32>(h) != m_iRealSizeHeight))
+			{
+				m_iRealSizeWidth = static_cast<UT_uint32>(w);
+				m_iRealSizeHeight = static_cast<UT_uint32>(h);
+				_layoutRebar(w, h);
+			}
+		}
 		const UT_sint32 areaW = _getDocumentAreaWidth();
 		const UT_sint32 areaH = _getDocumentAreaHeight();
 		if (areaW > 0 && areaH > 0)
 			pView->setWindowSize(areaW, areaH);
 		pFrame->quickZoom();
+		if (m_hwndFrame)
+			RedrawWindow(m_hwndFrame, nullptr, nullptr,
+				RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
 	}
 	return true;
 }

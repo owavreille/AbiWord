@@ -1579,7 +1579,10 @@ try
 			UT_continue_if_fail(curFrame);
 		
 			HWND hwnd = curFrame->getTopLevelWindow();
-			ShowWindow(hwnd, iCmdShow);
+			if (!IsWindowVisible(hwnd))
+				ShowWindow(hwnd, iCmdShow);
+			else if (iCmdShow == SW_SHOWMAXIMIZED && !IsZoomed(hwnd))
+				ShowWindow(hwnd, SW_SHOWMAXIMIZED);
 			abi_win32_note("show-back");
 #ifdef DEBUG
 			if (HeapValidate(GetProcessHeap(), 0, nullptr))
@@ -1587,7 +1590,8 @@ try
 			else
 				abi_win32_note("heap-bad");
 #endif
-			UpdateWindow(hwnd);
+			RedrawWindow(hwnd, nullptr, nullptr,
+				RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
 			abi_win32_note("update-back");
 		}	
 

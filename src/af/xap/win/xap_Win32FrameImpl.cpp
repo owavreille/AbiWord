@@ -677,11 +677,10 @@ bool XAP_Win32FrameImpl::_show(void)
 		}
 		ShowWindow(m_hwndFrame, cmd);
 	}
-	else
+	else if (IsIconic(m_hwndFrame))
 	{
-		ShowWindow(m_hwndFrame, SW_SHOW);
+		ShowWindow(m_hwndFrame, SW_RESTORE);
 	}
-	UpdateWindow(m_hwndFrame);
 
 	return true;
 }
@@ -1294,20 +1293,24 @@ LRESULT CALLBACK XAP_Win32FrameImpl::_FrameWndProc(HWND hwnd, UINT iMsg, WPARAM 
 		UT_Win32Trace(sizeNote);
 		UT_DEBUGMSG ((("xap_Win32Frame::WM_SIZE %u - %u\n"), nWidth, nHeight));
 		
-		if( pView && !pView->isLayoutFilling() )
+		if (nWidth > 0 && nHeight > 0 && (!pView || !pView->isLayoutFilling()))
 		{
 			fimpl->m_iRealSizeHeight = nHeight;
 			fimpl->m_iRealSizeWidth = nWidth;
-			
-			fimpl->_startViewAutoUpdater();
+
+			if (pView)
+				fimpl->_startViewAutoUpdater();
 
 			UT_Win32Trace("size-place");
 			// Always fit the rebar to its bands. A width-only check left the
 			// old toolbar height in place, so the rulers stayed under it.
 			fimpl->_layoutRebar(nWidth, nHeight);
 
-			UT_Win32Trace("size-zoom");
-			f->updateZoom();
+			if (pView)
+			{
+				UT_Win32Trace("size-zoom");
+				f->updateZoom();
+			}
 			UT_Win32Trace("size-done");
 		}
 
