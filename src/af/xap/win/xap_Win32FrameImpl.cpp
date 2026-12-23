@@ -650,6 +650,8 @@ bool XAP_Win32FrameImpl::_close(void)
 bool XAP_Win32FrameImpl::_raise(void)
 {
 	UT_return_val_if_fail(m_hwndFrame, false);
+	if (!IsWindowVisible(m_hwndFrame))
+		_show();
 	BringWindowToTop(m_hwndFrame);
 	return true;
 }
@@ -658,9 +660,11 @@ bool XAP_Win32FrameImpl::_show(void)
 {
 	UT_return_val_if_fail(m_hwndFrame, false);
 
+	XAP_Frame * pFrame = getFrame();
+	AV_View * pView = pFrame ? pFrame->getCurrentView() : nullptr;
+
 	/* First show uses the saved geometry, including maximized, so the
-	 * document area already has its final size before layout. Cocoa
-	 * shows the window and then settles size and zoom the same way. */
+	 * document area already has its final size before layout. */
 	if (!IsWindowVisible(m_hwndFrame))
 	{
 		int cmd = SW_SHOW;
@@ -675,6 +679,48 @@ bool XAP_Win32FrameImpl::_show(void)
 			if ((t_flag & PREF_FLAG_GEOMETRY_MAXIMIZED) == PREF_FLAG_GEOMETRY_MAXIMIZED)
 				cmd = SW_SHOWMAXIMIZED;
 		}
+
+		if (!pView)
+		{
+			/* Defer showing the Win32 window until the document view exists so
+			 * the user never sees an empty window while loadDocument() runs,
+			 * matching macOS Cocoa and Linux GTK 4. Pre-size the child layout
+			 * to the final client area so layout and zoom run at final size. */
+			int targetW = 0, targetH = 0;
+			RECT rcClient = {};
+			if (GetClientRect(m_hwndFrame, &rcClient))
+			{
+				targetW = rcClient.right - rcClient.left;
+				targetH = rcClient.bottom - rcClient.top;
+			}
+			if (cmd == SW_SHOWMAXIMIZED)
+			{
+				HMONITOR monitor = MonitorFromWindow(m_hwndFrame, MONITOR_DEFAULTTONEAREST);
+				MONITORINFO mi;
+				mi.cbSize = sizeof(mi);
+				RECT rcWindow = {};
+				if (monitor && GetMonitorInfoW(monitor, &mi) && GetWindowRect(m_hwndFrame, &rcWindow))
+				{
+					const int ncW = (rcWindow.right - rcWindow.left) - targetW;
+					const int ncH = (rcWindow.bottom - rcWindow.top) - targetH;
+					const int maxW = (mi.rcWork.right - mi.rcWork.left) - ncW;
+					const int maxH = (mi.rcWork.bottom - mi.rcWork.top) - ncH;
+					if (maxW > 0 && maxH > 0)
+					{
+						targetW = maxW;
+						targetH = maxH;
+					}
+				}
+			}
+			if (targetW > 0 && targetH > 0)
+			{
+				m_iRealSizeWidth = static_cast<UT_uint32>(targetW);
+				m_iRealSizeHeight = static_cast<UT_uint32>(targetH);
+				_layoutRebar(targetW, targetH);
+			}
+			return true;
+		}
+
 		ShowWindow(m_hwndFrame, cmd);
 	}
 	else if (IsIconic(m_hwndFrame))
