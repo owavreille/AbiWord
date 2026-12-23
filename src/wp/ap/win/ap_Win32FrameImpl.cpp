@@ -19,6 +19,8 @@
  */
 
 #include "ap_Win32FrameImpl.h"
+#include "xap_App.h"
+#include "xap_Prefs.h"
 #include "fv_View.h"
 #include "pd_Document.h"
 #include "pt_PieceTable.h"
@@ -407,6 +409,49 @@ void AP_Win32FrameImpl::_showOrHideStatusbar(void)
 	UT_return_if_fail ( pFrame );
 	bool bShowStatusBar = static_cast<AP_FrameData *>(pFrame->getFrameData())->m_bShowStatusBar;
 	pFrame->toggleStatusBar(bShowStatusBar);
+}
+
+void AP_Win32FrameImpl::_prepareHiddenGeometry(void)
+{
+	HWND hwnd = _getTopLevelWindow();
+	if (!hwnd || IsWindowVisible(hwnd))
+		return;
+
+	XAP_App * app = XAP_App::getApp();
+	if (!app)
+		return;
+
+	UT_sint32 x = 0;
+	UT_sint32 y = 0;
+	UT_uint32 w = 0;
+	UT_uint32 h = 0;
+	UT_uint32 flags = 0;
+	if (!(app->getGeometry(&x, &y, &w, &h, &flags) && w > 0 && h > 0))
+		app->getDefaultGeometry(w, h, flags);
+	if (!(flags & PREF_FLAG_GEOMETRY_MAXIMIZED))
+		return;
+
+	MONITORINFO mi;
+	memset(&mi, 0, sizeof(mi));
+	mi.cbSize = sizeof(mi);
+	HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+	if (!mon || !GetMonitorInfoW(mon, &mi))
+		return;
+
+	// Maximized client area matches the monitor work area. Size the still
+	// hidden frame to that outer rectangle so the document is laid out once,
+	// at the size ShowWindow(SW_SHOWMAXIMIZED) will display.
+	RECT rc = mi.rcWork;
+	const DWORD style = static_cast<DWORD>(GetWindowLongPtrW(hwnd, GWL_STYLE));
+	const DWORD exStyle = static_cast<DWORD>(GetWindowLongPtrW(hwnd, GWL_EXSTYLE));
+	AdjustWindowRectEx(&rc, style, GetMenu(hwnd) != nullptr, exStyle);
+	SetWindowPos(hwnd, nullptr, rc.left, rc.top,
+				 rc.right - rc.left, rc.bottom - rc.top,
+				 SWP_NOZORDER | SWP_NOACTIVATE);
+
+	RECT r = {};
+	if (GetClientRect(hwnd, &r) && r.right > 0 && r.bottom > 0)
+		_layoutRebar(r.right - r.left, r.bottom - r.top);
 }
 
 void AP_Win32FrameImpl::_hideMenuScroll(bool /*bHideMenuScroll*/)

@@ -79,6 +79,7 @@ bool AP_Win32Frame::initialize(XAP_FrameMode /*frameMode*/)
 
 	getAPWin32FrameImpl()->_showOrHideToolbars();
 	getAPWin32FrameImpl()->_showOrHideStatusbar();
+	getAPWin32FrameImpl()->_prepareHiddenGeometry();
 
 	return true;
 }

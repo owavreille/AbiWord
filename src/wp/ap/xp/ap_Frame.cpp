@@ -690,6 +690,27 @@ UT_Error AP_Frame::_showDocument(UT_uint32 iZoom)
 	setXScrollRange();
 	setYScrollRange();
 
+	// Hiding the horizontal bar, or laying out against a size that later
+	// changes, would otherwise rescale page-width zoom after the first paint.
+	m_pView->setWindowSize(_getDocumentAreaWidth(), _getDocumentAreaHeight());
+	if (getZoomType() == XAP_Frame::z_PAGEWIDTH || getZoomType() == XAP_Frame::z_WHOLEPAGE)
+	{
+		UT_uint32 settled = iZoom;
+		if (getZoomType() == XAP_Frame::z_PAGEWIDTH)
+			settled = m_pView->calculateZoomPercentForPageWidth();
+		else
+			settled = m_pView->calculateZoomPercentForWholePage();
+		if (settled < XAP_DLG_ZOOM_MINIMUM_ZOOM)
+			settled = XAP_DLG_ZOOM_MINIMUM_ZOOM;
+		else if (settled > XAP_DLG_ZOOM_MAXIMUM_ZOOM)
+			settled = XAP_DLG_ZOOM_MAXIMUM_ZOOM;
+		if (settled != iZoom)
+		{
+			iZoom = settled;
+			quickZoom(iZoom);
+		}
+	}
+
 	m_pView->queueDraw();
 
 	if ( static_cast<AP_FrameData*>(m_pData)->m_bShowRuler  ) 
