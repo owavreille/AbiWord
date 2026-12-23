@@ -2493,19 +2493,25 @@ UT_Error fileOpen(XAP_Frame * pFrame, const char * pNewFile, IEFileType ieft)
 			return UT_ERROR;
 		}
 
+		// Show the empty frame first. The window is already at its final
+		// size, then the document is loaded into it.
+		errorCode = pNewFrame->loadDocument((const char *)nullptr, IEFT_Unknown);
+		if (!UT_IS_IE_SUCCESS(errorCode))
+		{
+			pApp->forgetFrame(pNewFrame);
+			if (pNewFrame->getFrameImpl())
+				pNewFrame->close();
+			delete pNewFrame;
+			return errorCode;
+		}
+		pNewFrame->show();
+
 		s_StartStopLoadingCursor( true,pNewFrame);
 		errorCode = pNewFrame->loadDocument(pNewFile, ieft);
 		if (UT_IS_IE_SUCCESS(errorCode))
 		{
 			pNewFrame->show();
 			AP_offerRecovery(pNewFrame);
-		}
-		else
-		{
-			// The new frame has no view yet: give the error dialog a blank document.
-			UT_Error blankError = pNewFrame->loadDocument((const char *)nullptr, IEFT_Unknown);
-			if (UT_IS_IE_SUCCESS(blankError))
-				pNewFrame->show();
 		}
 		if (errorCode != UT_OK)
 		{

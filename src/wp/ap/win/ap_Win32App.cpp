@@ -1579,10 +1579,7 @@ try
 			UT_continue_if_fail(curFrame);
 		
 			HWND hwnd = curFrame->getTopLevelWindow();
-			if (!IsWindowVisible(hwnd))
-				ShowWindow(hwnd, iCmdShow);
-			else if (iCmdShow == SW_SHOWMAXIMIZED && !IsZoomed(hwnd))
-				ShowWindow(hwnd, SW_SHOWMAXIMIZED);
+			ShowWindow(hwnd, iCmdShow);
 			abi_win32_note("show-back");
 #ifdef DEBUG
 			if (HeapValidate(GetProcessHeap(), 0, nullptr))
