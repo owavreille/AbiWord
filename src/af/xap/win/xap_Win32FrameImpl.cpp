@@ -699,12 +699,18 @@ bool XAP_Win32FrameImpl::_show(void)
 				MONITORINFO mi;
 				mi.cbSize = sizeof(mi);
 				RECT rcWindow = {};
-				if (monitor && GetMonitorInfoW(monitor, &mi) && GetWindowRect(m_hwndFrame, &rcWindow))
+				POINT ptClientOrigin = {0, 0};
+				if (monitor && GetMonitorInfoW(monitor, &mi) &&
+				    GetWindowRect(m_hwndFrame, &rcWindow) &&
+				    ClientToScreen(m_hwndFrame, &ptClientOrigin))
 				{
-					const int ncW = (rcWindow.right - rcWindow.left) - targetW;
-					const int ncH = (rcWindow.bottom - rcWindow.top) - targetH;
-					const int maxW = (mi.rcWork.right - mi.rcWork.left) - ncW;
-					const int maxH = (mi.rcWork.bottom - mi.rcWork.top) - ncH;
+					// Maximized windows hang their resize borders outside rcWork;
+					// only the caption and menu bar reduce the client height.
+					const int topInset = ptClientOrigin.y - rcWindow.top;
+					const int bottomBorder = rcWindow.bottom - (ptClientOrigin.y + targetH);
+					const int captionAndMenuH = topInset - bottomBorder;
+					const int maxW = mi.rcWork.right - mi.rcWork.left;
+					const int maxH = (mi.rcWork.bottom - mi.rcWork.top) - (captionAndMenuH > 0 ? captionAndMenuH : 0);
 					if (maxW > 0 && maxH > 0)
 					{
 						targetW = maxW;
@@ -788,32 +794,55 @@ void XAP_Win32FrameImpl::_layoutRebar(int frameWidth, int frameHeight)
 	int barHeight = 0;
 	if (m_hwndRebar && bandCount > 0)
 	{
-		ShowWindow(m_hwndRebar, SW_SHOW);
+		if ((GetWindowLongPtrW(m_hwndRebar, GWL_STYLE) & WS_VISIBLE) == 0)
+			ShowWindow(m_hwndRebar, SW_SHOW);
 		barHeight = (int)SendMessageW(m_hwndRebar, RB_GETBARHEIGHT, 0, 0);
 		if (barHeight < 0)
 			barHeight = 0;
 		if (barHeight > frameHeight)
 			barHeight = frameHeight;
-		MoveWindow(m_hwndRebar, 0, 0, frameWidth, barHeight, TRUE);
 	}
 	else if (m_hwndRebar)
 	{
-		ShowWindow(m_hwndRebar, SW_HIDE);
+		if ((GetWindowLongPtrW(m_hwndRebar, GWL_STYLE) & WS_VISIBLE) != 0)
+			ShowWindow(m_hwndRebar, SW_HIDE);
 		barHeight = 0;
 	}
 
 	m_iBarHeight = (UT_uint32)barHeight;
 
+	// Use WS_VISIBLE style rather than IsWindowVisible() because the parent
+	// frame may still be hidden during pre-layout before ShowWindow().
+	const bool statusBarVisible = m_hwndStatusBar &&
+		((GetWindowLongPtrW(m_hwndStatusBar, GWL_STYLE) & WS_VISIBLE) != 0);
 	int docHeight = frameHeight - barHeight;
-	if (m_hwndStatusBar && ::IsWindowVisible(m_hwndStatusBar))
+	if (statusBarVisible)
 		docHeight -= (int)m_iStatusBarHeight;
 	if (docHeight < 0)
 		docHeight = 0;
 
-	if (m_hwndStatusBar)
-		MoveWindow(m_hwndStatusBar, 0, barHeight + docHeight, frameWidth, (int)m_iStatusBarHeight, TRUE);
-	if (m_hwndContainer)
-		MoveWindow(m_hwndContainer, 0, barHeight, frameWidth, docHeight, TRUE);
+	HDWP hdwp = BeginDeferWindowPos(3);
+	const UINT flags = SWP_NOZORDER | SWP_NOACTIVATE;
+	if (hdwp)
+	{
+		if (m_hwndRebar && bandCount > 0)
+			hdwp = DeferWindowPos(hdwp, m_hwndRebar, nullptr, 0, 0, frameWidth, barHeight, flags);
+		if (hdwp && m_hwndStatusBar)
+			hdwp = DeferWindowPos(hdwp, m_hwndStatusBar, nullptr, 0, barHeight + docHeight, frameWidth, (int)m_iStatusBarHeight, flags);
+		if (hdwp && m_hwndContainer)
+			hdwp = DeferWindowPos(hdwp, m_hwndContainer, nullptr, 0, barHeight, frameWidth, docHeight, flags);
+		if (hdwp)
+			EndDeferWindowPos(hdwp);
+	}
+	if (!hdwp)
+	{
+		if (m_hwndRebar && bandCount > 0)
+			MoveWindow(m_hwndRebar, 0, 0, frameWidth, barHeight, TRUE);
+		if (m_hwndStatusBar)
+			MoveWindow(m_hwndStatusBar, 0, barHeight + docHeight, frameWidth, (int)m_iStatusBarHeight, TRUE);
+		if (m_hwndContainer)
+			MoveWindow(m_hwndContainer, 0, barHeight, frameWidth, docHeight, TRUE);
+	}
 
 	m_iSizeWidth = (UT_uint32)frameWidth;
 	m_iSizeHeight = (UT_uint32)docHeight;

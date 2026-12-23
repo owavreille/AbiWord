@@ -1583,6 +1583,7 @@ try
 				ShowWindow(hwnd, iCmdShow);
 			else if (iCmdShow == SW_SHOWMAXIMIZED && !IsZoomed(hwnd))
 				ShowWindow(hwnd, SW_SHOWMAXIMIZED);
+			curFrame->show();
 			abi_win32_note("show-back");
 #ifdef DEBUG
 			if (HeapValidate(GetProcessHeap(), 0, nullptr))
@@ -1590,8 +1591,7 @@ try
 			else
 				abi_win32_note("heap-bad");
 #endif
-			RedrawWindow(hwnd, nullptr, nullptr,
-				RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
+			UpdateWindow(hwnd);
 			abi_win32_note("update-back");
 		}	
 

@@ -2493,18 +2493,8 @@ UT_Error fileOpen(XAP_Frame * pFrame, const char * pNewFile, IEFileType ieft)
 			return UT_ERROR;
 		}
 
-		// Show the empty frame first. The window is already at its final
-		// size, then the document is loaded into it.
-		pNewFrame->show();
-		errorCode = pNewFrame->loadDocument((const char *)nullptr, IEFT_Unknown);
-		if (!UT_IS_IE_SUCCESS(errorCode))
-		{
-			pApp->forgetFrame(pNewFrame);
-			if (pNewFrame->getFrameImpl())
-				pNewFrame->close();
-			delete pNewFrame;
-			return errorCode;
-		}
+		// Pre-size the hidden frame before loading so the document lays out
+		// once at the final size without flashing a blank document first.
 		pNewFrame->show();
 
 		s_StartStopLoadingCursor( true,pNewFrame);
@@ -2513,6 +2503,12 @@ UT_Error fileOpen(XAP_Frame * pFrame, const char * pNewFile, IEFileType ieft)
 		{
 			pNewFrame->show();
 			AP_offerRecovery(pNewFrame);
+		}
+		else
+		{
+			UT_Error blankError = pNewFrame->loadDocument((const char *)nullptr, IEFT_Unknown);
+			if (UT_IS_IE_SUCCESS(blankError))
+				pNewFrame->show();
 		}
 		if (errorCode != UT_OK)
 		{

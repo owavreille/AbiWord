@@ -178,8 +178,14 @@ bool AP_Win32FrameImpl::_show(void)
 		pFrame->quickZoom();
 		HWND hwndFrame = _getTopLevelWindow();
 		if (hwndFrame && IsWindowVisible(hwndFrame))
-			RedrawWindow(hwndFrame, nullptr, nullptr,
-				RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
+		{
+			if (m_hwndTopRuler)
+				RedrawWindow(m_hwndTopRuler, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
+			if (m_hwndLeftRuler)
+				RedrawWindow(m_hwndLeftRuler, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
+			if (m_hwndDocument)
+				RedrawWindow(m_hwndDocument, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
+		}
 	}
 	return true;
 }
@@ -662,9 +668,11 @@ void AP_Win32FrameImpl::_setXScrollRange(AP_FrameData * pData, AV_View *pView)
 	// show it otherwise
 	// Hide the horizontal scrollbar if we've set to page width or fit to page.
 	// This stops a resizing race condition.
+	const bool hScrollVisible = m_hWndHScroll &&
+		((GetWindowLongPtrW(m_hWndHScroll, GWL_STYLE) & WS_VISIBLE) != 0);
  	if (iWidth <= iWindowWidth || tZoom == XAP_Frame::z_PAGEWIDTH || tZoom == XAP_Frame::z_WHOLEPAGE)
 	{	 	
-		if (IsWindowVisible (m_hWndHScroll)) {
+		if (hScrollVisible) {
 			RECT clientRect;
 
 			ShowWindow (m_hWndHScroll, SW_HIDE);
@@ -675,7 +683,7 @@ void AP_Win32FrameImpl::_setXScrollRange(AP_FrameData * pData, AV_View *pView)
 	}
  	else
 	{	
-		if (!IsWindowVisible (m_hWndHScroll)) {
+		if (!hScrollVisible) {
 			RECT clientRect;
 
 			ShowWindow(m_hWndHScroll, SW_NORMAL);
@@ -842,7 +850,7 @@ void AP_Win32FrameImpl::_onSize(AP_FrameData* pData, int nWidth, int nHeight)
 	MoveWindow(m_hWndHScroll, 0, nHeight-cyHScroll, nWidth - cxVScroll, cyHScroll, FALSE);
 	MoveWindow(m_hWndGripperHack, nWidth-cxVScroll, nHeight-cyHScroll, cxVScroll, cyHScroll, FALSE);
 
-	if (IsWindowVisible (m_hWndHScroll) == FALSE)
+	if ((GetWindowLongPtrW(m_hWndHScroll, GWL_STYLE) & WS_VISIBLE) == 0)
 		cyHScroll = 0;	
 	
 	MoveWindow(m_hWndVScroll, nWidth-cxVScroll, 0, cxVScroll, nHeight-cyHScroll, FALSE);
