@@ -198,7 +198,21 @@ static void xap_drawQuietIcon(NSImage *image, NSRect dest, NSView *view)
 	}
 	m_menu = nil;
 	m_controller = nil;
+	m_colorBar = nil;
+	m_hasColorBar = NO;
+	m_colorBarClear = NO;
 	return self;
+}
+
+- (void)setAbiColorBar:(NSColor *)color clear:(BOOL)clear
+{
+	const BOOL sameColor = (m_colorBar == color) || (m_colorBar && color && [m_colorBar isEqual:color]);
+	if (m_hasColorBar && m_colorBarClear == clear && (clear || sameColor))
+		return;
+	m_colorBar = color;
+	m_hasColorBar = YES;
+	m_colorBarClear = clear;
+	[self setNeedsDisplay:YES];
 }
 
 - (void)setMenu:(NSMenu *)menu withController:(id <XAP_CocoaButtonController>)controller
@@ -270,6 +284,26 @@ static void xap_drawQuietIcon(NSImage *image, NSRect dest, NSView *view)
 		[path lineToPoint:s_ButtonMenuPoint[2]];
 		[path closePath];
 		[path fill];
+	}
+
+	/* tb_text_fgcolor.png keeps a red underline on rows 39-47 of 48.
+	 * Paint the current text or background color over that band. */
+	if (m_hasColorBar && [self image])
+	{
+		NSRect imageRect = [[self cell] imageRectForBounds:[self bounds]];
+		CGFloat barH = imageRect.size.height * 9.0f / 48.0f;
+		if (barH < 2.0f)
+			barH = 2.0f;
+		NSRect bar = imageRect;
+		bar.origin.y = NSMaxY(imageRect) - barH;
+		bar.size.height = barH;
+		if (m_colorBarClear)
+			[[NSColor colorWithWhite:0.86f alpha:1.0f] set];
+		else if (m_colorBar)
+			[m_colorBar set];
+		else
+			[[NSColor blackColor] set];
+		NSRectFill(bar);
 	}
 }
 

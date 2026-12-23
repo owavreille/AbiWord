@@ -60,6 +60,11 @@ XAP_Frame* AP_App::openFile(const char* uri, const char* file)
 {
 	XAP_Frame*  pFrame = newFrame();
 
+	/* Show the frame first so the document is laid out at the visible
+	 * size, the same order Cocoa uses when a file is opened. */
+	if (pFrame)
+		pFrame->show();
+
 	UT_Error error = pFrame->loadDocument(uri, IEFT_Unknown, true);
 
 	if (UT_IS_IE_SUCCESS(error)) {
@@ -68,6 +73,7 @@ XAP_Frame* AP_App::openFile(const char* uri, const char* file)
 								   XAP_Dialog_MessageBox::b_O,
 								   XAP_Dialog_MessageBox::a_OK);
 		}
+		pFrame->show();
 		AP_offerRecovery(pFrame);
 	} else {
 		errorMsgBadFile (pFrame, file ? file : uri, error);
@@ -98,6 +104,7 @@ bool AP_App::openCmdLineFiles(const AP_Args * args)
 	if (AP_Args::m_sFiles == nullptr) {
 		// no files to open, this is ok
 		XAP_Frame * pFrame = newFrame();
+		pFrame->show();
 		pFrame->loadDocument((const char *)nullptr, IEFT_Unknown);
 		AP_offerRecovery(pFrame);
 		return true;
@@ -136,6 +143,7 @@ bool AP_App::openCmdLineFiles(const AP_Args * args)
 		// no documents specified or openable, open an untitled one
 		
 		XAP_Frame * pFrame = newFrame();
+		pFrame->show();
 		pFrame->loadDocument((const char *)nullptr, IEFT_Unknown);
 		AP_offerRecovery(pFrame);
 		if (args->m_sMerge) {

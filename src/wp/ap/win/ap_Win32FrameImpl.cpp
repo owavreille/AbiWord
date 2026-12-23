@@ -159,6 +159,26 @@ void AP_Win32FrameImpl::_initialize(void)
 	_createTopLevelWindow();
 }
 
+bool AP_Win32FrameImpl::_show(void)
+{
+	if (!XAP_Win32FrameImpl::_show())
+		return false;
+
+	/* Cocoa _show sets the view size from the document area and recomputes
+	 * page zoom. Do the same once the Win32 frame is visible. */
+	XAP_Frame * pFrame = getFrame();
+	AV_View * pView = pFrame ? pFrame->getCurrentView() : nullptr;
+	if (pView && !pView->isLayoutFilling())
+	{
+		const UT_sint32 areaW = _getDocumentAreaWidth();
+		const UT_sint32 areaH = _getDocumentAreaHeight();
+		if (areaW > 0 && areaH > 0)
+			pView->setWindowSize(areaW, areaH);
+		pFrame->quickZoom();
+	}
+	return true;
+}
+
 static int s_scrollMetric(HWND hwnd, int index)
 {
 	return UT_Win32GetSystemMetricsForDpi(index, UT_Win32WindowDpi(hwnd));

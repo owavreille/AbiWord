@@ -41,9 +41,13 @@
 {
 	NSMenu *	m_menu;
 	id <XAP_CocoaButtonController>	m_controller;
+	NSColor *	m_colorBar;
+	BOOL		m_hasColorBar;
+	BOOL		m_colorBarClear;
 }
 - (id)initWithFrame:(NSRect)frameRect;
 - (void)setMenu:(NSMenu *)menu withController:(id <XAP_CocoaButtonController>)controller;
+- (void)setAbiColorBar:(NSColor *)color clear:(BOOL)clear;
 - (void)mouseDown:(NSEvent *)theEvent;
 - (void)drawRect:(NSRect)aRect;
 @end

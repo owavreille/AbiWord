@@ -881,6 +881,23 @@ bool EV_CocoaToolbar::refreshToolbar(AV_View * pView, AV_ChangeMask mask)
 					{
 						NSString * colorValue = [NSString stringWithUTF8String:szState];
 						[item setAccessibilityValue:colorValue];
+						if ([item isKindOfClass:[XAP_CocoaToolbarButton class]])
+						{
+							const bool clear = (strcmp(szState, "transparent") == 0);
+							NSColor * swatch = nil;
+							if (!clear)
+							{
+								UT_RGBColor rgb;
+								if (rgb.setColor(szState))
+								{
+									swatch = [NSColor colorWithSRGBRed:(rgb.m_red / 255.0f)
+																 green:(rgb.m_grn / 255.0f)
+																  blue:(rgb.m_blu / 255.0f)
+																 alpha:1.0f];
+								}
+							}
+							[(XAP_CocoaToolbarButton *)item setAbiColorBar:swatch clear:(clear ? YES : NO)];
+						}
 					}
      					
 					//UT_DEBUGMSG(("refreshToolbar: PushButton [%s] is %s\n",

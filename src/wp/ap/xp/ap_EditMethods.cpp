@@ -2495,6 +2495,7 @@ UT_Error fileOpen(XAP_Frame * pFrame, const char * pNewFile, IEFileType ieft)
 
 		// Show the empty frame first. The window is already at its final
 		// size, then the document is loaded into it.
+		pNewFrame->show();
 		errorCode = pNewFrame->loadDocument((const char *)nullptr, IEFT_Unknown);
 		if (!UT_IS_IE_SUCCESS(errorCode))
 		{

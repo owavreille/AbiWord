@@ -658,7 +658,29 @@ bool XAP_Win32FrameImpl::_show(void)
 {
 	UT_return_val_if_fail(m_hwndFrame, false);
 
-	ShowWindow(m_hwndFrame, SW_SHOW);
+	/* First show uses the saved geometry, including maximized, so the
+	 * document area already has its final size before layout. Cocoa
+	 * shows the window and then settles size and zoom the same way. */
+	if (!IsWindowVisible(m_hwndFrame))
+	{
+		int cmd = SW_SHOW;
+		UT_sint32 iPosX = 0, iPosY = 0;
+		UT_uint32 iWidth = 0, iHeight = 0, t_flag = 0;
+		XAP_App * pApp = XAP_App::getApp();
+		if (pApp)
+		{
+			if (!((pApp->getGeometry(&iPosX, &iPosY, &iWidth, &iHeight, &t_flag)) &&
+			      ((iWidth > 0) && (iHeight > 0))))
+				pApp->getDefaultGeometry(iWidth, iHeight, t_flag);
+			if ((t_flag & PREF_FLAG_GEOMETRY_MAXIMIZED) == PREF_FLAG_GEOMETRY_MAXIMIZED)
+				cmd = SW_SHOWMAXIMIZED;
+		}
+		ShowWindow(m_hwndFrame, cmd);
+	}
+	else
+	{
+		ShowWindow(m_hwndFrame, SW_SHOW);
+	}
 	UpdateWindow(m_hwndFrame);
 
 	return true;
@@ -890,6 +912,17 @@ void XAP_Win32FrameImpl::_setFullScreen(bool isFullScreen)
 
 void XAP_Win32FrameImpl::_nullUpdate (void) const
 {
+	/* Cocoa only asks the window to display. Pumping WM_SIZE and WM_PAINT
+	 * while the layout is filling paints an intermediate zoom and size. */
+	XAP_Frame * f = const_cast<XAP_Win32FrameImpl *>(this)->getFrame();
+	AV_View * pView = f ? f->getCurrentView() : nullptr;
+	if (pView && pView->isLayoutFilling())
+	{
+		if (m_hwndFrame)
+			UpdateWindow(m_hwndFrame);
+		return;
+	}
+
 	MSG msg;
 	for( int i = 0 ; i < 10 ; i++ )
 	{

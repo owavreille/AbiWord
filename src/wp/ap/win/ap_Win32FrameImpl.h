@@ -47,6 +47,7 @@ class ABI_EXPORT AP_Win32FrameImpl : public XAP_Win32FrameImpl
 	friend class AP_Win32Frame;
 
 	virtual void _initialize(void) override;
+	virtual bool _show(void) override;
 	void _refreshChrome(void) override;
 	void _refreshRulersForDpi(void) override;
 

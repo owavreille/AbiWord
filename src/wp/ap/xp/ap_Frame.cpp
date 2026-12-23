@@ -659,6 +659,16 @@ UT_Error AP_Frame::_showDocument(UT_uint32 iZoom)
 	pView = new FV_View(XAP_App::getApp(), this, pDocLayout);
 	ENSUREP_C(pView);
 
+	/* A new view starts with width 0. Page-width zoom then falls back to
+	 * the prefs value, and the first paint uses the wrong scale. Give the
+	 * view the document area first, as Cocoa does on its first paint. */
+	{
+		const UT_sint32 areaW = _getDocumentAreaWidth();
+		const UT_sint32 areaH = _getDocumentAreaHeight();
+		if (areaW > 0 && areaH > 0)
+			pView->setWindowSize(areaW, areaH);
+	}
+
 	if(getZoomType() == XAP_Frame::z_PAGEWIDTH)
 	{
 		iZoom = pView->calculateZoomPercentForPageWidth();
@@ -685,6 +695,17 @@ UT_Error AP_Frame::_showDocument(UT_uint32 iZoom)
 
 	setXScrollRange();
 	setYScrollRange();
+
+	/* Scrollbars can change the document area. Recompute page zoom once
+	 * the size has settled, matching Cocoa hasBeenResized. */
+	if (getZoomType() == XAP_Frame::z_PAGEWIDTH || getZoomType() == XAP_Frame::z_WHOLEPAGE)
+	{
+		const UT_sint32 areaW = _getDocumentAreaWidth();
+		const UT_sint32 areaH = _getDocumentAreaHeight();
+		if (areaW > 0 && areaH > 0 && m_pView)
+			m_pView->setWindowSize(areaW, areaH);
+		XAP_Frame::quickZoom();
+	}
 
 	m_pView->queueDraw();
 
