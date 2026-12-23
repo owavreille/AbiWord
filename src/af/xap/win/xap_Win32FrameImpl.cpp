@@ -1086,12 +1086,28 @@ void XAP_Win32FrameImpl::_rebuildMenus(void)
 	if (!m_pWin32Menu || !m_hwndFrame)
 		return;
 
-	SetMenu(m_hwndFrame, nullptr);
-	m_pWin32Menu->destroy();
-	UT_DebugOnly<bool> bResult = m_pWin32Menu->synthesizeMenuBar(getFrame());
-	UT_ASSERT(bResult);
+	// Build the replacement menu before replacing the window menu handle.
+	// Calling SetMenu(m_hwndFrame, nullptr) first removes the menu bar,
+	// grows the client area by the menu height, and triggers a visible
+	// up-and-down WM_SIZE jump when deferred plugins load after startup.
+	XAP_Win32App * pWin32App = static_cast<XAP_Win32App *>(XAP_App::getApp());
+	EV_Win32MenuBar * pNewMenu = new EV_Win32MenuBar(
+		pWin32App,
+		pWin32App->getEditEventMapper(),
+		m_szMenuLayoutName,
+		m_szMenuLabelSetName);
+	if (!pNewMenu || !pNewMenu->synthesizeMenuBar(getFrame()))
+	{
+		delete pNewMenu;
+		return;
+	}
+	pNewMenu->refreshForDpi(UT_Win32WindowDpi(m_hwndFrame));
+
+	EV_Win32MenuBar * pOldMenu = m_pWin32Menu;
+	m_pWin32Menu = pNewMenu;
 	SetMenu(m_hwndFrame, m_pWin32Menu->getMenuHandle());
 	DrawMenuBar(m_hwndFrame);
+	delete pOldMenu;
 }
 
 /*****************************************************************/
