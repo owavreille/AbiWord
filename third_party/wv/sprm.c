@@ -237,7 +237,7 @@ wvSprmFits (wvVersion ver, U16 sprm, const U8 * pointer, U32 avail)
 }
 
 #undef EXAMINE_SPRM
-U8
+U16
 wvEatSprm (U16 sprm, U8 * pointer, U16 * pos)
 {
     int len;
@@ -304,8 +304,10 @@ wvEatSprm (U16 sprm, U8 * pointer, U16 * pos)
 	  }
 #endif
       }
-    (*pos) += len;
-    return (len);
+    if (len < 0)
+	len = 0;
+    (*pos) = (U16) (*pos + (U16) len);
+    return ((U16) len);
 }
 #undef EXAMINE_SPRM
 

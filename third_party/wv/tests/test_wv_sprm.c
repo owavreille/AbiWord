@@ -690,6 +690,89 @@ test_word2000_aliases_and_section_sprms (void)
     assert (pap.ptap.wTableWidth == 5000);
 }
 
+static void
+test_merge_chpx_bounds (void)
+{
+    CHPX dest;
+    UPXF src;
+    U8 dest_grp[3];
+    U8 *src_grp;
+    size_t n;
+    int i;
+
+    /* dest: sprmCFBold, allocated on the heap because merge replaces it */
+    wvInitCHPX (&dest);
+    dest_grp[0] = (U8) (sprmCFBold & 0xff);
+    dest_grp[1] = (U8) ((sprmCFBold >> 8) & 0xff);
+    dest_grp[2] = 1;
+    dest.grpprl = (U8 *) wvMalloc (sizeof (dest_grp));
+    memcpy (dest.grpprl, dest_grp, sizeof (dest_grp));
+    dest.cbGrpprl = (U8) sizeof (dest_grp);
+
+    /*
+     * sprmTDefTable with a 300-byte payload: wvEatSprm used to return a
+     * wrapped U8 length, so the merged buffer was too small for the copy.
+     * A single PRL longer than 255 bytes cannot fit in CHPX.cbGrpprl.
+     */
+    src_grp = (U8 *) malloc (304);
+    assert (src_grp != NULL);
+    n = 0;
+    put_u16 (src_grp, &n, sprmTDefTable);
+    put_u16 (src_grp, &n, 301);
+    for (i = 0; i < 300; i++)
+	put_u8 (src_grp, &n, (U8) i);
+    memset (&src, 0, sizeof (src));
+    src.cbUPX = (U16) n;
+    src.upx.chpx.grpprl = src_grp;
+
+    wvMergeCHPXFromBucket (&dest, &src);
+    assert (dest.cbGrpprl <= 255);
+    if (dest.grpprl != NULL)
+      {
+	  /* The oversized table sprm is dropped; the original bold sprm stays. */
+	  assert (dest.cbGrpprl == 3);
+	  assert (dest.grpprl[0] == dest_grp[0]);
+	  assert (dest.grpprl[1] == dest_grp[1]);
+	  assert (dest.grpprl[2] == 1);
+      }
+    wvFree (dest.grpprl);
+    free (src_grp);
+
+    /* Truncated trailing sprm must stop the walk without reading past cbUPX. */
+    wvInitCHPX (&dest);
+    src_grp = (U8 *) malloc (3);
+    assert (src_grp != NULL);
+    src_grp[0] = (U8) (sprmCFItalic & 0xff);
+    src_grp[1] = (U8) ((sprmCFItalic >> 8) & 0xff);
+    src_grp[2] = 1;
+    memset (&src, 0, sizeof (src));
+    src.cbUPX = 2;		/* missing operand byte */
+    src.upx.chpx.grpprl = src_grp;
+    wvMergeCHPXFromBucket (&dest, &src);
+    assert (dest.cbGrpprl == 0);
+    assert (dest.grpprl == NULL);
+    free (src_grp);
+
+    /* Valid short merge still keeps both unique character sprms. */
+    wvInitCHPX (&dest);
+    dest.grpprl = (U8 *) wvMalloc (sizeof (dest_grp));
+    memcpy (dest.grpprl, dest_grp, sizeof (dest_grp));
+    dest.cbGrpprl = (U8) sizeof (dest_grp);
+    src_grp = (U8 *) malloc (3);
+    assert (src_grp != NULL);
+    src_grp[0] = (U8) (sprmCFItalic & 0xff);
+    src_grp[1] = (U8) ((sprmCFItalic >> 8) & 0xff);
+    src_grp[2] = 1;
+    memset (&src, 0, sizeof (src));
+    src.cbUPX = 3;
+    src.upx.chpx.grpprl = src_grp;
+    wvMergeCHPXFromBucket (&dest, &src);
+    assert (dest.cbGrpprl == 6);
+    assert (dest.grpprl != NULL);
+    wvFree (dest.grpprl);
+    free (src_grp);
+}
+
 int
 main (void)
 {
@@ -700,6 +783,7 @@ main (void)
     test_truncated_grpprls_and_clx ();
     test_word2000_color_and_nesting_sprms ();
     test_word2000_aliases_and_section_sprms ();
+    test_merge_chpx_bounds ();
     printf ("All wv SPRM tests passed.\n");
     return 0;
 }

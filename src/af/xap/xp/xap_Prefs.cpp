@@ -588,8 +588,10 @@ bool XAP_Prefs::getPrefsValueInt(const std::string &key, int& nValue, bool bAllo
 }
 
 
-static int n_compare (const char *name, const xmlToIdMapping *id)
+static int n_compare (const void *a, const void *b)
 {
+	const char *name = static_cast<const char *>(a);
+	const xmlToIdMapping *id = static_cast<const xmlToIdMapping *>(b);
 	return strcmp (name, id->m_name);
 }
 
@@ -613,7 +615,6 @@ void XAP_Prefs::startElement(const gchar *name, const gchar **atts)
 	id = static_cast<xmlToIdMapping *>(bsearch (static_cast<const void*>(name), static_cast<const void*>(s_Tokens),
 									sizeof(s_Tokens)/sizeof(xmlToIdMapping),
 									sizeof (xmlToIdMapping),
-									(int (*)(const void*, const void*))
 									n_compare));
 	if (!id)
 	{

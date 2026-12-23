@@ -866,6 +866,10 @@ void OXMLi_ListenerState_Common::startElement (OXMLi_StartElementRequest * rqst)
 		std::string contextTag = rqst->context->back();
 		if (contextMatches(contextTag, NS_W_KEY, "sectPr")) {
 			if (nameMatches(rqst->pName, NS_W_KEY, "titlePg")) {
+				if (rqst->sect_stck->empty()) {
+					rqst->handled = true;
+					return;
+				}
 				OXML_SharedSection last = rqst->sect_stck->top();
 				const gchar * isOn = attrMatches(NS_W_KEY, "val", rqst->ppAtts);
 				const bool on = (isOn == nullptr || (strcmp(isOn, "0") != 0 && strcmp(isOn, "false") != 0 && strcmp(isOn, "off") != 0));
@@ -891,6 +895,10 @@ void OXMLi_ListenerState_Common::startElement (OXMLi_StartElementRequest * rqst)
 			} else if (nameMatches(rqst->pName, NS_W_KEY, "footerReference")) {
 				const gchar * id = attrMatches(NS_R_KEY, "id", rqst->ppAtts);
 				UT_return_if_fail( this->_error_if_fail(id != nullptr) );
+				if (rqst->sect_stck->empty()) {
+					rqst->handled = true;
+					return;
+				}
 				OXML_SharedSection last = rqst->sect_stck->top();
 
 				OXMLi_PackageManager * mgr = OXMLi_PackageManager::getInstance();
@@ -925,6 +933,10 @@ void OXMLi_ListenerState_Common::startElement (OXMLi_StartElementRequest * rqst)
 			} else if (nameMatches(rqst->pName, NS_W_KEY, "headerReference")) {
 				const gchar * id = attrMatches(NS_R_KEY, "id", rqst->ppAtts);
 				UT_return_if_fail( this->_error_if_fail(id != nullptr) );
+				if (rqst->sect_stck->empty()) {
+					rqst->handled = true;
+					return;
+				}
 				OXML_SharedSection last = rqst->sect_stck->top();
 
 				OXMLi_PackageManager * mgr = OXMLi_PackageManager::getInstance();
@@ -965,7 +977,11 @@ void OXMLi_ListenerState_Common::startElement (OXMLi_StartElementRequest * rqst)
 
 				if(!sep)
 					sep = "off";
-				
+
+				if (rqst->sect_stck->empty()) {
+					rqst->handled = true;
+					return;
+				}
 				OXML_SharedSection last = rqst->sect_stck->top();
 				last->setProperty("columns", num);
 				last->setProperty("column-line", sep);
@@ -1126,6 +1142,11 @@ void OXMLi_ListenerState_Common::endElement (OXMLi_EndElementRequest * rqst)
 		if (rqst->stck->size() == 1) { //Only the paragraph is on the stack, append to section
 			OXML_SharedElement elem = rqst->stck->top();
 			UT_return_if_fail( this->_error_if_fail(elem.get() != nullptr) );
+			if (rqst->sect_stck->empty()) {
+				rqst->stck->pop();
+				rqst->handled = true;
+				return;
+			}
 			OXML_SharedSection sect = rqst->sect_stck->top();
 			UT_return_if_fail( this->_error_if_fail(sect.get() != nullptr) );
 			UT_return_if_fail( this->_error_if_fail(UT_OK == sect->appendElement(elem) ) );
@@ -1191,6 +1212,10 @@ void OXMLi_ListenerState_Common::endElement (OXMLi_EndElementRequest * rqst)
 		std::string contextTag = rqst->context->back();
 		if (contextMatches(contextTag, NS_W_KEY, "pPr") ||
 			contextMatches(contextTag, NS_W_KEY, "body")) {
+			if (rqst->sect_stck->empty() || rqst->stck->empty()) {
+				rqst->handled = true;
+				return;
+			}
 			OXML_SharedSection sect = rqst->sect_stck->top();
 			UT_return_if_fail(_error_if_fail(sect.get() != nullptr));
 			OXML_SharedElement dummy = rqst->stck->top();

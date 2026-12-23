@@ -569,19 +569,61 @@ source.
 UPE.chpx.cbGrpprl is then set to the length of resulting grpprl, and 
 UPE.chpx.istd is set to the style's istd.
 */
+static void
+wvFreeSprmTree (BintreeInfo * tree)
+{
+    Node *testn, *testp;
+
+    testn = NextNode (tree, NULL);
+    while (testn != NULL)
+      {
+	  testp = NextNode (tree, testn);
+	  wvDeleteNode (tree, testn);
+	  testn = testp;
+      }
+}
+
+static int
+wvNextWord8Prl (const U8 * grpprl, U16 cb, U16 * i, U16 * prl_len)
+{
+    U16 sprm, pos, start;
+
+    if (grpprl == NULL || *i >= cb || (U16) (cb - *i) < 2)
+	return (0);
+
+    start = *i;
+    sprm = sread_16ubit ((U8 *) (grpprl + start));
+    if (!wvSprmFits (WORD8, sprm, grpprl + start + 2, (U32) (cb - start - 2)))
+	return (0);
+
+    pos = 0;
+    wvEatSprm (sprm, (U8 *) (grpprl + start + 2), &pos);
+    if ((U32) start + 2 + pos > cb)
+	return (0);
+
+    *prl_len = (U16) (2 + pos);
+    *i = (U16) (start + *prl_len);
+    return (1);
+}
+
 void
 wvMergeCHPXFromBucket (CHPX * dest, UPXF * src)
 {
     BintreeInfo tree;
     Node *testn, *testp;
-    U16 i = 0, j;
-    U16 sprm;
-    U8 len = 0;
-    U8 temp;
+    U16 i, sprm, prl_len, written;
+    U32 len = 0;
     Node *test = NULL;
 
     U8 *pointer, *dpointer;
     U8 *grpprl = NULL;
+    U16 dest_cb, src_cb;
+
+    if (dest == NULL || src == NULL)
+	return;
+
+    dest_cb = dest->cbGrpprl;
+    src_cb = src->cbUPX;
 
     /*
        use a binary tree ala the wmf stuff and first insert every dest sprm into it,
@@ -589,48 +631,45 @@ wvMergeCHPXFromBucket (CHPX * dest, UPXF * src)
        the tree and create the list from them
      */
     InitBintree (&tree, wvCompLT, wvCompEQ);
-    pointer = dest->grpprl;
 
-    while (i < dest->cbGrpprl)
+    i = 0;
+    while (wvNextWord8Prl (dest->grpprl, dest_cb, &i, &prl_len))
       {
-	  wvTrace (("gotcha the sprm is %x\n", *((U16 *) pointer)));
+	  pointer = dest->grpprl + (i - prl_len);
+	  wvTrace (("gotcha the sprm is %x\n", sread_16ubit (pointer)));
 	  test = InsertNode (&tree, (void *) pointer);
-	  sprm = dread_16ubit (NULL, &pointer);
-	  wvTrace (("the sprm is %x\n", sprm));
-	  temp = wvEatSprm (sprm, pointer, &i);
-	  pointer += temp;
-	  i += 2;
 	  if (test)
-	      len += temp + 2;
+	      len += prl_len;
+	  sprm = sread_16ubit (pointer);
+	  if (wvSprmStopsGrpprl (sprm))
+	      break;
       }
 
     i = 0;
-    pointer = src->upx.chpx.grpprl;
-    i = 0;
-    while (i < src->cbUPX)
+    while (wvNextWord8Prl (src->upx.chpx.grpprl, src_cb, &i, &prl_len))
       {
-	  /*wvTrace(("gotcha 2 the sprm is %x\n",*((U16 *)pointer))); */
+	  pointer = src->upx.chpx.grpprl + (i - prl_len);
 	  test = InsertNode (&tree, (void *) pointer);
-    if(!pointer)
-      break;
-	  sprm = dread_16ubit (NULL, &pointer);
-	  i += 2;
-	  wvTrace (("the sprm is %x\n", sprm));
-	  temp = wvEatSprm (sprm, pointer, &i);
-	  wvTrace (("len of op is %d\n", temp));
-	  pointer += temp;
-	  wvTrace (("p dis is %d\n", pointer - src->upx.chpx.grpprl));
 	  if (test)
-	      len += temp + 2;
+	      len += prl_len;
+	  sprm = sread_16ubit (pointer);
+	  if (wvSprmStopsGrpprl (sprm))
+	      break;
       }
 
-    if (len != 0)
-	grpprl = (U8 *) wvMalloc (len);
-    else
-	return;
+    if (len == 0)
+      {
+	  wvFreeSprmTree (&tree);
+	  return;
+      }
 
+    /* CHPX.cbGrpprl is a single byte in the Word format. */
+    if (len > 255)
+	len = 255;
 
+    grpprl = (U8 *) wvMalloc (len);
     dpointer = grpprl;
+    written = 0;
 
     testn = NextNode (&tree, NULL);
     while (testn != NULL)
@@ -638,36 +677,34 @@ wvMergeCHPXFromBucket (CHPX * dest, UPXF * src)
 	  pointer = (U8 *) testn->Data;
 	  sprm = sread_16ubit (pointer);
 	  wvTrace (("methinks the sprm is %x\n", sprm));
-	  pointer += 2;
 
 	  i = 0;
-	  wvEatSprm (sprm, pointer, &i);
+	  wvEatSprm (sprm, pointer + 2, &i);
+	  prl_len = (U16) (2 + i);
 	  wvTrace (("i is now %d\n", i));
 
-	  pointer = (U8 *) testn->Data;
-	  for (j = 0; j < i + 2; j++)
-	      *dpointer++ = *pointer++;
+	  if ((U32) written + prl_len <= len)
+	    {
+		memcpy (dpointer, pointer, prl_len);
+		dpointer += prl_len;
+		written = (U16) (written + prl_len);
+	    }
 
 	  testp = NextNode (&tree, testn);
 	  wvDeleteNode (&tree, testn);
 	  testn = testp;
       }
     wvFree (dest->grpprl);
-    dest->grpprl = grpprl;
-    dest->cbGrpprl = len;
-
-    /*test */
-    i = 0;
-    pointer = dest->grpprl;
-    while (i < dest->cbGrpprl)
+    if (written == 0)
       {
-	  sprm = dread_16ubit (NULL, &pointer);
-	  wvTrace (("final test the sprm is %x\n", sprm));
-	  temp = wvEatSprm (sprm, pointer, &i);
-	  pointer += temp;
-	  i += 2;
-	  if (test)
-	      len += temp + 2;
+	  wvFree (grpprl);
+	  dest->grpprl = NULL;
+	  dest->cbGrpprl = 0;
+      }
+    else
+      {
+	  dest->grpprl = grpprl;
+	  dest->cbGrpprl = (U8) written;
       }
 }
 
@@ -676,16 +713,14 @@ void
 wvUpdateCHPXBucket (UPXF * src)
 {
     U16 i = 0, j;
-    U16 sprm;
+    U16 sprm, pos, operand;
     U8 sprm8;
-    U16 len = 0;
-    int temp;
+    U32 len = 0;
 
     U8 *pointer, *dpointer;
     U8 *grpprl = NULL;
 
-    i = 0;
-    if (src->cbUPX == 0)
+    if (src == NULL || src->cbUPX == 0 || src->upx.chpx.grpprl == NULL)
 	return;
     pointer = src->upx.chpx.grpprl;
     wvTrace (("Msrc->cbUPX len is %d\n", src->cbUPX));
@@ -693,24 +728,27 @@ wvUpdateCHPXBucket (UPXF * src)
 	wvTrace (("%x\n", src->upx.chpx.grpprl[i]));
     wvTrace (("Mend\n"));
     i = 0;
-    len = 0;
     while (i < src->cbUPX)
       {
-	  sprm8 = dread_8ubit (NULL, &pointer);
+	  sprm8 = src->upx.chpx.grpprl[i];
 	  wvTrace (("Mpre the sprm is %x\n", sprm8));
 	  sprm = (U16) wvGetrgsprmWord6 (sprm8);
 	  wvTrace (("Mpost the sprm is %x\n", sprm));
 	  i++;
-	  len += 2;
-	  temp = wvEatSprm (sprm, pointer, &i);
-	  wvTrace (("Mlen of op is %d\n", temp));
-	  pointer += temp;
-	  wvTrace (("Mp dis is %d\n", pointer - src->upx.chpx.grpprl));
-	  len += temp;
+	  if (!wvSprmFits (WORD6, sprm, src->upx.chpx.grpprl + i,
+			   (U32) (src->cbUPX - i)))
+	      break;
+	  pos = 0;
+	  operand = wvEatSprm (sprm, src->upx.chpx.grpprl + i, &pos);
+	  if ((U32) i + operand > src->cbUPX)
+	      break;
+	  wvTrace (("Mlen of op is %d\n", operand));
+	  i = (U16) (i + operand);
+	  len += 2 + operand;
       }
     wvTrace (("Mlen ends up as %d\n", len));
 
-    if (len == 0)
+    if (len == 0 || len > 65535)
 	return;
 
     grpprl = (U8 *) wvMalloc (len);
@@ -721,19 +759,26 @@ wvUpdateCHPXBucket (UPXF * src)
     pointer = src->upx.chpx.grpprl;
     while (i < src->cbUPX)
       {
-	  sprm8 = dread_8ubit (NULL, &pointer);
+	  sprm8 = pointer[0];
 	  sprm = (U16) wvGetrgsprmWord6 (sprm8);
 	  i++;
-	  *dpointer++ = (sprm & 0x00FF);
-	  *dpointer++ = (sprm & 0xff00) >> 8;
-	  temp = wvEatSprm (sprm, pointer, &i);
-	  for (j = 0; j < temp; j++)
+	  pointer++;
+	  if (!wvSprmFits (WORD6, sprm, pointer, (U32) (src->cbUPX - i)))
+	      break;
+	  pos = 0;
+	  operand = wvEatSprm (sprm, pointer, &pos);
+	  if ((U32) i + operand > src->cbUPX)
+	      break;
+	  *dpointer++ = (U8) (sprm & 0x00FF);
+	  *dpointer++ = (U8) ((sprm & 0xff00) >> 8);
+	  for (j = 0; j < operand; j++)
 	      *dpointer++ = *pointer++;
-	  wvTrace (("Mlen of op is %d\n", temp));
+	  i = (U16) (i + operand);
+	  wvTrace (("Mlen of op is %d\n", operand));
       }
     wvFree (src->upx.chpx.grpprl);
     src->upx.chpx.grpprl = grpprl;
-    src->cbUPX = len;
+    src->cbUPX = (U16) len;
     for (i = 0; i < src->cbUPX; i++)
 	wvTrace (("%x\n", src->upx.chpx.grpprl[i]));
 }

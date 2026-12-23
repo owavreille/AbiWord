@@ -456,6 +456,12 @@ void OXMLi_ListenerState_Table::endElement (OXMLi_EndElementRequest * rqst)
 		rqst->stck->pop(); //pop table
 		if(rqst->stck->empty())
 		{
+			if(rqst->sect_stck->empty())
+			{
+				rqst->handled = false;
+				rqst->valid = false;
+				return;
+			}
 			OXML_SharedSection last = rqst->sect_stck->top();
 			last->appendElement(table);
 		}

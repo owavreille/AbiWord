@@ -2124,7 +2124,7 @@ that indicates their length.
 
     int wvSprmLen (int spra);
     void wvGetSprmFromU16 (Sprm * Sprm, U16 sprm);
-    U8 wvEatSprm (U16 sprm, U8 * pointer, U16 * pos);
+    U16 wvEatSprm (U16 sprm, U8 * pointer, U16 * pos);
 
     typedef enum _SprmName {
 	/*
