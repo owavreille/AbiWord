@@ -176,7 +176,7 @@ jobs:
   # ÉTAPE 2 : TESTS DE CHAQUE PLATEFORME (Linux, ASan/UBSan, macOS, Windows)
   # =========================================================================
   test-linux:
-    name: 2. Tests Linux (GTK 4 / Valgrind)
+    name: 2. Tests Linux (GTK 4)
     needs: [cppcheck]
     runs-on: ubuntu-latest
     container: quay.io/fedora/fedora:45
@@ -194,7 +194,7 @@ jobs:
             enchant2-devel \
             libjpeg-turbo-devel libpng-devel zlib-devel pcre2-devel \
             libcurl-devel libsecret-devel redland-devel \
-            libgcrypt-devel valgrind valgrind-devel \
+            libgcrypt-devel \
             xorg-x11-server-Xvfb
 
       - uses: actions/cache@v6
@@ -749,7 +749,7 @@ jobs:
   # =========================================================================
   package-windows:
     name: 3. Installateur Windows (.exe)
-    needs: [test-linux, test-sanitizers, test-macos, test-windows]
+    needs: [test-linux, probe-gtk4, test-sanitizers, test-fuzz, test-macos, test-windows]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -855,7 +855,7 @@ jobs:
 
   package-linux:
     name: 3. Paquet Linux (.deb GTK 4)
-    needs: [test-linux, probe-gtk4, test-sanitizers, test-macos, test-windows]
+    needs: [test-linux, probe-gtk4, test-sanitizers, test-fuzz, test-macos, test-windows]
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     permissions:
@@ -969,7 +969,7 @@ jobs:
 
   package-macos:
     name: 3. Application macOS (.dmg)
-    needs: [test-linux, test-sanitizers, test-macos, test-windows]
+    needs: [test-linux, probe-gtk4, test-sanitizers, test-fuzz, test-macos, test-windows]
     runs-on: macos-26
     timeout-minutes: 30
     permissions:

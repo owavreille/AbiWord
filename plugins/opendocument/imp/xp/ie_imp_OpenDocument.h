@@ -84,6 +84,7 @@ private:
 
     UT_Error _parseStream(GsfInput* pInput, UT_XML & parser);
     UT_Error _parseBuffer(const std::string & data, UT_XML & parser);
+    bool _accountDecompressedBytes(gsf_off_t streamSize);
 
     GsfInfile* m_pGsfInfile;
 
@@ -92,6 +93,8 @@ private:
     ODi_StreamListener* m_pStreamListener;
     ODi_Office_Styles m_styles;
     ODi_Abi_Data* m_pAbiData;
+    guint64 m_totalDecompressedBytes;
+    size_t m_totalStreamsRead;
 
 };
 

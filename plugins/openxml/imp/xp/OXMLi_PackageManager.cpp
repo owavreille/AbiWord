@@ -71,11 +71,33 @@ void OXMLi_PackageManager::destroyInstance()
 	DELETEP(s_pInst);
 }
 
+namespace {
+constexpr gsf_off_t kOxmlMaxStreamBytes = 256 * 1024 * 1024;
+constexpr guint64 kOxmlMaxTotalDecompressedBytes = 512ULL * 1024 * 1024;
+constexpr size_t kOxmlMaxPartsRead = 4096;
+} // namespace
+
 OXMLi_PackageManager::OXMLi_PackageManager() :
 	m_pPkg(nullptr),
 	m_pDocPart(nullptr),
-	m_pActivePart(nullptr)
+	m_pActivePart(nullptr),
+	m_totalDecompressedBytes(0),
+	m_totalPartsRead(0)
 {
+}
+
+bool OXMLi_PackageManager::_accountDecompressedBytes(gsf_off_t streamSize)
+{
+	if (streamSize < 0 || streamSize > kOxmlMaxStreamBytes)
+		return false;
+	if (m_totalPartsRead >= kOxmlMaxPartsRead)
+		return false;
+	const guint64 bytes = static_cast<guint64>(streamSize);
+	if (bytes > kOxmlMaxTotalDecompressedBytes - m_totalDecompressedBytes)
+		return false;
+	m_totalDecompressedBytes += bytes;
+	++m_totalPartsRead;
+	return true;
 }
 
 OXMLi_PackageManager::~OXMLi_PackageManager()
@@ -99,6 +121,8 @@ void OXMLi_PackageManager::setContainer(GsfInfile * pPkg)
 		g_object_unref (G_OBJECT(m_pDocPart));
 		m_pDocPart = nullptr;
 	}
+	m_totalDecompressedBytes = 0;
+	m_totalPartsRead = 0;
 	m_pActivePart = nullptr;
 	m_pPkg = pPkg;
 }
@@ -362,7 +386,7 @@ UT_Error OXMLi_PackageManager::_parseStream( GsfInput * stream, OXMLi_StreamList
 	UT_XML reader;
 	reader.setListener(pListener);
 
-	if (gsf_input_size (stream) > (gsf_off_t)(256 * 1024 * 1024))
+	if (!_accountDecompressedBytes(gsf_input_size(stream)))
 		return UT_ERROR;
 	if (gsf_input_size (stream) > 0) {
 		len = gsf_input_remaining (stream);
@@ -539,7 +563,7 @@ UT_ConstByteBufPtr OXMLi_PackageManager::parseImageStream(const char * id)
 	}
 	if (!stream)
 		return UT_ConstByteBufPtr();
-	if (gsf_input_size(stream) > (gsf_off_t)(256 * 1024 * 1024))
+	if (!_accountDecompressedBytes(gsf_input_size(stream)))
 	{
 		g_object_unref(G_OBJECT(stream));
 		return UT_ConstByteBufPtr();
@@ -733,7 +757,8 @@ std::string OXMLi_PackageManager::readPartText(const char * id)
 	if (!stream)
 		return std::string();
 	const gsf_off_t cap = 2 * 1024 * 1024;
-	if (gsf_input_size(stream) <= 0 || gsf_input_size(stream) > cap)
+	const gsf_off_t sz = gsf_input_size(stream);
+	if (sz <= 0 || sz > cap || !_accountDecompressedBytes(sz))
 	{
 		g_object_unref(G_OBJECT(stream));
 		return std::string();
@@ -796,7 +821,8 @@ UT_ConstByteBufPtr OXMLi_PackageManager::parseRelatedImage(const char * id)
 	g_object_unref(G_OBJECT(part));
 	if (!image)
 		return UT_ConstByteBufPtr();
-	if (gsf_input_size(image) <= 0 || gsf_input_size(image) > (gsf_off_t)(256 * 1024 * 1024))
+	const gsf_off_t imgSize = gsf_input_size(image);
+	if (imgSize <= 0 || !_accountDecompressedBytes(imgSize))
 	{
 		g_object_unref(G_OBJECT(image));
 		return UT_ConstByteBufPtr();

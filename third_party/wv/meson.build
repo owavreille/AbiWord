@@ -146,7 +146,25 @@ wv_config_h = configure_file(
 wv_c_args = [
   '-DHAVE_CONFIG_H',
 ] + cc.get_supported_arguments([
-  '-w',
+  '-Wall',
+  '-Warray-bounds',
+  '-Wformat-overflow',
+  '-Wstringop-overflow',
+  '-Wno-unused-variable',
+  '-Wno-unused-but-set-variable',
+  '-Wno-unused-function',
+  '-Wno-unused-parameter',
+  '-Wno-sign-compare',
+  '-Wno-pointer-sign',
+  '-Wno-parentheses',
+  '-Wno-switch',
+  '-Wno-implicit-fallthrough',
+  '-Wno-deprecated-declarations',
+  '-Wno-format',
+  '-Wno-misleading-indentation',
+  '-Wno-missing-braces',
+  '-Wno-uninitialized',
+  '-Wno-maybe-uninitialized',
 ])
 
 if get_option('fuzz')
@@ -172,7 +190,6 @@ libwv = static_library(
   c_args: wv_c_args,
   dependencies: wv_internal_deps,
   pic: true,
-  override_options: ['warning_level=0'],
 )
 
 wv_dep = declare_dependency(

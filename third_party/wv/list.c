@@ -23,6 +23,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdint.h>
 #include <ctype.h>
 #include <string.h>
 #include "wv.h"
@@ -168,6 +169,8 @@ wvGetListEntryInfo (wvVersion ver, LVL ** finallvl, U32 ** nos, U8 ** nfcs,
 
 		      if (apap->ilvl >= 10)
 			  apap->ilvl -= 10;
+		      if (apap->ilvl > 8)
+			  apap->ilvl = 8;
 
 		      for (i = 0; i < 9; i++)
 			  (*nos)[(apap->ilfo - 1) * 9 + i] = 0xffffffffL;
@@ -239,40 +242,78 @@ wvGetListEntryInfo (wvVersion ver, LVL ** finallvl, U32 ** nos, U8 ** nfcs,
 
 	  wvTrace (("This is the first time we've seen this list\n"));
 
-	  oldno = *nolfo;
-	  (*nolfo)++;
+	  {
+	      U32 new_nolfo = (*nolfo) + 1;
+	      LFO *new_lfo;
+	      U32 *new_nos;
+	      U8 *new_nfcs;
+	      LVL *new_finallvl;
+	      LST *new_lst;
 
-	  /*
-	     realloc the lfo list to be one bigger, 
-	   */
-	  *lfo = (LFO *) realloc (*lfo, sizeof (LFO) * (*nolfo));
-	  *nos = (U32 *) realloc (*nos, sizeof (U32) * 9 * (*nolfo));
-	  *nfcs = (U8 *) realloc (*nfcs, 9 * (*nolfo));
-	  wvTrace (("nos is now %d long\n", 9 * (*nolfo)));
-	  *finallvl = (LVL *) realloc (*finallvl, 9 * (*nolfo) * sizeof (LVL));
+	      if (new_nolfo == 0 ||
+		  (size_t) new_nolfo > SIZE_MAX / (9 * sizeof (LVL)) ||
+		  (*noofLST) == UINT16_MAX ||
+		  (size_t) (*noofLST) + 1 > SIZE_MAX / sizeof (LST))
+		  return (1);
 
-	  apap->ilfo = *nolfo;
+	      oldno = *nolfo;
 
-	  wvTrace (("ilvl is %d, nLvlAnm is %d\n", apap->ilvl, apap->nLvlAnm));
-	  if (apap->nLvlAnm >= 10)
-	      apap->nLvlAnm -= 10;
+	      /*
+	         realloc the lfo list to be one bigger,
+	       */
+	      new_lfo = (LFO *) realloc (*lfo, sizeof (LFO) * new_nolfo);
+	      if (!new_lfo)
+		  return (1);
+	      *lfo = new_lfo;
 
-	  if ((apap->nLvlAnm == 1) || (apap->nLvlAnm == 0))
-	      apap->ilvl = 0;
-	  else
-	      apap->ilvl = apap->nLvlAnm - 1;
+	      new_nos = (U32 *) realloc (*nos, sizeof (U32) * 9 * new_nolfo);
+	      if (!new_nos)
+		  return (1);
+	      *nos = new_nos;
 
-	  wvTrace (("ilfo set to %d\n", apap->ilfo));
+	      new_nfcs = (U8 *) realloc (*nfcs, 9 * new_nolfo);
+	      if (!new_nfcs)
+		  return (1);
+	      *nfcs = new_nfcs;
 
-	  /* begin new test */
-	  (*noofLST)++;
-	  *lst = (LST *) realloc (*lst, sizeof (LST) * (*noofLST));
-	  wvInitLST (&(((*lst)[(*noofLST) - 1])));
-	  (*lst)[(*noofLST) - 1].lstf.lsid = fakeid;
-	  wvTrace (("ilvl is %d\n", apap->ilvl));
-	  wvCopyLVL (&(((*lst)[(*noofLST) - 1]).lvl[apap->ilvl]), retlvl);
-	  /* end new test */
-	  wvTrace (("End\n"));
+	      wvTrace (("nos is now %d long\n", 9 * new_nolfo));
+	      new_finallvl = (LVL *) realloc (*finallvl, 9 * new_nolfo * sizeof (LVL));
+	      if (!new_finallvl)
+		  return (1);
+	      *finallvl = new_finallvl;
+
+	      new_lst = (LST *) realloc (*lst, sizeof (LST) * ((*noofLST) + 1));
+	      if (!new_lst)
+		  return (1);
+	      *lst = new_lst;
+
+	      *nolfo = new_nolfo;
+	      apap->ilfo = *nolfo;
+
+	      wvTrace (("ilvl is %d, nLvlAnm is %d\n", apap->ilvl, apap->nLvlAnm));
+	      if (apap->nLvlAnm >= 10)
+		  apap->nLvlAnm -= 10;
+
+	      if ((apap->nLvlAnm == 1) || (apap->nLvlAnm == 0))
+		  apap->ilvl = 0;
+	      else
+		  apap->ilvl = apap->nLvlAnm - 1;
+
+	      if (apap->ilvl > 8)
+		  apap->ilvl = 8;
+
+	      wvTrace (("ilfo set to %d\n", apap->ilfo));
+
+	      /* begin new test */
+	      (*noofLST)++;
+	      wvInitLST (&(((*lst)[(*noofLST) - 1])));
+	      (*lst)[(*noofLST) - 1].lstf.lsid = fakeid;
+	      wvTrace (("ilvl is %d\n", apap->ilvl));
+	      if ((*lst)[(*noofLST) - 1].lvl != NULL)
+		  wvCopyLVL (&(((*lst)[(*noofLST) - 1]).lvl[apap->ilvl]), retlvl);
+	      /* end new test */
+	      wvTrace (("End\n"));
+	  }
 
 
 	  wvInitLFO (&((*lfo)[apap->ilfo - 1]));
@@ -305,6 +346,9 @@ wvGetListEntryInfo (wvVersion ver, LVL ** finallvl, U32 ** nos, U8 ** nfcs,
 	       apap->ilfo, *nolfo);
 	  return (1);
       }
+
+    if (apap->ilvl > 8)
+	apap->ilvl = 8;
 
     /*
        Using the pap.ilfo, look up the LFO record in the pllfo with that
@@ -355,7 +399,8 @@ wvGetListEntryInfo (wvVersion ver, LVL ** finallvl, U32 ** nos, U8 ** nfcs,
 					     *lst, *noofLST);
 
 			    /* the lvl is the standard one with a new startat value */
-			    wvCopyLVL (retlvl, &(alst->lvl[apap->ilvl]));
+			    if (alst != NULL && alst->lvl != NULL)
+				wvCopyLVL (retlvl, &(alst->lvl[apap->ilvl]));
 			    retlvl->lvlf.iStartAt = lfolvl[i + number].iStartAt;
 			}
 		      else if (lfolvl[i + number].fFormatting)
@@ -366,8 +411,9 @@ wvGetListEntryInfo (wvVersion ver, LVL ** finallvl, U32 ** nos, U8 ** nfcs,
 
 			    /* the lvl is the overridden one, with the original startat */
 			    wvCopyLVL (retlvl, &(lvl[i + number]));
-			    retlvl->lvlf.iStartAt =
-				alst->lvl[apap->ilvl].lvlf.iStartAt;
+			    if (alst != NULL && alst->lvl != NULL)
+				retlvl->lvlf.iStartAt =
+				    alst->lvl[apap->ilvl].lvlf.iStartAt;
 			}
 		  }
 	    }

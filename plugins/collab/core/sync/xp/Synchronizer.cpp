@@ -24,11 +24,24 @@
 
 #include <ut_debugmsg.h>
 
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(TOOLKIT_COCOA)
 static gboolean s_glib_mainloop_callback(GIOChannel * /*channel*/, GIOCondition /*condition*/, Synchronizer* synchronizer)
 {
 	synchronizer->callMainloop();
 	return TRUE;
+}
+#endif
+
+#if defined(TOOLKIT_COCOA)
+void Synchronizer::s_cocoa_dispatch_callback(void* context)
+{
+	std::unique_ptr<CocoaDispatchContext> ctx(static_cast<CocoaDispatchContext*>(context));
+	if (!ctx || !ctx->state)
+		return;
+	ctx->state->pending.store(false, std::memory_order_release);
+	if (!ctx->state->alive.load(std::memory_order_acquire))
+		return;
+	ctx->synchronizer->callMainloop();
 }
 #endif
 
@@ -211,32 +224,39 @@ Synchronizer::Synchronizer(std::function<void ()> signalhandler) // Win32 Implem
 	};
 }
 
+#elif defined(TOOLKIT_COCOA)
+
+Synchronizer::Synchronizer(std::function<void ()> signalhandler) // Cocoa Implementation
+	: m_signalhandler(signalhandler),
+	m_cocoaState(std::make_shared<CocoaState>())
+{
+	UT_DEBUGMSG(("Synchronizer() [Cocoa]\n"));
+}
+
 #else
 
 Synchronizer::Synchronizer(std::function<void ()> signalhandler) // Unix Implementation
-	: m_signalhandler(signalhandler)
+	: m_signalhandler(signalhandler),
+	fdr(-1),
+	fdw(-1),
+	io_channel(nullptr),
+	io_channel_watch_id(0)
 {
 	UT_DEBUGMSG(("Synchronizer()\n"));
 	// on unix, we use the self-pipe trick to signal the glib main loop
-	fdr = -1;
-	fdw = -1;
-
 	int pfd[2];
 	if (pipe(pfd) == -1)
 	{
-		UT_DEBUGMSG(("pipe error!\n"));
-		// FIXME: throw an exception here, don't just bail out!
-		exit(EXIT_FAILURE);
+		UT_DEBUGMSG(("Synchronizer: pipe() failed!\n"));
+		return;
 	}
-	else
-	{
-		fdr = pfd[0];
-		fdw = pfd[1];
 
-		// setup the glib main loop integration
-		io_channel = g_io_channel_unix_new(fdr);
-		io_channel_watch_id = g_io_add_watch(io_channel, G_IO_IN, (GIOFunc)s_glib_mainloop_callback, this);
-	}
+	fdr = pfd[0];
+	fdw = pfd[1];
+
+	// setup the glib main loop integration
+	io_channel = g_io_channel_unix_new(fdr);
+	io_channel_watch_id = g_io_add_watch(io_channel, G_IO_IN, (GIOFunc)s_glib_mainloop_callback, this);
 }
 #endif
 
@@ -270,20 +290,41 @@ Synchronizer::~Synchronizer() // Win32 Implementation
 		*m_bIsDestroyed = true;
 }
 
+#elif defined(TOOLKIT_COCOA)
+
+Synchronizer::~Synchronizer() // Cocoa Implementation
+{
+	UT_DEBUGMSG(("~Synchronizer() [Cocoa]\n"));
+	if (m_cocoaState)
+		m_cocoaState->alive.store(false, std::memory_order_release);
+}
+
 #else
 
 Synchronizer::~Synchronizer() // Unix Implementation
 {
 	UT_DEBUGMSG(("~Synchronizer()\n"));
+	if (io_channel_watch_id != 0)
+	{
+		g_source_remove(io_channel_watch_id);
+		io_channel_watch_id = 0;
+	}
+	if (io_channel)
+	{
+		//g_io_channel_shutdown(io_channel, TRUE, NULL);
+		g_io_channel_unref(io_channel);
+		io_channel = nullptr;
+	}
 	if (fdr != -1)
+	{
 		close(fdr);
+		fdr = -1;
+	}
 	if (fdw != -1)
+	{
 		close(fdw);
-
-	g_source_remove(io_channel_watch_id);
-	//g_io_channel_shutdown(io_channel, TRUE, NULL);
-	g_io_channel_unref(io_channel);
-	io_channel_watch_id = 0;
+		fdw = -1;
+	}
 }
 #endif
 // end destructors
@@ -304,11 +345,27 @@ void Synchronizer::signal() // Win32 Implementation
 	}
 }
 
+#elif defined(TOOLKIT_COCOA)
+
+void Synchronizer::signal() // Cocoa Implementation
+{
+	UT_DEBUGMSG(("Signalling the main loop [Cocoa]\n"));
+	if (!m_cocoaState || !m_cocoaState->alive.load(std::memory_order_acquire))
+		return;
+	if (m_cocoaState->pending.exchange(true, std::memory_order_acq_rel))
+		return;
+
+	auto* ctx = new CocoaDispatchContext{this, m_cocoaState};
+	dispatch_async_f(dispatch_get_main_queue(), ctx, &Synchronizer::s_cocoa_dispatch_callback);
+}
+
 #else
 
 void Synchronizer::signal() // Unix Implementation
 {
 	UT_DEBUGMSG(("Signalling the main loop\n"));
+	if (fdw == -1)
+		return;
 	unsigned char _signal = 0xff;
 	if (write(fdw, &_signal, 1) != 1)
 	{
@@ -324,10 +381,12 @@ void Synchronizer::signal() // Unix Implementation
 //////////////////
 void Synchronizer::_consume()
 {
-#ifdef _WIN32
-	// void on win32
+#if defined(_WIN32) || defined(TOOLKIT_COCOA)
+	// void on win32 and cocoa
 #else
 	// Unix Implementation
+	if (fdr == -1)
+		return;
 	char _signal = 0;
 	if (read(fdr, &_signal, 1) != 1)
 	{

@@ -57,9 +57,11 @@ public:
 
     void setCrypto(const std::map<std::string, ODc_CryptoInfo>* cryptoInfo,
                    const std::string* password);
+    void setDecompressBudget(guint64* pTotalBytes, size_t* pTotalStreams);
 
 private:
 
+    bool _accountDecompressedBytes(gsf_off_t streamSize);
     UT_Error _loadStream(GsfInfile* oo, const char* stream, const UT_ByteBufPtr& buf,
                          const char* packagePath = nullptr);
     bool _storeImageBuffer(UT_String& rDataId, const UT_ByteBufPtr& img_buf);
@@ -69,6 +71,8 @@ private:
     GsfInfile* m_pGsfInfile;
     const std::map<std::string, ODc_CryptoInfo>* m_pCryptoInfo;
     const std::string* m_pPassword;
+    guint64* m_pTotalDecompressedBytes;
+    size_t* m_pTotalStreamsRead;
 
     // Stores all added data items id's, given its hrefs.
     // Used to avoid adding multiple data items for the same picture.

@@ -132,7 +132,8 @@ An Apple Silicon disk image (`AbiWord-3.1.0-macos-arm64.dmg`) and its digest
 release. A push to `main` rebuilds this image and automatically updates the
 GitHub Release notes and `.sha256` digest (the table below records a snapshot).
 
-It is compiled on macOS 26 arm64 with a macOS 26.0 deployment target. The
+It is compiled on macOS arm64 with a default macOS 13.0 deployment target
+(configurable via `-Dmacos_min_version=...`). The
 interface is native Cocoa. PDF export is rendered via Core Graphics at 72 DPI.
 Bundled plugins include OpenDocument, OpenXML, StarOffice (`.sdw`), EPUB, TCP
 collaboration, and the LLM assistant (`libcurl`), along with Redland for RDF

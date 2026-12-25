@@ -409,6 +409,62 @@ test_plcf_bounds (void)
     wvStream_close (s);
 }
 
+static void
+test_list_ilvl_bounds (void)
+{
+    LVL *finallvl = NULL;
+    U32 *nos = NULL;
+    U8 *nfcs = NULL;
+    LVL retlvl;
+    LFO *retlfo = NULL;
+    LFO *lfo = NULL;
+    LST *lst = NULL;
+    U32 nolfo = 0;
+    U16 noofLST = 0;
+    PAP apap;
+    U32 i;
+
+    /* Word 6 : nLvlAnm=255 ne doit pas écrire hors bornes dans lst->lvl[9]. */
+    memset (&apap, 0, sizeof (apap));
+    apap.nLvlAnm = 255;
+    apap.anld.nfc = 0;
+    wvInitLVL (&retlvl);
+
+    assert (wvGetListEntryInfo (WORD6, &finallvl, &nos, &nfcs, &retlvl,
+				&retlfo, &apap, &lfo, NULL, NULL,
+				&nolfo, &lst, &noofLST) == 0);
+    assert (apap.ilvl <= 8);
+    assert (nolfo == 1 && noofLST == 1);
+    wvReleaseLVL (&retlvl);
+
+    /* Seconde occurrence du même ANLD avec nLvlAnm=255 : ilvl borné à [0, 8]. */
+    apap.nLvlAnm = 255;
+    wvInitLVL (&retlvl);
+    assert (wvGetListEntryInfo (WORD6, &finallvl, &nos, &nfcs, &retlvl,
+				&retlfo, &apap, &lfo, NULL, NULL,
+				&nolfo, &lst, &noofLST) == 0);
+    assert (apap.ilvl <= 8);
+    wvReleaseLVL (&retlvl);
+
+    /* Word 8 : ilvl hors bornes (250) ne doit pas lire hors bornes dans alst->lvl[9]. */
+    apap.ilfo = 1;
+    apap.ilvl = 250;
+    wvInitLVL (&retlvl);
+    assert (wvGetListEntryInfo (WORD8, &finallvl, &nos, &nfcs, &retlvl,
+				&retlfo, &apap, &lfo, NULL, NULL,
+				&nolfo, &lst, &noofLST) == 0);
+    assert (apap.ilvl <= 8);
+    wvReleaseLVL (&retlvl);
+
+    for (i = 0; i < 9 * nolfo; i++)
+	wvReleaseLVL (&finallvl[i]);
+    free (finallvl);
+    free (nos);
+    free (nfcs);
+    free (lfo);
+    wvReleaseLST (&lst, noofLST);
+}
+
 int
 main (void)
 {
@@ -428,5 +484,6 @@ main (void)
     test_fmtmsg_long_string ();
     test_clx_bounds ();
     test_plcf_bounds ();
+    test_list_ilvl_bounds ();
     return 0;
 }

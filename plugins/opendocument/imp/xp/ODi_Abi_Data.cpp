@@ -36,12 +36,19 @@
 #include <glib-object.h>
 #include <glib.h>
 
+namespace {
+constexpr gsf_off_t kOdfMaxStreamBytes = 256 * 1024 * 1024;
+constexpr guint64 kOdfMaxTotalDecompressedBytes = 512ULL * 1024 * 1024;
+constexpr size_t kOdfMaxStreamsRead = 4096;
+} // namespace
+
 /**
  * Constructor
  */
 ODi_Abi_Data::ODi_Abi_Data(PD_Document* pDocument, GsfInfile* pGsfInfile) :
     m_pAbiDocument (pDocument), m_pGsfInfile (pGsfInfile),
-    m_pCryptoInfo(nullptr), m_pPassword(nullptr) {
+    m_pCryptoInfo(nullptr), m_pPassword(nullptr),
+    m_pTotalDecompressedBytes(nullptr), m_pTotalStreamsRead(nullptr) {
 }
 
 void ODi_Abi_Data::setCrypto(const std::map<std::string, ODc_CryptoInfo>* cryptoInfo,
@@ -49,6 +56,31 @@ void ODi_Abi_Data::setCrypto(const std::map<std::string, ODc_CryptoInfo>* crypto
 {
     m_pCryptoInfo = cryptoInfo;
     m_pPassword = password;
+}
+
+void ODi_Abi_Data::setDecompressBudget(guint64* pTotalBytes, size_t* pTotalStreams)
+{
+    m_pTotalDecompressedBytes = pTotalBytes;
+    m_pTotalStreamsRead = pTotalStreams;
+}
+
+bool ODi_Abi_Data::_accountDecompressedBytes(gsf_off_t streamSize)
+{
+    if (streamSize < 0 || streamSize > kOdfMaxStreamBytes)
+        return false;
+    if (m_pTotalStreamsRead) {
+        if (*m_pTotalStreamsRead >= kOdfMaxStreamsRead)
+            return false;
+    }
+    const guint64 bytes = static_cast<guint64>(streamSize);
+    if (m_pTotalDecompressedBytes) {
+        if (bytes > kOdfMaxTotalDecompressedBytes - *m_pTotalDecompressedBytes)
+            return false;
+        *m_pTotalDecompressedBytes += bytes;
+    }
+    if (m_pTotalStreamsRead)
+        ++(*m_pTotalStreamsRead);
+    return true;
 }
 
 
@@ -391,7 +423,7 @@ UT_Error ODi_Abi_Data::_loadStream (GsfInfile* oo,
         }
     }
   
-    if (gsf_input_size (input) > (gsf_off_t)(256 * 1024 * 1024)) {
+    if (!_accountDecompressedBytes(gsf_input_size(input))) {
         g_object_unref (G_OBJECT (input));
         return UT_ERROR;
     }

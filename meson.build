@@ -5,6 +5,7 @@ project('abiword', ['c', 'cpp'],
   default_options: [
     'cpp_std=c++17',
     'warning_level=1',
+    'b_pie=true',
   ],
 )
 
@@ -225,12 +226,13 @@ elif toolkit == 'win'
     '-mthreads',
   ]
 elif toolkit == 'cocoa'
-  common_c_args += ['-mmacosx-version-min=26.0']
+  macos_min_flag = '-mmacosx-version-min=' + get_option('macos_min_version')
+  common_c_args += [macos_min_flag]
   # Tous les objets, y compris les tests qui remplacent cpp_args.
-  add_project_arguments('-mmacosx-version-min=26.0', language: ['c', 'cpp', 'objcpp'])
+  add_project_arguments(macos_min_flag, language: ['c', 'cpp', 'objcpp'])
   # La marge permet de rallonger les chemins Homebrew vers @executable_path
   # sans dépendre d'install_name_tool, qui refuse le __LINKEDIT de ld récent.
-  cocoa_link_args = ['-mmacosx-version-min=26.0', '-Wl,-headerpad_max_install_names']
+  cocoa_link_args = [macos_min_flag, '-Wl,-headerpad_max_install_names']
   if cxx.has_link_argument('-Wl,-no_warn_duplicate_libraries')
     cocoa_link_args += ['-Wl,-no_warn_duplicate_libraries']
   endif
@@ -238,6 +240,17 @@ elif toolkit == 'cocoa'
 endif
 if get_option('fuzz')
   common_c_args += ['-fsanitize=fuzzer-no-link']
+endif
+# Durcissement binaire par défaut (pile, FORTIFY en optimisé, RELRO/NOW sous Linux).
+common_c_args += cc.get_supported_arguments(['-fstack-protector-strong'])
+if host_sys == 'linux'
+  if get_option('optimization') != '0' and cc.get_define('_FORTIFY_SOURCE') == ''
+    common_c_args += ['-D_FORTIFY_SOURCE=2']
+  endif
+  add_project_link_arguments(
+    cxx.get_supported_link_arguments(['-Wl,-z,relro', '-Wl,-z,now']),
+    language: ['c', 'cpp'],
+  )
 endif
 common_cpp_args = common_c_args + cxx.get_supported_arguments([
   '-Wno-overloaded-virtual',

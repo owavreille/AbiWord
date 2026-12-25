@@ -25,6 +25,12 @@
 
 #include <ut_assert.h>
 
+#if defined(TOOLKIT_COCOA)
+#include <atomic>
+#include <memory>
+#include <dispatch/dispatch.h>
+#endif
+
 class Synchronizer;
 
 #ifdef _WIN32
@@ -32,6 +38,8 @@ class Synchronizer;
 #define WM_ABI_SYNCHRONIZER WM_USER+15
 #include <windows.h>
 #include <session/xp/AbiCollabSessionManager.h>
+#elif defined(TOOLKIT_COCOA)
+// macOS / Cocoa implementation uses GCD main queue (backed by CFRunLoop)
 #else
 // Unix implementation requirements
 #include <unistd.h>
@@ -86,6 +94,19 @@ private:
 	// then make sure the testcase from http://bugzilla.abisource.com/show_bug.cgi?id=12264
 	// still works...
 	bool* m_bIsDestroyed;
+#elif defined(TOOLKIT_COCOA)
+	struct CocoaState
+	{
+		std::atomic<bool> alive{true};
+		std::atomic<bool> pending{false};
+	};
+	struct CocoaDispatchContext
+	{
+		Synchronizer* synchronizer;
+		std::shared_ptr<CocoaState> state;
+	};
+	std::shared_ptr<CocoaState> m_cocoaState;
+	static void s_cocoa_dispatch_callback(void* context);
 #else
 	int fdr;
 	int fdw;

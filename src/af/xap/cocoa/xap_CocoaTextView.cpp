@@ -77,6 +77,7 @@ static NSRect cocoa_view_rect_on_screen(NSView* view, NSRect rect)
 
 - (id)accessibilityValue
 {
+	static constexpr size_t kMaxAccessibleBytes = 4u * 1024u * 1024u;
 	XAP_Frame * frame = [self xapFrame];
 	FV_View * view = frame ? static_cast<FV_View *>(frame->getCurrentView()) : nullptr;
 	PD_Document * doc = view ? view->getDocument() : nullptr;
@@ -87,6 +88,8 @@ static NSRect cocoa_view_rect_on_screen(NSView* view, NSRect rect)
 		bool started = false;
 		for (pf_Frag * frag = piece->getFragments().getFirst(); frag; frag = frag->getNext())
 		{
+			if (utf8.size() >= kMaxAccessibleBytes)
+				break;
 			if (frag->getType() == pf_Frag::PFT_Strux)
 			{
 				const PTStruxType kind = static_cast<const pf_Frag_Strux *>(frag)->getStruxType();
@@ -95,7 +98,20 @@ static NSRect cocoa_view_rect_on_screen(NSView* view, NSRect rect)
 			}
 			else if (frag->getType() == pf_Frag::PFT_Text)
 			{
-				utf8 += static_cast<const pf_Frag_Text *>(frag)->toString();
+				const std::string chunk = static_cast<const pf_Frag_Text *>(frag)->toString();
+				const size_t remaining = kMaxAccessibleBytes - utf8.size();
+				if (chunk.size() <= remaining)
+				{
+					utf8 += chunk;
+				}
+				else
+				{
+					size_t cut = remaining;
+					while (cut > 0 && (static_cast<unsigned char>(chunk[cut]) & 0xC0) == 0x80)
+						--cut;
+					utf8.append(chunk, 0, cut);
+					break;
+				}
 				started = true;
 			}
 		}

@@ -64,7 +64,9 @@ IE_Imp_OpenDocument::IE_Imp_OpenDocument (PD_Document * pDocument)
     m_pGsfInfile(nullptr),
     m_sPassword (""),
     m_pStreamListener(nullptr),
-    m_pAbiData(nullptr)
+    m_pAbiData(nullptr),
+    m_totalDecompressedBytes(0),
+    m_totalStreamsRead(0)
 {
 }
 
@@ -143,8 +145,12 @@ UT_Error IE_Imp_OpenDocument::_loadFile (GsfInput * oo_src)
         return UT_ERROR;
     }
 
+    m_totalDecompressedBytes = 0;
+    m_totalStreamsRead = 0;
+
     m_pAbiData = new ODi_Abi_Data(getDoc(), m_pGsfInfile);
     m_pAbiData->setCrypto(&m_cryptoInfo, &m_sPassword);
+    m_pAbiData->setDecompressBudget(&m_totalDecompressedBytes, &m_totalStreamsRead);
     m_pStreamListener = new ODi_StreamListener(getDoc(), m_pGsfInfile, &m_styles,
                                               *m_pAbiData);
     
@@ -748,7 +754,7 @@ UT_Error IE_Imp_OpenDocument::_readNamedStream ( GsfInfile* pGsfInfile,
         pInput = pDecryptedInput;
     }
 
-    if (gsf_input_size (pInput) > (gsf_off_t)(256 * 1024 * 1024))
+    if (!_accountDecompressedBytes(gsf_input_size(pInput)))
     {
         g_object_unref (G_OBJECT (pInput));
         return UT_ERROR;
@@ -781,6 +787,24 @@ UT_Error IE_Imp_OpenDocument::_parseBuffer (const std::string & data, UT_XML & p
 }
 
 
+bool IE_Imp_OpenDocument::_accountDecompressedBytes(gsf_off_t streamSize)
+{
+    constexpr gsf_off_t kMaxStreamBytes = 256 * 1024 * 1024;
+    constexpr guint64 kMaxTotalBytes = 512ULL * 1024 * 1024;
+    constexpr size_t kMaxStreams = 4096;
+
+    if (streamSize < 0 || streamSize > kMaxStreamBytes)
+        return false;
+    if (m_totalStreamsRead >= kMaxStreams)
+        return false;
+    const guint64 bytes = static_cast<guint64>(streamSize);
+    if (bytes > kMaxTotalBytes - m_totalDecompressedBytes)
+        return false;
+    m_totalDecompressedBytes += bytes;
+    ++m_totalStreamsRead;
+    return true;
+}
+
 /**
  * Static utility method to read a file/stream embedded inside of the
  * zipfile into an xml parser
@@ -792,14 +816,15 @@ UT_Error IE_Imp_OpenDocument::_parseStream (GsfInput* pInput, UT_XML & parser)
     UT_Error ret = UT_OK;
 
 	UT_return_val_if_fail(pInput, UT_ERROR);
+
+    if (!_accountDecompressedBytes(gsf_input_size(pInput)))
+        return UT_ERROR;
 	
     if (gsf_input_size (pInput) > 0) {
         while ((len = gsf_input_remaining (pInput)) > 0) {
             // FIXME: we want to pass the stream in chunks, but libXML2 finds this disagreeable.
             // we probably need to pass some magic to our XML parser? 
             // len = UT_MIN (len, BUF_SZ);
-            if (gsf_input_size(pInput) > (gsf_off_t)(256 * 1024 * 1024))
-                return UT_ERROR;
             if (nullptr == (data = gsf_input_read (pInput, len, nullptr))) {
                 return UT_ERROR;
             }

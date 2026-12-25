@@ -43,3 +43,8 @@ option('fuzz',
   type: 'boolean',
   value: false,
   description: 'Compiler le harnais libFuzzer des parseurs de documents (requiert Clang)')
+
+option('macos_min_version',
+  type: 'string',
+  value: '13.0',
+  description: 'Version minimale de macOS ciblée (-mmacosx-version-min)')

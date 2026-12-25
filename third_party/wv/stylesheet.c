@@ -304,12 +304,12 @@ wvGetSTD (STD * item, U16 baselen, U16 fixedlen, wvStream * fd)
 				  item->xstzName = newName;
 				  allocName = newAlloc;
 			      }
-			    if (sz)
-			      {
-				  *tmp = 0;
-			      }
-			    strncat (item->xstzName, buf, sizeof (buf) - sz);
-			    b += (sizeof (buf) - sz);
+			    {
+				size_t chunk = sizeof (buf) - sz;
+				memcpy (item->xstzName + b, buf, chunk);
+				b += chunk;
+				item->xstzName[b] = '\0';
+			    }
 			}
 		  }
 	    }

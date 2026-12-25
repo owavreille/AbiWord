@@ -120,6 +120,7 @@ private:
 	UT_ConstByteBufPtr _loadExternalImage(const char * target);
 	GsfInput * _openPackagePath( const std::string & path ) const;
 	UT_Error _parseStream( GsfInput * stream, OXMLi_StreamListener * pListener );
+	bool _accountDecompressedBytes( gsf_off_t streamSize );
 
 	static OXMLi_PackageManager * s_pInst;
 
@@ -128,6 +129,8 @@ private:
 	GsfInput* m_pActivePart;
 	std::map<std::string, bool> m_parsedParts;
 	std::string m_sourceName;
+	guint64 m_totalDecompressedBytes;
+	size_t m_totalPartsRead;
 };
 
 #endif //_OXMLI_PACKAGEMANAGER_H_
