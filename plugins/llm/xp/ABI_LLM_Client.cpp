@@ -1246,6 +1246,9 @@ ABI_LLM_Result abi_llm_complete(const ABI_LLM_Settings & incoming, const std::st
 	curl_easy_setopt(curl, CURLOPT_LOW_SPEED_TIME, 60L);
 	curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
 	curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 0L);
+	curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+	curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
+	curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);
 #ifdef CURLOPT_PROTOCOLS_STR
 	curl_easy_setopt(curl, CURLOPT_PROTOCOLS_STR, "http,https");
 #elif defined(CURLOPT_PROTOCOLS)
@@ -1381,6 +1384,9 @@ ABI_LLM_Result abi_llm_complete_stream_with_history(const ABI_LLM_Settings & inc
 	curl_easy_setopt(curl, CURLOPT_LOW_SPEED_TIME, 60L);
 	curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
 	curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 0L);
+	curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+	curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
+	curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);
 #ifdef CURLOPT_PROTOCOLS_STR
 	curl_easy_setopt(curl, CURLOPT_PROTOCOLS_STR, "http,https");
 #elif defined(CURLOPT_PROTOCOLS)

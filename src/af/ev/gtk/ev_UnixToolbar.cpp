@@ -38,14 +38,10 @@
 #include <vector>
 
 #include <gtk/gtk.h>
-#ifdef HAVE_GOFFICE
-#include <goffice/gtk/go-combo-box.h>
-#include <goffice/gtk/go-combo-color.h>
-#else
+
 typedef guint32 GOColor;
 typedef struct _GOComboColor GOComboColor;
 typedef void GOColorGroup;
-#endif
 
 #include "ap_Features.h"
 #include "ut_assert.h"
@@ -91,15 +87,9 @@ typedef void GOColorGroup;
 #define PROP_HANDLER_ID "handler-id"
 
 #ifndef UINT_RGBA_R
-#ifdef HAVE_GOFFICE
-#	define UINT_RGBA_R GO_COLOR_UINT_R
-#	define UINT_RGBA_G GO_COLOR_UINT_G
-#	define UINT_RGBA_B GO_COLOR_UINT_B
-#else
 #	define UINT_RGBA_R(x) (((guint)(x) >> 24) & 0xff)
 #	define UINT_RGBA_G(x) (((guint)(x) >> 16) & 0xff)
 #	define UINT_RGBA_B(x) (((guint)(x) >> 8) & 0xff)
-#endif
 #endif
 
 class _wd;
@@ -548,56 +538,7 @@ public:									// we create...
 	gulong				m_handlerId;
 };
 
-#ifdef HAVE_GOFFICE
-static void
-s_fore_color_changed (GOComboColor 	* /*cc*/, 
-					  GOColor 		 color,
-					  gboolean 		 /*custom*/, 
-					  gboolean 		 /*by_user*/, 
-					  gboolean 		 /*is_default*/, 
-					  _wd 			*wd)
-{
-	UT_UTF8String str;
-
-	UT_return_if_fail (wd);
-	if (wd->m_blockSignal)
-		return;
-
-	str = UT_UTF8String_sprintf ("%02x%02x%02x", 
-								 UINT_RGBA_R (color),
-								 UINT_RGBA_G (color),
-								 UINT_RGBA_B (color));
-	wd->m_pUnixToolbar->toolbarEvent(wd, str.ucs4_str().ucs4_str(), str.size());
-}
-
-static void
-s_back_color_changed (GOComboColor 	* /*cc*/, 
-					  GOColor 		 color,
-					  gboolean 		 /*custom*/, 
-					  gboolean 		 /*by_user*/, 
-					  gboolean 		 is_default, 
-					  _wd 			*wd)
-{
-	UT_UTF8String str;
-
-	UT_return_if_fail (wd);
-	if (wd->m_blockSignal)
-		return;
-
-	if (is_default) {
-		str = "transparent";
-	} else {
-		str = UT_UTF8String_sprintf ("%02x%02x%02x", 
-								 UINT_RGBA_R (color),
-								 UINT_RGBA_G (color),
-								 UINT_RGBA_B (color));
-	}
-
-	wd->m_pUnixToolbar->toolbarEvent(wd, str.ucs4_str().ucs4_str(), str.size());
-}
-#endif
-
-/* Palette des 40 couleurs standard de GOffice (8 colonnes), sans le canal alpha. */
+/* Palette des 40 couleurs standard (8 colonnes), sans le canal alpha. */
 static const guint s_abi_palette[] = {
 	0x000000, 0x993300, 0x333300, 0x003300, 0x003366, 0x000080, 0x333399, 0x333333,
 	0x800000, 0xff6600, 0x808000, 0x008000, 0x008080, 0x0000ff, 0x666699, 0x808080,

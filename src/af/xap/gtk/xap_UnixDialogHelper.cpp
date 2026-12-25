@@ -40,9 +40,6 @@
 #include <gdk/gdk.h>
 
 #include <gdk/gdkkeysyms.h>
-#ifdef HAVE_GOFFICE
-#include <goffice/gtk/goffice-gtk.h>
-#endif
 
 #include "ut_debugmsg.h"
 #include "ut_assert.h"
@@ -909,10 +906,6 @@ void centerDialog(GtkWidget * parent, GtkWidget * child, bool set_transient_for)
 	UT_return_if_fail(parent);
 	UT_return_if_fail(child);
 
-#ifdef HAVE_GOFFICE
-	if (GTK_IS_DIALOG(child))
-	  go_dialog_guess_alternative_button_order(GTK_DIALOG(child));
-#endif
 	if (!GTK_IS_WINDOW(parent))
 		parent = abi_gtk_widget_get_toplevel(parent);
 	xxx_UT_DEBUGMSG(("center IS WIDGET_TOP_LEVL %d \n",(GTK_WIDGET_TOPLEVEL(parent))));

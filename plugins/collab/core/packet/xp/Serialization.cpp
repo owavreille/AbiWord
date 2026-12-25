@@ -19,6 +19,7 @@
  * 02110-1301 USA.
  */
 
+#include <cstdint>
 #include <stdlib.h>
 
 #include "Serialization.h"
@@ -28,45 +29,44 @@ Archive& operator<<( Archive& ar, CompactInt& c )
 	if (ar.isLoading()) 
 	{
 		// loading
-		unsigned int shift = 0;
-		unsigned char byteA = 0; 
+		uint32_t uval = 0;
+		unsigned char byteA = 0;
 		c.Val = 0;
 		ar << byteA;
 		if( byteA & 0x40 ) {
-			shift >>= 6;
-			unsigned char byteB = (unsigned char)((shift < 0x80) ? shift : ((shift & 0x7f)+0x80)); 
+			unsigned char byteB = 0;
 			ar << byteB;
 			if( byteB & 0x80 ) {
-				shift >>= 7;
-				unsigned char byteC = (unsigned char)((shift < 0x80) ? shift : ((shift & 0x7f)+0x80)); 
+				unsigned char byteC = 0;
 				ar << byteC;
 				if( byteC & 0x80 ) {
-					shift >>= 7;
-					unsigned char byteD = (unsigned char)((shift < 0x80) ? shift : ((shift & 0x7f)+0x80)); 
+					unsigned char byteD = 0;
 					ar << byteD;
 					if( byteD & 0x80 ) {
-						shift >>= 7; 
-						unsigned char byteE = (unsigned char)(shift);
+						unsigned char byteE = 0;
 						ar << byteE;
-						c.Val = byteE;
-					} 
-					c.Val = (c.Val << 7) + (byteD & 0x7f);
+						uval = static_cast<uint32_t>(byteE);
+					}
+					uval = (uval << 7) | static_cast<uint32_t>(byteD & 0x7f);
 				}
-				c.Val = (c.Val << 7) + (byteC & 0x7f);
+				uval = (uval << 7) | static_cast<uint32_t>(byteC & 0x7f);
 			}
-			c.Val = (c.Val << 7) + (byteB & 0x7f); 
+			uval = (uval << 7) | static_cast<uint32_t>(byteB & 0x7f);
 		}
-		c.Val = (c.Val << 6) + (byteA & 0x3f);
-		
-		// check if we need to negate
-		if (byteA & 0x80) c.Val = -c.Val;
+		uval = (uval << 6) | static_cast<uint32_t>(byteA & 0x3f);
+
+		// check if we need to negate using unsigned two's-complement wrap
+		c.Val = (byteA & 0x80) ? static_cast<int>(0u - uval) : static_cast<int>(uval);
 	}
 	else
 	{
 		// saving
-		// use absolute value, but remember if original value was negative or not
-		unsigned int val = abs(c.Val);
-		unsigned char byteA = (unsigned char)(((c.Val>=0) ? 0 : 0x80) + ((val < 0x40) ? val : ((val & 0x3f)+0x40)));
+		// use unsigned magnitude so INT_MIN does not trigger signed overflow UB
+		const bool negative = (c.Val < 0);
+		uint32_t val = negative
+			? (0u - static_cast<uint32_t>(c.Val))
+			: static_cast<uint32_t>(c.Val);
+		unsigned char byteA = (unsigned char)((negative ? 0x80 : 0) + ((val < 0x40) ? val : ((val & 0x3f)+0x40)));
 		ar << byteA;
 		if( byteA & 0x40 ) {
 			val >>= 6;
@@ -74,14 +74,14 @@ Archive& operator<<( Archive& ar, CompactInt& c )
 			ar << byteB;
 			if( byteB & 0x80 ) {
 				val >>= 7;
-				unsigned char byteC = (unsigned char)((val < 0x80) ? val : ((val & 0x7f)+0x80)); 
+				unsigned char byteC = (unsigned char)((val < 0x80) ? val : ((val & 0x7f)+0x80));
 				ar << byteC;
 				if( byteC & 0x80 ) {
 					val >>= 7;
-					unsigned char byteD = (unsigned char)((val < 0x80) ? val : ((val & 0x7f)+0x80)); 
+					unsigned char byteD = (unsigned char)((val < 0x80) ? val : ((val & 0x7f)+0x80));
 					ar << byteD;
 					if( byteD & 0x80 ) {
-						val >>= 7; 
+						val >>= 7;
 						unsigned char byteE = (unsigned char)(val);
 						ar << byteE;
 					}

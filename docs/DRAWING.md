@@ -9,15 +9,15 @@ This document is written as the drawing code is being rearchitectured a bit.
 Concept
 -------
 
-queueDraw() or invalidate() methods: these method invalidate the
+queueDraw() or invalidate() methods: these methods invalidate the
 drawing area (`GR_Graphics::queueDraw()` is the platform
-implementation). This is needed on Gtk3 and Cocoa as the drawing can only done
+implementation). This is needed on GTK 4 and Cocoa as drawing can only be done
 in the proper context.
 
 `drawImmediate` is the drawing code to be called in the drawing
-context. In gtk3, this the "draw" signal (`GdkDrawingArea`) or the
-`draw` class function `GtkWidget`. On Cocoa this is `-[NSView
-drawRect:]`.
+context. On GTK 4, this runs from the `GtkDrawingArea` draw callback or the
+`GtkWidget` `snapshot` virtual method (with dirty-rect invalidation via
+`GR_UnixCairoGraphics::queueDraw()`). On Cocoa this is `-[NSView drawRect:]`.
 
 XAP implementation
 ------------------

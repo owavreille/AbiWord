@@ -278,15 +278,16 @@ void TCPAccountHandler::_handleMessages(std::shared_ptr<Session> session_ptr)
 	char* packet_data;
 	while (session_ptr->pop(packet_size, &packet_data))
 	{
+		std::string packet_str;
+		if (packet_data && packet_size > 0)
+			packet_str.assign(packet_data, static_cast<std::size_t>(packet_size));
+		g_free(packet_data);
+		packet_data = nullptr;
+
 		// get the buddy for this session
 		TCPBuddyPtr pBuddy = _getBuddy(session_ptr);
 		UT_continue_if_fail(pBuddy); // TODO: shouldn't we just disconnect here?
 
-		// construct the packet
-		// FIXME: inefficient copying of data
-		std::string packet_str(packet_size, ' ');
-		memcpy(&packet_str[0], packet_data, packet_size);
-		FREEP(packet_data);
 		Packet* pPacket = _createPacket(packet_str, pBuddy);
 		UT_continue_if_fail(pPacket); // TODO: shouldn't we just disconnect here?
 

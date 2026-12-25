@@ -159,15 +159,29 @@ std::atomic<PendingInsert *> g_ready(nullptr);
 std::thread g_worker;
 UT_Timer * g_timer = nullptr;
 std::mutex g_history_mutex;
-std::map<const PD_Document *, std::vector<ABI_LLM_Turn>> g_doc_history;
+std::map<std::string, std::vector<ABI_LLM_Turn>> g_doc_history;
 const std::size_t kMaxHistoryTurns = 12; // 6 échanges utilisateur/assistant par document
+const std::size_t kMaxTrackedDocuments = 64;
+
+std::string document_history_key(const PD_Document * doc)
+{
+	if (!doc)
+		return std::string();
+	const std::string uuid = doc->getMyUUIDString();
+	if (!uuid.empty())
+		return uuid;
+	char buf[32];
+	std::snprintf(buf, sizeof(buf), "ptr:%p", static_cast<const void *>(doc));
+	return std::string(buf);
+}
 
 std::vector<ABI_LLM_Turn> snapshot_history(const PD_Document * doc)
 {
-	if (!doc)
+	const std::string key = document_history_key(doc);
+	if (key.empty())
 		return std::vector<ABI_LLM_Turn>();
 	std::lock_guard<std::mutex> lock(g_history_mutex);
-	auto it = g_doc_history.find(doc);
+	auto it = g_doc_history.find(key);
 	if (it == g_doc_history.end())
 		return std::vector<ABI_LLM_Turn>();
 	return it->second;
@@ -175,10 +189,13 @@ std::vector<ABI_LLM_Turn> snapshot_history(const PD_Document * doc)
 
 void record_history_turn(const PD_Document * doc, const std::string & userTurn, const std::string & assistantReply)
 {
-	if (!doc || userTurn.empty() || assistantReply.empty())
+	const std::string key = document_history_key(doc);
+	if (key.empty() || userTurn.empty() || assistantReply.empty())
 		return;
 	std::lock_guard<std::mutex> lock(g_history_mutex);
-	std::vector<ABI_LLM_Turn> & turns = g_doc_history[doc];
+	if (g_doc_history.find(key) == g_doc_history.end() && g_doc_history.size() >= kMaxTrackedDocuments)
+		g_doc_history.erase(g_doc_history.begin());
+	std::vector<ABI_LLM_Turn> & turns = g_doc_history[key];
 	turns.push_back(ABI_LLM_Turn{"user", userTurn});
 	turns.push_back(ABI_LLM_Turn{"assistant", assistantReply});
 	if (turns.size() > kMaxHistoryTurns)
@@ -187,10 +204,11 @@ void record_history_turn(const PD_Document * doc, const std::string & userTurn, 
 
 std::size_t clear_document_history(const PD_Document * doc)
 {
-	if (!doc)
+	const std::string key = document_history_key(doc);
+	if (key.empty())
 		return 0;
 	std::lock_guard<std::mutex> lock(g_history_mutex);
-	auto it = g_doc_history.find(doc);
+	auto it = g_doc_history.find(key);
 	if (it == g_doc_history.end())
 		return 0;
 	const std::size_t count = it->second.size();

@@ -6,6 +6,7 @@
  * of the License, or (at your option) any later version.
  */
 
+#include <climits>
 #include <cstdio>
 #include <cstdint>
 #include <string>
@@ -117,6 +118,22 @@ int main()
 		expect(abi_collab_host_is_loopback("::1"), "::1 is loopback");
 		expect(!abi_collab_host_is_loopback("192.168.1.10"), "a LAN address is refused");
 		expect(!abi_collab_host_is_loopback("example.com"), "a remote hostname is refused");
+	}
+
+	// 7. CompactInt extreme signed bounds (INT_MIN / INT_MAX) without UB
+	{
+		OStrArchive out;
+		int vMin = INT_MIN;
+		int vMax = INT_MAX;
+		int vNeg1 = -1;
+		out << COMPACT_INT(vMin) << COMPACT_INT(vMax) << COMPACT_INT(vNeg1);
+		expect(!out.failed(), "saving extreme CompactInt values succeeds");
+
+		IStrArchive in(out.getData());
+		int rMin = 0, rMax = 0, rNeg1 = 0;
+		in << COMPACT_INT(rMin) << COMPACT_INT(rMax) << COMPACT_INT(rNeg1);
+		expect(!in.failed() && in.EndOfFile(), "loading extreme CompactInt values succeeds");
+		expect(rMin == INT_MIN && rMax == INT_MAX && rNeg1 == -1, "INT_MIN/INT_MAX/-1 round-trip");
 	}
 
 	if (g_failures != 0)
