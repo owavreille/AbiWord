@@ -654,8 +654,8 @@ swap_iconv (U16 lid)
     memset (f_code, '\0', 33);
     memset (t_code, '\0', 33);
 
-    strcpy (f_code, codepage);
-    strcpy (t_code, "UCS-2");
+    snprintf (f_code, sizeof (f_code), "%s", codepage ? codepage : "");
+    snprintf (t_code, sizeof (t_code), "%s", "UCS-2");
 
     handle = g_iconv_open (t_code, f_code);
     if (handle == (GIConv)-1)

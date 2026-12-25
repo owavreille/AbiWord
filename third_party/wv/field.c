@@ -74,12 +74,26 @@ lookahead (char *token, char test1, char test2)
 
 #define TIMESTR_SIZE 4096
 
+static void
+wv_append_str (char *dst, size_t *pos, size_t cap, const char *src)
+{
+    size_t len;
+    if (!src || *pos + 1 >= cap)
+	return;
+    len = strlen (src);
+    if (len > cap - 1 - *pos)
+	len = cap - 1 - *pos;
+    memcpy (dst + *pos, src, len);
+    *pos += len;
+    dst[*pos] = '\0';
+}
+
 int
 wvHandleDateTimePicture (char *retstring, size_t max, char *token,
 			 time_t * mytime)
 {
     int no;
-    int consumed = 0;
+    size_t consumed = 0;
     struct tm *current;
     char timestr[TIMESTR_SIZE];
     char temp[64];
@@ -99,17 +113,15 @@ wvHandleDateTimePicture (char *retstring, size_t max, char *token,
 	    case 'A':
 		if ((strlen (token) > 5) && (0 == strncmp (token, "AM/PM", 5)))
 		  {
-		      strcat (timestr, "%p");
+		      wv_append_str (timestr, &consumed, TIMESTR_SIZE, "%p");
 		      token += 5;
-		      consumed += 2;
 		  }
 		break;
 	    case 'a':
 		if ((strlen (token) > 5) && (0 == strncmp (token, "AM/PM", 5)))
 		  {
-		      strcat (timestr, "%P");
+		      wv_append_str (timestr, &consumed, TIMESTR_SIZE, "%P");
 		      token += 5;
-		      consumed += 2;
 		  }
 		break;
 	    case 'M':
@@ -118,21 +130,17 @@ wvHandleDateTimePicture (char *retstring, size_t max, char *token,
 		switch (no)
 		  {
 		  case 1:
-		      sprintf (temp, "%d", current->tm_mon+1);
-		      strcat (timestr, temp);
-		      consumed += strlen (temp);
+		      snprintf (temp, sizeof (temp), "%d", current->tm_mon + 1);
+		      wv_append_str (timestr, &consumed, TIMESTR_SIZE, temp);
 		      break;
 		  case 2:
-		      strcat (timestr, "%m");
-		      consumed += 2;
+		      wv_append_str (timestr, &consumed, TIMESTR_SIZE, "%m");
 		      break;
 		  case 3:
-		      strcat (timestr, "%b");
-		      consumed += 2;
+		      wv_append_str (timestr, &consumed, TIMESTR_SIZE, "%b");
 		      break;
 		  default:
-		      strcat (timestr, "%B");
-		      consumed += 2;
+		      wv_append_str (timestr, &consumed, TIMESTR_SIZE, "%B");
 		      break;
 		  }
 		break;
@@ -144,10 +152,9 @@ wvHandleDateTimePicture (char *retstring, size_t max, char *token,
 		  {
 		  case 1:
 		  default:
-		      strcat (timestr, "%S");
+		      wv_append_str (timestr, &consumed, TIMESTR_SIZE, "%S");
 		      break;
 		  }
-		consumed += 2;
 		break;
 	    case 'd':
 	    case 'D':
@@ -162,21 +169,17 @@ wvHandleDateTimePicture (char *retstring, size_t max, char *token,
 		switch (no)
 		  {
 		  case 1:
-		      consumed += sprintf (temp, "%d", current->tm_wday);
-		      strcat (timestr, temp);
-		      consumed += strlen (temp);
+		      snprintf (temp, sizeof (temp), "%d", current->tm_wday);
+		      wv_append_str (timestr, &consumed, TIMESTR_SIZE, temp);
 		      break;
 		  case 2:
-		      strcat (timestr, "%d");
-		      consumed += 2;
+		      wv_append_str (timestr, &consumed, TIMESTR_SIZE, "%d");
 		      break;
 		  case 3:
-		      strcat (timestr, "%a");
-		      consumed += 2;
+		      wv_append_str (timestr, &consumed, TIMESTR_SIZE, "%a");
 		      break;
 		  default:
-		      strcat (timestr, "%A");
-		      consumed += 2;
+		      wv_append_str (timestr, &consumed, TIMESTR_SIZE, "%A");
 		      break;
 		  }
 		break;
@@ -192,13 +195,12 @@ wvHandleDateTimePicture (char *retstring, size_t max, char *token,
 		switch (no)
 		  {
 		  case 2:
-		      strcat (timestr, "%y");
+		      wv_append_str (timestr, &consumed, TIMESTR_SIZE, "%y");
 		      break;
 		  default:
-		      strcat (timestr, "%Y");
+		      wv_append_str (timestr, &consumed, TIMESTR_SIZE, "%Y");
 		      break;
 		  }
-		consumed += 2;
 		break;
 	    case 'h':
 		no = lookahead (token, 'h', 'h');
@@ -206,13 +208,11 @@ wvHandleDateTimePicture (char *retstring, size_t max, char *token,
 		switch (no)
 		  {
 		  case 1:
-		      sprintf (temp, "%d", current->tm_hour % 12);
-		      strcat (timestr, temp);
-		      consumed += strlen (temp);
+		      snprintf (temp, sizeof (temp), "%d", current->tm_hour % 12);
+		      wv_append_str (timestr, &consumed, TIMESTR_SIZE, temp);
 		      break;
 		  default:
-		      strcat (timestr, "%I");
-		      consumed += 2;
+		      wv_append_str (timestr, &consumed, TIMESTR_SIZE, "%I");
 		      break;
 		  }
 		break;
@@ -222,13 +222,11 @@ wvHandleDateTimePicture (char *retstring, size_t max, char *token,
 		switch (no)
 		  {
 		  case 1:
-		      consumed += sprintf (temp, "%d", current->tm_hour);
-		      strcat (timestr, temp);
-		      consumed += strlen (temp);
+		      snprintf (temp, sizeof (temp), "%d", current->tm_hour);
+		      wv_append_str (timestr, &consumed, TIMESTR_SIZE, temp);
 		      break;
 		  default:
-		      strcat (timestr, "%H");
-		      consumed += 2;
+		      wv_append_str (timestr, &consumed, TIMESTR_SIZE, "%H");
 		      break;
 		  }
 		break;
@@ -238,13 +236,11 @@ wvHandleDateTimePicture (char *retstring, size_t max, char *token,
 		switch (no)
 		  {
 		  case 1:
-		      consumed += sprintf (temp, "%d", current->tm_min);
-		      strcat (timestr, temp);
-		      consumed += strlen (temp);
+		      snprintf (temp, sizeof (temp), "%d", current->tm_min);
+		      wv_append_str (timestr, &consumed, TIMESTR_SIZE, temp);
 		      break;
 		  default:
-		      strcat (timestr, "%M");
-		      consumed += 2;
+		      wv_append_str (timestr, &consumed, TIMESTR_SIZE, "%M");
 		      break;
 		  }
 		break;
@@ -255,8 +251,7 @@ wvHandleDateTimePicture (char *retstring, size_t max, char *token,
 	    default:
 		temp[0] = *token;
 		temp[1] = '\0';
-		strcat (timestr, temp);
-		consumed += 1;
+		wv_append_str (timestr, &consumed, TIMESTR_SIZE, temp);
 		break;
 	    }
 	  token++;

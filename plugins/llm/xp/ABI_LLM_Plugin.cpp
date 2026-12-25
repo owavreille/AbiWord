@@ -2,10 +2,15 @@
 #include "config.h"
 #endif
 
+#ifdef TOOLKIT_COCOA
+#include <dispatch/dispatch.h>
+#endif
+
 #include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <system_error>
@@ -154,6 +159,8 @@ struct PendingInsert
 };
 
 std::atomic<bool> g_busy(false);
+std::atomic<bool> g_plugin_active(true);
+std::atomic<bool> g_ui_notify_scheduled(false);
 std::atomic<int> g_modal_depth(0);
 std::atomic<PendingInsert *> g_ready(nullptr);
 std::thread g_worker;
@@ -915,30 +922,71 @@ std::string g_stream_preview;
 std::size_t g_stream_bytes = 0;
 std::atomic<bool> g_stream_dirty(false);
 
+void notify_main_thread_ui();
+
 void on_stream_delta(const std::string & delta, void *)
 {
 	if (delta.empty())
 		return;
-	std::lock_guard<std::mutex> lock(g_stream_mutex);
-	g_stream_bytes += delta.size();
-	for (unsigned char c : delta)
 	{
-		if (c == '\r' || c == '\n' || c == '\t')
-			g_stream_preview.push_back(' ');
-		else if (c >= 0x20 && c != 0x7F)
-			g_stream_preview.push_back(static_cast<char>(c));
+		std::lock_guard<std::mutex> lock(g_stream_mutex);
+		g_stream_bytes += delta.size();
+		for (unsigned char c : delta)
+		{
+			if (c == '\r' || c == '\n' || c == '\t')
+				g_stream_preview.push_back(' ');
+			else if (c >= 0x20 && c != 0x7F)
+				g_stream_preview.push_back(static_cast<char>(c));
+		}
+		if (g_stream_preview.size() > 72)
+		{
+			std::size_t cut = g_stream_preview.size() - 72;
+			while (cut < g_stream_preview.size() && (static_cast<unsigned char>(g_stream_preview[cut]) & 0xC0) == 0x80)
+				++cut;
+			g_stream_preview.erase(0, cut);
+		}
+		g_stream_dirty.store(true);
 	}
-	if (g_stream_preview.size() > 72)
-	{
-		std::size_t cut = g_stream_preview.size() - 72;
-		while (cut < g_stream_preview.size() && (static_cast<unsigned char>(g_stream_preview[cut]) & 0xC0) == 0x80)
-			++cut;
-		g_stream_preview.erase(0, cut);
-	}
-	g_stream_dirty.store(true);
+	notify_main_thread_ui();
 }
 
-void on_timer(UT_Worker *)
+void process_pending_ui();
+
+#if defined(TOOLKIT_COCOA)
+void cocoa_ui_wakeup(void *)
+{
+	g_ui_notify_scheduled.store(false, std::memory_order_release);
+	if (!g_plugin_active.load(std::memory_order_acquire))
+		return;
+	process_pending_ui();
+}
+#elif defined(TOOLKIT_GTK_ALL)
+gboolean gtk_ui_wakeup(gpointer)
+{
+	g_ui_notify_scheduled.store(false, std::memory_order_release);
+	if (!g_plugin_active.load(std::memory_order_acquire))
+		return G_SOURCE_REMOVE;
+	process_pending_ui();
+	return G_SOURCE_REMOVE;
+}
+#endif
+
+void notify_main_thread_ui()
+{
+#if defined(TOOLKIT_COCOA)
+	if (!g_plugin_active.load(std::memory_order_acquire))
+		return;
+	if (!g_ui_notify_scheduled.exchange(true, std::memory_order_acq_rel))
+		dispatch_async_f(dispatch_get_main_queue(), nullptr, &cocoa_ui_wakeup);
+#elif defined(TOOLKIT_GTK_ALL)
+	if (!g_plugin_active.load(std::memory_order_acquire))
+		return;
+	if (!g_ui_notify_scheduled.exchange(true, std::memory_order_acq_rel))
+		g_idle_add(&gtk_ui_wakeup, nullptr);
+#endif
+}
+
+void process_pending_ui()
 {
 	if (g_modal_depth.load() > 0)
 		return;
@@ -970,6 +1018,11 @@ void on_timer(UT_Worker *)
 	apply_pending(pending);
 }
 
+void on_timer(UT_Worker *)
+{
+	process_pending_ui();
+}
+
 void request_thread(ABI_LLM_Settings settings,
 		    std::vector<ABI_LLM_Turn> history,
 		    std::string documentText,
@@ -988,6 +1041,7 @@ void request_thread(ABI_LLM_Settings settings,
 	{
 		pending->cancelled = true;
 		g_ready.store(pending);
+		notify_main_thread_ui();
 		return;
 	}
 	if (result.ok)
@@ -995,6 +1049,7 @@ void request_thread(ABI_LLM_Settings settings,
 	else
 		pending->error = result.error;
 	g_ready.store(pending);
+	notify_main_thread_ui();
 }
 
 #ifdef TOOLKIT_GTK_ALL
@@ -1655,7 +1710,7 @@ bool start_request(FV_View * document, XAP_Frame * frame, const ABI_LLM_Settings
 	if (g_worker.joinable())
 		g_worker.join();
 
-	PendingInsert * pending = new PendingInsert();
+	std::unique_ptr<PendingInsert> pending(new PendingInsert());
 	pending->view = document;
 	pending->doc = document->getDocument();
 	pending->userTurn = payload;
@@ -1665,7 +1720,6 @@ bool start_request(FV_View * document, XAP_Frame * frame, const ABI_LLM_Settings
 		g_timer = UT_Timer::static_constructor(on_timer, nullptr);
 	if (!g_timer || g_timer->set(200) != 0)
 	{
-		delete pending;
 		tell(frame, tr_utf8("The UI timer could not start.", "Le minuteur de l'interface n'a pas pu d\xc3\xa9marrer."));
 		return true;
 	}
@@ -1686,11 +1740,11 @@ bool start_request(FV_View * document, XAP_Frame * frame, const ABI_LLM_Settings
 	}
 	try
 	{
-		g_worker = std::thread(request_thread, settings, history, payload, pending);
+		PendingInsert * rawPending = pending.release();
+		g_worker = std::thread(request_thread, settings, history, payload, rawPending);
 	}
 	catch (const std::system_error &)
 	{
-		delete pending;
 		g_busy.store(false);
 		if (g_timer)
 			g_timer->stop();
@@ -2054,6 +2108,7 @@ void remove_from_menus()
 ABI_BUILTIN_FAR_CALL
 int abi_plugin_register(XAP_ModuleInfo * info)
 {
+	g_plugin_active.store(true, std::memory_order_release);
 	info->name = "LLM plugin";
 	info->desc = "Assistant de redaction branche sur Ollama, OpenAI, Anthropic ou Gemini.";
 	info->version = ABI_VERSION_STRING;
@@ -2068,6 +2123,7 @@ int abi_plugin_unregister(XAP_ModuleInfo * info)
 {
 	if (g_modal_depth.load() > 0)
 		return 0;
+	g_plugin_active.store(false, std::memory_order_release);
 	info->name = nullptr;
 	info->desc = nullptr;
 	info->version = nullptr;
